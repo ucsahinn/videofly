@@ -1,0 +1,50 @@
+# Videofly: ürün kararları
+
+**Tek iş:** bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede al. YouTube, Instagram, X, TikTok, Facebook ve yt-dlp'nin desteklediği diğer siteler.
+
+## Özellikler
+
+| Özellik | Videofly |
+| --- | --- |
+| Bağlantı yapıştırma, toplu bağlantı | Var. Pencerenin her yerinde Ctrl+V, sürükle-bırak, çoklu metin |
+| Smart Mode (sabit tercih) | Var. Tercih cümlesi her zaman görünür, tek tıkla indirir |
+| Kalite, codec, HDR, 60 fps, 8K | Var. Varsayılan: kaynaktaki en iyisi; inen dosya ffprobe ile ölçülüp gösterilir |
+| Yalnız ses | Var: özgün, MP3, M4A, Opus, WAV |
+| Playlist ve kanal | Var. Tümünü indir ya da seç |
+| Kanal/playlist aboneliği | Var: Takip |
+| Altyazı ve otomatik altyazı, dublaj sesleri | Var |
+| Klip (yalnız bir bölüm) | Var |
+| Uygulama içi tarayıcı ve giriş | Var: site penceresi hem giriş hem "bu sayfadaki videoyu indir" |
+| Uygulama içi arama | Var: aynı alana metin yazılınca YouTube araması |
+| Eşzamanlı indirme, hız sınırı, vekil sunucu | Var |
+| Duraklat, sürdür, yeniden dene | Var |
+| İçe/dışa aktarma | Var |
+| Bildirim, tepsi, uyku engelleme, kopya uyarısı | Var |
+| Küçük görsel, metadata, bölümler | Var. Ek: SponsorBlock |
+| Pano izleme | Var |
+| AI ses ayırma, video büyütme | **Yok.** İndirme işi değil |
+| Günlük sınır, lisans, reklam, anket | **Yok** |
+
+DRM korumalı içerik desteklenmez ve korumayı aşma denenmez.
+
+## Mimari
+
+Electron + React + TypeScript. Motorlar ayrı süreç: yt-dlp, FFmpeg, Deno (YouTube'un JS doğrulaması için). Site değişikliklerini yt-dlp güncellemesi çözer, uygulama sürümü gerekmez; güncelleme resmî GitHub sürümünden SHA-256 doğrulanarak alınır.
+
+- `src/shared/types.ts`: iki tarafın tek sözleşmesi
+- `src/main`: motor, kuyruk, abonelik, hesap, saklama
+- `src/renderer`: arayüz; `npm run dev:ui` ile sahte API üzerinde Electron'suz açılır
+- Veri: `%APPDATA%\Videofly`. Oturum çerezleri Electron'un ayrı `persist:accounts` bölümünde; yt-dlp'ye iş başına geçici dosyayla verilir ve iş bitince silinir.
+
+Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. Resmî `electron.exe` değiştirilmeden dağıtılır: her derlemede değişen imzasız exe antivirüslerde itibar uyarısı doğuruyor. Yayın kanalı ileride Microsoft Store (MSIX).
+
+## Tasarım
+
+**Akılda kalacak tek şey:** ilerleme çubuğu yok. Videonun kendi görseli, indikçe soluktan soldan sağa renklenir. Bittiğinde satır tam renklidir. Geri kalan her şey sessizdir.
+
+- Renk: alacakaranlık göğü. Koyu tema zemin `#1B2033`, yüzey `#252B42`, çizgi `#363E5C`, metin `#EEF1F9`, ikincil `#A4AECB`; vurgu şafak sarısı `#FFC542` (üstünde `#1B2033` metin). Açık tema zemin `#E6ECF6`, yüzey `#FFFFFF`, çizgi `#CBD5E6`, metin `#1B2033`, ikincil `#55607F`. Başarı `#58CFA0`/`#0F7A53`, hata `#FF8A80`/`#B3261E`.
+- Yazı: başlık ve öğe adları Bricolage Grotesque, arayüz Onest. Orantılı rakam kullanılır (Onest tabular "1" boşluk açıyor); canlı değerlerin titremesini en az genişlik önler.
+- Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar.
+- Boş ekran bir davettir, servis logosu duvarı değil.
+- Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme, kart ızgarası, gradyan süs yok.
+- Metin: düz Türkçe, fiille başlar. Hata ne olduğunu ve ne yapılacağını söyler.
