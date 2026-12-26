@@ -23,19 +23,24 @@ function stamp(ms: number): string {
 export function cutSrt(text: string, start: number, end: number): string {
   const from = Math.round(start * 1000)
   const to = Math.round(end * 1000)
-  const cues: string[] = []
+  const cues = new Map<string, string>()
   for (const block of text.replace(/^\uFEFF/, '').split(/\r?\n[ \t]*\r?\n/)) {
-    const lines = block.split(/\r?\n/)
-    const index = lines.findIndex((line) => TIME.test(line))
-    if (index < 0) continue
-    const t = TIME.exec(lines[index]!)!
-    const a = Math.max(from, millis(t[1]!, t[2]!, t[3]!, t[4]!))
-    const b = Math.min(to, millis(t[5]!, t[6]!, t[7]!, t[8]!))
-    const body = lines.slice(index + 1).join('\n').trim()
-    if (b <= a || !body) continue
-    cues.push(`${cues.length + 1}\n${stamp(a - from)} --> ${stamp(b - from)}\n${body}\n`)
+    // Bozuk kaynaklar (TED) boş satır koymadan ikinci bir zaman satırı yazar: metin sayılırsa FFmpeg
+    // onu kesilmemiş zamanıyla ayrı altyazı olarak okur. Her zaman satırı yeni altyazıdır.
+    const found: { time: RegExpExecArray; body: string[] }[] = []
+    for (const line of block.split(/\r?\n/)) {
+      const time = TIME.exec(line)
+      if (time) found.push({ time, body: [] })
+      else found.at(-1)?.body.push(line)
+    }
+    for (const { time: t, body } of found) {
+      const a = Math.max(from, millis(t[1]!, t[2]!, t[3]!, t[4]!))
+      const b = Math.min(to, millis(t[5]!, t[6]!, t[7]!, t[8]!))
+      const words = body.join('\n').trim()
+      if (b > a && words) cues.set(`${a} ${b} ${words}`, `${stamp(a - from)} --> ${stamp(b - from)}\n${words}\n`)
+    }
   }
-  return cues.join('\n')
+  return [...cues.values()].map((cue, i) => `${i + 1}\n${cue}`).join('\n')
 }
 
 export interface Chapter { start: number; end: number; title: string }

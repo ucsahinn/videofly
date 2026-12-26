@@ -1,6 +1,6 @@
 import type { CollectionAnalysis, CollectionEntry, LangOption, VideoAnalysis, VideoOption } from '@shared/types'
 import { cleanTitle } from '../lib/filenames'
-import { isChannelUrl, isPostUrl, normalizeUrl, remoteAllowed, siteOf } from '../lib/urls'
+import { isChannelUrl, isPostUrl, normalizeUrl, remoteAllowed, siteOf, onDomain, parseHttpUrl } from '../lib/urls'
 
 export interface RawFormat {
   format_id?: string
@@ -151,7 +151,20 @@ function sharesPage(info: RawInfo, entries: RawInfo[], url: string): boolean {
   })
 }
 
-function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRegistrar): CollectionEntry | null {
+/** Başlıksız girdide, ayrıntısı gelene kadar adresin okunur son parçası. */
+function slugTitle(url: string): string | undefined {
+  const last = parseHttpUrl(url)?.pathname.split('/').filter(Boolean).at(-1) ?? ''
+  return /^[a-z0-9]+([-_][a-z0-9]+)+$/i.test(last) ? last.replace(/[-_]+/g, ' ') : undefined
+}
+
+/** Yalnız ses sunan siteler: listeleri ses olarak önerilir. */
+const AUDIO_SITES = ['soundcloud.com', 'bandcamp.com', 'mixcloud.com', 'audiomack.com']
+
+/** Ayrıntısı listeyle gelmeyen girdi. YouTube listeleri zaten doludur; fazladan istek atılmaz. */
+export const isBare = (e: CollectionEntry): boolean =>
+  e.duration === undefined && !e.thumb && e.section !== 'playlists' && siteOf(e.url) !== 'youtube'
+
+export function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRegistrar): CollectionEntry | null {
   const url = raw.webpage_url ?? raw.url
   if (!url || !remoteAllowed(url, referer)) return null
   const thumb = pickThumb(raw)
@@ -159,7 +172,7 @@ function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRe
   return {
     id: raw.id ?? String(index + 1),
     url,
-    title: cleanTitle(siteOf(url), raw),
+    title: raw.title ? cleanTitle(siteOf(url), raw) : slugTitle(url) ?? cleanTitle(siteOf(url), raw),
     duration: raw.duration ?? undefined,
     thumb: thumb ? register(thumb, referer) : undefined,
     author: raw.channel ?? raw.uploader,
@@ -196,7 +209,8 @@ export function parseInfo(info: RawInfo, url: string, register: ThumbRegistrar):
         title: cleanTitle(site, info),
         author: info.channel ?? info.uploader,
         kind: isChannelUrl(url) ? 'channel' : 'playlist',
-        entries: list
+        entries: list,
+        ...(AUDIO_SITES.some((d) => onDomain(site, d)) && { audioOnly: true })
       },
       thumbSource: thumb,
       videoId: info.id,

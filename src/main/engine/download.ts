@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { mkdir, rm, rmdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
 import { freeBaseName, OUTPUT_EXTENSIONS } from '../lib/filenames'
 import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
@@ -30,6 +31,8 @@ export interface JobRequest {
   onProgress: (state: ProgressState & { speed?: number; eta?: number }) => void
   onProcessing: () => void
   log: (message: string) => void
+  /** Altyazı 429 verince beklenecek süre. */
+  subtitleRetryMs?: number
 }
 
 export interface JobResult { files: string[]; extras: string[]; media: MediaInfo; bytes: number; warnings: Warning[] }
@@ -43,6 +46,8 @@ const TEMPLATES = [
 ]
 
 const QUIET_STEPS = /^(MoveFiles|ThumbnailsConvertor|SubtitlesConvertor|SponsorBlock|MetadataParser)/
+
+const SUBTITLE_RETRY_MS = 8_000
 
 interface Extra { warning: Warning; pattern: RegExp; disable: (preset: Preset) => Preset }
 /** Bunlar yüzünden video başarısız sayılmaz: özellik kapatılıp yeniden denenir. */
@@ -189,20 +194,37 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   let preset = job.preset
   const pending = [...EXTRAS]
   const warnings: Warning[] = []
+  const skipSubs: string[] = []
+  const retried = new Set<string>()
   let files: string[]
   for (;;) {
-    const result = await fetchFiles(engines, job, preset, dir)
+    const result = await fetchFiles(engines, { ...job, context: { ...job.context, skipSubs } }, preset, dir)
     if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code === 0) {
       files = result.files
       break
     }
     const failure = mapJobError(result.stderr, preset.kind)
+    // Tek dilin hatası (ör. 429) diğer dilleri düşürmesin.
+    const lang = preset.subtitles.enabled ? /subtitles for '([\w-]+)'/.exec(failure.detail)?.[1] : undefined
+    if (lang && !skipSubs.includes(lang)) {
+      if (/HTTP Error 429|too many requests/i.test(failure.detail) && !retried.has(lang)) {
+        retried.add(lang)
+        job.log(`altyazı sınırlandı, ara verip yeniden deneniyor: ${lang}`)
+        await delay(job.subtitleRetryMs ?? SUBTITLE_RETRY_MS, undefined, { signal: job.signal }).catch(() => undefined)
+      } else {
+        job.log(`altyazı dili atlanıyor: ${failure.detail}`)
+        skipSubs.push(lang)
+        if (!warnings.includes('subtitles')) warnings.push('subtitles')
+      }
+      if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
+      continue
+    }
     const index = pending.findIndex((e) => e.pattern.test(failure.detail))
     if (index < 0 || failure.code === 'disk_full' || failure.code === 'bot_check') throw new EngineError(failure.code, failure.detail)
     job.log(`ek özellik kapatılıp yeniden deneniyor: ${failure.detail}`)
     const [extra] = pending.splice(index, 1)
-    warnings.push(extra!.warning)
+    if (!warnings.includes(extra!.warning)) warnings.push(extra!.warning)
     preset = extra!.disable(preset)
   }
   if (!files.length) throw new EngineError('no_video', 'yt-dlp dosya üretmedi')

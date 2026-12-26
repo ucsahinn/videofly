@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRESET } from '@shared/types'
 import { presetArgs } from '../../src/main/engine/args'
 import { finishClip } from '../../src/main/engine/clip'
+import { download } from '../../src/main/engine/download'
+import type { Engines } from '../../src/main/engine/paths'
 import { tempDir } from './helpers'
 
 const bin = resolve('resources/bin')
@@ -76,4 +78,41 @@ describe.skipIf(!existsSync(paths.ffmpeg))('gerçek FFmpeg ve yt-dlp', () => {
     const picked = execFileSync(paths.ytdlp, ['--ignore-config', '--load-info-json', info, ...format, '--audio-multistreams', '--simulate', '--print', 'format_id'], { encoding: 'utf8' })
     expect(picked.trim()).toBe('v+en+es')
   }, 30_000)
+
+  it('429 veren altyazı dili bir kez yeniden denenir, yalnız o dil eksik kalır', async () => {
+    const dir = tempDir()
+    ffmpeg(['-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=15', '-f', 'lavfi', '-i', 'sine', '-t', '4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-f', 'hls', '-hls_playlist_type', 'vod', join(dir, 'v.m3u8')])
+    const media = ['en', 'tr'].map((l) => `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",LANGUAGE="${l}",NAME="${l}",URI="s_${l}.m3u8"`).join('\n')
+    writeFileSync(join(dir, 'master.m3u8'), `#EXTM3U\n${media}\n#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=160x120,CODECS="avc1.42c00c,mp4a.40.2",SUBTITLES="s"\nv.m3u8\n`)
+    for (const l of ['en', 'tr']) {
+      writeFileSync(join(dir, `s_${l}.vtt`), `WEBVTT\n\n00:00:00.000 --> 00:00:02.000\n${l}\n`)
+      writeFileSync(join(dir, `s_${l}.m3u8`), `#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\ns_${l}.vtt\n#EXT-X-ENDLIST\n`)
+    }
+    const asked: string[] = []
+    const server = http.createServer((req, res) => {
+      const name = req.url!.slice(1)
+      asked.push(name)
+      if (name.startsWith('s_tr')) return res.writeHead(429).end()
+      if (!existsSync(join(dir, name))) return res.writeHead(404).end()
+      res.end(readFileSync(join(dir, name)))
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const logs: string[] = []
+    try {
+      const engines = { paths: () => paths, env: () => process.env } as unknown as Engines
+      const result = await download(engines, {
+        id: 'sub429', url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/master.m3u8`, title: 't', folder: join(dir, 'out'),
+        preset: { ...DEFAULT_PRESET, embedThumbnail: false, subtitles: { enabled: true, langs: ['en', 'tr'], auto: false, embed: true } },
+        context: {}, rateKBps: 0, proxy: '', cookieArgs: [], signal: new AbortController().signal, subtitleRetryMs: 1,
+        onProgress: () => undefined, onProcessing: () => undefined, log: (m) => logs.push(m)
+      })
+      expect(result.warnings).toEqual(['subtitles'])
+      const langs = probe(result.files[0]!).streams.filter((x) => x.codec_name === 'mov_text' || x.codec_name === 'subrip').map((x) => x.tags?.language)
+      expect(langs).toEqual(['eng'])
+      expect(logs.filter((l) => l.includes('yeniden deneniyor: tr'))).toHaveLength(1)
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  }, 90_000)
 })

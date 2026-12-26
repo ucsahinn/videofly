@@ -54,7 +54,7 @@ describe('toplu indirme', () => {
     const items = ctx.store.state.downloads
     expect(items.map((d) => d.groupIndex)).toEqual([1, 2])
     expect(new Set(items.map((d) => d.group!.id)).size).toBe(1)
-    const folder = join(ctx.store.state.settings.folder, 'youtube', 'Album - Liste')
+    const folder = join(ctx.store.state.settings.folder, 'YouTube', 'Album - Liste')
     expect(items[0]!.folder).toBe(folder)
     expect(items[0]!.group).toMatchObject({ title: 'Album - Liste', kind: 'playlist', url: LIST, total: 2, folder })
     ctx.store.state.settings.concurrent = 2

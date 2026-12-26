@@ -42,3 +42,10 @@ describe('kesit', () => {
     expect(presetArgs(preset)).toContain('--embed-subs')
   })
 })
+
+describe('bozuk altyazı (TED)', () => {
+  it('boş satırsız ikinci zaman satırı metne karışmaz ve yinelenmez', () => {
+    const text = '1\n00:00:58,101 --> 00:01:00,846\nbir\niki\n00:00:58.101 --> 00:01:00.846\nbir\niki\n\n2\n00:01:00,870 --> 00:01:04,666\nüç\n'
+    expect(cutSrt(text, 60, 70)).toBe('1\n00:00:00,000 --> 00:00:00,846\nbir\niki\n\n2\n00:00:00,870 --> 00:00:04,666\nüç\n')
+  })
+})

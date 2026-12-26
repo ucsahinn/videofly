@@ -10,13 +10,14 @@ import type { Throttle } from './engine/throttle'
 import { listChannel } from './engine/channel'
 import { download, removeWorkDir, TEMP_DIR } from './engine/download'
 import { EngineError, toFailure } from './engine/errors'
-import { parseInfo, type ParsedInfo, type RawInfo } from './engine/info'
+import { details } from './engine/entries'
+import { isBare, parseInfo, toEntry, type ParsedInfo, type RawInfo } from './engine/info'
 import type { Engines } from './engine/paths'
 import { query } from './engine/ytdlp'
 import { safeName } from './lib/filenames'
 import { albumArtist, albumTitle, numberPrefix, SECTIONS, selectEntries, stripTopic } from './lib/lists'
 import { writeM3u8 } from './lib/m3u8'
-import { channelRoot, extractUrls, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
+import { channelRoot, extractUrls, normalizeUrl, parseHttpUrl, siteFolder, siteOf } from './lib/urls'
 import { absolutePath, toClip, toPreset } from './settings'
 import { toPublic, toPublicSub, type Expand, type Store, type StoredDownload } from './store'
 
@@ -47,7 +48,8 @@ export interface Pacing {
   botDelayMs: number
 }
 const PACING: Pacing = { batchMs: [500, 2_000], botRetryMs: 60_000, botDelayMs: 5_000 }
-const BOT_DELAY_MAX = 5 * 60_000
+/** Bekletme arayüzde açıklanabilir kalsın: en çok bir dakika. */
+const BOT_DELAY_MAX = 60_000
 /** Uyarı kesilince bu süre sonra normal hıza dönülür. */
 const BOT_WINDOW = 10 * 60_000
 
@@ -69,6 +71,11 @@ export interface EntryOptions {
 }
 
 const ANALYSIS_LIMIT = 3
+/** Liste ayrıntıları: grup boyu, liste başına en çok girdi, saklanan kayıt. */
+const FILL_BATCH = 6
+const FILL_MAX = 200
+const SEEN_MAX = 2_000
+type Seen = Pick<CollectionEntry, 'title' | 'author' | 'duration' | 'thumb'> & { source?: [url: string, referer: string] }
 const MAX_RETRIES = 3
 const RETRY_DELAYS = [3_000, 10_000, 30_000]
 const EMIT_INTERVAL = 200
@@ -95,6 +102,9 @@ export class Queue {
   private closing = false
   private collected = new Map<string, [string, string][]>()
   private readonly pacing: Pacing
+  private filling?: { controller: AbortController; owner?: string }
+  /** Adres -> çözümlemede görülen başlık ve görsel. */
+  private seen = new Map<string, Seen>()
   /** Bot denetimi uyarısı veren siteler. */
   private bots = new Map<string, { strikes: number; until: number }>()
   /** Tempo anahtarı -> sıradaki işin en erken başlayacağı an. */
@@ -182,13 +192,13 @@ export class Queue {
 
   private targetFolder(base: string, site: string, collectionTitle?: string): string {
     let folder = base
-    if (this.settings.subfolderPerSite) folder = join(folder, safeName(site, 30, 'site'))
+    if (this.settings.subfolderPerSite) folder = join(folder, safeName(siteFolder(site), 30, 'site'))
     if (collectionTitle && this.settings.subfolderPerCollection) folder = join(folder, safeName(collectionTitle, 60, 'liste'))
     return folder
   }
 
   private existing(url: string, kind: Preset['kind']): StoredDownload | undefined {
-    return this.items.find((i) => i.status !== 'error' && i.url === url && i.preset.kind === kind)
+    return this.items.find((i) => i.status !== 'error' && i.preset.kind === kind && normalizeUrl(i.url).url === url) // eski kayıtlar başka yazılışta olabilir
   }
 
   private build(url: string, preset: Preset, folder: string, patch: Partial<StoredDownload>): StoredDownload {
@@ -227,8 +237,13 @@ export class Queue {
         result.duplicates.push({ url, existingId: duplicate.id })
         continue
       }
-      const item = this.build(url, preset, this.targetFolder(base, siteOf(url)), { status: 'analyzing', listUrl, clip, baseFolder: base })
+      const known = this.seen.get(url)
+      const item = this.build(url, preset, this.targetFolder(base, siteOf(url)), {
+        status: 'analyzing', listUrl, clip, baseFolder: base,
+        ...(known && { title: known.title, author: known.author, duration: known.duration, thumb: known.thumb })
+      })
       this.insert(item)
+      if (item.thumb) this.keepThumb(item)
       result.added.push(item.id)
     }
     this.pump()
@@ -239,7 +254,7 @@ export class Queue {
   addEntries(entries: CollectionEntry[], options: EntryOptions): AddResult {
     const result: AddResult = { added: [], duplicates: [], invalid: 0 }
     // Binlerce öğede her biri için bütün listeyi taramamak için.
-    const known = new Map(this.items.filter((i) => i.status !== 'error' && i.preset.kind === options.preset.kind).map((i) => [i.url, i.id]))
+    const known = new Map(this.items.filter((i) => i.status !== 'error' && i.preset.kind === options.preset.kind).map((i) => [normalizeUrl(i.url).url, i.id]))
     const members = options.group ? this.items.filter((i) => i.group?.id === options.group!.id) : []
     const videos: StoredDownload[] = []
     const added: StoredDownload[] = []
@@ -299,9 +314,96 @@ export class Queue {
     return result
   }
 
+  /** Başlığı/görseli gelmeyen girdileri arkada, sınırlı gruplarla tamamlar. Yeni bir istek öncekini bırakır. */
+  private fill(listUrl: string, entries: CollectionEntry[], owner?: string): void {
+    this.filling?.controller.abort()
+    this.filling = undefined
+    const bare = entries.filter(isBare).slice(0, FILL_MAX)
+    if (!bare.length || this.closing) return
+    const controller = new AbortController()
+    this.filling = { controller, owner }
+    void this.fillBatches(listUrl, bare, controller.signal, owner)
+      .catch((e: unknown) => this.deps.log(`liste ayrıntıları alınamadı: ${toFailure(e).detail}`))
+  }
+
+  private async fillBatches(listUrl: string, bare: CollectionEntry[], signal: AbortSignal, owner?: string): Promise<void> {
+    for (let i = 0; i < bare.length && !signal.aborted; i += FILL_BATCH) {
+      const batch = bare.slice(i, i + FILL_BATCH)
+      const wanted = batch.filter((e) => !this.seen.get(e.url)?.duration).map((e) => e.url)
+      let blocked = false
+      if (wanted.length) {
+        const lease = await this.deps.cookies(wanted[0]!)
+        try {
+          const result = await details(this.deps.engines, { urls: wanted, proxy: this.settings.proxy, cookieArgs: lease.args, signal })
+          blocked = result.blocked
+          for (const [url, raw] of result.found) {
+            let source: Seen['source']
+            const entry = toEntry({ ...raw, webpage_url: url }, 0, listUrl, (thumb, referer) => {
+              source = [thumb, referer]
+              return this.deps.thumbs.register(thumb, referer)
+            })
+            if (entry) this.remember(url, { ...entry, source })
+          }
+        } finally {
+          await lease.done()
+        }
+      }
+      if (signal.aborted) return
+      const known = batch.filter((e) => this.seen.has(e.url)).map((e) => this.recall(e))
+      if (known.length) {
+        this.applyDetails(known, owner)
+        this.deps.emit({ type: 'collection-entries', url: listUrl, entries: this.markEntries(known) })
+      }
+      if (blocked) return
+    }
+  }
+
+  private remember(url: string, value: Seen): void {
+    const { title, author, duration, thumb, source } = value
+    this.seen.delete(url)
+    this.seen.set(url, { title, author, duration, thumb, source })
+    if (this.seen.size > SEEN_MAX) this.seen.delete(this.seen.keys().next().value!)
+  }
+
+  private recall<T extends CollectionEntry>(entry: T): T {
+    const known = this.seen.get(entry.url)
+    if (!known || !isBare(entry)) return entry
+    return { ...entry, title: known.title, author: known.author ?? entry.author, duration: known.duration, thumb: known.thumb }
+  }
+
+  /** Bekleyen satırlar ve saklanan liste de yeni adları alır. */
+  private applyDetails(entries: CollectionEntry[], owner?: string): void {
+    const byUrl = new Map(entries.map((e) => [normalizeUrl(e.url).url, e]))
+    for (const item of this.items) {
+      const entry = byUrl.get(item.url)
+      if (!entry || item.analyzed || this.jobs.has(item.id) || item.thumb) continue
+      item.title = entry.title
+      item.author = entry.author
+      item.duration = entry.duration
+      item.thumb = entry.thumb
+      this.changed(item)
+      if (item.thumb) this.keepThumb(item)
+    }
+    const stored = owner ? this.deps.store.list(owner) : undefined
+    if (!stored) return
+    const byId = new Map(entries.map((e) => [e.id, e]))
+    const thumbs = entries.flatMap((e) => {
+      const source = this.seen.get(e.url)?.source
+      return source ? [source] : []
+    })
+    this.deps.store.setList(owner!, {
+      analysis: { ...stored, entries: stored.entries.map((e) => byId.get(e.id) ?? e) },
+      thumbs: [...(this.deps.store.listThumbs(owner!) ?? []), ...thumbs]
+    })
+  }
+
+  private markEntries(entries: CollectionEntry[]): CollectionEntry[] {
+    const done = new Set(this.items.filter((i) => i.status === 'done').map((i) => normalizeUrl(i.url).url))
+    return entries.map((e) => ({ ...e, alreadyDownloaded: done.has(normalizeUrl(e.url).url) }))
+  }
+
   private markDownloaded(analysis: CollectionAnalysis): CollectionAnalysis {
-    const done = new Set(this.items.filter((i) => i.status === 'done').map((i) => i.url))
-    return { ...analysis, entries: analysis.entries.map((e) => ({ ...e, alreadyDownloaded: done.has(normalizeUrl(e.url).url) })) }
+    return { ...analysis, entries: this.markEntries(analysis.entries.map((e) => this.recall(e))) }
   }
 
   private async querySingle(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register): Promise<ParsedInfo> {
@@ -343,7 +445,13 @@ export class Queue {
   async analyze(rawUrl: string): Promise<Result<Analysis>> {
     try {
       const { analysis } = await this.lookup(rawUrl)
-      if (analysis.type === 'collection') return { ok: true, value: this.markDownloaded(analysis) }
+      if (analysis.type === 'collection') {
+        const value = this.markDownloaded(analysis)
+        this.fill(analysis.url, value.entries)
+        return { ok: true, value }
+      }
+      // Seçenek penceresinden eklenen satır bu başlık ve görselle görünür.
+      this.remember(normalizeUrl(rawUrl).url, analysis)
       return { ok: true, value: { ...analysis, listUrl: normalizeUrl(rawUrl).listUrl } }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -400,6 +508,7 @@ export class Queue {
     if (failure.code === 'bot_check' && !item.botRetried) {
       item.botRetried = true
       this.later(item, this.pacing.botRetryMs)
+      item.heldUntil = Date.now() + this.pacing.botRetryMs
     } else if (failure.code === 'network' && attempts < MAX_RETRIES) {
       item.attempts = attempts + 1
       this.later(item, RETRY_DELAYS[attempts]!)
@@ -430,6 +539,10 @@ export class Queue {
       this.bots.delete(site)
       this.next.delete(`bot:${site}`)
     }
+    for (const item of this.items.filter((i) => i.heldUntil && sites.includes(i.site))) {
+      delete item.heldUntil
+      this.changed(item)
+    }
   }
 
   unthrottle(sites: string[]): void {
@@ -450,13 +563,17 @@ export class Queue {
     const throttled = this.bots.has(item.site)
     if (throttled) {
       const busy = [...this.jobs.values(), ...this.analyses.values()].some((r) => r.site === item.site)
-      if (busy) return false
+      if (busy) {
+        if (!item.heldUntil || item.heldUntil <= now) this.hold(item, Math.max(this.next.get(`bot:${item.site}`) ?? 0, now + this.pacing.botDelayMs))
+        return false
+      }
     }
     const group = item.group?.id ?? (item.expand ? 'expand' : undefined)
     const key = throttled ? `bot:${item.site}` : item.site === 'youtube' && group ? `batch:${group}` : undefined
     if (!key) return true
     const at = this.next.get(key) ?? 0
     if (at > now) {
+      if (throttled) this.hold(item, at)
       this.wakeAt(at)
       return false
     }
@@ -466,6 +583,14 @@ export class Queue {
       : min + Math.random() * (max - min)
     this.next.set(key, now + delay)
     return true
+  }
+
+  /** Bilerek bekletilen iş "sırada" görünür ve ne zamana kadar beklediğini söyler. */
+  private hold(item: StoredDownload, until: number): void {
+    if (item.status === 'queued' && item.heldUntil === until) return
+    item.status = 'queued'
+    item.heldUntil = until
+    this.changed(item)
   }
 
   private wakeAt(at: number): void {
@@ -480,6 +605,7 @@ export class Queue {
 
   private start(map: Map<string, Running>, item: StoredDownload, work: (signal: AbortSignal) => Promise<void>): void {
     const controller = new AbortController()
+    delete item.heldUntil
     const done = Promise.resolve()
       .then(() => work(controller.signal))
       .catch((e: unknown) => {
@@ -618,7 +744,9 @@ export class Queue {
   collection(id: string): Result<CollectionAnalysis> {
     const analysis = this.deps.store.list(id)
     if (!analysis) return { ok: false, error: { code: 'unavailable', detail: 'Liste bulunamadı' } }
-    return { ok: true, value: this.markDownloaded(analysis) }
+    const value = this.markDownloaded(analysis)
+    this.fill(analysis.url, value.entries, id)
+    return { ok: true, value }
   }
 
   chooseEntries(id: string, choice: CollectionChoice): Result<AddResult> {
@@ -629,7 +757,8 @@ export class Queue {
     const preset = choice.preset ? toPreset(choice.preset, item.preset) : item.preset
     const folder = absolutePath(choice.folder) ? choice.folder : item.baseFolder ?? this.settings.folder
     this.drop([item.id])
-    const result = this.addEntries(chosen.map((c) => c.entry), {
+    const entries = chosen.map((c) => this.recall(c.entry))
+    const result = this.addEntries(entries, {
       preset,
       folder,
       collectionTitle: analysis.title,
@@ -641,6 +770,8 @@ export class Queue {
       // Elle seçilen öğe, daha önce inmiş olsa da indirilir; "tümü" kopyaları atlar.
       allowDuplicate: Array.isArray(choice.entryIds)
     })
+    // Seçilmeyenler artık gerekmiyor; seçilen satırlar adlarını beklerken de alsın.
+    this.fill(analysis.url, entries)
     return { ok: true, value: result }
   }
 
@@ -757,6 +888,7 @@ export class Queue {
 
   private drop(ids: string[]): void {
     this.deps.store.state.downloads = this.items.filter((i) => !ids.includes(i.id))
+    if (this.filling?.owner && ids.includes(this.filling.owner)) this.filling.controller.abort()
     for (const id of ids) {
       clearTimeout(this.emitted.get(id)?.timer)
       this.emitted.delete(id)
@@ -836,6 +968,7 @@ export class Queue {
   /** Kapanış: durumlar olduğu gibi kalır ki açılışta sıraya dönsün. */
   shutdown(): void {
     this.closing = true
+    this.filling?.controller.abort()
     this.flushPlaylists()
     clearTimeout(this.wake)
     for (const timer of this.waiting.values()) clearTimeout(timer)

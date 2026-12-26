@@ -1,5 +1,5 @@
 const TR = {
-  open: "Videofly'ı aç", downloads: 'İndirmeler', subscriptions: 'Takip', settings: 'Ayarlar',
+  open: "Videofly'ı aç", downloads: 'İndirilenler', subscriptions: 'Takip', settings: 'Ayarlar',
   pauseAll: 'Tümünü duraklat', resumeAll: 'Tümünü sürdür', quit: 'Çıkış',
   finishedOne: 'İndirme bitti', finishedMany: (n: number) => `${n} indirme bitti`,
   back: 'Geri', forward: 'İleri', reload: 'Yenile', address: 'Adres', go: 'Git',

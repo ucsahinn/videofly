@@ -9,6 +9,8 @@ export interface ArgContext {
   mp4Only?: boolean
   /** Albüm olarak indirilen ses listesi. */
   album?: AlbumTags
+  /** İndirilemeyen altyazı dilleri. */
+  skipSubs?: string[]
 }
 
 export interface AlbumTags { title: string; track: number; total: number; artist?: string }
@@ -84,7 +86,9 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
 
   if (video && preset.subtitles.enabled) {
     const langs = preset.subtitles.langs.filter(isLangCode)
-    const patterns = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-[A-Z]{2}`])
+    const wanted = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-[A-Z]{2}`])
+    // Alınamayan diller dışarıda bırakılır (yt-dlp "-dil"); kalanlar yine iner.
+    const patterns = wanted.length ? [...wanted, ...(ctx.skipSubs ?? []).map((l) => `-${l}`)] : wanted
     if (patterns.length) {
       args.push('--write-subs', ...(preset.subtitles.auto ? ['--write-auto-subs'] : []), '--sub-langs', patterns.join(','))
       // Kesitte yt-dlp altyazıyı kesmez: yan dosya olarak alınır, clip.ts keser ve gömer.

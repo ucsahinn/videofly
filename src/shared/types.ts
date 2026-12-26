@@ -119,6 +119,8 @@ export interface CollectionAnalysis {
   sections?: Section[]
   /** Site hata verdiği için alınamayan sekmeler. Videolar alınamazsa inceleme bütünüyle hata verir. */
   failedSections?: Section[]
+  /** Yalnız ses sunan site (SoundCloud, Bandcamp): arayüz ses olarak önerir. */
+  audioOnly?: boolean
 }
 
 /** Bir listeden toplu indirme. */

@@ -35,6 +35,13 @@ export function siteOf(value: string): string {
   return knownSite(url.hostname) ?? url.hostname.replace(/^www\./, '')
 }
 
+const FOLDERS: Record<string, string> = {
+  youtube: 'YouTube', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', facebook: 'Facebook', vimeo: 'Vimeo',
+  reddit: 'Reddit', twitch: 'Twitch', 'soundcloud.com': 'SoundCloud'
+}
+/** Site başına klasörün adı. */
+export const siteFolder = (site: string): string => FOLDERS[site] ?? site
+
 export const siteDomains = (site: SiteId): string[] => SITE_DOMAINS[site]
 
 const GOOGLE = /(^|\.)google\.(com|[a-z]{2}|(com|co)\.[a-z]{2})$/
@@ -137,7 +144,16 @@ export function normalizeUrl(value: string): NormalizedUrl {
     const channel = CHANNEL.exec(url.pathname)
     if (channel) url.pathname = channel[3] && channel[3] !== 'featured' ? `${channel[1]}/${channel[3]}` : channel[1]!
   }
+  if (site === 'twitch') {
+    const clip = url.hostname === 'clips.twitch.tv' ? /^\/([\w-]+)\/?$/.exec(url.pathname) : /^\/[^/]+\/clip\/([\w-]+)\/?$/.exec(url.pathname)
+    if (clip && clip[1] !== 'embed') return { url: `https://clips.twitch.tv/${clip[1]}` }
+  }
+  if (site === 'instagram') {
+    const post = /^\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)\/?$/.exec(url.pathname)
+    if (post) return { url: `https://www.instagram.com/${post[1] === 'reels' ? 'reel' : post[1]}/${post[2]}/` }
+  }
   if (site === 'x') {
+    if (/^(www\.|mobile\.)?(twitter|x)\.com$/.test(url.hostname)) url.hostname = 'x.com'
     url.searchParams.delete('s')
     url.searchParams.delete('t')
   }

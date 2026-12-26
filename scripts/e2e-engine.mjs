@@ -52,7 +52,7 @@ const clock = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String
 let master = '#EXTM3U\n'
 for (const [i, lang] of ['en', 'tr'].entries()) {
   execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${440 * (i + 1)}`, '-t', '120', '-c:a', 'aac', ...segments, join(hls, `a_${lang}.m3u8`)])
-  await writeFile(join(hls, `s_${lang}.vtt`), `WEBVTT\n\n${Array.from({ length: 24 }, (_, n) => `${clock(n * 5)} --> ${clock(n * 5 + 4)}\nsatir ${n * 5}\n\n`).join('')}`)
+  await writeFile(join(hls, `s_${lang}.vtt`), `WEBVTT\n\n${Array.from({ length: 24 }, (_, n) => `${clock(n * 5)} --> ${clock(n * 5 + 4)}\nsatir ${n * 5}\n${n === 12 ? `${clock(n * 5)} --> ${clock(n * 5 + 4)}\nsatir ${n * 5}\n` : ''}\n`).join('')}`)
   await writeFile(join(hls, `s_${lang}.m3u8`), `#EXTM3U\n#EXT-X-TARGETDURATION:120\n#EXT-X-VERSION:3\n#EXTINF:120,\ns_${lang}.vtt\n#EXT-X-ENDLIST\n`)
   master += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${lang}",LANGUAGE="${lang}",DEFAULT=${i ? 'NO' : 'YES'},URI="a_${lang}.m3u8"\n`
   master += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="${lang}",LANGUAGE="${lang}",URI="s_${lang}.m3u8"\n`

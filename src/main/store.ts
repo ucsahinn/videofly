@@ -54,6 +54,8 @@ export interface State {
 
 export function toPublic(item: StoredDownload): Download {
   const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, ...rest } = item
+  // Yalnız sırada beklerken anlamlı.
+  if (rest.status !== 'queued') delete rest.heldUntil
   return rest
 }
 
@@ -75,7 +77,7 @@ function revive(item: StoredDownload): StoredDownload {
   const status = item.status === 'downloading' || item.status === 'processing' ? 'queued'
     : item.status === 'analyzing' ? (item.analyzed ? 'queued' : 'analyzing')
     : item.status
-  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: false }
+  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: false, heldUntil: undefined }
 }
 
 /** Sekme bilgisi olmayan eski takipler: o gün neyi izliyorsa onu izlemeyi sürdürür. */
@@ -129,6 +131,10 @@ export class Store {
 
   list(id: string): CollectionAnalysis | undefined {
     return this.lists.get(id)?.analysis
+  }
+
+  listThumbs(id: string): PendingList['thumbs'] | undefined {
+    return this.lists.get(id)?.thumbs
   }
 
   thumbSources(): [url: string, referer: string][] {
