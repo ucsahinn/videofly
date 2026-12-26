@@ -3,6 +3,10 @@ import { Notification, shell } from 'electron'
 import type { Download, Settings } from '@shared/types'
 import { strings } from './strings'
 
+/** Bildirim gösterilince ya da Windows reddedince (error) çağrılır. */
+let shown: (error?: string) => void = () => undefined
+export const onNotificationShown = (listener: typeof shown): void => void (shown = listener)
+
 const GROUP_MS = 2000
 
 /** Art arda gelenleri tek bildirimde toplar. */
@@ -21,7 +25,9 @@ function grouped(settings: () => Settings, icon: string, present: (items: Downlo
       if (!content) return
       const notification = new Notification({ title: content.title, body: content.body, icon })
       notification.on('click', content.click)
+      notification.on('failed', (_event, error) => shown(error))
       notification.show()
+      shown()
     }, GROUP_MS)
   }
 }

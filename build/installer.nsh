@@ -6,6 +6,11 @@
   ${endif}
 !macroend
 
+; Bildirim kimliği (src/main/shortcuts.ts, TOAST_CLSID); uygulama ilk bildirimde yeniden yazar.
+!macro customUnInstall
+  DeleteRegKey HKCU "Software\Classes\CLSID\{9755938B-7DDA-41D6-9F18-656C84BE6DFE}"
+!macroend
+
 !macro customInstall
   !insertmacro videoflyLink "$newStartMenuLink"
   !insertmacro videoflyLink "$newDesktopLink"

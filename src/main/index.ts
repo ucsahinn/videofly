@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { app, BrowserWindow, nativeTheme, net, powerSaveBlocker, protocol, session, shell } from 'electron'
@@ -17,9 +17,9 @@ import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
 import { retireTemp, sweep } from './lib/sweep'
 import { clearLogs, createLogger, readLogs } from './log'
-import { createFailureNotifier, createNotifier } from './notify'
+import { createFailureNotifier, createNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
-import { APP_ID, createShortcuts } from './shortcuts'
+import { APP_ID, createShortcuts, dropElectronLink, TOAST_CLSID } from './shortcuts'
 import { Throttle } from './engine/throttle'
 import { Queue } from './queue'
 import { applySettings, defaultSettings } from './settings'
@@ -39,6 +39,7 @@ const sessionData = testData
 mkdirSync(sessionData, { recursive: true })
 app.setPath('sessionData', sessionData)
 app.setAppUserModelId(APP_ID)
+app.setToastActivatorCLSID(TOAST_CLSID)
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } }
@@ -79,12 +80,29 @@ async function main(): Promise<void> {
     store.save()
     store.flush()
   }
+  const startMenuDir = join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')
+  const dropForeignLink = () => {
+    if (dropElectronLink(startMenuDir, (path) => shell.readShortcutLink(path), (path) => rmSync(path))) log('Electron kısayolu kaldırıldı')
+  }
+  if (app.isPackaged) {
+    dropForeignLink()
+    // Electron kısayolu bildirimin ardından ayrı bir iş parçacığında yazar.
+    onNotificationShown((error) => {
+      if (error) log(`bildirim gösterilemedi: ${error}`)
+      else setTimeout(dropForeignLink, 3000)
+    })
+    app.on('will-quit', dropForeignLink)
+    // Simge ve ad kısayola bağlı kalmasın: exe'nin kendi simgesi Electron'undur.
+    app.on('browser-window-created', (_event, created) => created.setAppDetails({
+      appId: APP_ID, appIconPath: icon, appIconIndex: 0, relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: 'Videofly'
+    }))
+  }
   const shortcuts = createShortcuts({
     packaged: app.isPackaged,
     exe: process.execPath,
     icon,
     testDir: testData ? resolve(testData) : undefined,
-    startMenuDir: join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    startMenuDir,
     desktopDir: app.getPath('desktop'),
     sharedDirs: {
       startMenu: join(process.env.ProgramData ?? 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),

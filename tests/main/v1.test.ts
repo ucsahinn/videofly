@@ -5,7 +5,7 @@ import type { Download } from '@shared/types'
 import { fileActions } from '../../src/main/files'
 import { isProfileUrl } from '../../src/main/lib/urls'
 import { createFailureNotifier } from '../../src/main/notify'
-import { createShortcuts } from '../../src/main/shortcuts'
+import { createShortcuts, dropElectronLink } from '../../src/main/shortcuts'
 import { Store } from '../../src/main/store'
 import { Subscriptions } from '../../src/main/subscriptions'
 import { defaultSettings } from '../../src/main/settings'
@@ -272,3 +272,21 @@ describe('kısayollar', () => {
   })
 })
 
+
+describe('Electron kısayolu', () => {
+  it('yalnız bizim kimliğimizi taşıyorsa silinir', () => {
+    const dir = tempDir()
+    const file = join(dir, 'Electron.lnk')
+    const remove = (path: string) => rmSync(path)
+    expect(dropElectronLink(dir, () => ({ appUserModelId: 'com.videofly.app' }), remove)).toBe(false)
+    writeFileSync(file, 'x')
+    // Kendi kısayolumuz yoksa bildirimler Electron'unkine muhtaçtır.
+    expect(dropElectronLink(dir, () => ({ appUserModelId: 'com.videofly.app' }), remove)).toBe(false)
+    writeFileSync(join(dir, 'Videofly.lnk'), 'x')
+    expect(dropElectronLink(dir, () => ({ appUserModelId: 'baska.uygulama' }), remove)).toBe(false)
+    expect(dropElectronLink(dir, () => { throw new Error('okunamadı') }, remove)).toBe(false)
+    expect(existsSync(file)).toBe(true)
+    expect(dropElectronLink(dir, () => ({ appUserModelId: 'com.videofly.app' }), remove)).toBe(true)
+    expect(existsSync(file)).toBe(false)
+  })
+})

@@ -3,6 +3,27 @@ import { dirname, join } from 'node:path'
 import type { Result, Shortcuts } from '@shared/types'
 
 export const APP_ID = 'com.videofly.app'
+/** Bildirim tıklamasının sabit kimliği; verilmezse Electron her açılışta kayıt defterine yenisini yazar. */
+export const TOAST_CLSID = '{9755938B-7DDA-41D6-9F18-656C84BE6DFE}'
+
+/**
+ * Electron ilk bildirimde Başlat menüsüne exe'deki adla (exe özgün olduğu için "Electron") bir kısayol yazar.
+ * Kimliği bizimkiyle aynı olduğundan Windows görev çubuğunda ve Alt+Tab'da onun adını ve simgesini gösterir.
+ * Yalnız bizim kimliğimizi taşıyan kısayol silinir: bildirimlere kurucunun Videofly kısayolu yeter;
+ * o yoksa Electron'unki kalır, yoksa bildirimler gösterilemez.
+ */
+export function dropElectronLink(dir: string, read: (path: string) => { appUserModelId?: string }, remove: (path: string) => void): boolean {
+  const path = join(dir, 'Electron.lnk')
+  try {
+    if (!existsSync(path) || !existsSync(join(dir, NAME)) || read(path).appUserModelId !== APP_ID) return false
+    remove(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const NAME = 'Videofly.lnk'
 
 export interface LinkOptions { target: string; cwd: string; icon: string; iconIndex: number; appUserModelId: string }
 
@@ -23,8 +44,6 @@ export interface ShortcutService {
   status: () => Shortcuts | null
   create: (where: keyof Shortcuts) => Result<null>
 }
-
-const NAME = 'Videofly.lnk'
 
 export function createShortcuts(deps: ShortcutDeps): ShortcutService {
   const path = (where: keyof Shortcuts): string => {
