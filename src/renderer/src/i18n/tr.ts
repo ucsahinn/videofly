@@ -146,7 +146,7 @@ export const tr = {
   confirm: {
     cancel: 'Vazgeç',
     deleteTitle: (n: number) => (n === 1 ? 'Dosya silinsin mi?' : `${n} dosya silinsin mi?`),
-    deleteBody: 'Dosya bilgisayarınızdan kaldırılır ve listeden çıkar.',
+    deleteBody: 'Dosya Geri Dönüşüm Kutusu’na taşınır ve listeden çıkar.',
     deleteOk: 'Dosyayı sil',
     stopTitle: (n: number) => (n === 1 ? 'İndirme iptal edilsin mi?' : `${n} indirme iptal edilsin mi?`),
     removeTitle: (n: number) => `${n} kayıt listeden kaldırılsın mı?`,

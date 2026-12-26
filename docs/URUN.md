@@ -34,7 +34,7 @@ Electron + React + TypeScript. Motorlar ayrı süreç: yt-dlp, FFmpeg, Deno (You
 - `src/shared/types.ts`: iki tarafın tek sözleşmesi
 - `src/main`: motor, kuyruk, abonelik, hesap, saklama
 - `src/renderer`: arayüz; `npm run dev:ui` ile sahte API üzerinde Electron'suz açılır
-- Veri: `%APPDATA%\Videofly`. Oturum çerezleri Electron'un ayrı `persist:accounts` bölümünde; yt-dlp'ye iş başına geçici dosyayla verilir ve iş bitince silinir.
+- Veri: `%APPDATA%\Videofly`; tarayıcı oturumu `%LOCALAPPDATA%\Videofly\session`. Oturum çerezleri Electron'un ayrı `persist:accounts` bölümünde; yt-dlp'ye iş başına geçici dosyayla verilir ve iş bitince silinir.
 
 Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. Resmî `electron.exe` değiştirilmeden dağıtılır: her derlemede değişen imzasız exe antivirüslerde itibar uyarısı doğuruyor. Yayın kanalı ileride Microsoft Store (MSIX).
 
@@ -42,7 +42,7 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 
 **Akılda kalacak tek şey:** ilerleme çubuğu yok. Videonun kendi görseli, indikçe soluktan soldan sağa renklenir. Bittiğinde satır tam renklidir. Geri kalan her şey sessizdir.
 
-- Renk: alacakaranlık göğü. Koyu tema zemin `#1B2033`, yüzey `#252B42`, çizgi `#363E5C`, metin `#EEF1F9`, ikincil `#A4AECB`; vurgu şafak sarısı `#FFC542` (üstünde `#1B2033` metin). Açık tema zemin `#E6ECF6`, yüzey `#FFFFFF`, çizgi `#CBD5E6`, metin `#1B2033`, ikincil `#55607F`. Başarı `#58CFA0`/`#0F7A53`, hata `#FF8A80`/`#B3261E`.
+- Renk: alacakaranlık göğü. Koyu tema zemin `#1B2033`, yüzey `#252B42`, çizgi `#363E5C`, metin `#EEF1F9`, ikincil `#A4AECB`; vurgu şafak sarısı `#FFC542` (üstünde `#1B2033` metin). Açık tema zemin `#E6ECF6`, yüzey `#FFFFFF`, çizgi `#CBD5E6`, metin `#1B2033`, ikincil `#4F5A79`. Başarı `#58CFA0`/`#0C6B48`, hata `#FF8A80`/`#B3261E`.
 - Yazı: başlık ve öğe adları Bricolage Grotesque, arayüz Onest. Orantılı rakam kullanılır (Onest tabular "1" boşluk açıyor); canlı değerlerin titremesini en az genişlik önler.
 - Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar.
 - Boş ekran bir davettir, servis logosu duvarı değil.

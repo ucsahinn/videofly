@@ -1,7 +1,7 @@
 {
   "name": "videofly",
   "productName": "Videofly",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Bağlantıyı yapıştır, videoyu en yüksek kalitede indir.",
   "author": "Videofly",
   "private": true,

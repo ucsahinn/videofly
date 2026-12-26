@@ -1,31 +1,92 @@
 # Videofly
 
-Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows için masaüstü uygulaması.
+Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows için masaüstü uygulaması. Arayüz Türkçe ve İngilizce, görünüm koyu ya da açık.
 
-YouTube, Instagram, X, TikTok, Facebook, Vimeo ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)'nin desteklediği diğer siteler. Oynatma listesi ve kanal, takip, altyazı, dublaj, yalnız ses, klip, SponsorBlock. Türkçe ve İngilizce. Bazı siteler giriş ister; giriş sitenin kendi penceresinde yapılır ve oturum bu bilgisayarda kalır.
+![Ana ekran](docs/gorseller/ana-ekran.png)
 
-> Geliştirme sürüyor, henüz yayımlanmış sürüm yok.
+## Ne yapar
 
-## Çalıştırma
+- Video ya da yalnız ses (özgün, MP3, M4A, Opus, WAV) indirir. Kalite "en yüksek" ya da 8K'dan 360p'ye bir üst sınır olabilir.
+- "Her cihazda açılır" seçeneği MP4 (H.264) ister. H.264 çoğunlukla en fazla 1080p sunulur.
+- Oynatma listesi ve kanal indirir; kanal ya da listeyi takibe alıp yeni videoları kendiliğinden indirir.
+- Altyazı, ek dublaj sesi, yalnız bir bölümü (klip) indirme ve YouTube'da sponsorlu bölümleri çıkarma (SponsorBlock).
+- Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse haber verir.
+- Duraklatma ve sürdürme, aynı anda indirme sayısı, hız sınırı, vekil sunucu, bildirim, tepsi, içe ve dışa aktarma.
 
-Node.js 24 ve Windows 10/11 gerekir.
+## Desteklenen siteler
+
+YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)'nin desteklediği diğer siteler. Her site ayrı ayrı denenmiş değildir; siteler değiştikçe bir site geçici olarak çalışmayabilir. Çoğu zaman indirme motorunu güncellemek yeter (Ayarlar, Motor; varsayılan olarak kendiliğinden güncellenir).
+
+- Bazı videolar giriş ister. YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit ve Twitch için giriş, uygulamanın açtığı site penceresinde yapılır ve oturum bu bilgisayarda saklanır. Bu çalışmazsa Ayarlar'dan Firefox ya da çerez dosyası seçilebilir.
+- YouTube bazen "bot değilsin, doğrula" diye karşılık verir. Videofly bir kez bekleyip yeniden dener; sürerse biraz beklemek ya da hesap bağlamak gerekir.
+
+## Kullanım
+
+1. **Yapıştır.** Bağlantıyı kopyalayıp pencerede Ctrl+V'ye basın ya da bağlantıyı sürükleyip bırakın; indirme başlar. Tür, kalite ve klasör üstteki cümleden seçilir. Alana bağlantı yerine sözcük yazarsanız YouTube'da arar.
+2. **Liste ve kanal.** Oynatma listesi ya da kanal bağlantısında "Tümünü indir", "MP3 olarak indir" ya da "Seç" çıkar. Kanallar Videolar, Shorts, Canlı yayınlar ve Oynatma listeleri sekmelerine ayrılır. Seçim penceresinde arama, sıralama, "son 10 / 25 / 50" ve Shift ile aralık seçimi vardır.
+3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
+4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
+5. **Takip.** "Takip" ekranına kanal ya da liste bağlantısı ekleyin. Videofly açıkken (tepside de olabilir) belirlediğiniz aralıkla bakar; varsayılan bir saattir.
+
+![Liste seçimi](docs/gorseller/liste-secimi.png)
+
+## Dosyalar nereye gider
+
+- İndirilenler: varsayılan olarak İndirilenler klasörünün altındaki `Videofly`. Ayarlardan ya da cümledeki klasör adından değiştirilir.
+- Listeler ve kanallar kendi alt klasörüne iner; her site için ayrı klasör isteğe bağlıdır.
+- Var olan dosyanın üzerine yazılmaz; ad çakışırsa yeni bir ad verilir.
+- "Dosyayı sil" dosyayı Geri Dönüşüm Kutusu'na taşır.
+- Ayarlar, liste ve günlükler `%APPDATA%\Videofly`, site oturumları `%LOCALAPPDATA%\Videofly\session` altındadır.
+
+## Kaynaktan derleme ve çalıştırma
+
+Windows 10/11 ve Node.js 24 ile çalışılır.
 
 ```powershell
 npm ci
 node node_modules/electron/install.js
-npm run engines   # yt-dlp, FFmpeg ve Deno: resmî kaynaktan, SHA-256 doğrulamalı
+npm run engines   # yt-dlp, Deno ve FFmpeg'i indirir, SHA-256 ile doğrular
 npm run dev
 ```
 
+`npm run engines` yt-dlp ve Deno'yu kendi GitHub sürümlerinden, FFmpeg'i [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) derlemesinden alır.
+
 | Komut | İş |
 | --- | --- |
-| `npm run check` | Tip denetimi, testler, derleme |
+| `npm run build` | Derleme (`out/`) |
+| `npm start` | Derlenen uygulamayı açar |
+| `npm run pack` | `dist/win-unpacked` altında çalışan uygulama (`Videofly.exe`) |
 | `npm run dev:ui` | Arayüz, sahte veriyle tarayıcıda |
-| `npm run pack` | `dist/win-unpacked` altında çalışan uygulama |
-| `node scripts/e2e-engine.mjs` | Gerçek ağla uçtan uca test |
 
-Ürün ve tasarım kararları: [docs/URUN.md](docs/URUN.md).
+## Testler
 
-## Kullanım sınırı
+| Komut | İş |
+| --- | --- |
+| `npm run typecheck` | Tip denetimi |
+| `npm test` | Birim testleri (Vitest) |
+| `npm run check` | Tip denetimi, testler ve derleme |
+| `node scripts/e2e-engine.mjs` | Derlenmiş uygulamayı gerçek ağla uçtan uca sınar |
+| `node scripts/e2e-ui.mjs [bağlantı]` | Arayüzden tek bir indirmeyi sınar |
 
-Yalnız indirme hakkınız olan içerik için kullanın ve sitelerin koşullarına uyun. DRM korumalı içerik desteklenmez. yt-dlp, FFmpeg ve Deno kendi lisanslarıyla ayrı süreç olarak çalışır.
+Son iki komuttan önce `npm run engines` ve `npm run build` gerekir. Gerçek sitelere bağlandıkları için sonuç sitenin o anki durumuna bağlıdır.
+
+Ürün ve tasarım kararları: [docs/URUN.md](docs/URUN.md). Sürüm notları: [CHANGELOG.md](CHANGELOG.md).
+
+## Sınırlar
+
+- Yalnız indirme hakkınız olan içerik için kullanın ve sitelerin koşullarına uyun.
+- DRM korumalı içerik desteklenmez.
+- Yalnız Windows.
+- Uygulama imzasız derlenir; Windows SmartScreen uyarı gösterebilir.
+
+## Lisans
+
+Lisans henüz belirlenmedi.
+
+Videofly'ın kullandığı motorlar ayrı süreç olarak çalışır ve kendi lisanslarıyla gelir. Lisans metinleri `npm run engines` sonrasında `resources/bin` altındadır ve paketlenen uygulamaya da kopyalanır.
+
+| Motor | Lisans |
+| --- | --- |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense; exe içindeki üçüncü taraf bileşenlerin lisansları ayrıca listelenir |
+| [FFmpeg](https://ffmpeg.org) (gyan.dev "essentials" derlemesi, ffmpeg ve ffprobe) | GPL v3 |
+| [Deno](https://deno.com) | MIT |

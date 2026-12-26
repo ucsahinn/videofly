@@ -1,0 +1,44 @@
+# Sürüm notları
+
+## 1.0.0
+
+İlk sürüm. Henüz yayımlanmadı.
+
+### İndirme
+
+- Bağlantı yapıştırma, sürükle-bırak ve toplu bağlantı; sözcük yazınca YouTube araması.
+- Kaynaktaki en yüksek kalite ya da seçilen üst sınır; isteğe bağlı MP4 (H.264).
+- Yalnız ses: özgün, MP3, M4A, Opus, WAV.
+- Altyazı ve otomatik altyazı, ek dublaj sesleri, klip, SponsorBlock (yalnız YouTube).
+- Duraklatma, sürdürme, yeniden deneme, hız sınırı, vekil sunucu.
+
+### Liste, kanal ve takip
+
+- Oynatma listesi ve kanal: tümünü indirme ya da seçme; kanallarda Videolar, Shorts, Canlı yayınlar ve Oynatma listeleri sekmeleri.
+- MP3 listesi albüm olarak: parça numarası ve `.m3u8` çalma listesi.
+- Aynı listeden inenler tek satırda toplanır.
+- Takip: kanal ya da listedeki yeni videolar kendiliğinden iner.
+
+### Hesaplar
+
+- YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit ve Twitch için uygulama içi giriş; açık sayfadaki videoyu indirme.
+- Firefox ya da çerez dosyası yedek seçenek olarak.
+
+### Uygulama
+
+- Türkçe ve İngilizce; koyu, açık ve sistem görünümü.
+- Pano izleme, bildirim, tepsi, Windows ile başlatma, indirirken uykuya geçmeme.
+- Bağlantı dışa aktarma, yedek alma ve içe aktarma.
+- İndirme motorunun (yt-dlp) kendiliğinden güncellenmesi.
+
+### Bilinen sınırlar
+
+- Yalnız Windows.
+- DRM korumalı içerik desteklenmez.
+- YouTube zaman zaman doğrulama ister; bazı videolar giriş gerektirir.
+- Site değişiklikleri bir siteyi geçici olarak bozabilir.
+- MP4 (H.264) seçeneğinde görüntü çoğunlukla en fazla 1080p olur.
+- Klip kesimi görüntüyü yeniden kodlar.
+- Takip yalnız uygulama açıkken denetler.
+- Uygulama imzasızdır; Windows SmartScreen uyarı gösterebilir.
+- Lisans henüz belirlenmedi.

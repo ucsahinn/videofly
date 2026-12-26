@@ -134,7 +134,7 @@ export const en: Dict = {
   confirm: {
     cancel: 'Cancel',
     deleteTitle: (n) => (n === 1 ? 'Delete this file?' : `Delete ${n} files?`),
-    deleteBody: 'The file is removed from your computer and from the list.',
+    deleteBody: 'The file moves to the Recycle Bin and leaves the list.',
     deleteOk: 'Delete file',
     stopTitle: (n) => (n === 1 ? 'Cancel this download?' : `Cancel ${n} downloads?`),
     removeTitle: (n) => `Remove ${n} entries from the list?`,
