@@ -109,7 +109,7 @@ export const en: Dict = {
     wholeList: 'Download the whole list', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
     connect: (site) => `Connect ${site} account`,
     connectShort: (site) => `Connect ${site}`,
-    copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
+    copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteProfile: (site) => `${site} profile`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
   },
   list: {
     label: 'Downloads', count: (n, kind = 'video') => counted(n, kind), running: (n, kind = 'video') => `${counted(n, kind)} downloading`,

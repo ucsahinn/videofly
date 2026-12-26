@@ -19,6 +19,7 @@ export function thumbState(item: Download): ThumbState {
 export function rowTitle(item: Download, t: Dict): string {
   if (item.status === 'choose' && item.collection) return item.collection.title
   const unread = /^https?:\/\//i.test(item.title) || isUnnamed(item.title, item.url)
+  if (unread && item.error?.code === 'profile') return t.row.siteProfile(siteName(item.site))
   return unread ? t.row[item.preset.kind === 'audio' ? 'siteAudio' : 'siteVideo'](siteName(item.site)) : item.title
 }
 

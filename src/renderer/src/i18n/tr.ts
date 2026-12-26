@@ -121,7 +121,7 @@ export const tr = {
     wholeList: 'Listenin tamamını indir', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
     connect: (site: string) => `${site} hesabını bağla`,
     connectShort: (site: string) => (TO[site] ? `${TO[site]} bağlan` : 'Hesabınızı bağlayın'),
-    copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
+    copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteProfile: (site: string) => `${site} profili`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
   list: {
     label: 'İndirilenler', count: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]}`, running: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]} iniyor`,

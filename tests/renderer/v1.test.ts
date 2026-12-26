@@ -47,3 +47,12 @@ describe('1.0 hata kodları', () => {
     }
   })
 })
+
+describe('profil satırı', () => {
+  it('video değil profil diye adlandırılır', async () => {
+    const { rowTitle } = await import('../../src/renderer/src/views/downloads/rowText')
+    const { tr: dict } = await import('../../src/renderer/src/i18n/tr')
+    const item = { url: 'https://x.com/NASA', title: 'https://x.com/NASA', site: 'x', status: 'error', preset: { kind: 'video' }, error: { code: 'profile', detail: '' } }
+    expect(rowTitle(item as never, dict)).toBe('X profili')
+  })
+})

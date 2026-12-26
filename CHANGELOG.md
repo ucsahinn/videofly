@@ -31,7 +31,7 @@
 - Türkçe ve İngilizce; koyu, açık ve sistem görünümü.
 - Pano izleme, bildirim, tepsi, Windows ile başlatma, indirirken uykuya geçmeme.
 - İsteğe bağlı Başlat menüsü ve masaüstü kısayolu.
-- Klavyeyle tam kullanım.
+- Klavyeyle kullanım.
 - Bağlantı dışa aktarma, yedek alma ve içe aktarma.
 - İndirme motorunun (yt-dlp) kendiliğinden güncellenmesi.
 
