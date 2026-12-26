@@ -37,6 +37,10 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
   const tab = active ? 0 : -1
   const audio = members.every((m) => m.preset.kind === 'audio')
   const percent = Math.floor(summary.progress * 100)
+  const downloading = members.filter((m) => m.status === 'downloading' || m.status === 'processing').length
+  // Kalanların hepsi bilerek bekletiliyorsa "sırada" yerine nedeni yazılır.
+  const remaining = members.filter((m) => !['done', 'error', 'paused'].includes(m.status))
+  const held = remaining.length > 0 && remaining.every((m) => m.status === 'queued' && (m.heldUntil ?? 0) > Date.now())
 
   const of = (...statuses: string[]) => members.filter((m) => statuses.includes(m.status)).map((m) => m.id)
   const finished = members.find((m) => m.status === 'done' && !m.missing)
@@ -96,11 +100,12 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
           <span>{group.title}</span>
         </h3>
         <p className="row-meta">
-          <span>{t.group.progress(summary.done, summary.total, audio, summary.running ? 'running' : summary.queued ? 'queued' : 'idle')}</span>
+          <span>{t.group.progress(summary.done, summary.total, audio, downloading ? 'running' : summary.queued && !held ? 'queued' : 'idle', downloading)}</span>
           {summary.speed > 0 && <span>{formatSpeed(summary.speed, lang)}</span>}
           {summary.eta !== undefined && <span>{formatRemaining(summary.eta, lang)}</span>}
           {!summary.running && summary.paused > 0 && <span>{t.status.paused}</span>}
-          {!summary.running && !summary.paused && summary.queued > 0 && <span>{t.status.queued}</span>}
+          {held && <span>{t.row.held(siteName(remaining[0]!.site))}</span>}
+          {!held && !summary.running && !summary.paused && summary.queued > 0 && <span>{t.status.queued}</span>}
         </p>
         {summary.errors > 0 && (
           <p className="group-failed">

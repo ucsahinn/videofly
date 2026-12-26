@@ -168,6 +168,14 @@ export function createMockApi(search: string): VideoflyApi {
         entries: channelEntries(huge ? { videos: 5000, shorts: 5000, streams: 40, playlists: 20 } : { videos: 312, shorts: 540, streams: 12, playlists: 9 })
       }
     }
+    if (url.includes('soundcloud')) {
+      // Ad, süre ve kapak sonradan gelir.
+      const bare = entries(12).map((e, i) => ({
+        ...e, id: `24397100${i}`, url: `https://soundcloud.com/atolye/parca-${i}`, title: `soundcloud.com 24397100${i}`,
+        duration: undefined, thumb: undefined, views: undefined, publishedAt: undefined, author: undefined
+      }))
+      return { ...base, site: 'soundcloud.com', title: 'Gece Seansları', kind: 'playlist', audioOnly: true, entries: bare }
+    }
     if (url.includes('list=music')) {
       return { ...base, title: 'Akşam Dinletisi', kind: 'playlist', entries: entries(24).map((e, i) => ({ ...e, title: `Parça ${i + 1}: ney ve piyano`, duration: 150 + ((i * 37) % 200) })) }
     }
@@ -218,6 +226,10 @@ export function createMockApi(search: string): VideoflyApi {
       // ?scene=slow: sayılar geç gelir; ?scene=countfail: yeniden denenene kadar alınamaz.
       await wait(name === 'slow' ? 4000 : 400)
       if (name === 'countfail' && !retried) return { ok: false, error: { code: 'network', detail: 'mock' } }
+      if (url.includes('soundcloud')) {
+        const late = collectionOf(url).entries.slice(1).map((e, i) => ({ ...e, title: `Seans ${i + 2}: gece kaydı`, duration: 200 + i * 17, thumb: still(i % 8) }))
+        setTimeout(() => emit({ type: 'collection-entries', url, entries: late }), 2500)
+      }
       if (!url.includes('giris')) return ok(collectionOf(url))
       if (!accounts.some((a) => a.site === siteOf(url) && a.connected)) return { ok: false, error: { code: 'login_required', detail: 'login required' } }
       // Bir girdinin kapağı bulunamasın: kırık görsel yerine boşluk denenir.

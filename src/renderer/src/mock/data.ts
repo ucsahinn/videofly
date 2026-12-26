@@ -87,6 +87,24 @@ export function scene(name: string): Download[] {
   if (name === 'channel') return [choose('Mavi Rota', 'https://www.youtube.com/@mavirota', 864, 'channel'), makeDownload(2)]
   if (name === 'slow' || name === 'countfail') return [choose('Mavi Rota', 'https://www.youtube.com/@mavirota', 864, 'channel')]
   if (name === 'partfail') return [choose('Yarım Rota', 'https://www.youtube.com/@eksikkanal', 53, 'channel')]
+  if (name === 'soundcloud') return [choose('Gece Seansları', 'https://soundcloud.com/atolye/sets/gece', 12, 'playlist', { site: 'soundcloud.com' })]
+  if (name === 'sound') {
+    return [
+      makeDownload(1, { status: 'done', progress: 1, preset: audio, site: 'soundcloud.com', url: 'https://soundcloud.com/atolye/bir', warnings: ['subtitles'], missing: false }),
+      makeDownload(2, { status: 'downloading', progress: 0.4, preset: audio, site: 'soundcloud.com', url: 'https://soundcloud.com/atolye/iki' }),
+      makeDownload(3, { status: 'queued', progress: 0, preset: audio, site: 'soundcloud.com', url: 'https://soundcloud.com/atolye/2439710028', title: 'soundcloud.com 2439710028' })
+    ]
+  }
+  if (name === 'held') {
+    const heldUntil = Date.now() + 55_000
+    const batch = (id: string, title: string, running: number): Download[] =>
+      Array.from({ length: 42 }, (_, i) =>
+        makeDownload(i, {
+          status: i < running ? 'downloading' : 'queued', progress: i < running ? 0.3 : 0, heldUntil: running ? undefined : heldUntil, createdAt: 1000 - (running ? 0 : 1),
+          group: { id, title, kind: 'playlist', url: 'https://www.youtube.com/playlist?list=h', folder: FOLDER, total: 42 }, groupIndex: i + 1
+        })).map((d, i) => ({ ...d, id: `${id}-${i}` }))
+    return [makeDownload(1, { status: 'queued', progress: 0, heldUntil }), ...batch('bekleyen', 'Bekleyen liste', 0), ...batch('yuruyen', 'Yürüyen liste', 1)]
+  }
   if (name === 'single') return [choose('Tek Sekme Atölyesi', 'https://www.youtube.com/@tekkanal', 24, 'channel')]
   if (name === 'listfail') return [choose('Kapalı Liste', 'https://www.instagram.com/playlist/giris', 24, 'playlist', { site: 'instagram' })]
   if (name === 'huge') return [choose('Dev Arşiv', 'https://www.youtube.com/@devarsiv', 10040, 'channel')]

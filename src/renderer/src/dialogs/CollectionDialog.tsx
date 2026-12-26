@@ -7,9 +7,10 @@ import { Dialog } from '../components/Dialog'
 import { Menu } from '../components/Menu'
 import { Still } from '../components/Thumb'
 import { errorText, useLang, useT } from '../i18n'
-import { availableSorts, latest, replaceIn, sectionOf, setRange, sortEntries, tabsOf, totals, type SortKey } from '../lib/collection'
+import { availableSorts, latest, replaceIn, sectionOf, setRange, mergeEntries, sortEntries, tabsOf, totals, type SortKey } from '../lib/collection'
 import { formatDuration, formatNumber, formatTotal } from '../lib/format'
 import { matches } from '../lib/list'
+import { isUnnamed } from '../lib/sites'
 import { AUDIO_FORMATS, audioLabel, qualityChoices, qualityLabel } from '../lib/preset'
 import { add, dict, reportAdd, toast, whenChoosable } from '../store/actions'
 import { useStore } from '../store/store'
@@ -72,7 +73,9 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
   // Alınamayan sekme yeniden denenince liste yerinde tazelenir; seçim korunur.
   const [fresh, setFresh] = useState<CollectionAnalysis | null>(null)
   const [retrying, setRetrying] = useState(false)
-  const analysis = fresh ?? initial
+  const loaded = fresh ?? initial
+  const late = useStore((s) => s.late[loaded.url])
+  const analysis = useMemo(() => ({ ...loaded, entries: mergeEntries(loaded.entries, late) }), [loaded, late])
   const failed = analysis.failedSections ?? []
   const lang = useLang()
   const { kind } = analysis
@@ -88,16 +91,19 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
   const sorts = useMemo(() => availableSorts(inSection, kind), [inSection, kind])
   const [wanted, setSort] = useState<SortKey>(kind === 'channel' ? 'newest' : 'listed')
   const sort = sorts.includes(wanted) ? wanted : sorts[0]!
+  // Sıra, geç gelen ayrıntıyla değişmez: yalnız liste, sekme ya da sıralama değişince yeniden kurulur.
+  const order = useMemo(() => sortEntries(inSection, sort, kind).map((e) => e.id), [loaded, section, sort, kind])
   const shown = useMemo(() => {
-    const sorted = sortEntries(inSection, sort, kind)
+    const byId = new Map(inSection.map((e) => [e.id, e]))
+    const sorted = order.flatMap((id) => byId.get(id) ?? [])
     return query.trim() ? sorted.filter((e) => matches(`${e.title} ${e.author ?? ''}`, query)) : sorted
-  }, [inSection, sort, kind, query])
+  }, [inSection, order, query])
   // Oynatma listesinde inmemişler hazır seçili gelir; kanalda seçim boş başlar.
   const [picked, setPicked] = useState<ReadonlySet<string>>(
     () => new Set(kind === 'playlist' ? analysis.entries.filter((e) => !e.alreadyDownloaded).map((e) => e.id) : [])
   )
   const [format, setFormat] = useState<{ kind: Preset['kind']; quality: Quality; audioFormat: AudioFormat }>(() => ({
-    kind: base.kind,
+    kind: initial.audioOnly ? 'audio' : base.kind,
     quality: base.quality,
     audioFormat: base.kind === 'audio' || base.audioFormat !== 'original' ? base.audioFormat : 'mp3'
   }))
@@ -132,7 +138,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
 
   const retryTabs = async () => {
     setRetrying(true)
-    const result = id ? await api().collection(id) : await api().analyze(initial.url)
+    const result = id ? await api().collection(id, true) : await api().analyze(initial.url)
     setRetrying(false)
     if (result.ok && result.value.type === 'collection') setFresh(result.value)
     else if (!result.ok) toast(errorText(dict(), result.error.code, initial.site).what)
@@ -417,7 +423,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
                 list.current?.focus({ preventScroll: true })
                 toggle(index, event.shiftKey)
               }}
-              title={shorts ? entry.title : undefined}
+              title={shorts && !isUnnamed(entry.title, entry.url, entry.id) ? entry.title : undefined}
             >
               {shorts ? (
                 <>
@@ -427,7 +433,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
                     {!!facts.length && <span className="thumb-time">{facts[0]}</span>}
                     {entry.alreadyDownloaded && <span className="thumb-time short-have" aria-hidden title={t.collection.downloaded}>{t.collection.saved}</span>}
                   </span>
-                  <bdi>{entry.title}</bdi>
+                  {isUnnamed(entry.title, entry.url, entry.id) ? <span className="entry-unnamed">{t.collection.unnamed}</span> : <bdi>{entry.title}</bdi>}
                   {entry.alreadyDownloaded && <span className="sr-only">{t.collection.downloaded}</span>}
                 </>
               ) : (
@@ -435,7 +441,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
                   <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
                   <Still src={entry.thumb} width={80} height={45} fallback={<span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>} />
                   <span className="entry-text">
-                    <bdi>{entry.title}</bdi>
+                    {isUnnamed(entry.title, entry.url, entry.id) ? <span className="entry-unnamed">{t.collection.unnamed}</span> : <bdi>{entry.title}</bdi>}
                     <small>
                       {facts.map((fact) => <span key={fact}>{fact}</span>)}
                       {entry.alreadyDownloaded && <span data-tone="ok">{t.collection.downloaded}</span>}

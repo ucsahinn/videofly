@@ -229,8 +229,8 @@ export interface VideoflyApi {
   search(query: string): Promise<Result<CollectionEntry[]>>
 
   add(req: AddRequest): Promise<AddResult>
-  /** 'choose' durumundaki öğenin içeriği. */
-  collection(id: string): Promise<Result<CollectionAnalysis>>
+  /** 'choose' durumundaki öğenin içeriği. retryFailed: alınamayan sekmeler yeniden sorgulanır. */
+  collection(id: string, retryFailed?: boolean): Promise<Result<CollectionAnalysis>>
   /** 'choose' satırı kaldırılır, yerine video satırları gelir. */
   chooseEntries(id: string, choice: CollectionChoice): Promise<Result<AddResult>>
   pause(ids: string[]): Promise<void>

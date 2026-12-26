@@ -98,7 +98,7 @@ export function registerIpc(deps: IpcDeps): void {
     const r = object(req)
     return queue.add({ ...(gate.strip(r, 'folder') as unknown as AddRequest), text: text(r.text, 2_000_000), allowDuplicate: r.allowDuplicate === true })
   })
-  handle('collection', (id) => queue.collection(text(id)))
+  handle('collection', (id, retryFailed) => (retryFailed === true ? queue.retrySections(text(id)) : queue.collection(text(id))))
   handle('chooseEntries', (id, choice) => {
     const c = gate.strip(object(choice), 'folder')
     return queue.chooseEntries(text(id), {

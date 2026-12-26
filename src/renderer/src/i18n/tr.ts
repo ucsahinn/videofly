@@ -28,6 +28,9 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
 
 const num = (n: number): string => n.toLocaleString('tr-TR')
 
+export type CountKind = 'video' | 'audio' | 'mixed'
+const COUNTED: Record<CountKind, string> = { video: 'video', audio: 'parça', mixed: 'öğe' }
+
 export const tr = {
   errors,
   silentAudio: { what: 'Alınacak ses bulunamadı.', next: 'Video sessiz olabilir; video olarak indirmeyi deneyin.' },
@@ -69,7 +72,7 @@ export const tr = {
     analyzing: 'Bağlantı inceleniyor…', queued: 'Sırada bekliyor', downloading: 'İndiriliyor', processing: 'Dosya hazırlanıyor…',
     paused: 'Duraklatıldı', missing: 'Dosya diskten silinmiş', done: 'İndirildi', choose: 'Seçim bekliyor', error: 'Hata'
   },
-  warnings: { subtitles: 'Altyazı alınamadı', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
+  warnings: { subtitles: 'İstediğiniz altyazıların hepsi alınamadı.', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
   collection: {
     playlist: (n: number) => `Oynatma listesi, ${num(n)} video`,
     channel: (n: number) => `Kanal, ${num(n)} video`,
@@ -87,19 +90,17 @@ export const tr = {
     get: (videos: number, lists: number, audio: boolean, format: string) => {
       const as = audio && format ? `${format} olarak ` : ''
       if (lists && !videos) return `${num(lists)} listeyi ${as}indir`
-      const what = audio ? 'parça' : 'video'
       const head = lists ? `${num(lists)} liste ve ` : ''
-      // "3 liste ve 5 video indir": belirtisiz nesne; tek türde "5 videoyu indir".
-      if (lists) return `${head}${num(videos)} ${audio && format ? 'parçayı' : what} ${as}indir`
-      return `${num(videos)} ${audio ? 'parçayı' : 'videoyu'} ${as}indir`
+      // Sayılan nesne her durumda belirtili: "1 liste ve 1 videoyu indir".
+      return `${head}${num(videos)} ${audio ? 'parçayı' : 'videoyu'} ${as}indir`
     }, follow: 'Takip et',
     search: 'Listede ara', selectNone: 'Seçimi temizle', downloaded: 'Daha önce indirildi',
     following: 'Takipte', followed: 'Takibe eklendi', seeFollowing: 'Takip’i aç',
-    loading: 'Liste alınıyor…', noMatch: 'Bu aramayla eşleşen video yok.'
+    loading: 'Liste alınıyor…', unnamed: 'Adı henüz alınmadı', noMatch: 'Bu aramayla eşleşen video yok.'
   },
   group: {
-    progress: (done: number, total: number, audio: boolean, state: 'running' | 'queued' | 'idle') =>
-      !done ? `${total} ${audio ? 'parça' : 'video'}${state === 'running' ? ' iniyor' : state === 'queued' ? ' sırada' : ''}` : done === total ? `${total} ${audio ? 'parçanın' : 'videonun'} tamamı indi` : `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(done)} indi`,
+    progress: (done: number, total: number, audio: boolean, state: 'running' | 'queued' | 'idle', running = total) =>
+      !done && state === 'running' && running < total ? `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(running)} iniyor` : !done ? `${total} ${audio ? 'parça' : 'video'}${state === 'running' ? ' iniyor' : state === 'queued' ? ' sırada' : ''}` : done === total ? `${total} ${audio ? 'parçanın' : 'videonun'} tamamı indi` : `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(done)} indi`,
     errors: (n: number) => `${n} hata`,
     expand: (title: string) => `${title} içindekileri göster`, collapse: (title: string) => `${title} içindekileri gizle`,
     pause: 'Grubu duraklat', resume: 'Sürdür', retry: 'Hatalıları yeniden dene', folder: 'Klasörü aç', remove: 'Listeden kaldır'
@@ -111,10 +112,10 @@ export const tr = {
     wholeList: 'Listenin tamamını indir', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
     connect: (site: string) => `${site} hesabını bağla`,
     connectShort: (site: string) => `${site}’a bağlan`,
-    copied: 'Kopyalandı', siteVideo: (site: string) => `${site} videosu`, progress: (title: string) => `${title}, indirme ilerlemesi`
+    copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
   list: {
-    label: 'İndirmeler', count: (n: number) => `${n} video`, running: (n: number) => `${n} video iniyor`,
+    label: 'İndirilenler', count: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]}`, running: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]} iniyor`,
     search: 'Listede ara', filter: 'Filtrele', sort: 'Sırala', state: 'Durum', type: 'Tür',
     all: 'Tümü', active: 'Devam eden', done: 'Tamamlanan', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
     newest: 'En yeni', oldest: 'En eski', title: 'Ada göre', size: 'Boyuta göre',

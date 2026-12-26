@@ -621,6 +621,11 @@
 }
 
 /* Toplu seçim */
+.entry-unnamed {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 .section-bar {
   display: flex;
   align-items: center;
@@ -792,6 +797,12 @@
   border-radius: 0;
 }
 
+/* Alt bölüm iki satıra sarınca gövde kaymaz, liste kısalır. */
+.dialog-body:has(> .picker) {
+  display: flex;
+  flex-direction: column;
+}
+
 .picker-foot {
   display: flex;
   flex-direction: column;
@@ -823,7 +834,7 @@
 @media (max-height: 700px) {
   .picker {
     height: calc(100vh - 292px);
-    min-height: 200px;
+    min-height: 160px;
   }
 
   .picker-quick {

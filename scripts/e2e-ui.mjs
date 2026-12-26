@@ -1,7 +1,7 @@
 // Gerçek arayüzden tam (kesitsiz) indirme: alana bağlantı yazılır, "İndir"e basılır, inen dosya ölçülür.
 // Kullanım: node scripts/e2e-ui.mjs [bağlantı] [en az yükseklik]
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -15,7 +15,7 @@ const base = await mkdtemp(join(tmpdir(), 'videofly-ui-'))
 const profile = join(base, 'profil')
 await mkdir(profile)
 await writeFile(join(profile, 'state.json'), JSON.stringify({
-  version: 1, settings: { language: 'tr', theme: 'dark', folder: join(base, 'indirilen'), autoUpdateEngine: false, notifications: false }
+  version: 1, settings: { language: 'tr', theme: 'dark', folder: join(base, 'indirilen'), autoUpdateEngine: false, notifications: false, closeToTray: false }
 }))
 const app = await _electron.launch({ args: [root], env: { ...process.env, VIDEOFLY_USER_DATA: profile } })
 let failed = false
@@ -30,8 +30,9 @@ try {
   let shot = false
   let item
   for (const end = Date.now() + 900_000; Date.now() < end; await sleep(500)) {
-    item = (await page.evaluate(() => window.videofly.snapshot())).downloads[0]
-    if (!shot && item?.progress > 0.3) shot = !!(await page.screenshot({ path: process.env.SHOT ?? join(base, 'iniyor.png') }))
+    // Sayfada kod çalıştırılmaz: durum, uygulamanın diske yazdığı kayıttan okunur.
+    item = JSON.parse(await readFile(join(profile, 'state.json'), 'utf8').catch(() => '{}')).downloads?.[0]
+    if (!shot && item?.status === 'downloading') shot = !!(await page.screenshot({ path: process.env.SHOT ?? join(base, 'iniyor.png') }))
     if (item?.status === 'done' || item?.status === 'error') break
   }
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace('.png', '-bitti.png') })
@@ -45,7 +46,6 @@ try {
   failed = true
   console.error('KALDI', e)
 } finally {
-  await app.evaluate(({ app }) => app.quit()).catch(() => undefined)
   await app.close().catch(() => undefined)
   await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
 }

@@ -749,6 +749,33 @@ export class Queue {
     return { ok: true, value }
   }
 
+  /** Yalnız alınamayan sekmeleri yeniden sorgular; gelenler saklanan listeye eklenir. */
+  async retrySections(id: string): Promise<Result<CollectionAnalysis>> {
+    const failed = this.deps.store.list(id)?.failedSections
+    if (!failed?.length) return this.collection(id)
+    const thumbs: [string, string][] = []
+    try {
+      const { analysis: extra } = await this.inspect(this.deps.store.list(id)!.url, undefined, undefined, (source, referer) => {
+        thumbs.push([source, referer])
+        return this.deps.thumbs.register(source, referer)
+      }, failed, true)
+      // Sorgu sürerken satır kaldırılmış ya da seçim yapılmış olabilir.
+      const pending = this.deps.store.list(id)
+      const item = this.find(id)
+      if (!pending || item?.status !== 'choose' || extra.type !== 'collection') return this.collection(id)
+      const known = new Set(pending.entries.map((e) => e.id))
+      const all = [...pending.entries, ...extra.entries.filter((e) => !known.has(e.id))]
+      const entries = SECTIONS.flatMap((s) => all.filter((e) => e.section === s))
+      const analysis = { ...pending, entries, sections: SECTIONS.filter((s) => entries.some((e) => e.section === s)), failedSections: extra.failedSections }
+      this.deps.store.setList(id, { analysis, thumbs: [...(this.deps.store.listThumbs(id) ?? []), ...thumbs] })
+      item.collection = { ...item.collection!, count: entries.filter((e) => e.section !== 'playlists').length }
+      this.changed(item)
+      return this.collection(id)
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  }
+
   chooseEntries(id: string, choice: CollectionChoice): Result<AddResult> {
     const item = this.find(id)
     const analysis = this.deps.store.list(id)

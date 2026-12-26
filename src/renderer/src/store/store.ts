@@ -43,6 +43,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   expanded: Record<string, boolean>
   toasts: Toast[]
   announcement: string
+  /** Liste adresine göre sonradan gelen ad, süre ve kapaklar (girdi kimliğiyle). */
+  late: Record<string, Record<string, CollectionEntry>>
 }
 
 const INITIAL: State = {
@@ -56,7 +58,7 @@ const INITIAL: State = {
   engine: { ready: true, updating: false },
   view: 'downloads', settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
-  selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: ''
+  selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: '', late: {}
 }
 
 export const useStore = create<State>(() => INITIAL)
@@ -132,6 +134,12 @@ export function applyEvent(event: AppEvent): void {
     case 'navigate':
       useStore.setState({ view: event.view, dialog: null })
       break
+    case 'collection-entries': {
+      const known = { ...state.late[event.url] }
+      for (const entry of event.entries) known[entry.id] = entry
+      useStore.setState({ late: { ...state.late, [event.url]: known } })
+      break
+    }
     case 'clipboard-link':
     case 'duplicate':
       // Bildirim metinleri dile bağlı olduğu için App tarafında üretilir.

@@ -13,6 +13,17 @@ export function sectionsOf(entries: CollectionEntry[], sections?: Section[]): Se
   return present.size > 1 ? SECTION_ORDER.filter((s) => present.has(s)) : []
 }
 
+/** Sonradan gelen ayrıntıları kimlikle işler; sıra, sekme ve "indirildi" bilgisi korunur. */
+export function mergeEntries(entries: CollectionEntry[], late?: Record<string, CollectionEntry>): CollectionEntry[] {
+  if (!late) return entries
+  return entries.map((e) => {
+    const next = late[e.id]
+    return next
+      ? { ...e, title: next.title, author: next.author ?? e.author, duration: next.duration ?? e.duration, thumb: next.thumb ?? e.thumb }
+      : e
+  })
+}
+
 /** Kanal satırındaki sekmeler ve sayıları; oynatma listeleri "hepsi"ne girmez. */
 export function tabCounts(entries: CollectionEntry[]): [Section, number][] {
   return SECTION_ORDER.filter((s) => s !== 'playlists')
@@ -42,7 +53,8 @@ export function followSections(url: string, picked: Section[] | null): { shown: 
 /** Yalnız verinin desteklediği sıralamalar. Kanalda site sırası zaten yeniden eskiyedir. */
 export function availableSorts(entries: CollectionEntry[], kind: Kind): SortKey[] {
   const has = (key: 'publishedAt' | 'views' | 'duration') => entries.some((e) => e[key] !== undefined)
-  const sorts: SortKey[] = kind === 'channel' ? ['newest', 'oldest'] : has('publishedAt') ? ['listed', 'newest', 'oldest'] : ['listed']
+  // Tarih yoksa "en yeni" bir iddia olur: sıra sitenin verdiği sıradır.
+  const sorts: SortKey[] = !has('publishedAt') ? ['listed'] : kind === 'channel' ? ['newest', 'oldest'] : ['listed', 'newest', 'oldest']
   if (has('views')) sorts.push('views')
   if (has('duration')) sorts.push('shortest', 'longest')
   return sorts

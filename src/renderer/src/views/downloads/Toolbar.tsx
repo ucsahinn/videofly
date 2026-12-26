@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { api } from '../../api'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { useT } from '../../i18n'
-import { counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
+import { countKind, counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { removeItems, removeRecords } from '../../store/actions'
 import { useStore } from '../../store/store'
@@ -17,6 +17,8 @@ export function Toolbar() {
   const total = useStore((s) => counts(s.downloads).total)
   const videos = useStore((s) => counts(s.downloads).videos)
   const running = useStore((s) => counts(s.downloads).running)
+  const kind = useStore((s) => countKind(Object.values(s.downloads)))
+  const runningKind = useStore((s) => countKind(Object.values(s.downloads).filter((d) => d.status === 'downloading' || d.status === 'processing')))
   const done = useStore((s) => counts(s.downloads).done)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
@@ -62,8 +64,8 @@ export function Toolbar() {
   return (
     <div className="toolbar">
       <p className="toolbar-summary">
-        {videos > 0 && <span>{t.list.count(videos)}</span>}
-        {running > 0 && <span>{t.list.running(running)}</span>}
+        {videos > 0 && <span>{t.list.count(videos, kind)}</span>}
+        {running > 0 && <span>{t.list.running(running, runningKind)}</span>}
       </p>
       {(many || searchOpen || list.query) && (
         <label className="toolbar-search">

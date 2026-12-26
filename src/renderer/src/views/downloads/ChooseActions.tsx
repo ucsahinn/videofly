@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import type { CollectionChoice, Download, ErrorCode, Preset, Section } from '@shared/types'
 import { api } from '../../api'
 import { Popover } from '../../components/Popover'
@@ -16,31 +16,30 @@ async function choose(item: Download, choice: CollectionChoice): Promise<void> {
 }
 
 type Counts = [Section, number][]
-interface Listing { counts: Counts; failed: Section[] }
+interface Listing { counts: Counts; failed: Section[]; audioOnly: boolean }
 type Key = 'all' | 'mp3'
 
 /** Kanalın indirilebilir sekmeleri; satır sayısıyla aynı kaynaktan. Yeniden denerken eldeki sayılar kalır. */
-function useListing(id: string, wanted: boolean) {
+function useListing(id: string) {
   const [data, setData] = useState<Listing | null>(null)
   const [error, setError] = useState<ErrorCode | null>(null)
-  const [loading, setLoading] = useState(wanted)
+  const [loading, setLoading] = useState(true)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    if (!wanted) return
     let alive = true
     void api()
-      .collection(id)
+      .collection(id, attempt > 0)
       .then((result) => {
         if (!alive) return
         setLoading(false)
         if (!result.ok) return setError(result.error.code)
-        const { entries, failedSections } = result.value
-        setData({ counts: tabCounts(entries), failed: failedSections ?? [] })
+        const { entries, failedSections, audioOnly } = result.value
+        setData({ counts: tabCounts(entries), failed: failedSections ?? [], audioOnly: !!audioOnly })
       })
     return () => {
       alive = false
     }
-  }, [id, wanted, attempt])
+  }, [id, attempt])
   const reload = () => {
     setLoading(true)
     setError(null)
@@ -56,7 +55,7 @@ const isPlain = (data: Listing) => data.counts.length === 1 && !data.failed.leng
 export function ChooseActions({ item, tab }: { item: Download; tab: number }) {
   const t = useT()
   const channel = item.collection?.kind === 'channel'
-  const { data, error, loading, reload } = useListing(item.id, channel)
+  const { data, error, loading, reload } = useListing(item.id)
   // Sayılar gelmeden basılan düğme: tıklama unutulmaz, sonuç gelince uygulanır.
   const [waiting, setWaiting] = useState<Key | null>(null)
   const [open, setOpen] = useState<Key | null>(null)
@@ -123,8 +122,10 @@ export function ChooseActions({ item, tab }: { item: Download; tab: number }) {
 
   return (
     <div className="row-choose">
-      {all('all', 'button is-small is-outline')}
-      {all('mp3', 'button is-small')}
+      {/* Yalnız ses sunan sitede ilk ve öne çıkan yol MP3. */}
+      {(data?.audioOnly ? (['mp3', 'all'] as const) : (['all', 'mp3'] as const)).map((key, i) => (
+        <Fragment key={key}>{all(key, i ? 'button is-small' : 'button is-small is-outline')}</Fragment>
+      ))}
       <button type="button" className="button is-small" tabIndex={tab} onClick={openPicker}>
         {t.collection.pick}
       </button>

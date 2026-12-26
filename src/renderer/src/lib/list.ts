@@ -66,3 +66,10 @@ export function visibleIds(items: Download[], view: ListView): string[] {
   const fields = (d: Download): SortFields => ({ createdAt: d.createdAt, title: d.title, size: sizeOf(d) })
   return items.filter((item) => passes(item, view, query)).sort((a, b) => compare(fields(a), fields(b))).map((item) => item.id)
 }
+
+/** Sayacın sözcüğü: hepsi ses ise "parça", karışıksa "öğe". Liste satırları sayılmaz. */
+export function countKind(items: Download[]): 'video' | 'audio' | 'mixed' {
+  const real = items.filter((d) => d.status !== 'choose')
+  const audio = real.filter((d) => d.preset.kind === 'audio').length
+  return !audio ? 'video' : audio === real.length ? 'audio' : 'mixed'
+}

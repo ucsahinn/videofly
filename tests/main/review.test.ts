@@ -47,6 +47,30 @@ describe('kanal sekmesi hata verince', () => {
     expect(analysis.type === 'collection' && [analysis.entries.map((e) => e.id), analysis.failedSections]).toEqual([['shorts1'], ['videos']])
   })
 
+  it('yeniden dene yalnız alınamayan sekmeyi sorgular ve listeye ekler', async () => {
+    const ctx = setup()
+    const asked: string[] = []
+    let shortsDown = true
+    answer = async (o) => {
+      const section = o.target.split('/').at(-1)!
+      asked.push(section)
+      if (section === 'shorts' && shortsDown) throw new EngineError('network', 'koptu')
+      if (section === 'shorts' || section === 'videos') return { _type: 'playlist', channel: 'A', entries: [video(section === 'videos' ? 'vvvvvvvvvvv' : 'sssssssssss')] }
+      throw new EngineError('unavailable', `This channel does not have a ${section} tab`)
+    }
+    ctx.queue.add({ text: BASE })
+    await vi.waitFor(() => expect(ctx.store.state.downloads[0]?.status).toBe('choose'))
+    const id = ctx.store.state.downloads[0]!.id
+    expect(ctx.store.list(id)?.failedSections).toEqual(['shorts'])
+
+    shortsDown = false
+    asked.length = 0
+    const result = await ctx.queue.retrySections(id)
+    expect(asked).toEqual(['shorts'])
+    expect(result.ok && [result.value.sections, result.value.failedSections, result.value.entries.length]).toEqual([['videos', 'shorts'], undefined, 2])
+    expect(ctx.store.state.downloads[0]!.collection?.count).toBe(2)
+  })
+
   it('takip, alınamayan sekmeyi görülmüş saymaz ve sonra indirmeden işaretler', async () => {
     const ctx = setup()
     const subs = new Subscriptions(ctx.store, ctx.queue, () => undefined, () => undefined)

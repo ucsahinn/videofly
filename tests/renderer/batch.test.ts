@@ -1,4 +1,8 @@
 import { siteOfUrl, canConnect } from '../../src/renderer/src/lib/sites'
+import { mergeEntries } from '../../src/renderer/src/lib/collection'
+import { countKind } from '../../src/renderer/src/lib/list'
+import { isUnnamed } from '../../src/renderer/src/lib/sites'
+import { siteName } from '../../src/renderer/src/i18n'
 import { followSections, tabCounts, tabsOf } from '../../src/renderer/src/lib/collection'
 import { channelEntries } from '../../src/renderer/src/mock/data'
 import { dictionaries, errorText } from '../../src/renderer/src/i18n'
@@ -69,7 +73,7 @@ const ids = (list: Iterable<CollectionEntry>) => [...list].map((e) => e.id)
 describe('toplu seçim', () => {
   const videos = [entry('a', { duration: 30, views: 5 }), entry('b', { duration: 10 }), entry('c', { views: 9 })]
   it('yalnız verinin desteklediği sıralamaları sunar', () => {
-    expect(availableSorts(videos, 'channel')).toEqual(['newest', 'oldest', 'views', 'shortest', 'longest'])
+    expect(availableSorts(videos, 'channel')).toEqual(['listed', 'views', 'shortest', 'longest'])
     expect(availableSorts([entry('a')], 'playlist')).toEqual(['listed'])
   })
   it('bilinmeyen değerleri sona koyarak sıralar', () => {
@@ -107,7 +111,7 @@ describe('sayı ve etiketler', () => {
   it('indirme düğmesini iki dilde adlandırır', () => {
     expect(tr.collection.get(18, 0, false, '')).toBe('18 videoyu indir')
     expect(tr.collection.get(18, 0, true, 'MP3')).toBe('18 parçayı MP3 olarak indir')
-    expect(tr.collection.get(5, 3, false, '')).toBe('3 liste ve 5 video indir')
+    expect(tr.collection.get(5, 3, false, '')).toBe('3 liste ve 5 videoyu indir')
     expect(tr.collection.get(0, 2, false, '')).toBe('2 listeyi indir')
     expect(en.collection.get(1, 0, true, 'MP3')).toBe('Download 1 track as MP3')
     expect(en.collection.get(5, 3, false, '')).toBe('Download 3 lists and 5 videos')
@@ -186,5 +190,71 @@ describe('bot_check satır metni', () => {
   it('kendiliğinden deneneceğini söylemez', () => {
     expect(errorText(dictionaries.tr, 'bot_check', 'youtube').next).toBe('Biraz bekleyip yeniden deneyin. Hesabınızı bağlamak bunu azaltır.')
     expect(errorText(dictionaries.en, 'bot_check', 'youtube').next).not.toContain('by itself')
+  })
+})
+
+describe('seçim düğmesi: tekil, çoğul ve hâl', () => {
+  it.each([
+    [1, 0, false, '1 videoyu indir', 'Download 1 video'],
+    [5, 0, false, '5 videoyu indir', 'Download 5 videos'],
+    [0, 1, false, '1 listeyi indir', 'Download 1 list'],
+    [0, 3, false, '3 listeyi indir', 'Download 3 lists'],
+    [1, 1, false, '1 liste ve 1 videoyu indir', 'Download 1 list and 1 video'],
+    [5, 1, false, '1 liste ve 5 videoyu indir', 'Download 1 list and 5 videos'],
+    [1, 3, false, '3 liste ve 1 videoyu indir', 'Download 3 lists and 1 video'],
+    [1, 0, true, '1 parçayı indir', 'Download 1 track'],
+    [2, 2, true, '2 liste ve 2 parçayı indir', 'Download 2 lists and 2 tracks']
+  ])('%i video, %i liste, ses=%s', (videos, lists, audio, trText, enText) => {
+    expect(tr.collection.get(videos, lists, audio, '')).toBe(trText)
+    expect(en.collection.get(videos, lists, audio, '')).toBe(enText)
+  })
+  it('biçim adıyla', () => {
+    expect(tr.collection.get(1, 1, true, 'MP3')).toBe('1 liste ve 1 parçayı MP3 olarak indir')
+    expect(tr.collection.get(0, 2, true, 'MP3')).toBe('2 listeyi MP3 olarak indir')
+  })
+})
+
+describe('sayaç ve site adı', () => {
+  const item = (kind: 'video' | 'audio', status = 'done') => ({ status, preset: { ...DEFAULT_PRESET, kind } }) as Download
+  it('video, parça, öğe', () => {
+    expect(countKind([item('video'), item('video', 'choose')])).toBe('video')
+    expect(countKind([item('audio'), item('video', 'choose')])).toBe('audio')
+    expect(countKind([item('audio'), item('video')])).toBe('mixed')
+    expect([tr.list.count(3, 'audio'), tr.list.count(3, 'mixed'), tr.list.running(1, 'audio')]).toEqual(['3 parça', '3 öğe', '1 parça iniyor'])
+    expect([en.list.count(1, 'audio'), en.list.count(2, 'mixed'), en.list.running(2)]).toEqual(['1 track', '2 items', '2 videos downloading'])
+  })
+  it('bilinen site görünen adıyla, bilinmeyen alan adıyla', () => {
+    expect(siteName('soundcloud.com')).toBe('SoundCloud')
+    expect(siteName('ornek.org')).toBe('ornek.org')
+  })
+})
+
+describe('grup ilerlemesi', () => {
+  it('yalnız bir kısmı inerken hepsinin indiğini söylemez', () => {
+    expect(tr.group.progress(0, 42, false, 'running', 1)).toBe("42 videodan 1'i iniyor")
+    expect(en.group.progress(0, 42, false, 'running', 1)).toBe('Downloading 1 of 42 videos')
+    expect(tr.group.progress(0, 3, false, 'running', 3)).toBe('3 video iniyor')
+  })
+})
+
+describe('sonradan gelen girdiler', () => {
+  const bare = { id: '2439710028', url: 'https://soundcloud.com/a/b', title: 'soundcloud.com 2439710028', alreadyDownloaded: true } as CollectionEntry
+  it('uydurma adı tanır', () => {
+    expect(isUnnamed(bare.title, bare.url, bare.id)).toBe(true)
+    expect(isUnnamed('Gece kaydı', bare.url, bare.id)).toBe(false)
+  })
+  it('kimlikle işler, sırayı ve indirildi bilgisini korur', () => {
+    const other = { ...bare, id: '1', title: 'Bir' }
+    const merged = mergeEntries([other, bare], { [bare.id]: { ...bare, title: 'Seans', duration: 200, alreadyDownloaded: false } })
+    expect(merged.map((e) => e.title)).toEqual(['Bir', 'Seans'])
+    expect(merged[1]).toMatchObject({ duration: 200, alreadyDownloaded: true })
+  })
+})
+
+describe('sıralama seçenekleri', () => {
+  it('tarih yoksa yalnız liste sırası', () => {
+    const entry = { id: '1', url: 'u', title: 't', alreadyDownloaded: false } as CollectionEntry
+    expect(availableSorts([entry], 'channel')).toEqual(['listed'])
+    expect(availableSorts([{ ...entry, publishedAt: 1 }], 'channel')).toEqual(['newest', 'oldest'])
   })
 })

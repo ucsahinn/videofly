@@ -2,6 +2,9 @@ import type { Dict } from './tr'
 
 const num = (n: number): string => n.toLocaleString('en-US')
 
+const COUNTED = { video: 'video', audio: 'track', mixed: 'item' }
+const counted = (n: number, kind: keyof typeof COUNTED) => `${n} ${COUNTED[kind]}${n === 1 ? '' : 's'}`
+
 export const en: Dict = {
   errors: {
     bot_check: { what: 'The site is asking for verification right now.', next: 'Wait a little, then retry.' },
@@ -59,7 +62,7 @@ export const en: Dict = {
     analyzing: 'Reading the link…', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file…',
     paused: 'Paused', missing: 'The file was deleted from disk', done: 'Downloaded', choose: 'Waiting for your choice', error: 'Error'
   },
-  warnings: { subtitles: 'Subtitles unavailable', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
+  warnings: { subtitles: 'Not all the subtitles you asked for could be downloaded.', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
   collection: {
     playlist: (n) => `Playlist, ${num(n)} videos`,
     channel: (n) => `Channel, ${num(n)} videos`,
@@ -82,11 +85,12 @@ export const en: Dict = {
     }, follow: 'Follow',
     search: 'Search this list', selectNone: 'Clear selection', downloaded: 'Downloaded before',
     following: 'Following', followed: 'Added to following', seeFollowing: 'Open Following',
-    loading: 'Loading the list…', noMatch: 'No video matches that search.'
+    loading: 'Loading the list…', unnamed: 'Name not loaded yet', noMatch: 'No video matches that search.'
   },
   group: {
-    progress: (done, total, audio, state) => {
+    progress: (done, total, audio, state, running = total) => {
       const noun = audio ? (total === 1 ? 'track' : 'tracks') : total === 1 ? 'video' : 'videos'
+      if (!done && state === 'running' && running < total) return `Downloading ${running} of ${total} ${noun}`
       if (!done) return state === 'running' ? `Downloading ${total} ${noun}` : `${total} ${noun}${state === 'queued' ? ' queued' : ''}`
       return done === total ? `All ${total} ${noun} downloaded` : `${done} of ${total} ${noun} downloaded`
     },
@@ -101,10 +105,10 @@ export const en: Dict = {
     wholeList: 'Download the whole list', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
     connect: (site) => `Connect ${site} account`,
     connectShort: (site) => `Connect ${site}`,
-    copied: 'Copied', siteVideo: (site) => `${site} video`, progress: (title) => `${title}, download progress`
+    copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
   },
   list: {
-    label: 'Downloads', count: (n) => `${n} ${n === 1 ? 'video' : 'videos'}`, running: (n) => `${n} ${n === 1 ? 'video' : 'videos'} downloading`,
+    label: 'Downloads', count: (n, kind = 'video') => counted(n, kind), running: (n, kind = 'video') => `${counted(n, kind)} downloading`,
     search: 'Search the list', filter: 'Filter', sort: 'Sort', state: 'State', type: 'Type',
     all: 'All', active: 'In progress', done: 'Completed', failed: 'Failed', allTypes: 'Any type', video: 'Video', audio: 'Audio',
     newest: 'Newest', oldest: 'Oldest', title: 'By name', size: 'By size',

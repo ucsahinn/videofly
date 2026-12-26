@@ -26,6 +26,7 @@ export function metaParts(item: Download, t: Dict, lang: Lang): string[] {
     ].filter(Boolean)
   }
   if (item.status === 'paused') return [t.status.paused, percent ?? ''].filter(Boolean)
+  if (item.status === 'queued' && (item.heldUntil ?? 0) > Date.now()) return [t.row.held(siteName(item.site))]
   if (item.status !== 'done') return [t.status[item.status]]
   if (item.missing) return [t.status.missing]
 

@@ -16,7 +16,8 @@ export function useT(): Dict {
 }
 
 const SITES: Record<string, string> = {
-  youtube: 'YouTube', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', facebook: 'Facebook', vimeo: 'Vimeo', reddit: 'Reddit', twitch: 'Twitch'
+  youtube: 'YouTube', instagram: 'Instagram', x: 'X', tiktok: 'TikTok', facebook: 'Facebook', vimeo: 'Vimeo', reddit: 'Reddit', twitch: 'Twitch',
+  'soundcloud.com': 'SoundCloud', 'bandcamp.com': 'Bandcamp', 'mixcloud.com': 'Mixcloud', 'audiomack.com': 'Audiomack', 'dailymotion.com': 'Dailymotion'
 }
 
 export function siteName(site: string): string {
