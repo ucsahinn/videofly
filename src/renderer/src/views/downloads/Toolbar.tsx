@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react'
 import { api } from '../../api'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { useT } from '../../i18n'
-import type { KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
+import { counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
-import { removeItems } from '../../store/actions'
+import { removeItems, removeRecords } from '../../store/actions'
 import { useStore } from '../../store/store'
 
 const patch = (next: Partial<ListView>) => useStore.setState((s) => ({ list: { ...s.list, ...next }, selection: EMPTY_SELECTION }))
@@ -14,9 +14,9 @@ export function Toolbar() {
   const t = useT()
   const list = useStore((s) => s.list)
   const selected = useStore((s) => s.selection.ids)
-  const total = useStore((s) => Object.keys(s.downloads).length)
-  const running = useStore((s) => Object.values(s.downloads).filter((d) => d.status === 'downloading' || d.status === 'processing').length)
-  const done = useStore((s) => Object.values(s.downloads).filter((d) => d.status === 'done').length)
+  const total = useStore((s) => counts(s.downloads).total)
+  const running = useStore((s) => counts(s.downloads).running)
+  const done = useStore((s) => counts(s.downloads).done)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
   const many = total >= 6
@@ -25,18 +25,18 @@ export function Toolbar() {
     if (searchOpen) input.current?.focus()
   }, [searchOpen])
 
-  if (selected.length > 1) {
-    const of = (statuses: string[]) => selected.filter((id) => statuses.includes(useStore.getState().downloads[id]?.status ?? ''))
+  if (selected.size > 1) {
+    const of = (statuses: string[]) => [...selected].filter((id) => statuses.includes(useStore.getState().downloads[id]?.status ?? ''))
     return (
       <div className="toolbar is-selection">
-        <p className="toolbar-summary">{t.list.selected(selected.length)}</p>
+        <p className="toolbar-summary">{t.list.selected(selected.size)}</p>
         <button type="button" className="text-button" onClick={() => void api().pause(of(['downloading', 'queued']))}>
           <Pause size={15} aria-hidden /> {t.list.pause}
         </button>
         <button type="button" className="text-button" onClick={() => void api().resume(of(['paused']))}>
           <Play size={15} aria-hidden /> {t.list.resume}
         </button>
-        <button type="button" className="text-button" onClick={() => removeItems(selected)}>
+        <button type="button" className="text-button" onClick={() => removeItems([...selected])}>
           <Trash2 size={15} aria-hidden /> {t.list.remove}
         </button>
         <button type="button" className="text-button" onClick={() => useStore.setState({ selection: EMPTY_SELECTION })}>
@@ -70,6 +70,8 @@ export function Toolbar() {
           <input
             ref={input}
             type="search"
+            spellCheck={false}
+            autoComplete="off"
             aria-label={t.list.search}
             placeholder={t.list.search}
             value={list.query}
@@ -101,7 +103,7 @@ export function Toolbar() {
         <button
           type="button"
           className="text-button"
-          onClick={() => void api().remove(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id), false)}
+          onClick={() => removeRecords(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id))}
         >
           <Eraser size={15} aria-hidden /> <span className="toolbar-wide">{t.list.clearDone}</span>
         </button>

@@ -1,7 +1,7 @@
 import { FolderOpen } from 'lucide-react'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { useLang, useT } from '../../i18n'
-import { AUDIO_FORMATS, QUALITIES, audioLabel, languageName, presetSentence, qualityLabel, type Slot } from '../../lib/preset'
+import { AUDIO_FORMATS, audioLabel, languageName, presetSentence, qualityChoices, qualityLabel, type Slot } from '../../lib/preset'
 import { pickDefaultFolder, updatePreset } from '../../store/actions'
 import { useStore } from '../../store/store'
 
@@ -29,7 +29,7 @@ export function PresetSentence() {
     quality: {
       name: t.preset.quality,
       entries: [
-        ...QUALITIES.map((quality): MenuEntry => ({
+        ...qualityChoices(preset.quality).map((quality): MenuEntry => ({
           type: 'item', role: 'radio', label: qualityLabel(quality, lang), checked: preset.quality === quality, onSelect: () => updatePreset({ quality })
         })),
         { type: 'separator' },

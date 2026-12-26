@@ -1,7 +1,19 @@
+/* Başlık çubuğunun altında durur: küçült ve kapat her zaman kullanılabilir. */
+.dialog-layer {
+  position: fixed;
+  inset: 44px 0 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  background: rgb(10 13 24 / 0.6);
+}
+
 .dialog {
+  position: static;
+  margin: 0;
   width: 480px;
   max-width: calc(100vw - 48px);
-  max-height: calc(100vh - 48px);
+  max-height: calc(100vh - 92px);
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 18px;
@@ -20,14 +32,10 @@
   width: 820px;
 }
 
-.dialog::backdrop {
-  background: rgb(10 13 24 / 0.6);
-}
-
 .dialog-box {
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 50px);
+  max-height: calc(100vh - 94px);
 }
 
 .dialog-head {
@@ -48,6 +56,7 @@
 .dialog-body {
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 24px 20px;
 }
 
@@ -164,7 +173,7 @@
 
 .qualities label {
   display: grid;
-  grid-template-columns: 16px 52px minmax(0, 1fr) auto;
+  grid-template-columns: 18px 52px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 7px 10px;
@@ -189,10 +198,19 @@
   font-size: 12.5px;
 }
 
+.qualities span:last-child,
+.dialog-note {
+  font-variant-numeric: tabular-nums;
+}
+
 .check {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding: 0 10px;
+}
+
+.check-note {
   padding: 0 10px;
 }
 
@@ -241,19 +259,41 @@
   margin-bottom: 8px;
 }
 
+/* Kutusuz etiket: gerçek onay kutusu görünmez ama odaklanabilir kalır. */
 .chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 11px 5px 9px;
+  padding: 5px 11px;
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
 }
 
+.chip input {
+  position: absolute;
+  opacity: 0;
+}
+
+.chip input:checked + span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 .chip:has(:checked) {
   border-color: var(--focus);
   background: var(--selected);
+}
+
+.chip:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .chip small {
@@ -370,6 +410,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: 10px;
 }
 
@@ -451,8 +492,24 @@
     width: 128px;
   }
 
+}
+
+@media (max-width: 699px) {
   .options-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 20px;
   }
+}
+
+/* Açık tema: beyaz diyalog; seçili kalite zemin yerine çerçeveyle ayrılır. */
+:root[data-theme='light'] .dialog {
+  background: #fff;
+}
+
+:root[data-theme='light'] .segmented {
+  background: var(--bg);
+}
+
+:root[data-theme='light'] .qualities label:has(:checked) {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
 }

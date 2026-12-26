@@ -1,6 +1,7 @@
-import { useShallow } from 'zustand/react/shallow'
+import { useMemo } from 'react'
 import { useT } from '../../i18n'
-import { visibleIds } from '../../lib/list'
+import { counts, visibleIds } from '../../lib/list'
+import { EMPTY_SELECTION } from '../../lib/selection'
 import { useStore } from '../../store/store'
 import { DownloadList } from './DownloadList'
 import { EmptyState } from './EmptyState'
@@ -13,8 +14,10 @@ export function DownloadsView() {
   const t = useT()
   const search = useStore((s) => s.search)
   const engine = useStore((s) => s.engine)
-  const ids = useStore(useShallow((s) => visibleIds(Object.values(s.downloads), s.list)))
-  const total = useStore((s) => Object.keys(s.downloads).length)
+  const downloads = useStore((s) => s.downloads)
+  const list = useStore((s) => s.list)
+  const ids = useMemo(() => visibleIds(Object.values(downloads), list), [downloads, list])
+  const total = counts(downloads).total
 
   return (
     <main className="view downloads">
@@ -35,13 +38,13 @@ export function DownloadsView() {
       {search ? (
         <SearchResults search={search} />
       ) : total === 0 ? (
-        <div className="scroller">
+        <div className="scroller is-empty">
           <div className="column"><EmptyState /></div>
         </div>
       ) : (
         <>
           <Toolbar />
-          <div className="scroller" onClick={(event) => event.target === event.currentTarget && useStore.setState({ selection: { ids: [], anchor: null } })}>
+          <div className="scroller" onClick={(event) => event.target === event.currentTarget && useStore.setState({ selection: EMPTY_SELECTION })}>
             <div className="column">
               {ids.length ? (
                 <DownloadList ids={ids} />

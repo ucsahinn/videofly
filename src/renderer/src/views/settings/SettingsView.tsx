@@ -3,12 +3,12 @@ import type { Preset, Result, SiteId } from '@shared/types'
 import { api } from '../../api'
 import { CommitInput, Select, Switch } from '../../components/controls'
 import { siteName, useLang, useT } from '../../i18n'
-import { AUDIO_FORMATS, QUALITIES, audioLabel, languageName, qualityLabel } from '../../lib/preset'
+import { AUDIO_FORMATS, audioLabel, languageName, qualityChoices, qualityLabel } from '../../lib/preset'
 import { pickDefaultFolder, reportAdd, toast, updatePreset, updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { SUBTITLE_LANGS } from '../downloads/PresetSentence'
 
-const SECTIONS = ['download', 'quality', 'accounts', 'follow', 'app', 'network', 'engine', 'data'] as const
+const SECTIONS = ['download', 'quality', 'accounts', 'app', 'network', 'engine', 'data'] as const
 type SectionId = (typeof SECTIONS)[number]
 
 function Section({ id, children }: { id: SectionId; children: ReactNode }) {
@@ -21,9 +21,18 @@ function Section({ id, children }: { id: SectionId; children: ReactNode }) {
   )
 }
 
-function Row({ name, hint, children }: { name: string; hint?: ReactNode; children: ReactNode }) {
+interface RowProps {
+  name: string
+  hint?: ReactNode
+  /** Üstteki ayara bağlı: içeriden başlar, o kapalıyken kullanılamaz. */
+  child?: boolean
+  off?: boolean
+  children: ReactNode
+}
+
+function Row({ name, hint, child, off, children }: RowProps) {
   return (
-    <div className="setting">
+    <div className={child ? 'setting is-child' : 'setting'} data-off={off || undefined}>
       <div>
         <p className="setting-name">{name}</p>
         {hint && <p className="setting-hint">{hint}</p>}
@@ -33,10 +42,10 @@ function Row({ name, hint, children }: { name: string; hint?: ReactNode; childre
   )
 }
 
-function Toggle({ name, hint, checked, onChange }: { name: string; hint: string; checked: boolean; onChange: (value: boolean) => void }) {
+function Toggle({ name, hint, checked, onChange, child, off }: Omit<RowProps, 'children'> & { checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <Row name={name} hint={hint}>
-      <Switch label={name} checked={checked} onChange={onChange} />
+    <Row name={name} hint={hint} child={child} off={off}>
+      <Switch label={name} checked={checked} disabled={off} onChange={onChange} />
     </Row>
   )
 }
@@ -81,7 +90,6 @@ export function SettingsView() {
             <Downloading />
             <Quality />
             <Accounts />
-            <Following />
             <Application />
             <Connection />
             <Engine />
@@ -96,6 +104,8 @@ export function SettingsView() {
 function Downloading() {
   const t = useT()
   const s = useStore((state) => state.settings)
+  const interval = s.subscriptionIntervalMin
+  const intervals = [...new Set([15, 30, 60, 180, 360, 720, 1440, interval])].sort((a, b) => a - b)
   return (
     <Section id="download">
       <Row name={t.settings.folder} hint={<bdi>{s.folder}</bdi>}>
@@ -105,6 +115,9 @@ function Downloading() {
       <Toggle name={t.settings.perList} hint={t.settings.perListHint} checked={s.subfolderPerCollection} onChange={(subfolderPerCollection) => void updateSettings({ subfolderPerCollection })} />
       <Row name={t.settings.concurrent} hint={t.settings.concurrentHint}>
         <Select label={t.settings.concurrent} value={s.concurrent} options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={(concurrent) => void updateSettings({ concurrent })} />
+      </Row>
+      <Row name={t.settings.interval} hint={t.settings.intervalHint}>
+        <Select label={t.settings.interval} value={interval} options={intervals.map((n) => ({ value: n, label: t.settings.minutes(n) }))} onChange={(subscriptionIntervalMin) => void updateSettings({ subscriptionIntervalMin })} />
       </Row>
     </Section>
   )
@@ -129,7 +142,7 @@ function Quality() {
         <Select label={t.settings.kind} value={preset.kind} options={[{ value: 'video', label: t.preset.video }, { value: 'audio', label: t.preset.audio }]} onChange={(kind) => updatePreset({ kind })} />
       </Row>
       <Row name={t.settings.resolution} hint={t.settings.resolutionHint}>
-        <Select label={t.settings.resolution} value={preset.quality} options={QUALITIES.map((q) => ({ value: q, label: qualityLabel(q, lang) }))} onChange={(quality) => updatePreset({ quality })} />
+        <Select label={t.settings.resolution} value={preset.quality} options={qualityChoices(preset.quality).map((q) => ({ value: q, label: qualityLabel(q, lang) }))} onChange={(quality) => updatePreset({ quality })} />
       </Row>
       <Row name={t.settings.compat} hint={t.settings.compatHint}>
         <Select label={t.settings.compat} value={preset.compat} options={[{ value: 'max', label: t.preset.compatMax }, { value: 'universal', label: t.preset.compatUniversal }]} onChange={(compat) => updatePreset({ compat })} />
@@ -138,25 +151,21 @@ function Quality() {
         <Select label={t.settings.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => updatePreset({ audioFormat })} />
       </Row>
       <Toggle name={t.settings.subs} hint={t.settings.subsHint} checked={subs.enabled} onChange={(enabled) => setSubs({ enabled })} />
-      {subs.enabled && (
-        <>
-          <fieldset className="chips setting-chips">
-            <legend>{t.settings.subLangs}</legend>
-            {SUBTITLE_LANGS.map((code) => (
-              <label key={code} className="chip">
-                <input
-                  type="checkbox"
-                  checked={subs.langs.includes(code)}
-                  onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
-                />
-                <span>{languageName(code, lang)}</span>
-              </label>
-            ))}
-          </fieldset>
-          <Toggle name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
-          <Toggle name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
-        </>
-      )}
+      <fieldset className="chips setting-chips is-child" disabled={!subs.enabled}>
+        <legend>{t.settings.subLangs}</legend>
+        {SUBTITLE_LANGS.map((code) => (
+          <label key={code} className="chip">
+            <input
+              type="checkbox"
+              checked={subs.langs.includes(code)}
+              onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
+            />
+            <span>{languageName(code, lang)}</span>
+          </label>
+        ))}
+      </fieldset>
+      <Toggle child off={!subs.enabled} name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
+      <Toggle child off={!subs.enabled} name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
       {flags.map(([key, name, hint]) => (
         <Toggle key={key} name={name} hint={hint} checked={preset[key]} onChange={(value) => updatePreset({ [key]: value })} />
       ))}
@@ -175,7 +184,10 @@ function Accounts() {
     <Section id="accounts">
       <p className="settings-intro">{t.settings.accountsHint}</p>
       {accounts.map(({ site, connected }) => (
-        <Row key={site} name={siteName(site)} hint={<span data-tone={connected ? 'ok' : undefined}>{connected ? t.settings.connected : t.settings.notConnected}</span>}>
+        <div key={site} className="setting is-account">
+          <p className="setting-name">{siteName(site)}</p>
+          <div className="setting-control">
+          {connected && <span data-tone="ok">{t.settings.connected}</span>}
           {connected && (
             <button type="button" className="text-button" aria-label={`${siteName(site)}: ${t.settings.disconnect}`} onClick={() => disconnect(site)}>
               {t.settings.disconnect}
@@ -184,21 +196,9 @@ function Accounts() {
           <button type="button" className="button is-small" aria-label={`${siteName(site)}: ${connected ? t.settings.browse : t.settings.connect}`} onClick={() => void api().openSite(site)}>
             {connected ? t.settings.browse : t.settings.connect}
           </button>
-        </Row>
+          </div>
+        </div>
       ))}
-    </Section>
-  )
-}
-
-function Following() {
-  const t = useT()
-  const interval = useStore((s) => s.settings.subscriptionIntervalMin)
-  const values = [...new Set([15, 30, 60, 180, 360, 720, 1440, interval])].sort((a, b) => a - b)
-  return (
-    <Section id="follow">
-      <Row name={t.settings.interval} hint={t.settings.intervalHint}>
-        <Select label={t.settings.interval} value={interval} options={values.map((n) => ({ value: n, label: t.settings.minutes(n) }))} onChange={(subscriptionIntervalMin) => void updateSettings({ subscriptionIntervalMin })} />
-      </Row>
     </Section>
   )
 }
@@ -214,16 +214,14 @@ function Application() {
   ] as const
   return (
     <Section id="app">
-      <Row name={t.settings.language} hint={t.settings.languageHint}>
+      <Row name={t.settings.language}>
         <Select label={t.settings.language} value={s.language} options={[{ value: 'tr', label: 'Türkçe' }, { value: 'en', label: 'English' }]} onChange={(language) => void updateSettings({ language })} />
       </Row>
       <Row name={t.settings.theme} hint={t.settings.themeHint}>
         <Select label={t.settings.theme} value={s.theme} options={(['system', 'dark', 'light'] as const).map((v) => ({ value: v, label: t.settings.themes[v] }))} onChange={(theme) => void updateSettings({ theme })} />
       </Row>
       <Toggle name={t.settings.clipboard} hint={t.settings.clipboardHint} checked={s.watchClipboard} onChange={(watchClipboard) => void updateSettings({ watchClipboard })} />
-      {s.watchClipboard && (
-        <Toggle name={t.settings.autoClipboard} hint={t.settings.autoClipboardHint} checked={s.autoDownloadClipboard} onChange={(autoDownloadClipboard) => void updateSettings({ autoDownloadClipboard })} />
-      )}
+      <Toggle child off={!s.watchClipboard} name={t.settings.autoClipboard} hint={t.settings.autoClipboardHint} checked={s.autoDownloadClipboard} onChange={(autoDownloadClipboard) => void updateSettings({ autoDownloadClipboard })} />
       {flags.map(([key, name, hint]) => (
         <Toggle key={key} name={name} hint={hint} checked={s[key]} onChange={(value) => void updateSettings({ [key]: value })} />
       ))}
@@ -241,7 +239,7 @@ function Connection() {
   return (
     <Section id="network">
       <Row name={t.settings.speed} hint={t.settings.speedHint}>
-        <CommitInput type="number" label={t.settings.speed} value={String(s.speedLimitKBps)} onCommit={(v) => void updateSettings({ speedLimitKBps: Math.max(0, Math.round(Number(v)) || 0) })} />
+        <CommitInput type="number" label={t.settings.speed} placeholder={t.settings.unlimited} value={s.speedLimitKBps ? String(s.speedLimitKBps) : ''} onCommit={(v) => void updateSettings({ speedLimitKBps: Math.max(0, Math.round(Number(v)) || 0) })} />
       </Row>
       <Row name={t.settings.proxy} hint={t.settings.proxyHint}>
         <CommitInput label={t.settings.proxy} value={s.proxy} onCommit={(proxy) => void updateSettings({ proxy })} />
@@ -272,10 +270,10 @@ function Engine() {
     const result = await api().updateEngine()
     toast(result.ok ? t.settings.updated : `${t.errors[result.error.code].what} ${t.errors[result.error.code].next}`)
   }
-  const versions = [['yt-dlp', engine.ytdlp], ['FFmpeg', engine.ffmpeg], ['Deno', engine.deno]] as const
+  const versions = [['Videofly', version], ['yt-dlp', engine.ytdlp], ['FFmpeg', engine.ffmpeg], ['Deno', engine.deno]] as const
   return (
     <Section id="engine">
-      <Row name={engine.ready ? t.settings.ready : t.settings.notReady} hint={engine.error ?? t.settings.appVersion(version)}>
+      <Row name={engine.ready ? t.settings.ready : t.settings.notReady} hint={engine.error}>
         <button type="button" className="button is-small" disabled={engine.updating} onClick={() => void update()}>
           {engine.updating ? t.settings.updating : t.settings.update}
         </button>

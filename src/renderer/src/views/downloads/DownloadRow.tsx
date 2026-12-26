@@ -1,4 +1,4 @@
-import { Copy, Download as DownloadIcon, ExternalLink, FileWarning, Folder, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Settings2, Trash2, X } from 'lucide-react'
+import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Settings2, Trash2, X } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -7,21 +7,22 @@ import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
+import { CONNECTABLE } from '../../lib/sites'
 import { add, deleteFiles, openFile, removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { metaParts, thumbState } from './rowText'
 
-const CONNECTABLE: string[] = ['youtube', 'instagram', 'x', 'tiktok', 'facebook', 'vimeo', 'reddit', 'twitch']
-
 interface Props {
   id: string
+  index: number
+  top: number
   active: boolean
   onSelect: (id: string, event: MouseEvent) => void
 }
 
-export const DownloadRow = memo(function DownloadRow({ id, active, onSelect }: Props) {
+export const DownloadRow = memo(function DownloadRow({ id, index, top, active, onSelect }: Props) {
   const item = useStore((s) => s.downloads[id])
-  const selected = useStore((s) => s.selection.ids.includes(id))
+  const selected = useStore((s) => s.selection.ids.has(id))
   const t = useT()
   if (!item) return null
 
@@ -30,21 +31,34 @@ export const DownloadRow = memo(function DownloadRow({ id, active, onSelect }: P
   const busy = ['downloading', 'queued', 'processing', 'analyzing', 'paused'].includes(item.status)
   const percent = item.progress === null ? undefined : Math.floor(item.progress * 100)
 
+  // Başlık henüz okunmadıysa ham adres yerine sitenin adı yazılır.
+  const unread = item.status !== 'error' && /^https?:\/\//i.test(item.title)
+  const title = item.status === 'choose' && item.collection ? item.collection.title : unread ? t.row.siteVideo(siteName(item.site)) : item.title
+
   return (
     <div
       className="row"
       role="row"
+      aria-rowindex={index + 1}
+      style={{ top }}
       data-id={id}
       data-status={item.status}
       aria-selected={selected}
       tabIndex={tab}
       onClick={(event) => !(event.target as HTMLElement).closest('button, [role="menu"]') && onSelect(id, event)}
-      onDoubleClick={(event) => !(event.target as HTMLElement).closest('button, [role="menu"]') && done && void openFile(id)}
+      onDoubleClick={(event) => !(event.target as HTMLElement).closest('button, [role="menu"], [data-opens]') && done && void openFile(id)}
     >
       <div
         role="gridcell"
         className="row-thumb"
+        data-opens={done || undefined}
         draggable={done}
+        onClick={(event) => {
+          // Ctrl ve Shift seçim için satıra bırakılır; çift tıklamanın ikinci vuruşu yeniden açmaz.
+          if (!done || event.ctrlKey || event.metaKey || event.shiftKey) return
+          event.stopPropagation()
+          if (event.detail < 2) void openFile(id)
+        }}
         onDragStart={(event) => {
           event.preventDefault()
           api().startDrag(id)
@@ -53,11 +67,16 @@ export const DownloadRow = memo(function DownloadRow({ id, active, onSelect }: P
         <Thumb src={item.thumb} state={thumbState(item)} progress={item.progress ?? 0} audio={item.preset.kind === 'audio'}>
           {item.duration !== undefined && item.status !== 'choose' && <span className="thumb-time">{formatDuration(item.duration)}</span>}
         </Thumb>
+        {done && (
+          <span className="thumb-play" aria-hidden>
+            <Play size={28} fill="currentColor" />
+          </span>
+        )}
         {busy && (
           <span
             className="sr-only"
             role="progressbar"
-            aria-label={t.row.progress(item.title)}
+            aria-label={t.row.progress(title)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
@@ -66,8 +85,16 @@ export const DownloadRow = memo(function DownloadRow({ id, active, onSelect }: P
       </div>
 
       <div role="gridcell" className="row-body">
-        <h3 dir="auto">{item.status === 'choose' ? (item.collection?.title ?? item.title) : item.title}</h3>
+        <h3 dir="auto">{title}</h3>
         <Details item={item} tab={tab} />
+        {item.status === 'done' && !item.missing && !!item.warnings?.length && (
+          <p className="row-warning">
+            <Info size={14} aria-hidden />
+            {item.warnings.map((warning) => (
+              <span key={warning}>{t.warnings[warning]}</span>
+            ))}
+          </p>
+        )}
       </div>
 
       <div role="gridcell" className="row-actions">
@@ -103,7 +130,7 @@ function Details({ item, tab }: { item: Download; tab: number }) {
       <>
         <p className="row-meta">{t.collection[kind](count)}</p>
         <div className="row-choose">
-          <button type="button" className="button is-small is-primary" tabIndex={tab} onClick={() => void api().chooseEntries(item.id, null)}>
+          <button type="button" className="button is-small is-outline" tabIndex={tab} onClick={() => void api().chooseEntries(item.id, null)}>
             {t.collection.all}
           </button>
           <button type="button" className="button is-small" tabIndex={tab} onClick={() => useStore.setState({ dialog: { type: 'collection', id: item.id } })}>
@@ -132,7 +159,7 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   const ids = [item.id]
   const done = item.status === 'done' && !item.missing
   const needsLogin = item.status === 'error' && item.error?.code === 'login_required' && CONNECTABLE.includes(item.site)
-  const retryable = (item.status === 'error' && item.error?.code !== 'drm') || item.missing
+  const retryable = item.status === 'error' && item.error?.code !== 'drm'
 
   const entries: MenuEntry[] = [
     { type: 'item', label: t.row.copyLink, icon: <Copy size={15} />, onSelect: () => void api().copyText(item.url).then(() => toast(t.row.copied)) },
@@ -149,7 +176,7 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   return (
     <>
       {needsLogin && (
-        <button type="button" className="button is-small is-primary" tabIndex={tab} onClick={() => void api().openSite(item.site as SiteId)}>
+        <button type="button" className="button is-small is-outline" tabIndex={tab} onClick={() => void api().openSite(item.site as SiteId)}>
           {t.row.connectShort(siteName(item.site))}
         </button>
       )}
@@ -158,15 +185,21 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
           <Pause size={17} />
         </IconButton>
       )}
+      {/* Yazılı düğme: tek başına üçgen, "dosyayı aç" düğmesiyle karışırdı. */}
       {item.status === 'paused' && (
-        <IconButton label={t.row.resume} tabIndex={tab} onClick={() => void api().resume(ids)}>
-          <DownloadIcon size={17} />
-        </IconButton>
+        <button type="button" className="button is-small" tabIndex={tab} onClick={() => void api().resume(ids)}>
+          <Play size={14} aria-hidden /> {t.row.resume}
+        </button>
       )}
       {retryable && (
         <IconButton label={t.row.retry} tabIndex={tab} onClick={() => void api().retry(ids)}>
           <RotateCw size={17} />
         </IconButton>
+      )}
+      {item.missing && (
+        <button type="button" className="button is-small" tabIndex={tab} onClick={() => void api().retry(ids)}>
+          <RotateCw size={14} aria-hidden /> {t.toast.again}
+        </button>
       )}
       {done && (
         <>

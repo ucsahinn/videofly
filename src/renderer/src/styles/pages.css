@@ -57,19 +57,16 @@
   border-bottom: 1px solid var(--line);
 }
 
-.sub-thumb {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  flex: none;
-  object-fit: cover;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--muted);
+.sub .thumb {
+  width: 96px;
+  height: 54px;
 }
 
-.sub[data-off] .sub-thumb {
+.sub .thumb .thumb-kind {
+  display: none;
+}
+
+.sub[data-off] .thumb {
   filter: grayscale(1);
   opacity: 0.6;
 }
@@ -113,7 +110,7 @@
 
 .page-empty {
   max-width: 48ch;
-  padding: 56px 2px;
+  padding: 56px 0;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -127,8 +124,7 @@
 /* Ayarlar */
 .settings {
   display: grid;
-  grid-template-columns: 200px minmax(0, 720px);
-  justify-content: center;
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 40px;
 }
 
@@ -144,10 +140,10 @@
 
 .settings-nav h1 {
   margin-bottom: 14px;
-  padding-left: 10px;
 }
 
 .settings-nav button {
+  margin-left: -10px;
   padding: 7px 10px;
   border-radius: 8px;
   color: var(--muted);
@@ -166,7 +162,7 @@
 }
 
 .settings-body {
-  padding: 16px 0 50vh;
+  padding: 22px 0 50vh;
 }
 
 .settings-section {
@@ -258,4 +254,23 @@
   .setting-control input[type='text'] {
     width: 190px;
   }
+}
+
+.setting.is-account {
+  min-height: 48px;
+  padding: 0;
+}
+
+.setting.is-child,
+.setting-chips.is-child {
+  padding-left: 24px;
+}
+
+.setting[data-off] > div:first-child,
+.setting-chips:disabled {
+  opacity: 0.55;
+}
+
+.setting-chips:disabled .chip {
+  cursor: default;
 }

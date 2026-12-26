@@ -77,19 +77,35 @@ export async function pickDefaultFolder(): Promise<void> {
   if (folder) await updateSettings({ folder })
 }
 
+/** Kayıtları listeden kaldırır; inen dosyalara dokunmaz. */
+export function removeRecords(ids: string[]): void {
+  const { downloads } = useStore.getState()
+  const kept = ids.filter((id) => downloads[id]?.status === 'done' && !downloads[id]?.missing).length
+  void api().remove(ids, false)
+  toast(dict().toast.removed(ids.length, kept))
+}
+
 export function removeItems(ids: string[]): void {
+  if (!ids.length) return
   const { downloads } = useStore.getState()
   const unfinished = ids.filter((id) => {
     const item = downloads[id]
     return item && item.status !== 'choose' && ACTIVE.includes(item.status)
   }).length
-  if (!unfinished) {
-    void api().remove(ids, false)
+  if (ids.length === 1 && !unfinished) {
+    removeRecords(ids)
     return
   }
   const t = dict()
+  const stopping = unfinished === ids.length
   useStore.setState({
-    dialog: { type: 'confirm', title: t.confirm.stopTitle(unfinished), body: t.confirm.stopBody, action: t.confirm.stopOk, run: () => void api().remove(ids, false) }
+    dialog: {
+      type: 'confirm',
+      title: stopping ? t.confirm.stopTitle(unfinished) : t.confirm.removeTitle(ids.length),
+      body: t.confirm.removeBody(unfinished),
+      action: unfinished ? t.confirm.stopOk : t.confirm.removeOk,
+      run: () => void api().remove(ids, false)
+    }
   })
 }
 

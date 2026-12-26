@@ -11,6 +11,16 @@ export function qualityLabel(quality: Quality, lang: Lang): string {
   return `${quality}p`
 }
 
+/** Menülerde sabit değerlerin yanında seçili özel yükseklik (ör. 576) de görünür. */
+export function qualityChoices(current: Quality): Quality[] {
+  if (QUALITIES.includes(current) || current === 'best') return QUALITIES
+  const heights = [...QUALITIES.filter((q): q is number => q !== 'best'), current]
+  return ['best', ...heights.sort((a, b) => b - a)]
+}
+
+const CODECS: Record<string, string> = { h264: 'H.264', hevc: 'HEVC', vp9: 'VP9', av1: 'AV1' }
+export const codecLabel = (codec: string): string => CODECS[codec.toLowerCase()] ?? codec
+
 export function audioLabel(format: AudioFormat, lang: Lang): string {
   if (format === 'original') return lang === 'tr' ? 'Özgün' : 'Original'
   return format === 'opus' ? 'Opus' : format.toUpperCase()
@@ -49,8 +59,8 @@ export function presetSentence(preset: Preset, folder: string, lang: Lang): Segm
       : tr ? `${audioLabel(preset.audioFormat, lang)} biçiminde` : `${audioLabel(preset.audioFormat, lang)} format`
   const compat =
     preset.compat === 'max'
-      ? tr ? 'en iyi görüntüyle' : 'with the best picture'
-      : tr ? 'her cihazda açılacak biçimde' : 'playable on any device'
+      ? tr ? 'özgün biçimde' : 'in its original format'
+      : tr ? 'MP4 (H.264) olarak' : 'as MP4 (H.264)'
   const main: Segment = video ? { text: quality, slot: 'quality' } : { text: audio, slot: 'audio' }
   const extras: Segment[] = video
     ? [{ text: ', ' }, { text: compat, slot: 'compat' }, { text: ', ' }, { text: subtitlePhrase(preset, lang), slot: 'subtitles' }]

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRESET, type Download, type Preset } from '@shared/types'
 import { folderName, formatBytes, formatDuration, formatPercent, formatRemaining, formatSpeed, parseTime } from '@/lib/format'
 import { extractLinks } from '@/lib/links'
-import { presetSentence } from '@/lib/preset'
-import { visibleIds, type ListView } from '@/lib/list'
+import { QUALITIES, presetSentence, qualityChoices } from '@/lib/preset'
+import { counts, visibleIds, type ListView } from '@/lib/list'
 import { EMPTY_SELECTION, select, selectAll } from '@/lib/selection'
 
 describe('biçimleme', () => {
@@ -54,10 +54,10 @@ describe('bağlantı bulma', () => {
 describe('tercih cümlesi', () => {
   const read = (preset: Preset, lang: 'tr' | 'en') => presetSentence(preset, 'C:\\x\\Videofly', lang).map((s) => s.text).join('')
   it('video cümlesi', () => {
-    expect(read(DEFAULT_PRESET, 'tr')).toBe('Video olarak, en yüksek kalitede, en iyi görüntüyle, altyazısız, Videofly klasörüne indir.')
-    expect(read(DEFAULT_PRESET, 'en')).toBe('Download as video in the highest quality, with the best picture, without subtitles, to the Videofly folder.')
+    expect(read(DEFAULT_PRESET, 'tr')).toBe('Video olarak, en yüksek kalitede, özgün biçimde, altyazısız, Videofly klasörüne indir.')
+    expect(read(DEFAULT_PRESET, 'en')).toBe('Download as video in the highest quality, in its original format, without subtitles, to the Videofly folder.')
     const p: Preset = { ...DEFAULT_PRESET, quality: 2160, compat: 'universal', subtitles: { ...DEFAULT_PRESET.subtitles, enabled: true } }
-    expect(read(p, 'tr')).toBe('Video olarak, 4K kalitede, her cihazda açılacak biçimde, Türkçe ve İngilizce altyazıyla, Videofly klasörüne indir.')
+    expect(read(p, 'tr')).toBe('Video olarak, 4K kalitede, MP4 (H.264) olarak, Türkçe ve İngilizce altyazıyla, Videofly klasörüne indir.')
   })
   it('ses cümlesinde görüntü ve altyazı yoktur', () => {
     const p: Preset = { ...DEFAULT_PRESET, kind: 'audio', audioFormat: 'mp3' }
@@ -95,13 +95,32 @@ describe('seçim', () => {
   const order = ['a', 'b', 'c', 'd']
   it('tek, ekle çıkar ve aralık', () => {
     const one = select(EMPTY_SELECTION, order, 'b', {})
-    expect(one.ids).toEqual(['b'])
-    expect(select(one, order, 'd', { shift: true }).ids).toEqual(['b', 'c', 'd'])
+    expect([...one.ids]).toEqual(['b'])
+    expect([...select(one, order, 'd', { shift: true }).ids]).toEqual(['b', 'c', 'd'])
     const two = select(one, order, 'd', { ctrl: true })
-    expect(two.ids).toEqual(['b', 'd'])
-    expect(select(two, order, 'b', { ctrl: true }).ids).toEqual(['d'])
+    expect([...two.ids]).toEqual(['b', 'd'])
+    expect([...select(two, order, 'b', { ctrl: true }).ids]).toEqual(['d'])
   })
   it('tümünü seçer', () => {
-    expect(selectAll(order).ids).toEqual(order)
+    expect([...selectAll(order).ids]).toEqual(order)
+  })
+})
+
+describe('özel kalite yüksekliği', () => {
+  it('menülerde sırasına girer, sabitlerde liste değişmez', () => {
+    expect(qualityChoices(1080)).toBe(QUALITIES)
+    expect(qualityChoices('best')).toBe(QUALITIES)
+    expect(qualityChoices(576)).toEqual(['best', 4320, 2160, 1440, 1080, 720, 576, 480, 360])
+  })
+  it('cümlede okunur', () => {
+    const text = presetSentence({ ...DEFAULT_PRESET, quality: 576 }, 'C:\\Videolar', 'tr').map((s) => s.text).join('')
+    expect(text).toContain('576p kalitede')
+  })
+})
+
+describe('sayaçlar', () => {
+  it('toplam, süren ve biten', () => {
+    const item = (status: Download['status']) => ({ status }) as Download
+    expect(counts({ a: item('done'), b: item('downloading'), c: item('processing'), d: item('error') })).toEqual({ total: 4, running: 2, done: 1 })
   })
 })

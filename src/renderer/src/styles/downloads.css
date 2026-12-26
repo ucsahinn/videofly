@@ -48,13 +48,14 @@
 
 .sentence {
   min-height: 28px;
-  padding: 12px 2px 0;
+  padding: 12px 0 0;
   color: var(--muted);
   font-size: 15px;
   line-height: 1.9;
 }
 
 .slot {
+  margin-inline: -2px;
   padding: 1px 2px;
   border-radius: 4px;
   color: var(--text);
@@ -75,7 +76,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 2px 0;
+  padding: 8px 0 0;
   color: var(--muted);
 }
 
@@ -97,7 +98,6 @@
   gap: 14px;
   min-width: 0;
   margin-right: auto;
-  padding-left: 2px;
   overflow: hidden;
   color: var(--muted);
   font: 500 14px var(--font-ui);
@@ -161,13 +161,16 @@ h2.toolbar-summary {
 }
 
 .nothing {
-  padding: 32px 2px;
+  padding: 32px 0;
   color: var(--muted);
 }
 
 /* Satır */
 .list {
-  padding-bottom: 24px;
+  position: relative;
+  /* Yükseklik satır sayısından gelir; alt boşluk ona eklenir. */
+  box-sizing: content-box;
+  margin-bottom: 24px;
 }
 
 .row {
@@ -180,14 +183,18 @@ h2.toolbar-summary {
   padding: 12px 8px;
   margin: 0 -8px;
   border-radius: 14px;
-  content-visibility: auto;
-  contain-intrinsic-height: auto 114px;
 }
 
-/* content-visibility taşmayı kırpar; ipucu ve odak halkası için açık satırda kapatılır. */
+/* Sanal liste: indirme satırları sabit yükseklikte ve konumla dizilir (arama sonuçları akışta kalır). */
+.list > .row {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* İpucu komşu satırın üstünde kalsın. */
 .row:hover,
 .row:focus-within {
-  content-visibility: visible;
   z-index: 1;
 }
 
@@ -210,12 +217,47 @@ h2.toolbar-summary {
   background: var(--selected);
 }
 
+:root[data-theme='light'] .row[aria-selected='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+
+:root[data-theme='light'] .row::after {
+  opacity: 1;
+}
+
 .row:focus-visible {
   outline-offset: -2px;
 }
 
-.row-thumb[draggable='true'] {
-  cursor: grab;
+.row-thumb {
+  position: relative;
+}
+
+.row-thumb[data-opens] {
+  cursor: pointer;
+}
+
+.thumb-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: rgb(0 0 0 / 0.3);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fast);
+}
+
+.row:hover .thumb-play,
+.row:focus-visible .thumb-play,
+.row:focus-within .thumb-play {
+  opacity: 1;
+}
+
+.row[data-status='downloading'] .row-meta {
+  font-variant-numeric: tabular-nums;
 }
 
 .row-body {
@@ -274,6 +316,36 @@ h2.toolbar-summary {
 
 [data-tone='error'] {
   color: var(--error);
+}
+
+.row-meta[data-tone='warn'],
+.row-warning {
+  color: var(--warn);
+}
+
+.row-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.row-warning svg {
+  flex: none;
+}
+
+.row-warning {
+  column-gap: 14px;
+}
+
+.row-warning span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row-body:has(.row-warning) h3 {
+  -webkit-line-clamp: 1;
 }
 
 .row-meta[data-tone='error'] {
@@ -356,7 +428,7 @@ h2.toolbar-summary {
 }
 
 :root[data-theme='light'] .thumb-still {
-  filter: grayscale(1) brightness(1.15) contrast(0.6) opacity(0.75);
+  filter: grayscale(1) brightness(1.35) contrast(0.55);
 }
 
 :root[data-theme='light'] .thumb {
@@ -450,6 +522,57 @@ h2.toolbar-summary {
   }
 }
 
+/* İşleniyor: görsel tam renkli kalır, üzerinden yalnız ince bir vurgu çizgisi geçer. */
+.thumb[data-state='finishing']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-left: 2px solid var(--accent);
+  pointer-events: none;
+  animation: sweep 1.6s linear infinite;
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Tamamlanma anı: ilerleme çizgisi sağ kenarda söner. */
+.thumb-finish {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  background: var(--accent);
+  animation: fade-out 700ms var(--ease) forwards;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.thumb[data-range] .thumb-window {
+  transform: none;
+  transition: none;
+  clip-path: inset(0 calc((1 - var(--to)) * 100%) 0 calc(var(--from) * 100%));
+}
+
+.thumb[data-range] .thumb-window img {
+  transform: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb[data-state='finishing']::after,
+  .thumb-finish {
+    display: none;
+  }
+}
+
 .thumb-icon {
   position: absolute;
   inset: 0;
@@ -482,11 +605,22 @@ h2.toolbar-summary {
 }
 
 /* Boş ekran */
+.scroller.is-empty,
+.scroller.is-empty > .column {
+  display: flex;
+  flex-direction: column;
+}
+
+.scroller.is-empty > .column {
+  flex: 1 0 auto;
+}
+
 .empty {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 40px;
-  padding: 48px 2px;
+  padding: 24px 0 96px;
 }
 
 .empty .thumb {
@@ -523,4 +657,49 @@ h2.toolbar-summary {
     gap: 24px;
     padding-top: 28px;
   }
+}
+
+/* Açılışta bir kez: görsel 0'dan 0.62'ye renklenir. */
+.empty.is-developing .thumb-window {
+  animation: develop 1200ms var(--ease) backwards;
+}
+
+.empty.is-developing .thumb-window img {
+  animation: develop-image 1200ms var(--ease) backwards;
+}
+
+@keyframes develop {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes develop-image {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 900px) {
+  .empty {
+    gap: 56px;
+  }
+
+  .empty .thumb {
+    width: 480px;
+  }
+
+  .empty h1 {
+    font-size: 36px;
+  }
+
+  .empty p {
+    font-size: 17px;
+  }
+}
+
+/* Kaydırma alanları iki yanda 12px çubuk yeri ayırır; üst bölüm aynı sol kenarda dursun. */
+.column.downloads-head,
+.toolbar {
+  width: calc(100% - 24px);
 }

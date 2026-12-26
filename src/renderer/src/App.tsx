@@ -5,7 +5,8 @@ import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { DialogHost } from './dialogs/DialogHost'
 import { siteName, useT } from './i18n'
-import { EMPTY_SELECTION } from './lib/selection'
+import { visibleIds } from './lib/list'
+import { EMPTY_SELECTION, selectAll } from './lib/selection'
 import { add, dict, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
@@ -16,6 +17,9 @@ import { SubscriptionsView } from './views/subscriptions/SubscriptionsView'
 const isTextTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')
 
+const listShown = () => useStore.getState().view === 'downloads' && !useStore.getState().search
+const shownIds = () => visibleIds(Object.values(useStore.getState().downloads), useStore.getState().list)
+
 function onKeyDown(event: KeyboardEvent): void {
   const state = useStore.getState()
   if (event.defaultPrevented || state.dialog) return
@@ -25,12 +29,14 @@ function onKeyDown(event: KeyboardEvent): void {
 
   if (ctrl && key === ',') useStore.setState({ view: 'settings' })
   else if (ctrl && key === 'f') useStore.setState({ view: 'downloads', search: null, listSearchOpen: true })
-  else if (ctrl && key === 'a' && !typing && state.view === 'downloads') {
-    useStore.setState({ selection: { ids: Object.keys(state.downloads), anchor: null } })
-  } else if (event.key === 'Delete' && !typing && state.view === 'downloads' && state.selection.ids.length) removeItems(state.selection.ids)
-  else if (event.key === 'Escape') {
+  else if (ctrl && key === 'a' && !typing) {
+    // Yalnız ekranda listelenenler seçilir; arama sonuçlarında ve diğer görünümlerde hiçbir şey olmaz.
+    if (listShown()) useStore.setState({ selection: selectAll(shownIds()) })
+  } else if (event.key === 'Delete' && !typing && listShown() && state.selection.ids.size) {
+    removeItems(shownIds().filter((id) => state.selection.ids.has(id)))
+  } else if (event.key === 'Escape') {
     if (state.search) closeSearch()
-    else if (state.selection.ids.length) useStore.setState({ selection: EMPTY_SELECTION })
+    else if (state.selection.ids.size) useStore.setState({ selection: EMPTY_SELECTION })
     else if (state.view !== 'downloads') useStore.setState({ view: 'downloads' })
     else return
   } else return

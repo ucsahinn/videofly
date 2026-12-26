@@ -14,10 +14,38 @@ const siteOf = (url: string) => {
   return host.split('.')[0]
 }
 
+/** ?perf=1: kare sürelerini saniyede bir konsola yazar. */
+function logFrames(): void {
+  let frames: number[] = []
+  let last = performance.now()
+  let since = last
+  const tick = (now: number) => {
+    frames.push(now - last)
+    last = now
+    if (now - since >= 1000) {
+      const sorted = frames.sort((a, b) => a - b)
+      const at = (q: number) => sorted[Math.floor(q * (sorted.length - 1))]!.toFixed(1)
+      console.info(`frames n=${sorted.length} p50=${at(0.5)} p95=${at(0.95)} max=${at(1)} rows=${document.querySelectorAll('.row').length}`)
+      frames = []
+      since = now
+    }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+  // Uzun karelerin nedeni: betik mi, çizim mi.
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries() as (PerformanceEntry & { styleAndLayoutStart: number; scripts: { invoker: string; duration: number }[] })[]) {
+      const scripts = entry.scripts.map((s) => `${s.invoker} ${s.duration.toFixed(0)}`).join('; ')
+      console.info(`frames long=${entry.duration.toFixed(0)} layout=${(entry.startTime + entry.duration - entry.styleAndLayoutStart).toFixed(0)} scripts=[${scripts}]`)
+    }
+  }).observe({ type: 'long-animation-frame' })
+}
+
 /** Sahne ?scene= ile seçilir; ?lang= ve ?theme= ekran görüntüleri içindir. */
 export function createMockApi(search: string): VideoflyApi {
   const params = new URLSearchParams(search)
   const name = params.get('scene') ?? 'busy'
+  if (params.has('perf')) logFrames()
   let downloads = scene(name)
   let subs = seedSubscriptions(name)
   let accounts = seedAccounts

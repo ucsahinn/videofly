@@ -73,20 +73,31 @@ function retryAfterConnect(sites: SiteId[]): void {
   if (ids.length) void api().retry(ids)
 }
 
+/** Birden çok öğe tek sözlük kopyasıyla işlenir. */
+function applyDownloads(items: Iterable<Download>): void {
+  const before = useStore.getState().downloads
+  const downloads = { ...before }
+  const changed: [Download, Download | undefined][] = []
+  for (const item of items) {
+    changed.push([item, before[item.id]])
+    downloads[item.id] = item
+  }
+  useStore.setState({ downloads })
+  for (const [item, previous] of changed) itemListeners.forEach((listener) => listener(item, previous))
+}
+
 export function applyEvent(event: AppEvent): void {
   const state = useStore.getState()
   switch (event.type) {
-    case 'download': {
-      const previous = state.downloads[event.item.id]
-      useStore.setState({ downloads: { ...state.downloads, [event.item.id]: event.item } })
-      itemListeners.forEach((listener) => listener(event.item, previous))
+    case 'download':
+      applyDownloads([event.item])
       break
-    }
     case 'download-removed': {
       const downloads = { ...state.downloads }
       for (const id of event.ids) delete downloads[id]
-      const ids = state.selection.ids.filter((id) => downloads[id])
-      useStore.setState({ downloads, selection: { ids, anchor: ids[0] ?? null } })
+      const ids = new Set([...state.selection.ids].filter((id) => downloads[id]))
+      const anchor = state.selection.anchor
+      useStore.setState({ downloads, selection: { ids, anchor: anchor && downloads[anchor] ? anchor : null } })
       break
     }
     case 'subscription': {
@@ -124,10 +135,38 @@ export function applyEvent(event: AppEvent): void {
   }
 }
 
+const pending = new Map<string, Download>()
+let frame = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function flush(): void {
+  cancelAnimationFrame(frame)
+  clearTimeout(timer)
+  frame = 0
+  if (!pending.size) return
+  const items = [...pending.values()]
+  pending.clear()
+  applyDownloads(items)
+}
+
+/** İndirme olayları kare başına bir kez uygulanır; diğer olaylar sırayı bozmadan hemen. */
+export function receive(event: AppEvent): void {
+  if (event.type !== 'download') {
+    flush()
+    applyEvent(event)
+    return
+  }
+  pending.set(event.item.id, event.item)
+  if (frame) return
+  frame = requestAnimationFrame(flush)
+  // Gizli pencerede kare çizilmez; bildirimler yine de gecikmesin.
+  timer = setTimeout(flush, 250)
+}
+
 export async function connect(): Promise<void> {
   const early: AppEvent[] = []
   let ready = false
-  api().onEvent((event) => (ready ? applyEvent(event) : early.push(event)))
+  api().onEvent((event) => (ready ? receive(event) : early.push(event)))
   const snapshot = await api().snapshot()
   useStore.setState({ ...snapshot, downloads: Object.fromEntries(snapshot.downloads.map((d) => [d.id, d])) })
   ready = true

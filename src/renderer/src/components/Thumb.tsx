@@ -1,7 +1,7 @@
-import { AudioLines, Film, Pause, TriangleAlert } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import { AudioLines, Film, TriangleAlert } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 
-export type ThumbState = 'idle' | 'progress' | 'busy' | 'paused' | 'done' | 'error'
+export type ThumbState = 'idle' | 'progress' | 'busy' | 'finishing' | 'paused' | 'done' | 'error'
 
 interface Props {
   src?: string
@@ -9,15 +9,29 @@ interface Props {
   /** 0-1, yalnız progress ve paused durumlarında anlamlı. */
   progress?: number
   audio?: boolean
+  /** Kesit seçiliyken yalnız bu aralık (0-1) renkli kalır. */
+  range?: [from: number, to: number]
   children?: ReactNode
 }
 
 /** İmza öğesi: görsel soluktan soldan sağa renklenir; ayrı ilerleme çubuğu yoktur. */
-export function Thumb({ src, state, progress = 0, audio, children }: Props) {
-  const amount = state === 'done' ? 1 : state === 'progress' || state === 'paused' ? progress : 0
+export function Thumb({ src, state, progress = 0, audio, range, children }: Props) {
+  const amount = state === 'done' || state === 'finishing' ? 1 : state === 'progress' || state === 'paused' ? progress : 0
   const Icon = audio ? AudioLines : Film
+  // Tamamlanma anı yalnız gerçek geçişte oynar; satır yeniden takıldığında (sanal liste) oynamaz.
+  const [previous, setPrevious] = useState(state)
+  const [completed, setCompleted] = useState(false)
+  if (previous !== state) {
+    setPrevious(state)
+    setCompleted(state === 'done' && (previous === 'progress' || previous === 'finishing' || previous === 'busy'))
+  }
   return (
-    <div className="thumb" data-state={state} style={{ '--p': amount } as CSSProperties}>
+    <div
+      className="thumb"
+      data-state={state}
+      data-range={range ? true : undefined}
+      style={{ '--p': amount, '--from': range?.[0], '--to': range?.[1] } as CSSProperties}
+    >
       {src ? (
         <>
           <img className="thumb-still" src={src} alt="" loading="lazy" draggable={false} />
@@ -31,7 +45,7 @@ export function Thumb({ src, state, progress = 0, audio, children }: Props) {
           <span className="thumb-window" />
         </span>
       )}
-      {state === 'paused' && <Pause className="thumb-icon" size={26} fill="currentColor" aria-hidden />}
+      {completed && <span className="thumb-finish" aria-hidden />}
       {state === 'error' && <TriangleAlert className="thumb-icon" size={26} aria-hidden />}
       {audio && src && <AudioLines className="thumb-kind" size={14} aria-hidden />}
       {children}

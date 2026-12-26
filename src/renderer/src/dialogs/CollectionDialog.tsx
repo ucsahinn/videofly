@@ -150,7 +150,7 @@ export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysi
         <div className="picker-tools">
           <label className="toolbar-search">
             <Search size={15} aria-hidden />
-            <input type="search" autoFocus aria-label={t.collection.search} placeholder={t.collection.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" autoFocus spellCheck={false} autoComplete="off" aria-label={t.collection.search} placeholder={t.collection.search} value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>
           <button type="button" className="text-button" onClick={() => setShown(true)}>{t.collection.selectAll}</button>
           <button type="button" className="text-button" onClick={() => setShown(false)}>{t.collection.selectNone}</button>
@@ -187,7 +187,7 @@ export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysi
                   }}
                 >
                   <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
-                  {entry.thumb ? <img src={entry.thumb} alt="" /> : <span className="entry-blank" />}
+                  {entry.thumb ? <img src={entry.thumb} alt="" width={80} height={45} loading="lazy" decoding="async" /> : <span className="entry-blank" />}
                   <span className="entry-text">
                     <bdi>{entry.title}</bdi>
                     <small>

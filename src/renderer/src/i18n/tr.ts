@@ -3,7 +3,7 @@ import type { ErrorCode } from '@shared/types'
 const errors: Record<ErrorCode, { what: string; next: string }> = {
   login_required: { what: 'Bu video için giriş gerekiyor.', next: 'Hesabınızı bağlayın, indirme kendiliğinden yeniden başlar.' },
   private: { what: 'Video gizli.', next: 'Erişiminiz olan bir hesapla bağlanıp yeniden deneyin.' },
-  geo: { what: 'Video bulunduğunuz ülkede kapalı.', next: 'Ayarlar, Bağlantı bölümünden vekil sunucu girip yeniden deneyin.' },
+  geo: { what: 'Bu video bulunduğunuz ülkede izlenemiyor.', next: 'Ayarlar, Ağ bölümünden vekil sunucu girip yeniden deneyin.' },
   unavailable: { what: 'Video kaldırılmış ya da yayında değil.', next: 'Bağlantıyı tarayıcıda kontrol edin.' },
   network: { what: 'Bağlantı kurulamadı.', next: 'İnternetinizi kontrol edip yeniden deneyin.' },
   disk_full: { what: 'Diskte yer kalmadı.', next: 'Yer açın ya da başka bir klasör seçip yeniden deneyin.' },
@@ -39,16 +39,16 @@ export const tr = {
     group: 'İndirme tercihi',
     change: (what: string) => `Değiştir: ${what}`,
     kind: 'Tür', video: 'Video', audio: 'Yalnız ses',
-    quality: 'Kalite', qualityNote: 'Bu kalite yoksa en yakını iner.',
+    quality: 'Kalite', qualityNote: 'Bu kalite yoksa altındaki en iyisi, o da yoksa üstündeki en küçüğü iner.',
     compat: 'Uyumluluk',
-    compatMax: 'En iyi görüntü', compatMaxHint: 'Kaynaktaki en iyisi, biçim ne olursa olsun',
+    compatMax: 'Özgün biçim', compatMaxHint: 'Kaynaktaki en iyi görüntü, biçimi değiştirilmeden',
     compatUniversal: 'Her cihazda açılır', compatUniversalHint: 'MP4 (H.264), eski cihazlarda da oynar',
     audioFormat: 'Ses biçimi',
     subtitles: 'Altyazı', noSubtitles: 'Altyazısız', autoSubtitles: 'Otomatik altyazıyı da al',
     folder: 'Klasör', pickFolder: 'Başka klasör seç', currentFolder: 'Şu anki klasör'
   },
   status: {
-    analyzing: 'Bağlantı inceleniyor', queued: 'Sırada bekliyor', downloading: 'İndiriliyor', processing: 'Dosya hazırlanıyor',
+    analyzing: 'Bağlantı inceleniyor…', queued: 'Sırada bekliyor', downloading: 'İndiriliyor', processing: 'Dosya hazırlanıyor…',
     paused: 'Duraklatıldı', missing: 'Dosya diskten silinmiş', done: 'İndirildi', choose: 'Seçim bekliyor', error: 'Hata'
   },
   warnings: { subtitles: 'Altyazı alınamadı', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
@@ -56,10 +56,10 @@ export const tr = {
     playlist: (n: number) => `Oynatma listesi: ${n} video`,
     channel: (n: number) => `Kanal: ${n} video`,
     all: 'Tümünü indir', pick: 'Seç', follow: 'Takip et',
-    search: 'Listede ara', selectAll: 'Tümünü seç', selectNone: 'Hiçbirini seçme', downloaded: 'Daha önce indirildi',
+    search: 'Listede ara', selectAll: 'Tümünü seç', selectNone: 'Seçimi temizle', downloaded: 'Daha önce indirildi',
     confirm: (n: number) => (n ? `${n} videoyu indir` : 'Video seçin'),
     following: 'Takipte', followed: 'Takibe eklendi', seeFollowing: 'Takip’i aç',
-    loading: 'Liste alınıyor', noMatch: 'Bu aramayla eşleşen video yok.', selected: (n: number, total: number) => `${total} videodan ${n} tanesi seçili`
+    loading: 'Liste alınıyor…', noMatch: 'Bu aramayla eşleşen video yok.', selected: (n: number, total: number) => `${total} videodan ${n} tanesi seçili`
   },
   row: {
     pause: 'Duraklat', resume: 'Sürdür', retry: 'Yeniden dene', open: 'Aç', folder: 'Klasörde göster', more: 'Diğer işlemler',
@@ -67,28 +67,29 @@ export const tr = {
     wholeList: 'Listenin tamamını indir', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
     connect: (site: string) => `${site} hesabını bağla`,
     connectShort: (site: string) => `${site}’a bağlan`,
-    copied: 'Kopyalandı', progress: (title: string) => `${title}, indirme ilerlemesi`
+    copied: 'Kopyalandı', siteVideo: (site: string) => `${site} videosu`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
   list: {
-    label: 'İndirmeler', count: (n: number) => `${n} video`, running: (n: number) => `${n} iniyor`,
-    search: 'Listede ara', filter: 'Süz', sort: 'Sırala', state: 'Durum', type: 'Tür',
-    all: 'Tümü', active: 'Süren', done: 'Biten', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
+    label: 'İndirmeler', count: (n: number) => `${n} video`, running: (n: number) => `${n} video iniyor`,
+    search: 'Listede ara', filter: 'Filtrele', sort: 'Sırala', state: 'Durum', type: 'Tür',
+    all: 'Tümü', active: 'Devam eden', done: 'Tamamlanan', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
     newest: 'En yeni', oldest: 'En eski', title: 'Ada göre', size: 'Boyuta göre',
-    selected: (n: number) => `${n} seçili`, pause: 'Duraklat', resume: 'Sürdür', remove: 'Kaldır', deselect: 'Seçimi bırak',
-    clearDone: 'Bitenleri temizle', noMatch: 'Eşleşen indirme yok.', reset: 'Süzgeci kaldır'
+    selected: (n: number) => `${n} seçili`, pause: 'Duraklat', resume: 'Sürdür', remove: 'Kaldır', deselect: 'Seçimi temizle',
+    clearDone: 'Tamamlananları temizle', noMatch: 'Eşleşen indirme yok.', reset: 'Filtreyi kaldır'
   },
   empty: {
     title: 'İlk videonuzu indirin',
-    body: 'Videonun bağlantısını kopyalayın, sonra bu pencerede Ctrl+V’ye basın. İndirme hemen başlar.',
+    body: 'Videonun bağlantısını kopyalayın ve bu pencerede şu kısayola basın: Ctrl+V. İndirme hemen başlar.',
     more: 'Bağlantıyı pencereye sürükleyip bırakabilir ya da üstteki alana yazarak YouTube’da arayabilirsiniz.'
   },
   search: {
-    heading: (q: string) => `“${q}” için YouTube sonuçları`, back: 'İndirilenlere dön', loading: 'Aranıyor', none: 'Sonuç yok. Başka sözcüklerle arayın.',
+    heading: (q: string) => `“${q}” için YouTube sonuçları`, back: 'İndirilenlere dön', loading: 'Aranıyor…', none: 'Sonuç yok. Başka sözcüklerle arayın.',
     get: 'İndir', added: 'Eklendi', again: 'Yeniden indir'
   },
   toast: {
     duplicate: 'Bu video zaten indirildi', open: 'Aç', again: 'Yeniden indir', dismiss: 'Bildirimi kapat',
     clipboard: (site: string) => `Panoda bir ${site} bağlantısı var`, download: 'İndir',
+    removed: (n: number, kept: number) => `${n === 1 ? 'Kayıt' : `${n} kayıt`} listeden kaldırıldı.${kept ? (kept === 1 ? ' İnen dosya diskte duruyor.' : ' İnen dosyalar diskte duruyor.') : ''}`,
     done: (title: string) => `İndirildi: ${title}`, failed: (title: string) => `İndirilemedi: ${title}`
   },
   confirm: {
@@ -97,7 +98,9 @@ export const tr = {
     deleteBody: 'Dosya bilgisayarınızdan kaldırılır ve listeden çıkar.',
     deleteOk: 'Dosyayı sil',
     stopTitle: (n: number) => (n === 1 ? 'İndirme iptal edilsin mi?' : `${n} indirme iptal edilsin mi?`),
-    stopBody: 'Henüz bitmemiş indirmeler durdurulup listeden kaldırılır.',
+    removeTitle: (n: number) => `${n} kayıt listeden kaldırılsın mı?`,
+    removeBody: (unfinished: number) => `${unfinished ? `Bitmemiş ${unfinished === 1 ? 'indirme' : `${unfinished} indirme`} durdurulur. ` : ''}İnen dosyalar silinmez, diskte kalır.`,
+    removeOk: 'Listeden kaldır',
     stopOk: 'İptal edip kaldır',
     unfollowTitle: 'Takipten çıkılsın mı?',
     unfollowBody: (title: string) => `${title} artık denetlenmez. İnen videolar silinmez.`,
@@ -107,8 +110,8 @@ export const tr = {
     disconnectOk: 'Bağlantıyı kes'
   },
   options: {
-    title: 'İndirme seçenekleri', loading: 'Bağlantı inceleniyor', close: 'Kapat', kind: 'Tür', video: 'Video', audio: 'Yalnız ses',
-    quality: 'Kalite', best: 'en iyisi', universal: 'Her cihazda açılsın (MP4, H.264)', audioFormat: 'Ses biçimi',
+    title: 'İndirme seçenekleri', loading: 'Bağlantı inceleniyor…', close: 'Kapat', kind: 'Tür', video: 'Video', audio: 'Yalnız ses',
+    quality: 'Kalite', best: 'en iyisi', universal: 'Her cihazda açılsın (MP4, H.264)', universalNote: 'H.264 çoğunlukla en fazla 1080p sunulur. Seçtiğiniz kaliteye kadar en iyi H.264 iner; daha yüksek bir seçimde görüntü 1080p kalabilir. Dönüştürme yalnız hiç H.264 yoksa yapılır.',audioFormat: 'Ses biçimi',
     about: (size: string) => `yaklaşık ${size}`,
     clip: 'Yalnız bir bölümünü indir', start: 'Başlangıç', end: 'Bitiş', clipLength: (d: string) => `Seçilen bölüm ${d}`,
     subtitles: 'Altyazılar', auto: 'otomatik', dubs: 'Ek ses dilleri', dubsHint: 'Özgün ses her zaman dosyada kalır.',
@@ -117,40 +120,40 @@ export const tr = {
   },
   subs: {
     title: 'Takip', intro: 'Kanal ya da oynatma listesi ekleyin; yeni videolar kendiliğinden insin.',
-    link: 'Kanal ya da liste bağlantısı', placeholder: 'Kanal ya da oynatma listesi bağlantısı', add: 'Takip et', adding: 'Ekleniyor',
+    link: 'Kanal ya da liste bağlantısı', placeholder: 'Kanal ya da oynatma listesi bağlantısı', add: 'Takip et', adding: 'Ekleniyor…',
     latest: 'Şimdi ayrıca', latestNone: 'Eski video indirme', latestN: (n: number) => `Son ${n} videoyu indir`,
-    loginNext: 'Giriş gerekiyor. Ayarlar’daki Hesaplar bölümünden bağlanın.',
+    loginNext: 'Bu kanal için giriş gerekiyor.',
     retryNext: 'Sonraki denetimde yeniden denenecek.',
-    emptyTitle: 'Henüz takip ettiğiniz bir şey yok',
+    emptyTitle: 'Takip listeniz boş',
     emptyBody: 'Bir kanalın ya da listenin bağlantısını yukarıya yapıştırın. Videofly belirli aralıklarla bakar ve yeni videoları indirir.',
-    checkAll: 'Tümünü denetle', check: 'Şimdi denetle', checking: 'Denetleniyor', never: 'Henüz denetlenmedi',
+    checkAll: 'Tümünü denetle', check: 'Şimdi denetle', checking: 'Denetleniyor…', never: 'Henüz denetlenmedi',
     checked: (ago: string) => `Son denetim ${ago}`, downloaded: (n: number) => `${n} video indirildi`,
     enabled: (title: string) => `${title} takibi açık`, off: 'Kapalı', options: (title: string) => `${title} ayarları`,
     changeFolder: 'Klasörü değiştir', remove: 'Takipten çık', invalid: 'Geçerli bir bağlantı yazın.'
   },
   settings: {
     title: 'Ayarlar', sections: 'Ayar bölümleri',
-    download: 'İndirme', quality: 'Kalite varsayılanları', accounts: 'Hesaplar', follow: 'Takip', app: 'Uygulama', network: 'Bağlantı', engine: 'Motor', data: 'Veri',
+    download: 'İndirme', quality: 'Biçim ve kalite', accounts: 'Hesaplar', app: 'Uygulama', network: 'Ağ', engine: 'Motor', data: 'Veri',
     folder: 'İndirme klasörü', change: 'Değiştir',
     perSite: 'Her site için ayrı klasör', perSiteHint: 'YouTube, Instagram gibi alt klasörler açılır.',
     perList: 'Listeler için ayrı klasör', perListHint: 'Oynatma listesi ve kanal videoları kendi klasöründe toplanır.',
     concurrent: 'Aynı anda indirme', concurrentHint: 'Fazlası sırada bekler.',
-    kind: 'Ne indirilsin', kindHint: 'Üstteki cümleyle aynı tercih.',
-    resolution: 'Görüntü kalitesi', resolutionHint: 'Bu kalite yoksa en yakını iner.',
+    kind: 'Ne indirilsin', kindHint: 'İndirilenler ekranındaki cümleyle aynı tercih.',
+    resolution: 'Görüntü kalitesi', resolutionHint: 'Bu kalite yoksa altındaki en iyisi, o da yoksa üstündeki en küçüğü iner.',
     compat: 'Uyumluluk', compatHint: 'Eski cihazlar için MP4 (H.264) seçin.',
     audioFormat: 'Ses biçimi', audioHint: 'Özgün biçim dönüştürmeden kaydedilir.',
     subs: 'Altyazı indir', subsHint: 'Aşağıdaki dillerde varsa alınır.', subLangs: 'Altyazı dilleri',
-    autoSubs: 'Otomatik altyazı', autoSubsHint: 'İnsan yapımı yoksa makine çevirisi alınır.',
+    autoSubs: 'Otomatik altyazı', autoSubsHint: 'Elle hazırlanmış altyazı yoksa otomatik oluşturulan alınır.',
     embedSubs: 'Altyazıyı videoya göm', embedSubsHint: 'Kapalıysa ayrı dosya olarak kaydedilir.',
     metadata: 'Bilgileri dosyaya yaz', metadataHint: 'Başlık, yükleyen, tarih ve bölümler.',
     embedThumb: 'Kapak görselini dosyaya göm', embedThumbHint: 'Oynatıcılarda görsel olarak görünür.',
     saveThumb: 'Kapak görselini ayrıca kaydet', saveThumbHint: 'Videonun yanına resim dosyası koyar.',
     sponsor: 'Sponsor bölümlerini çıkar', sponsorHint: 'SponsorBlock topluluk işaretleriyle, yalnız YouTube.',
     accountsHint: 'Giriş, sitenin kendi penceresinde yapılır. Parolanız Videofly’a verilmez; oturum yalnız bu bilgisayarda saklanır.',
-    connected: 'Bağlı', notConnected: 'Bağlı değil', connect: 'Bağlan', browse: 'Siteyi aç', disconnect: 'Bağlantıyı kes',
+    connected: 'Bağlı', connect: 'Bağlan', browse: 'Siteyi aç', disconnect: 'Bağlantıyı kes',
     interval: 'Denetleme aralığı', intervalHint: 'Takip ettikleriniz bu sıklıkta denetlenir.',
     minutes: (n: number) => (n < 60 ? `${n} dakika` : n === 1440 ? 'Günde bir' : `${n / 60} saat`),
-    language: 'Dil', languageHint: 'Arayüz dili.', theme: 'Görünüm', themeHint: 'Sistem, Windows ayarını izler.',
+    language: 'Dil', theme: 'Görünüm', themeHint: 'Sistem, Windows ayarını izler.',
     themes: { system: 'Sistem', dark: 'Koyu', light: 'Açık' },
     clipboard: 'Panoyu izle', clipboardHint: 'Kopyaladığınız video bağlantısı için indirme önerilir.',
     autoClipboard: 'Sormadan indir', autoClipboardHint: 'Panoda bulunan bağlantı hemen indirilir.',
@@ -158,12 +161,12 @@ export const tr = {
     tray: 'Kapatınca tepside kal', trayHint: 'İndirme ve takip arka planda sürer.',
     login: 'Windows ile başlat', loginHint: 'Bilgisayar açılınca Videofly da açılır.',
     sleep: 'İndirirken uykuya geçme', sleepHint: 'Bitene kadar bilgisayar uyanık kalır.',
-    speed: 'Hız sınırı (KB/sn)', speedHint: '0 yazarsanız sınır yoktur.',
+    speed: 'Hız sınırı (KB/sn)', speedHint: 'Boş bırakırsanız sınır yoktur.', unlimited: 'Sınırsız',
     proxy: 'Vekil sunucu', proxyHint: 'Boşsa kapalı. Örnek: socks5://127.0.0.1:1080',
     cookies: 'Çerez kaynağı', cookiesHint: 'Uygulama içi giriş çalışmazsa oturum buradan okunur.',
     cookieNone: 'Kullanma', cookieFirefox: 'Firefox', cookieFile: 'Dosyadan',
     cookiePath: 'Çerez dosyası', noFile: 'Dosya seçilmedi', pickFile: 'Dosya seç',
-    versions: 'Sürümler', ready: 'Motor hazır', notReady: 'Motor hazır değil', update: 'Güncelle', updating: 'Güncelleniyor', updated: 'Motor güncel',
+    versions: 'Sürümler', ready: 'Motor hazır', notReady: 'Motor hazır değil', update: 'Güncelle', updating: 'Güncelleniyor…', updated: 'Motor güncel',
     autoUpdate: 'Motoru kendiliğinden güncelle', autoUpdateHint: 'Site değişiklikleri güncellemeyle çözülür.',
     logs: 'Günlükler', logsHint: 'Sorun bildirirken işe yarar.', openLogs: 'Klasörü aç', appVersion: (v: string) => `Videofly ${v}`,
     links: 'Bağlantıları dışa aktar', linksHint: 'İndirdiklerinizin adresleri metin dosyasına yazılır.', export: 'Dışa aktar',
@@ -171,7 +174,7 @@ export const tr = {
     import: 'İçe aktar', importHint: 'Yedek ya da bağlantı listesi yükler.', importAction: 'Dosya seç',
     exported: 'Dosya kaydedildi', imported: (n: number) => `${n} bağlantı eklendi`
   },
-  engine: { preparing: 'İndirme motoru hazırlanıyor. Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' }
+  engine: { preparing: 'İndirme motoru hazırlanıyor… Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' }
 }
 
 export type Dict = typeof tr

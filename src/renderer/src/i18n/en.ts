@@ -4,7 +4,7 @@ export const en: Dict = {
   errors: {
     login_required: { what: 'This video needs a sign-in.', next: 'Connect your account and the download restarts by itself.' },
     private: { what: 'This video is private.', next: 'Connect an account that has access, then retry.' },
-    geo: { what: 'This video is blocked in your country.', next: 'Add a proxy under Settings, Connection, then retry.' },
+    geo: { what: 'This video cannot be watched in your country.', next: 'Add a proxy under Settings, Network, then retry.' },
     unavailable: { what: 'The video was removed or is not available.', next: 'Check the link in your browser.' },
     network: { what: 'Could not connect.', next: 'Check your internet, then retry.' },
     disk_full: { what: 'The disk is full.', next: 'Free up space or choose another folder, then retry.' },
@@ -37,16 +37,16 @@ export const en: Dict = {
     group: 'Download preference',
     change: (what) => `Change: ${what}`,
     kind: 'Type', video: 'Video', audio: 'Audio only',
-    quality: 'Quality', qualityNote: 'If this quality is missing, the closest one is used.',
+    quality: 'Quality', qualityNote: 'If this quality is missing, you get the best one below it, or else the smallest one above.',
     compat: 'Compatibility',
-    compatMax: 'Best picture', compatMaxHint: 'The best the source has, in any format',
+    compatMax: 'Original format', compatMaxHint: 'The best picture the source has, without changing its format',
     compatUniversal: 'Plays everywhere', compatUniversalHint: 'MP4 (H.264), works on older devices too',
     audioFormat: 'Audio format',
     subtitles: 'Subtitles', noSubtitles: 'No subtitles', autoSubtitles: 'Include automatic subtitles',
     folder: 'Folder', pickFolder: 'Choose another folder', currentFolder: 'Current folder'
   },
   status: {
-    analyzing: 'Reading the link', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file',
+    analyzing: 'Reading the link…', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file…',
     paused: 'Paused', missing: 'The file was deleted from disk', done: 'Downloaded', choose: 'Waiting for your choice', error: 'Error'
   },
   warnings: { subtitles: 'Subtitles unavailable', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
@@ -54,10 +54,10 @@ export const en: Dict = {
     playlist: (n) => `Playlist: ${n} videos`,
     channel: (n) => `Channel: ${n} videos`,
     all: 'Download all', pick: 'Choose', follow: 'Follow',
-    search: 'Search this list', selectAll: 'Select all', selectNone: 'Select none', downloaded: 'Downloaded before',
+    search: 'Search this list', selectAll: 'Select all', selectNone: 'Clear selection', downloaded: 'Downloaded before',
     confirm: (n) => (n ? `Download ${n} ${n === 1 ? 'video' : 'videos'}` : 'Select videos'),
     following: 'Following', followed: 'Added to following', seeFollowing: 'Open Following',
-    loading: 'Loading the list', noMatch: 'No video matches that search.', selected: (n, total) => `${n} of ${total} selected`
+    loading: 'Loading the list…', noMatch: 'No video matches that search.', selected: (n, total) => `${n} of ${total} selected`
   },
   row: {
     pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
@@ -65,28 +65,29 @@ export const en: Dict = {
     wholeList: 'Download the whole list', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
     connect: (site) => `Connect ${site} account`,
     connectShort: (site) => `Connect ${site}`,
-    copied: 'Copied', progress: (title) => `${title}, download progress`
+    copied: 'Copied', siteVideo: (site) => `${site} video`, progress: (title) => `${title}, download progress`
   },
   list: {
-    label: 'Downloads', count: (n) => `${n} ${n === 1 ? 'video' : 'videos'}`, running: (n) => `${n} downloading`,
+    label: 'Downloads', count: (n) => `${n} ${n === 1 ? 'video' : 'videos'}`, running: (n) => `${n} ${n === 1 ? 'video' : 'videos'} downloading`,
     search: 'Search the list', filter: 'Filter', sort: 'Sort', state: 'State', type: 'Type',
-    all: 'All', active: 'In progress', done: 'Finished', failed: 'Failed', allTypes: 'Any type', video: 'Video', audio: 'Audio',
+    all: 'All', active: 'In progress', done: 'Completed', failed: 'Failed', allTypes: 'Any type', video: 'Video', audio: 'Audio',
     newest: 'Newest', oldest: 'Oldest', title: 'By name', size: 'By size',
-    selected: (n) => `${n} selected`, pause: 'Pause', resume: 'Resume', remove: 'Remove', deselect: 'Deselect',
-    clearDone: 'Clear finished', noMatch: 'No download matches.', reset: 'Remove the filter'
+    selected: (n) => `${n} selected`, pause: 'Pause', resume: 'Resume', remove: 'Remove', deselect: 'Clear selection',
+    clearDone: 'Clear completed', noMatch: 'No download matches.', reset: 'Remove the filter'
   },
   empty: {
     title: 'Download your first video',
-    body: 'Copy a video link, then press Ctrl+V in this window. The download starts right away.',
+    body: 'Copy a video link and press this shortcut in this window: Ctrl+V. The download starts right away.',
     more: 'You can also drag a link onto the window, or type in the field above to search YouTube.'
   },
   search: {
-    heading: (q) => `YouTube results for “${q}”`, back: 'Back to downloads', loading: 'Searching', none: 'No results. Try other words.',
+    heading: (q) => `YouTube results for “${q}”`, back: 'Back to downloads', loading: 'Searching…', none: 'No results. Try other words.',
     get: 'Download', added: 'Added', again: 'Download again'
   },
   toast: {
     duplicate: 'You already downloaded this video', open: 'Open', again: 'Download again', dismiss: 'Dismiss',
     clipboard: (site) => `There is a ${site} link on the clipboard`, download: 'Download',
+    removed: (n, kept) => `${n === 1 ? 'Entry' : `${n} entries`} removed from the list.${kept ? (kept === 1 ? ' The downloaded file stays on disk.' : ' Downloaded files stay on disk.') : ''}`,
     done: (title) => `Downloaded: ${title}`, failed: (title) => `Download failed: ${title}`
   },
   confirm: {
@@ -95,7 +96,9 @@ export const en: Dict = {
     deleteBody: 'The file is removed from your computer and from the list.',
     deleteOk: 'Delete file',
     stopTitle: (n) => (n === 1 ? 'Cancel this download?' : `Cancel ${n} downloads?`),
-    stopBody: 'Unfinished downloads are stopped and removed from the list.',
+    removeTitle: (n) => `Remove ${n} entries from the list?`,
+    removeBody: (unfinished) => `${unfinished ? `${unfinished === 1 ? '1 unfinished download is' : `${unfinished} unfinished downloads are`} stopped. ` : ''}Downloaded files are not deleted; they stay on disk.`,
+    removeOk: 'Remove from list',
     stopOk: 'Cancel and remove',
     unfollowTitle: 'Stop following?',
     unfollowBody: (title) => `${title} will no longer be checked. Downloaded videos stay.`,
@@ -105,8 +108,8 @@ export const en: Dict = {
     disconnectOk: 'Disconnect'
   },
   options: {
-    title: 'Download options', loading: 'Reading the link', close: 'Close', kind: 'Type', video: 'Video', audio: 'Audio only',
-    quality: 'Quality', best: 'best', universal: 'Play on any device (MP4, H.264)', audioFormat: 'Audio format',
+    title: 'Download options', loading: 'Reading the link…', close: 'Close', kind: 'Type', video: 'Video', audio: 'Audio only',
+    quality: 'Quality', best: 'best', universal: 'Play on any device (MP4, H.264)', universalNote: 'H.264 usually stops at 1080p. You get the best H.264 up to the quality you pick, so a higher pick may still arrive as 1080p. Converting happens only when there is no H.264 at all.',audioFormat: 'Audio format',
     about: (size) => `about ${size}`,
     clip: 'Download only a part', start: 'Start', end: 'End', clipLength: (d) => `Selected part ${d}`,
     subtitles: 'Subtitles', auto: 'automatic', dubs: 'Extra audio languages', dubsHint: 'The original audio always stays in the file.',
@@ -115,40 +118,40 @@ export const en: Dict = {
   },
   subs: {
     title: 'Following', intro: 'Add a channel or playlist and new videos download by themselves.',
-    link: 'Channel or playlist link', placeholder: 'Channel or playlist link', add: 'Follow', adding: 'Adding',
+    link: 'Channel or playlist link', placeholder: 'Channel or playlist link', add: 'Follow', adding: 'Adding…',
     latest: 'Right now', latestNone: 'Skip older videos', latestN: (n) => `Get the last ${n}`,
-    loginNext: 'Sign-in needed. Connect the account under Settings, Accounts.',
+    loginNext: 'This channel needs a sign-in.',
     retryNext: 'It will be tried again at the next check.',
-    emptyTitle: 'You are not following anything yet',
+    emptyTitle: 'Your following list is empty',
     emptyBody: 'Paste a channel or playlist link above. Videofly checks it regularly and downloads new videos.',
-    checkAll: 'Check all', check: 'Check now', checking: 'Checking', never: 'Not checked yet',
+    checkAll: 'Check all', check: 'Check now', checking: 'Checking…', never: 'Not checked yet',
     checked: (ago) => `Checked ${ago}`, downloaded: (n) => `${n} ${n === 1 ? 'video' : 'videos'} downloaded`,
     enabled: (title) => `Following ${title}`, off: 'Off', options: (title) => `${title} settings`,
     changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
   },
   settings: {
     title: 'Settings', sections: 'Settings sections',
-    download: 'Downloading', quality: 'Quality defaults', accounts: 'Accounts', follow: 'Following', app: 'Application', network: 'Connection', engine: 'Engine', data: 'Data',
+    download: 'Downloading', quality: 'Format and quality', accounts: 'Accounts', app: 'Application', network: 'Network', engine: 'Engine', data: 'Data',
     folder: 'Download folder', change: 'Change',
     perSite: 'A folder per site', perSiteHint: 'Creates subfolders such as YouTube and Instagram.',
     perList: 'A folder per list', perListHint: 'Playlist and channel videos are kept together.',
     concurrent: 'Downloads at once', concurrentHint: 'The rest wait in line.',
-    kind: 'What to download', kindHint: 'The same choice as the sentence on the main screen.',
-    resolution: 'Picture quality', resolutionHint: 'If this quality is missing, the closest one is used.',
+    kind: 'What to download', kindHint: 'The same choice as the sentence on the Downloads screen.',
+    resolution: 'Picture quality', resolutionHint: 'If this quality is missing, you get the best one below it, or else the smallest one above.',
     compat: 'Compatibility', compatHint: 'Pick MP4 (H.264) for older devices.',
     audioFormat: 'Audio format', audioHint: 'Original is saved without conversion.',
     subs: 'Download subtitles', subsHint: 'Taken when they exist in the languages below.', subLangs: 'Subtitle languages',
-    autoSubs: 'Automatic subtitles', autoSubsHint: 'Machine-made ones are used when no written ones exist.',
+    autoSubs: 'Automatic subtitles', autoSubsHint: 'If there are no hand-made subtitles, automatically generated ones are used.',
     embedSubs: 'Put subtitles inside the video', embedSubsHint: 'When off, they are saved as separate files.',
     metadata: 'Write details into the file', metadataHint: 'Title, uploader, date and chapters.',
     embedThumb: 'Put the cover inside the file', embedThumbHint: 'Players show it as artwork.',
     saveThumb: 'Also save the cover', saveThumbHint: 'Puts an image file next to the video.',
     sponsor: 'Cut sponsor segments', sponsorHint: 'Uses SponsorBlock community marks, YouTube only.',
     accountsHint: 'You sign in inside the site’s own window. Videofly never sees your password, and the session stays on this computer.',
-    connected: 'Connected', notConnected: 'Not connected', connect: 'Connect', browse: 'Open site', disconnect: 'Disconnect',
+    connected: 'Connected', connect: 'Connect', browse: 'Open site', disconnect: 'Disconnect',
     interval: 'Check interval', intervalHint: 'How often followed channels and lists are checked.',
     minutes: (n) => (n < 60 ? `${n} minutes` : n === 1440 ? 'Once a day' : n === 60 ? '1 hour' : `${n / 60} hours`),
-    language: 'Language', languageHint: 'Interface language.', theme: 'Appearance', themeHint: 'System follows your Windows setting.',
+    language: 'Language', theme: 'Appearance', themeHint: 'System follows your Windows setting.',
     themes: { system: 'System', dark: 'Dark', light: 'Light' },
     clipboard: 'Watch the clipboard', clipboardHint: 'Offers to download video links you copy.',
     autoClipboard: 'Download without asking', autoClipboardHint: 'Links found on the clipboard download at once.',
@@ -156,12 +159,12 @@ export const en: Dict = {
     tray: 'Stay in the tray when closed', trayHint: 'Downloads and following keep running.',
     login: 'Start with Windows', loginHint: 'Videofly opens when the computer starts.',
     sleep: 'Stay awake while downloading', sleepHint: 'The computer will not sleep until it is done.',
-    speed: 'Speed limit (KB/s)', speedHint: '0 means no limit.',
+    speed: 'Speed limit (KB/s)', speedHint: 'Leave empty for no limit.', unlimited: 'Unlimited',
     proxy: 'Proxy server', proxyHint: 'Empty means off. Example: socks5://127.0.0.1:1080',
     cookies: 'Cookie source', cookiesHint: 'Used to read a session if signing in here does not work.',
     cookieNone: 'Do not use', cookieFirefox: 'Firefox', cookieFile: 'From a file',
     cookiePath: 'Cookie file', noFile: 'No file chosen', pickFile: 'Choose file',
-    versions: 'Versions', ready: 'Engine ready', notReady: 'Engine not ready', update: 'Update', updating: 'Updating', updated: 'Engine is up to date',
+    versions: 'Versions', ready: 'Engine ready', notReady: 'Engine not ready', update: 'Update', updating: 'Updating…', updated: 'Engine is up to date',
     autoUpdate: 'Update the engine automatically', autoUpdateHint: 'Updates are what fix changes on the sites.',
     logs: 'Logs', logsHint: 'Useful when reporting a problem.', openLogs: 'Open folder', appVersion: (v) => `Videofly ${v}`,
     links: 'Export links', linksHint: 'Writes the addresses of your downloads to a text file.', export: 'Export',
@@ -169,5 +172,5 @@ export const en: Dict = {
     import: 'Import', importHint: 'Loads a backup or a list of links.', importAction: 'Choose file',
     exported: 'File saved', imported: (n) => `${n} ${n === 1 ? 'link' : 'links'} added`
   },
-  engine: { preparing: 'Preparing the download engine. Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' }
+  engine: { preparing: 'Preparing the download engine… Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' }
 }

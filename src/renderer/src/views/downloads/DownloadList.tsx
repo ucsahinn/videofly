@@ -1,23 +1,63 @@
-import { useCallback, useRef, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useT } from '../../i18n'
 import { select, selectAll } from '../../lib/selection'
 import { openFile } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { DownloadRow } from './DownloadRow'
 
+const OVERSCAN = 6
+
+/** Yalnız görünen satırlar (ve odaktaki) çizilir; satır yüksekliği CSS'te sabittir. */
 export function DownloadList({ ids }: { ids: string[] }) {
   const t = useT()
-  const anchor = useStore((s) => s.selection.ids.at(-1))
+  const anchor = useStore((s) => s.selection.anchor)
   const ref = useRef<HTMLDivElement>(null)
   const order = useRef(ids)
   order.current = ids
-  const cursor = useRef<string | null>(null)
+  const [cursor, setCursor] = useState<string | null>(null)
+  const [rowHeight, setRowHeight] = useState(114)
+  const [range, setRange] = useState({ first: 0, last: 20 })
+  const pendingFocus = useRef<string | null>(null)
 
   // Sekme sırasında listeden yalnız tek satır durur.
-  const active = cursor.current && ids.includes(cursor.current) ? cursor.current : (anchor && ids.includes(anchor) ? anchor : ids[0])
+  const active = cursor && ids.includes(cursor) ? cursor : anchor && ids.includes(anchor) ? anchor : ids[0]
+
+  const measure = useCallback(() => {
+    const list = ref.current
+    const scroller = list?.closest<HTMLElement>('.scroller')
+    if (!list || !scroller) return
+    const height = list.querySelector<HTMLElement>('.row')?.offsetHeight || rowHeight
+    if (height !== rowHeight) setRowHeight(height)
+    const top = scroller.getBoundingClientRect().top - list.getBoundingClientRect().top
+    const first = Math.max(0, Math.floor(top / height) - OVERSCAN)
+    const last = Math.max(0, Math.ceil((top + scroller.clientHeight) / height) + OVERSCAN)
+    setRange((current) => (current.first === first && current.last === last ? current : { first, last }))
+  }, [rowHeight])
+
+  useLayoutEffect(() => {
+    const scroller = ref.current?.closest<HTMLElement>('.scroller')
+    if (!scroller) return
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroller)
+    scroller.addEventListener('scroll', measure, { passive: true })
+    measure()
+    return () => {
+      observer.disconnect()
+      scroller.removeEventListener('scroll', measure)
+    }
+  }, [measure])
+
+  useLayoutEffect(measure, [measure, ids.length])
+
+  useLayoutEffect(() => {
+    const id = pendingFocus.current
+    if (!id) return
+    pendingFocus.current = null
+    ref.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)?.focus()
+  })
 
   const onSelect = useCallback((id: string, event: MouseEvent) => {
-    cursor.current = id
+    setCursor(id)
     useStore.setState((s) => ({ selection: select(s.selection, order.current, id, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey }) }))
     ;(event.currentTarget as HTMLElement).focus()
   }, [])
@@ -25,14 +65,14 @@ export function DownloadList({ ids }: { ids: string[] }) {
   function moveTo(index: number, shift: boolean) {
     const id = ids[Math.max(0, Math.min(ids.length - 1, index))]
     if (!id) return
-    cursor.current = id
+    // Satır henüz çizilmemiş olabilir; odak çizimden sonra verilir ve liste ona kayar.
+    pendingFocus.current = id
+    setCursor(id)
     useStore.setState((s) => ({ selection: select(s.selection, ids, id, { shift }) }))
-    const row = ref.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
-    row?.focus()
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (event.ctrlKey && event.key.toLowerCase() === 'a') {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault()
       useStore.setState({ selection: selectAll(ids) })
       return
@@ -53,10 +93,32 @@ export function DownloadList({ ids }: { ids: string[] }) {
     event.preventDefault()
   }
 
+  const shown: number[] = []
+  for (let i = Math.min(range.first, ids.length); i < Math.min(range.last, ids.length); i++) shown.push(i)
+  // Odaktaki satır kaydırınca sökülmesin; yoksa odak kaybolur.
+  const activeIndex = active ? ids.indexOf(active) : -1
+  if (activeIndex >= 0 && !shown.includes(activeIndex)) {
+    if (activeIndex < range.first) shown.unshift(activeIndex)
+    else shown.push(activeIndex)
+  }
+
   return (
-    <div ref={ref} className="list" role="grid" aria-label={t.list.label} aria-multiselectable="true" onKeyDown={onKeyDown}>
-      {ids.map((id) => (
-        <DownloadRow key={id} id={id} active={id === active} onSelect={onSelect} />
+    <div
+      ref={ref}
+      className="list"
+      role="grid"
+      aria-label={t.list.label}
+      aria-multiselectable="true"
+      aria-rowcount={ids.length}
+      style={{ height: ids.length * rowHeight }}
+      onKeyDown={onKeyDown}
+      onFocus={(event) => {
+        const id = (event.target as HTMLElement).closest<HTMLElement>('.row')?.dataset.id
+        if (id) setCursor(id)
+      }}
+    >
+      {shown.map((i) => (
+        <DownloadRow key={ids[i]} id={ids[i]!} index={i} top={i * rowHeight} active={ids[i] === active} onSelect={onSelect} />
       ))}
     </div>
   )

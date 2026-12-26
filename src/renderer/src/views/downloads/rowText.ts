@@ -8,7 +8,8 @@ export function thumbState(item: Download): ThumbState {
   if (item.status === 'done') return item.missing ? 'idle' : 'done'
   if (item.status === 'error') return 'error'
   if (item.status === 'paused') return 'paused'
-  if (item.status === 'analyzing' || item.status === 'processing') return 'busy'
+  if (item.status === 'processing') return 'finishing'
+  if (item.status === 'analyzing') return 'busy'
   if (item.status === 'downloading') return item.progress === null ? 'busy' : 'progress'
   return 'idle'
 }
@@ -38,6 +39,5 @@ export function metaParts(item: Download, t: Dict, lang: Lang): string[] {
   const size = item.bytesTotal ?? item.bytesDone
   if (size) facts.push(formatBytes(size, lang))
   facts.push(siteName(item.site))
-  for (const warning of item.warnings ?? []) facts.push(t.warnings[warning])
   return facts
 }

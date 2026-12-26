@@ -10,9 +10,9 @@ export function IconButton({ label, onClick, children, tabIndex }: { label: stri
   )
 }
 
-export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (value: boolean) => void; label: string }) {
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch" onClick={() => onChange(!checked)}>
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} className="switch" disabled={disabled} onClick={() => onChange(!checked)}>
       <span />
     </button>
   )
@@ -53,6 +53,7 @@ export function CommitInput({ value, onCommit, label, type = 'text', placeholder
       placeholder={placeholder}
       value={draft}
       spellCheck={false}
+      autoComplete="off"
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => event.key === 'Enter' && commit()}

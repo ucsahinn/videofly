@@ -16,7 +16,6 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 14px/1.45 var(--font-ui);
-  font-variant-numeric: tabular-nums;
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -26,6 +25,8 @@ h2,
 h3 {
   font-family: var(--font-title);
   letter-spacing: 0.01em;
+  /* Yazı tipinin kesme işareti çiftleri ('l’u') harfleri birbirine değdiriyor. */
+  font-kerning: none;
   font-weight: 600;
   margin: 0;
   text-wrap: balance;
@@ -151,6 +152,15 @@ kbd {
   border-color: var(--accent-strong);
 }
 
+.button.is-outline,
+.button.is-outline:not(:disabled):hover {
+  border-color: var(--focus);
+}
+
+.button.is-outline:not(:disabled):hover {
+  background: var(--hover);
+}
+
 .button.is-danger {
   background: var(--error);
   border-color: var(--error);
@@ -273,11 +283,44 @@ kbd {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 16px;
-  height: 16px;
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 18px;
+  height: 18px;
   margin: 0;
   flex: none;
-  accent-color: var(--accent);
+  border: 1.5px solid var(--edge);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='checkbox']:checked,
+input[type='radio']:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+input[type='radio']:checked::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--on-accent);
 }
 
 .switch {
@@ -310,6 +353,7 @@ input[type='radio'] {
 
 /* Menü */
 .menu {
+  overscroll-behavior: contain;
   position: fixed;
   inset: auto;
   margin: 0;
@@ -398,5 +442,69 @@ input[type='radio'] {
   *::after {
     animation: none !important;
     transition-duration: 0s !important;
+  }
+}
+
+/* Yüksek karşıtlık: zemin ve gölge silinir; seçim, ilerleme ve odak sistem renkleriyle kalır. */
+@media (forced-colors: active) {
+  .row[aria-selected='true']::before,
+  .qualities label:has(:checked)::before,
+  .entry[aria-selected='true']::before,
+  .chip:has(:checked)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 3px solid Highlight;
+    border-radius: inherit;
+    pointer-events: none;
+    forced-color-adjust: none;
+  }
+
+  .qualities label,
+  .chip {
+    position: relative;
+  }
+
+  input:checked,
+  input:checked::after,
+  .segmented input:checked + span,
+  .switch[aria-checked='true'],
+  .range-fill,
+  .thumb-window::after,
+  .thumb[data-state='finishing']::after,
+  .entry[aria-selected='true'] .entry-box {
+    forced-color-adjust: none;
+  }
+
+  input:checked,
+  .segmented input:checked + span,
+  .switch[aria-checked='true'],
+  .range-fill,
+  .thumb.thumb[data-state] .thumb-window::after,
+  .entry[aria-selected='true'] .entry-box {
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .thumb.thumb[data-state='finishing']::after {
+    border-color: Highlight;
+  }
+
+  input[type='checkbox']:checked::after {
+    border-color: HighlightText;
+  }
+
+  input[type='radio']:checked::after,
+  .switch[aria-checked='true'] span {
+    background: HighlightText;
+  }
+
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  .row:focus-visible {
+    outline: 3px dashed CanvasText;
   }
 }

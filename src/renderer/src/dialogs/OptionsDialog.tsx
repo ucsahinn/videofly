@@ -6,7 +6,7 @@ import { Dialog } from '../components/Dialog'
 import { Thumb } from '../components/Thumb'
 import { siteName, useLang, useT } from '../i18n'
 import { formatBytes, formatDuration } from '../lib/format'
-import { AUDIO_FORMATS, QUALITIES, audioLabel } from '../lib/preset'
+import { AUDIO_FORMATS, audioLabel, codecLabel } from '../lib/preset'
 import { add } from '../store/actions'
 import { useStore, type Dialog as DialogState } from '../store/store'
 import { ClipRange } from './ClipRange'
@@ -64,13 +64,6 @@ export function OptionsDialog({ request }: { request: Request }) {
   )
 }
 
-/** Motor değeri üst sınır sayar: ara yükseklik (ör. 800) yukarı yuvarlanır ki daha düşüğü inmesin. */
-function toQuality(option: VideoOption, index: number): Quality {
-  if (index === 0) return 'best'
-  const heights = QUALITIES.filter((q): q is Exclude<Quality, 'best'> => q !== 'best')
-  return heights.filter((q) => q >= option.height).at(-1) ?? 'best'
-}
-
 function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request }) {
   const t = useT()
   const lang = useLang()
@@ -81,10 +74,22 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   const set = (patch: Partial<Preset>) => setPreset((p) => ({ ...p, ...patch }))
 
   const heights = analysis.videoOptions.filter((o, i, all) => all.findIndex((x) => x.height === o.height) === i)
-  const qualities = heights.map((option, i) => ({ option, quality: toQuality(option, i) }))
+  const qualities = heights.map((option, i): { option: VideoOption; quality: Quality } => ({ option, quality: i === 0 ? 'best' : option.height }))
   const wanted = preset.quality
-  const picked =
-    wanted === 'best' ? 0 : Math.max(0, qualities.findIndex((q, i) => q.option.height <= wanted || i === qualities.length - 1))
+  // Motorla aynı kural: seçimin altındaki (ya da eşit) en iyisi, yoksa üstündeki en küçüğü.
+  const atOrBelow = wanted === 'best' ? 0 : qualities.findIndex((q) => q.option.height <= wanted)
+  const picked = atOrBelow < 0 ? qualities.length - 1 : atOrBelow
+
+  // Kesit seçiliyken boyutlar süreyle orantılı tahmin edilir.
+  const duration = Math.round(analysis.duration ?? 0)
+  const share = clip && duration ? (clip.end - clip.start) / duration : 1
+  const sizeText = (bytes: number) => t.options.about(formatBytes(bytes * share, lang))
+  const heightLabel = (height: number) => (height >= 4320 ? '8K' : height >= 2160 ? '4K' : `${height}p`)
+  const chosen = qualities[picked]?.option
+  // Uyumlu modda başka kodekli seçeneğin boyutu inecek dosyayı anlatmaz.
+  const chosenBytes = preset.kind === 'audio' ? analysis.audioBytes : preset.compat === 'universal' && chosen?.codec !== 'h264' ? undefined : chosen?.bytes
+  const choice = preset.kind === 'audio' ? audioLabel(preset.audioFormat, lang) : chosen && heightLabel(chosen.height)
+  const summary = [choice, chosenBytes ? sizeText(chosenBytes) : ''].filter(Boolean).join(', ')
 
   const offered = new Set(analysis.subtitles.map((s) => s.code))
   const subs = preset.subtitles
@@ -127,13 +132,14 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
       onClose={close}
       footer={
         <>
+          <p className="dialog-note" aria-live="polite">{summary}</p>
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
           <button type="button" className="button is-primary" onClick={submit}>{t.options.download}</button>
         </>
       }
     >
       <div className="options-hero">
-        <Thumb src={analysis.thumb} state="done">
+        <Thumb src={analysis.thumb} state="done" range={clip && duration ? [clip.start / duration, clip.end / duration] : undefined}>
           {analysis.duration !== undefined && <span className="thumb-time">{formatDuration(analysis.duration)}</span>}
         </Thumb>
         <div>
@@ -173,9 +179,9 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
                 {qualities.map(({ option, quality }, i) => (
                   <label key={option.height}>
                     <input type="radio" name="quality" checked={picked === i} onChange={() => set({ quality })} />
-                    <strong>{option.height >= 4320 ? '8K' : option.height >= 2160 ? '4K' : `${option.height}p`}</strong>
-                    <span>{[option.fps ? `${Math.round(option.fps)} fps` : '', option.hdr ? 'HDR' : '', option.codec].filter(Boolean).join(', ')}</span>
-                    <span>{option.bytes ? t.options.about(formatBytes(option.bytes, lang)) : ''}</span>
+                    <strong>{heightLabel(option.height)}</strong>
+                    <span>{[option.fps ? `${Math.round(option.fps)} fps` : '', option.hdr ? 'HDR' : '', codecLabel(option.codec)].filter(Boolean).join(', ')}</span>
+                    <span>{option.bytes ? sizeText(option.bytes) : ''}</span>
                   </label>
                 ))}
               </fieldset>
@@ -183,12 +189,13 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
                 <input type="checkbox" checked={preset.compat === 'universal'} onChange={(e) => set({ compat: e.target.checked ? 'universal' : 'max' })} />
                 <span>{t.options.universal}</span>
               </label>
+              {preset.compat === 'universal' && <p className="hint check-note" role="status">{t.options.universalNote}</p>}
             </>
           ) : (
             <div className="field-line">
               <span>{t.options.audioFormat}</span>
               <Select label={t.options.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => set({ audioFormat })} />
-              {analysis.audioBytes && <span className="hint">{t.options.about(formatBytes(analysis.audioBytes, lang))}</span>}
+              {!!analysis.audioBytes && <span className="hint">{sizeText(analysis.audioBytes)}</span>}
             </div>
           )}
         </div>

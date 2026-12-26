@@ -14,6 +14,7 @@
   --focus: #ffc542;
   --ok: #58cfa0;
   --error: #ff8a80;
+  --warn: #ffb570;
   --hover: rgb(238 241 249 / 0.07);
   --selected: rgb(255 197 66 / 0.11);
   --shadow: 0 16px 40px rgb(8 10 20 / 0.55);
@@ -34,8 +35,9 @@
   --focus: #7a5200;
   --ok: #0c6b48;
   --error: #b3261e;
+  --warn: #8a4600;
   --hover: rgb(27 32 51 / 0.07);
-  --selected: rgb(255 197 66 / 0.3);
+  --selected: #fff;
   --shadow: 0 16px 40px rgb(40 52 90 / 0.22);
 }
 

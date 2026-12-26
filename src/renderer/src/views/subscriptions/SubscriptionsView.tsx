@@ -1,13 +1,15 @@
-import { FolderOpen, MoreHorizontal, RefreshCw, Rss, UserMinus } from 'lucide-react'
+import { FolderOpen, MoreHorizontal, RefreshCw, UserMinus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import type { ErrorCode, Preset, Subscription } from '@shared/types'
+import type { ErrorCode, Preset, SiteId, Subscription } from '@shared/types'
 import { api } from '../../api'
 import { IconButton, Select, Switch } from '../../components/controls'
 import { Menu, type MenuEntry } from '../../components/Menu'
+import { Thumb } from '../../components/Thumb'
 import { siteName, useLang, useT } from '../../i18n'
 import { folderName, formatAgo } from '../../lib/format'
 import { extractLinks } from '../../lib/links'
-import { AUDIO_FORMATS, QUALITIES, audioLabel, presetSummary, qualityLabel } from '../../lib/preset'
+import { AUDIO_FORMATS, audioLabel, presetSummary, qualityChoices, qualityLabel } from '../../lib/preset'
+import { CONNECTABLE } from '../../lib/sites'
 import { useStore } from '../../store/store'
 
 export function SubscriptionsView() {
@@ -56,6 +58,7 @@ export function SubscriptionsView() {
               aria-describedby={error ? 'follow-error' : undefined}
               placeholder={t.subs.placeholder}
               spellCheck={false}
+              autoComplete="off"
               onChange={(event) => {
                 setUrl(event.target.value)
                 setError(null)
@@ -85,7 +88,6 @@ export function SubscriptionsView() {
             </ul>
           ) : (
             <div className="page-empty">
-              <Rss size={28} aria-hidden />
               <h2>{t.subs.emptyTitle}</h2>
               <p>{t.subs.emptyBody}</p>
             </div>
@@ -99,6 +101,8 @@ export function SubscriptionsView() {
 function Row({ item }: { item: Subscription }) {
   const t = useT()
   const lang = useLang()
+  const defaultFolder = useStore((s) => s.settings.folder)
+  const needsLogin = item.error?.code === 'login_required'
   const setPreset = (patch: Partial<Preset>) => void api().updateSubscription(item.id, { preset: { ...item.preset, ...patch } })
   const changeFolder = async () => {
     const folder = await api().pickFolder()
@@ -111,7 +115,7 @@ function Row({ item }: { item: Subscription }) {
 
   const choices: MenuEntry[] =
     item.preset.kind === 'video'
-      ? QUALITIES.map((quality) => ({ type: 'item', role: 'radio', label: qualityLabel(quality, lang), checked: item.preset.quality === quality, onSelect: () => setPreset({ quality }) }))
+      ? qualityChoices(item.preset.quality).map((quality) => ({ type: 'item', role: 'radio', label: qualityLabel(quality, lang), checked: item.preset.quality === quality, onSelect: () => setPreset({ quality }) }))
       : AUDIO_FORMATS.map((audioFormat) => ({ type: 'item', role: 'radio', label: audioLabel(audioFormat, lang), checked: item.preset.audioFormat === audioFormat, onSelect: () => setPreset({ audioFormat }) }))
 
   const entries: MenuEntry[] = [
@@ -127,19 +131,21 @@ function Row({ item }: { item: Subscription }) {
 
   return (
     <li className="sub" data-off={!item.enabled || undefined}>
-      {item.thumb ? <img className="sub-thumb" src={item.thumb} alt="" /> : <span className="sub-thumb"><Rss size={20} aria-hidden /></span>}
+      <Thumb src={item.thumb} state="done" audio={item.preset.kind === 'audio'} />
       <div className="sub-body">
         <h3 dir="auto">{item.title}</h3>
         <p className="row-meta">
           <span>{siteName(item.site)}</span>
           <span>{presetSummary(item.preset, lang)}</span>
-          <span>
-            <bdi>{folderName(item.folder)}</bdi>
-          </span>
+          {item.folder !== defaultFolder && (
+            <span>
+              <bdi>{folderName(item.folder)}</bdi>
+            </span>
+          )}
         </p>
         {item.error ? (
           <p className="row-meta" data-tone="error">
-            {item.error.code === 'login_required' ? t.subs.loginNext : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
+            {needsLogin ? t.subs.loginNext : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
           </p>
         ) : (
           <p className="row-meta">
@@ -149,6 +155,11 @@ function Row({ item }: { item: Subscription }) {
         )}
       </div>
       <div className="sub-actions">
+        {needsLogin && CONNECTABLE.includes(item.site) && (
+          <button type="button" className="button is-small is-outline" onClick={() => void api().openSite(item.site as SiteId)}>
+            {t.row.connectShort(siteName(item.site))}
+          </button>
+        )}
         <Switch checked={item.enabled} label={t.subs.enabled(item.title)} onChange={(enabled) => void api().updateSubscription(item.id, { enabled })} />
         <span className={item.checking ? 'spin' : undefined}>
           <IconButton label={t.subs.check} onClick={() => void api().checkSubscriptions(item.id)}>

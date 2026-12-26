@@ -85,7 +85,10 @@ export function scene(name: string): Download[] {
     ]
   }
   if (name === 'many') {
-    return Array.from({ length: 1200 }, (_, i) => makeDownload(i, { title: `${i + 1}. ${TITLES[i % TITLES.length]}` }))
+    return Array.from({ length: 2000 }, (_, i) => {
+      const patch = { title: `${i + 1}. ${TITLES[i % TITLES.length]}` }
+      return i < 3 ? running(i, 0.1 + i * 0.2, patch) : makeDownload(i, patch)
+    })
   }
   return [
     makeDownload(0, { status: 'analyzing', progress: null, thumb: undefined, title: 'https://youtu.be/q8Zt3x0', duration: undefined, author: undefined }),
@@ -96,7 +99,7 @@ export function scene(name: string): Download[] {
     makeDownload(5, { status: 'queued', progress: null, media: undefined }),
     makeDownload(6),
     failed(7, 'network'),
-    makeDownload(8),
+    makeDownload(8, { warnings: ['subtitles', 'sponsorblock'] }),
     makeDownload(9, { listUrl: 'https://www.youtube.com/playlist?list=mock2' }),
     makeDownload(10, { preset: audio, media: { acodec: 'mp3' }, bytesTotal: 8.4 * MB, title: 'Sabah dinletisi, ney ve piyano' }),
     makeDownload(11, { missing: true })
@@ -120,7 +123,7 @@ export function subscriptions(name: string): Subscription[] {
   const base = { site: 'youtube', preset: DEFAULT_PRESET, folder: FOLDER, enabled: true, checking: false }
   return [
     { ...base, id: 's1', url: 'https://www.youtube.com/@mavirota', title: 'Mavi Rota', thumb: still(1), lastCheckedAt: now - 7 * 60000, downloadedCount: 34 },
-    { ...base, id: 's2', url: 'https://www.youtube.com/playlist?list=a', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), lastCheckedAt: now - 3 * 3600000, downloadedCount: 12, preset: { ...DEFAULT_PRESET, quality: 1080 } },
+    { ...base, id: 's2', url: 'https://www.youtube.com/playlist?list=a', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), lastCheckedAt: now - 3 * 3600000, downloadedCount: 12, preset: { ...DEFAULT_PRESET, quality: 1080 }, folder: `${FOLDER}\\Gezi` },
     { ...base, id: 's3', url: 'https://vimeo.com/sahne', site: 'vimeo', title: 'Sahne Kayıtları 🎻', thumb: still(7), enabled: false, downloadedCount: 3, preset: audio },
     { ...base, id: 's4', url: 'https://www.instagram.com/atolye', site: 'instagram', title: 'atolye.sohbetleri', downloadedCount: 0, lastCheckedAt: now - 26 * 3600000, error: { code: 'login_required', detail: '' } }
   ]
