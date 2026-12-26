@@ -50,7 +50,8 @@ async function checkFolder(path: string): Promise<Outcome> {
   } finally {
     await rm(probe, { force: true }).catch(() => undefined)
   }
-  return { status: base === path ? 'ok' : 'warn' }
+  // Klasör henüz yoksa ilk indirmede oluşturulur.
+  return { status: 'ok' }
 }
 
 const freeOnDisk = async (dir: string): Promise<number> => {
@@ -94,7 +95,7 @@ export function createDiagnostics(deps: DiagnosticsDeps): () => Promise<Diagnost
       bounded('engine', 'warn', 'engine_missing', async () => {
         const [engine] = await Promise.all([deps.engine(), deps.ffprobe()])
         return engine.ready
-          ? { status: 'ok', detail: `yt-dlp ${engine.ytdlp} · ffmpeg ${engine.ffmpeg} · deno ${engine.deno}` }
+          ? { status: 'ok', detail: `yt-dlp ${engine.ytdlp}, ffmpeg ${engine.ffmpeg}, deno ${engine.deno}` }
           : { status: 'fail', code: 'engine_missing' }
       }),
       bounded('folder', 'fail', 'file_access', () => checkFolder(deps.folder())),
@@ -114,7 +115,7 @@ export function createDiagnostics(deps: DiagnosticsDeps): () => Promise<Diagnost
       ...(proxy
         ? [bounded('proxy', 'fail', 'network', async () => {
             const outcome = await internet()
-            return outcome.status === 'ok' ? { ...outcome, detail: `${proxy.split(':')[0]} · ${outcome.detail}` } : outcome
+            return outcome.status === 'ok' ? { ...outcome, detail: `${proxy.split(':')[0]}, ${outcome.detail}` } : outcome
           })]
         : []),
       bounded('update', 'warn', 'network', async () => {

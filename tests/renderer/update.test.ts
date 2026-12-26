@@ -69,3 +69,12 @@ describe('tanılama', () => {
     expect(useStore.getState().diagnosis).toBeNull()
   })
 })
+
+describe('tanılama yanlış alarm vermez', () => {
+  it('güncelleme denetlenemediyse yeni sürüm var demez', async () => {
+    const { explain } = await import('../../src/renderer/src/lib/diagnose')
+    const { tr: dict } = await import('../../src/renderer/src/i18n/tr')
+    expect(explain(dict, { id: 'update', status: 'warn', code: 'network' }, '').what).toBe('Güncelleme denetlenemedi.')
+    expect(explain(dict, { id: 'update', status: 'warn', detail: '1.2.0' }, '').what).toBe('Videofly için yeni sürüm var (1.2.0).')
+  })
+})

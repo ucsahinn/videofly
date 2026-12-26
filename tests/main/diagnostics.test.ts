@@ -56,7 +56,7 @@ describe('tanılama', () => {
     expect(results.engine).toMatchObject({ status: 'warn', code: 'engine_missing' })
     expect(results.update).toMatchObject({ status: 'warn', code: 'network' })
     expect(results.proxy!.status).toBe('ok')
-    expect(results.proxy!.detail).toMatch(/^socks5 · \d+ ms$/)
+    expect(results.proxy!.detail).toMatch(/^socks5, \d+ ms$/)
   })
 })
 
@@ -159,5 +159,13 @@ describe('autoUpdateApp', () => {
     store.state.settings.autoUpdateApp = true
     await importData({ store, queue, emit: () => undefined, updateSettings: (patch) => (store.state.settings = applySettings(store.state.settings, patch)) }, file)
     expect(store.state.settings.autoUpdateApp).toBe(true)
+  })
+})
+
+describe('henüz oluşmamış indirme klasörü', () => {
+  it('üst klasöre yazılabiliyorsa sorun sayılmaz', async () => {
+    const missing = join(tempDir(), 'Videofly')
+    const results = await run({ folder: () => missing }).diagnose()
+    expect(results.find((d) => d.id === 'folder')).toMatchObject({ status: 'ok' })
   })
 })

@@ -18,6 +18,8 @@ export function explain(t: Dict, result: Diagnostic, proxy: string): Explained {
     // Ağ sorunu motoru güncellemekle çözülmez.
     return { what: measured(text[result.status]), next: text.next, fix: result.code === 'network' ? undefined : 'engine' }
   }
+  // Sürüm bilgisi alınamadıysa yeni sürüm var denmez.
+  if (result.id === 'update' && result.code) return { what: `${text.fail}.`, next: t.diagnose.internet.next }
   // Vekil açıkken internet hatasının ilk şüphelisi vekildir.
   const fix = result.id === 'internet' && proxy ? 'proxy' : FIXES[result.id]
   return { what: measured(text[result.status]), next: text.next, fix }
