@@ -13,6 +13,32 @@ export function sectionsOf(entries: CollectionEntry[], sections?: Section[]): Se
   return present.size > 1 ? SECTION_ORDER.filter((s) => present.has(s)) : []
 }
 
+/** Kanal satırındaki sekmeler ve sayıları; oynatma listeleri "hepsi"ne girmez. */
+export function tabCounts(entries: CollectionEntry[]): [Section, number][] {
+  return SECTION_ORDER.filter((s) => s !== 'playlists')
+    .map((s): [Section, number] => [s, entries.filter((e) => sectionOf(e) === s).length])
+    .filter(([, n]) => n > 0)
+}
+
+/** Alınamayan sekme de gösterilir; yanında tek sekme kalsa bile. */
+export function tabsOf(entries: CollectionEntry[], sections?: Section[], failed?: Section[]): Section[] {
+  if (!failed?.length) return sectionsOf(entries, sections)
+  const shown = new Set([...(sections ?? []), ...entries.map(sectionOf), ...failed])
+  return SECTION_ORDER.filter((s) => shown.has(s))
+}
+
+/**
+ * Takip formunda işaretli görünen sekmeler ve istekle gidecek olanlar. Kullanıcı kutulara
+ * dokunmadıysa sekme gönderilmez: motor adresten çıkarır (/shorts, /streams, kök).
+ */
+export function followSections(url: string, picked: Section[] | null): { shown: Section[]; send: Section[] | undefined } {
+  if (picked) return { shown: picked, send: picked }
+  const tab = /\/(videos|shorts|streams|playlists)\/?(?:[?#]|$)/.exec(url.trim())?.[1] as Section | undefined
+  // Oynatma listeleri sekmesi izlenemez; görünen neyse o gönderilir.
+  if (tab === 'playlists') return { shown: ['videos'], send: ['videos'] }
+  return { shown: [tab ?? 'videos'], send: undefined }
+}
+
 /** Yalnız verinin desteklediği sıralamalar. Kanalda site sırası zaten yeniden eskiyedir. */
 export function availableSorts(entries: CollectionEntry[], kind: Kind): SortKey[] {
   const has = (key: 'publishedAt' | 'views' | 'duration') => entries.some((e) => e[key] !== undefined)

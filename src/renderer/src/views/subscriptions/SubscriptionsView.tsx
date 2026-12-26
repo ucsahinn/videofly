@@ -11,6 +11,7 @@ import { extractLinks } from '../../lib/links'
 import { AUDIO_FORMATS, audioLabel, presetSummary, qualityChoices, qualityLabel } from '../../lib/preset'
 import { canConnect } from '../../lib/sites'
 import { useStore } from '../../store/store'
+import { followSections } from '../../lib/collection'
 
 const WATCHABLE: Section[] = ['videos', 'shorts', 'streams']
 const isChannel = (url: string) => /youtube\.com\/(@|channel\/|c\/|user\/)/.test(url)
@@ -25,7 +26,8 @@ export function SubscriptionsView() {
   const items = useStore((s) => s.subscriptions)
   const [url, setUrl] = useState('')
   const [latest, setLatest] = useState(3)
-  const [sections, setSections] = useState<Section[]>(['videos'])
+  const [picked, setPicked] = useState<Section[] | null>(null)
+  const { shown: sections } = followSections(url, picked)
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<ErrorCode | 'invalid' | null>(null)
 
@@ -35,7 +37,7 @@ export function SubscriptionsView() {
     if (!link) return setError('invalid')
     setAdding(true)
     setError(null)
-    const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? sections : undefined })
+    const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? followSections(link, picked).send : undefined })
     setAdding(false)
     if (result.ok) setUrl('')
     else setError(result.error.code)
@@ -71,6 +73,7 @@ export function SubscriptionsView() {
               onChange={(event) => {
                 setUrl(event.target.value)
                 setError(null)
+                setPicked(null)
               }}
             />
             <Select
@@ -88,7 +91,7 @@ export function SubscriptionsView() {
               <span id="follow-tabs-label">{t.subs.watch}</span>
               {WATCHABLE.map((section) => (
                 <label key={section} className="check">
-                  <input type="checkbox" checked={sections.includes(section)} onChange={() => setSections((c) => toggled(c, section))} />
+                  <input type="checkbox" checked={sections.includes(section)} onChange={() => setPicked(toggled(sections, section))} />
                   <span>{t.collection.sections[section]}</span>
                 </label>
               ))}
@@ -183,7 +186,8 @@ function Row({ item }: { item: Subscription }) {
             {item.error.code === 'login_required'
               ? t.subs.loginNext
               : item.error.code === 'bot_check'
-                ? `${errorText(t, 'bot_check', item.site).what} ${errorText(t, 'bot_check', item.site).next}`
+                // Takip kendi saatinde yine denetlenir; satırdaki "yeniden deneyin" sözü burada geçmez.
+                ? [errorText(t, 'bot_check', item.site).what, t.subs.retryNext, connectable && t.botCheck.connect].filter(Boolean).join(' ')
                 : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
           </p>
         ) : (

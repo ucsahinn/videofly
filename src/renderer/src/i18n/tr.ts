@@ -9,7 +9,7 @@ export function ofThem(n: number): string {
 }
 
 const errors: Record<ErrorCode, { what: string; next: string }> = {
-  bot_check: { what: 'Site şu an doğrulama istiyor.', next: 'Birazdan kendiliğinden yeniden denenecek.' },
+  bot_check: { what: 'Site şu an doğrulama istiyor.', next: 'Biraz bekleyip yeniden deneyin.' },
   login_required: { what: 'Bu video için giriş gerekiyor.', next: 'Hesabınızı bağlayın, indirme kendiliğinden yeniden başlar.' },
   private: { what: 'Video gizli.', next: 'Erişiminiz olan bir hesapla bağlanıp yeniden deneyin.' },
   geo: { what: 'Bu video bulunduğunuz ülkede izlenemiyor.', next: 'Ayarlar, Ağ bölümünden vekil sunucu girip yeniden deneyin.' },
@@ -75,7 +75,7 @@ export const tr = {
     channel: (n: number) => `Kanal, ${num(n)} video`,
     all: 'Tümünü indir', mp3: 'MP3 olarak indir', pick: 'Seç',
     sections: { videos: 'Videolar', shorts: 'Shorts', streams: 'Canlı yayınlar', playlists: 'Oynatma listeleri' },
-    whichTabs: 'Hangileri insin', tabs: 'Kanal sekmeleri',
+    whichTabs: 'Hangileri insin', tabs: 'Kanal sekmeleri', tabFailed: 'alınamadı',
     sorts: { listed: 'Liste sırası', newest: 'En yeni', oldest: 'En eski', views: 'En çok izlenen', shortest: 'En kısa', longest: 'En uzun' },
     sortBy: 'Sıralama', quick: 'Hızlı seçim', last: (n: number) => `Son ${num(n)}`, fresh: 'İndirilmemişler', everything: 'Tümünü seç', saved: 'İndi',
     numbered: 'Dosyaları numaralandır', album: 'Albüm olarak kaydet',

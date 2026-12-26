@@ -844,6 +844,35 @@ h2.toolbar-summary {
   width: 100%;
 }
 
+.popbox .check.is-failed {
+  color: var(--muted);
+}
+
+.popbox-retry {
+  margin: -4px 0 10px;
+}
+
+.popbox-error {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 232px;
+}
+
+/* Sayılar beklenirken yazı yerini korur; düğme genişliği oynamaz. */
+.row-choose .button[aria-busy] {
+  position: relative;
+  color: transparent;
+}
+
+.button-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+}
+
 .popbox-note {
   color: var(--muted);
 }

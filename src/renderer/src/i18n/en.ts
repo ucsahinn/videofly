@@ -4,7 +4,7 @@ const num = (n: number): string => n.toLocaleString('en-US')
 
 export const en: Dict = {
   errors: {
-    bot_check: { what: 'The site is asking for verification right now.', next: 'It will be tried again by itself shortly.' },
+    bot_check: { what: 'The site is asking for verification right now.', next: 'Wait a little, then retry.' },
     login_required: { what: 'This video needs a sign-in.', next: 'Connect your account and the download restarts by itself.' },
     private: { what: 'This video is private.', next: 'Connect an account that has access, then retry.' },
     geo: { what: 'This video cannot be watched in your country.', next: 'Add a proxy under Settings, Network, then retry.' },
@@ -65,7 +65,7 @@ export const en: Dict = {
     channel: (n) => `Channel, ${num(n)} videos`,
     all: 'Download all', mp3: 'Download as MP3', pick: 'Choose',
     sections: { videos: 'Videos', shorts: 'Shorts', streams: 'Live streams', playlists: 'Playlists' },
-    whichTabs: 'What to download', tabs: 'Channel tabs',
+    whichTabs: 'What to download', tabs: 'Channel tabs', tabFailed: 'couldn’t load',
     sorts: { listed: 'List order', newest: 'Newest', oldest: 'Oldest', views: 'Most viewed', shortest: 'Shortest', longest: 'Longest' },
     sortBy: 'Sort', quick: 'Quick select', last: (n) => `Latest ${num(n)}`, fresh: 'Not downloaded', everything: 'Select all', saved: 'Saved',
     numbered: 'Number files', album: 'Save as album',

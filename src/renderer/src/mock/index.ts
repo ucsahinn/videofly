@@ -141,10 +141,26 @@ export function createMockApi(search: string): VideoflyApi {
     listUrl: 'https://www.youtube.com/playlist?list=mock'
   })
 
+  // Deneme sahneleri kullanıcı yeniden deneyene kadar başarısız kalır (istek saymak StrictMode'da kayar).
+  let retried = false
+  if (typeof document !== 'undefined') {
+    document.addEventListener('click', (e) => {
+      const button = (e.target as Element).closest('button')
+      if (button && /^(Yeniden dene|Try again|Retry)$/.test(button.textContent?.trim() ?? '')) retried = true
+    }, true)
+  }
   const collectionOf = (url: string): CollectionAnalysis => {
     const base = { type: 'collection' as const, url, site: 'youtube', author: 'Gezgin Kamera' }
     if (url.includes('@')) {
       const huge = url.includes('devarsiv')
+      // Shorts sekmesi alınamaz; yeniden denenince gelir.
+      if (url.includes('eksikkanal')) {
+        const failed = !retried
+        return {
+          ...base, title: 'Yarım Rota', kind: 'channel', sections: failed ? ['videos', 'streams'] : ['videos', 'shorts', 'streams'],
+          failedSections: failed ? ['shorts'] : undefined, entries: channelEntries({ videos: 48, shorts: failed ? 0 : 90, streams: 5, playlists: 0 })
+        }
+      }
       if (url.includes('tekkanal')) return { ...base, title: 'Tek Sekme Atölyesi', kind: 'channel', sections: ['videos'], entries: channelEntries({ videos: 24, shorts: 0, streams: 0, playlists: 0 }) }
       return {
         ...base, title: huge ? 'Dev Arşiv' : 'Mavi Rota', kind: 'channel',
@@ -198,8 +214,10 @@ export function createMockApi(search: string): VideoflyApi {
     },
     add,
     collection: async (id) => {
-      await wait(400)
       const url = downloads.find((d) => d.id === id)?.url ?? ''
+      // ?scene=slow: sayılar geç gelir; ?scene=countfail: yeniden denenene kadar alınamaz.
+      await wait(name === 'slow' ? 4000 : 400)
+      if (name === 'countfail' && !retried) return { ok: false, error: { code: 'network', detail: 'mock' } }
       if (!url.includes('giris')) return ok(collectionOf(url))
       if (!accounts.some((a) => a.site === siteOf(url) && a.connected)) return { ok: false, error: { code: 'login_required', detail: 'login required' } }
       // Bir girdinin kapağı bulunamasın: kırık görsel yerine boşluk denenir.

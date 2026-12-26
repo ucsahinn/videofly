@@ -621,12 +621,26 @@
 }
 
 /* Toplu seçim */
-.section-tabs {
+.section-bar {
   display: flex;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   flex: none;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--line);
+}
+
+.section-tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.section-tabs button:disabled {
+  color: var(--muted);
+  font-weight: 500;
+  opacity: 0.65;
+  cursor: default;
 }
 
 .section-tabs button {
@@ -822,7 +836,7 @@
   }
 
   .picker-tools,
-  .section-tabs {
+  .section-bar {
     margin-bottom: 6px;
   }
 

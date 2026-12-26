@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props {
@@ -6,11 +7,20 @@ interface Props {
   className?: string
   tabIndex?: number
   children: (close: () => void) => ReactNode
+  /** Verilirse açıklık dışarıdan yönetilir: düğmeye basınca ne olacağına çağıran karar verir. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  onTrigger?: () => void
+  busy?: boolean
+  /** false: düğme bu durumda kutu açmıyor, doğrudan iş yapıyor. */
+  popup?: boolean
 }
 
 /** Küçük, kipsiz açılır kutu: form denetimleri taşır (menü rolü bunlara uymaz). */
-export function Popover({ trigger, label, className, tabIndex, children }: Props) {
-  const [open, setOpen] = useState(false)
+export function Popover({ trigger, label, className, tabIndex, children, open: controlled, onOpenChange, onTrigger, busy, popup: hasPopup = true }: Props) {
+  const [own, setOwn] = useState(false)
+  const open = controlled ?? own
+  const setOpen = (next: boolean) => (onOpenChange ?? setOwn)(next)
   const button = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -61,12 +71,14 @@ export function Popover({ trigger, label, className, tabIndex, children }: Props
         type="button"
         className={className}
         tabIndex={tabIndex}
-        aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-haspopup={hasPopup ? 'dialog' : undefined}
+        aria-expanded={hasPopup ? open : undefined}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen((v) => !v)}
+        aria-busy={busy || undefined}
+        onClick={() => (onTrigger ? onTrigger() : setOpen(!open))}
       >
         {trigger}
+        {busy && <span className="spin button-busy"><LoaderCircle size={15} aria-hidden /></span>}
       </button>
       {open && (
         <div

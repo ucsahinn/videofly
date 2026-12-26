@@ -7,7 +7,7 @@ import { Dialog } from '../components/Dialog'
 import { Menu } from '../components/Menu'
 import { Still } from '../components/Thumb'
 import { errorText, useLang, useT } from '../i18n'
-import { availableSorts, latest, replaceIn, sectionOf, sectionsOf, setRange, sortEntries, totals, type SortKey } from '../lib/collection'
+import { availableSorts, latest, replaceIn, sectionOf, setRange, sortEntries, tabsOf, totals, type SortKey } from '../lib/collection'
 import { formatDuration, formatNumber, formatTotal } from '../lib/format'
 import { matches } from '../lib/list'
 import { AUDIO_FORMATS, audioLabel, qualityChoices, qualityLabel } from '../lib/preset'
@@ -67,13 +67,19 @@ export function CollectionById({ id }: { id: string }) {
   )
 }
 
-export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysis; id: string | null }) {
+export function CollectionPicker({ analysis: initial, id }: { analysis: CollectionAnalysis; id: string | null }) {
   const t = useT()
+  // Alınamayan sekme yeniden denenince liste yerinde tazelenir; seçim korunur.
+  const [fresh, setFresh] = useState<CollectionAnalysis | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const analysis = fresh ?? initial
+  const failed = analysis.failedSections ?? []
   const lang = useLang()
   const { kind } = analysis
   const base = useStore((s) => (id ? s.downloads[id]?.preset : undefined) ?? s.settings.preset)
-  const sections = useMemo(() => sectionsOf(analysis.entries, analysis.sections), [analysis])
-  const [section, setSection] = useState<Section | null>(sections[0] ?? null)
+  const sections = useMemo(() => tabsOf(analysis.entries, analysis.sections, analysis.failedSections), [analysis])
+  const open = sections.filter((s) => !failed.includes(s))
+  const [section, setSection] = useState<Section | null>(open[0] ?? null)
   const inSection = useMemo(
     () => (section ? analysis.entries.filter((e) => sectionOf(e) === section) : analysis.entries),
     [analysis, section]
@@ -124,10 +130,18 @@ export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysi
     [t.collection.selectNone, () => setPicked(new Set())]
   ]
 
+  const retryTabs = async () => {
+    setRetrying(true)
+    const result = id ? await api().collection(id) : await api().analyze(initial.url)
+    setRetrying(false)
+    if (result.ok && result.value.type === 'collection') setFresh(result.value)
+    else if (!result.ok) toast(errorText(dict(), result.error.code, initial.site).what)
+  }
+
   const submit = () => {
-    const whole = !sections.length && chosen.length === analysis.entries.length
     const choice: CollectionChoice = {
-      entryIds: whole ? null : chosen.map((e) => e.id),
+      // Seçim her zaman kimliklerle gider: null, motorda "inmişleri atla" demek; düğme onları da sayıyor.
+      entryIds: chosen.map((e) => e.id),
       preset: { ...base, ...format },
       numbered: numbered || undefined,
       asAlbum: (audio && album) || undefined
@@ -196,39 +210,48 @@ export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysi
     >
       <div className="picker">
         {sections.length > 0 && (
-          <div
-            className="section-tabs"
-            role="tablist"
-            aria-label={t.collection.tabs}
-            onKeyDown={(event) => {
-              const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-              if (!step || !section) return
-              event.preventDefault()
-              const next = sections[(sections.indexOf(section) + step + sections.length) % sections.length]!
-              setSection(next)
-              event.currentTarget.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus()
-            }}
-          >
-            {sections.map((each) => {
-              const count = perSection.get(each)
-              return (
-                <button
-                  key={each}
-                  type="button"
-                  role="tab"
-                  id={`tab-${each}`}
-                  data-section={each}
-                  aria-selected={section === each}
-                  aria-controls="picker-list"
-                  tabIndex={section === each ? 0 : -1}
-                  onClick={() => setSection(each)}
-                >
-                  <span>{t.collection.sections[each]}</span>
-                  <small>{formatNumber(count?.all ?? 0, lang)}</small>
-                  {!!count?.picked && <em>{t.collection.picked(count.picked)}</em>}
-                </button>
-              )
-            })}
+          <div className="section-bar">
+            <div
+              className="section-tabs"
+              role="tablist"
+              aria-label={t.collection.tabs}
+              onKeyDown={(event) => {
+                const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+                if (!step || !section) return
+                event.preventDefault()
+                const next = open[(open.indexOf(section) + step + open.length) % open.length]!
+                setSection(next)
+                event.currentTarget.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus()
+              }}
+            >
+              {sections.map((each) => {
+                const count = perSection.get(each)
+                const gone = failed.includes(each)
+                return (
+                  <button
+                    key={each}
+                    type="button"
+                    role="tab"
+                    id={`tab-${each}`}
+                    data-section={each}
+                    disabled={gone}
+                    aria-selected={section === each}
+                    aria-controls="picker-list"
+                    tabIndex={section === each ? 0 : -1}
+                    onClick={() => setSection(each)}
+                  >
+                    <span>{t.collection.sections[each]}</span>
+                    <small>{gone ? t.collection.tabFailed : formatNumber(count?.all ?? 0, lang)}</small>
+                    {!!count?.picked && <em>{t.collection.picked(count.picked)}</em>}
+                  </button>
+                )
+              })}
+            </div>
+          {failed.length > 0 && (
+            <button type="button" className="text-button" disabled={retrying} aria-busy={retrying || undefined} onClick={() => void retryTabs()}>
+              {t.row.retry}
+            </button>
+          )}
           </div>
         )}
         <div className="picker-tools">

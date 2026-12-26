@@ -3,7 +3,7 @@ import type { CollectionChoice, Download, ErrorCode, Preset, Section } from '@sh
 import { api } from '../../api'
 import { Popover } from '../../components/Popover'
 import { errorText, useT } from '../../i18n'
-import { SECTION_ORDER, sectionOf } from '../../lib/collection'
+import { SECTION_ORDER, tabCounts } from '../../lib/collection'
 import { dict, reportAdd, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 
@@ -16,11 +16,15 @@ async function choose(item: Download, choice: CollectionChoice): Promise<void> {
 }
 
 type Counts = [Section, number][]
+interface Listing { counts: Counts; failed: Section[] }
+type Key = 'all' | 'mp3'
 
-/** Kanalın indirilebilir sekmeleri (oynatma listeleri hariç); satır sayısıyla aynı kaynaktan. */
-function useCounts(id: string, wanted: boolean): { counts: Counts | null; error: ErrorCode | null } {
-  const [counts, setCounts] = useState<Counts | null>(null)
+/** Kanalın indirilebilir sekmeleri; satır sayısıyla aynı kaynaktan. Yeniden denerken eldeki sayılar kalır. */
+function useListing(id: string, wanted: boolean) {
+  const [data, setData] = useState<Listing | null>(null)
   const [error, setError] = useState<ErrorCode | null>(null)
+  const [loading, setLoading] = useState(wanted)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (!wanted) return
     let alive = true
@@ -28,65 +32,120 @@ function useCounts(id: string, wanted: boolean): { counts: Counts | null; error:
       .collection(id)
       .then((result) => {
         if (!alive) return
+        setLoading(false)
         if (!result.ok) return setError(result.error.code)
-        const { entries } = result.value
-        setCounts(
-          SECTION_ORDER.filter((s) => s !== 'playlists')
-            .map((s): [Section, number] => [s, entries.filter((e) => sectionOf(e) === s).length])
-            .filter(([, n]) => n > 0)
-        )
+        const { entries, failedSections } = result.value
+        setData({ counts: tabCounts(entries), failed: failedSections ?? [] })
       })
     return () => {
       alive = false
     }
-  }, [id, wanted])
-  return { counts, error }
+  }, [id, wanted, attempt])
+  const reload = () => {
+    setLoading(true)
+    setError(null)
+    setAttempt((n) => n + 1)
+  }
+  return { data, error, loading, reload }
 }
+
+/** Tek ve eksiksiz sekme: sorulacak bir şey yok. */
+const isPlain = (data: Listing) => data.counts.length === 1 && !data.failed.length
 
 /** 'choose' satırının üç yolu: hepsi, MP3 olarak hepsi, seçerek. */
 export function ChooseActions({ item, tab }: { item: Download; tab: number }) {
   const t = useT()
   const channel = item.collection?.kind === 'channel'
-  const { counts, error } = useCounts(item.id, channel)
+  const { data, error, loading, reload } = useListing(item.id, channel)
+  // Sayılar gelmeden basılan düğme: tıklama unutulmaz, sonuç gelince uygulanır.
+  const [waiting, setWaiting] = useState<Key | null>(null)
+  const [open, setOpen] = useState<Key | null>(null)
 
-  const all = (audio: boolean, className: string) => {
-    const label = audio ? t.collection.mp3 : t.collection.all
-    const choice: CollectionChoice = { entryIds: null, preset: audio ? mp3(item.preset) : item.preset, asAlbum: audio || undefined }
+  const choiceFor = (key: Key): CollectionChoice => ({
+    entryIds: null, preset: key === 'mp3' ? mp3(item.preset) : item.preset, asAlbum: key === 'mp3' || undefined
+  })
+  const openPicker = () => useStore.setState({ dialog: { type: 'collection', id: item.id } })
+
+  useEffect(() => {
+    if (!waiting || loading) return
+    setWaiting(null)
     // Birden çok sekmede içerik varsa sorulur (Shorts sessizce karışmaz); tek sekmede doğrudan iner.
-    if (counts && counts.length > 1) {
+    if (error || !data) setOpen(waiting)
+    else if (isPlain(data)) void choose(item, { ...choiceFor(waiting), sections: data.counts.map(([s]) => s) })
+    else if (data.counts.length) setOpen(waiting)
+    else openPicker()
+  }, [waiting, loading])
+
+  const all = (key: Key, className: string) => {
+    const label = key === 'mp3' ? t.collection.mp3 : t.collection.all
+    if (!channel) {
       return (
-        <Popover trigger={label} label={label} className={className} tabIndex={tab}>
-          {(close) => <SectionChooser item={item} counts={counts} choice={choice} onDone={close} />}
-        </Popover>
+        <button type="button" className={className} tabIndex={tab} onClick={() => void choose(item, choiceFor(key))}>
+          {label}
+        </button>
       )
     }
-    const run = () => {
-      if (!channel) return void choose(item, choice)
-      if (counts?.length) return void choose(item, { ...choice, sections: counts.map(([s]) => s) })
-      if (error) toast(errorText(dict(), error, item.site).what)
-    }
     return (
-      <button type="button" className={className} tabIndex={tab} onClick={run}>
-        {label}
-      </button>
+      <Popover
+        trigger={label}
+        label={label}
+        className={className}
+        tabIndex={tab}
+        open={open === key}
+        onOpenChange={(next) => setOpen(next ? key : null)}
+        onTrigger={() => (open === key ? setOpen(null) : setWaiting(key))}
+        busy={waiting === key}
+        popup={!data || !isPlain(data)}
+      >
+        {(close) =>
+          data && !error ? (
+            <SectionChooser item={item} listing={data} choice={choiceFor(key)} retrying={loading} onRetry={reload} onDone={close} />
+          ) : (
+            <div className="popbox-error" role="alert">
+              <p>{errorText(t, error ?? 'unknown', item.site).what}</p>
+              <button
+                type="button"
+                className="button is-small"
+                onClick={() => {
+                  setOpen(null)
+                  reload()
+                  setWaiting(key)
+                }}
+              >
+                {t.row.retry}
+              </button>
+            </div>
+          )
+        }
+      </Popover>
     )
   }
 
   return (
     <div className="row-choose">
-      {all(false, 'button is-small is-outline')}
-      {all(true, 'button is-small')}
-      <button type="button" className="button is-small" tabIndex={tab} onClick={() => useStore.setState({ dialog: { type: 'collection', id: item.id } })}>
+      {all('all', 'button is-small is-outline')}
+      {all('mp3', 'button is-small')}
+      <button type="button" className="button is-small" tabIndex={tab} onClick={openPicker}>
         {t.collection.pick}
       </button>
     </div>
   )
 }
 
-function SectionChooser({ item, counts, choice, onDone }: { item: Download; counts: Counts; choice: CollectionChoice; onDone: () => void }) {
-  const t = useT()
-  const [picked, setPicked] = useState<Set<Section>>(() => new Set<Section>([counts.some(([s]) => s === 'videos') ? 'videos' : counts[0]![0]]))
+interface ChooserProps {
+  item: Download
+  listing: Listing
+  choice: CollectionChoice
+  retrying: boolean
+  onRetry: () => void
+  onDone: () => void
+}
 
+function SectionChooser({ item, listing: { counts, failed }, choice, retrying, onRetry, onDone }: ChooserProps) {
+  const t = useT()
+  const [picked, setPicked] = useState<Set<Section>>(
+    () => new Set<Section>(counts.some(([s]) => s === 'videos') ? ['videos'] : counts.slice(0, 1).map(([s]) => s))
+  )
   const sections = counts.filter(([s]) => picked.has(s)).map(([s]) => s)
   const total = counts.reduce((sum, [s, n]) => sum + (picked.has(s) ? n : 0), 0)
   const audio = choice.preset?.kind === 'audio'
@@ -107,14 +166,24 @@ function SectionChooser({ item, counts, choice, onDone }: { item: Download; coun
     >
       <fieldset>
         <legend>{t.collection.whichTabs}</legend>
-        {counts.map(([section, n]) => (
-          <label key={section} className="check">
-            <input type="checkbox" checked={picked.has(section)} onChange={() => toggle(section)} />
-            <span>{t.collection.sections[section]}</span>
-            <small>{n}</small>
-          </label>
-        ))}
+        {SECTION_ORDER.map((section) => {
+          const n = counts.find(([s]) => s === section)?.[1]
+          const gone = failed.includes(section)
+          if (n === undefined && !gone) return null
+          return (
+            <label key={section} className={gone ? 'check is-failed' : 'check'}>
+              <input type="checkbox" disabled={gone} checked={!gone && picked.has(section)} onChange={() => toggle(section)} />
+              <span>{t.collection.sections[section]}</span>
+              <small>{gone ? t.collection.tabFailed : n}</small>
+            </label>
+          )
+        })}
       </fieldset>
+      {failed.length > 0 && (
+        <button type="button" className="text-button popbox-retry" disabled={retrying} onClick={onRetry}>
+          {t.row.retry}
+        </button>
+      )}
       <button type="submit" className="button is-small is-primary" disabled={!total}>
         {total ? t.collection.get(total, 0, audio, audio ? 'MP3' : '') : t.collection.chooseSome}
       </button>

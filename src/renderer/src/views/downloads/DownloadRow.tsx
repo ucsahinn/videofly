@@ -158,11 +158,9 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   // Liste satırında yeniden indirme seçenekleri anlamsız; yerine takip durur.
   if (item.status === 'choose' && item.collection) {
     entries.pop()
-    const kind = item.collection.kind
     const follow = async () => {
-      const result = await api().subscribe({
-        url: item.url, preset: item.preset, folder: item.folder, downloadLatest: 0, sections: kind === 'channel' ? ['videos'] : undefined
-      })
+      // Sekme gönderilmez: motor adresten çıkarır, /shorts satırı Shorts'u izler.
+      const result = await api().subscribe({ url: item.url, preset: item.preset, folder: item.folder, downloadLatest: 0 })
       if (!result.ok) return toast(errorText(t, result.error.code, item.site).what)
       toast(t.collection.followed, { actions: [{ label: t.collection.seeFollowing, run: () => useStore.setState({ view: 'subscriptions' }) }] })
     }

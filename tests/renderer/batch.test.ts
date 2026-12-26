@@ -1,4 +1,6 @@
 import { siteOfUrl, canConnect } from '../../src/renderer/src/lib/sites'
+import { followSections, tabCounts, tabsOf } from '../../src/renderer/src/lib/collection'
+import { channelEntries } from '../../src/renderer/src/mock/data'
 import { dictionaries, errorText } from '../../src/renderer/src/i18n'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRESET, type CollectionEntry, type Download } from '@shared/types'
@@ -151,5 +153,38 @@ describe('silme onayı ve hata metinleri', () => {
     expect(siteOfUrl('https://notyoutube.com/x')).toBe('notyoutube.com')
     expect(siteOfUrl('bozuk')).toBe('')
     expect(canConnect('private', 'instagram')).toBe(true)
+  })
+})
+
+describe('takip sekmeleri', () => {
+  it('dokunulmadıysa sekme göndermez, adresteki sekmeyi işaretli gösterir', () => {
+    expect(followSections('https://www.youtube.com/@x/shorts', null)).toEqual({ shown: ['shorts'], send: undefined })
+    expect(followSections('https://www.youtube.com/@x/streams?view=0', null)).toEqual({ shown: ['streams'], send: undefined })
+    expect(followSections('https://www.youtube.com/@x', null)).toEqual({ shown: ['videos'], send: undefined })
+  })
+  it('seçimi olduğu gibi, izlenemeyen sekmede görüneni gönderir', () => {
+    expect(followSections('https://www.youtube.com/@x/shorts', ['videos', 'shorts']).send).toEqual(['videos', 'shorts'])
+    expect(followSections('https://www.youtube.com/@x/playlists', null).send).toEqual(['videos'])
+  })
+})
+
+describe('alınamayan sekme', () => {
+  const entries = channelEntries({ videos: 3, shorts: 0, streams: 0, playlists: 2 })
+  it('tek sekme kalsa da sırasında gösterilir', () => {
+    expect(tabsOf(entries, ['videos'], ['shorts'])).toEqual(['videos', 'shorts', 'playlists'])
+    expect(tabsOf(channelEntries({ videos: 3, shorts: 0, streams: 0, playlists: 0 }), undefined, ['streams'])).toEqual(['videos', 'streams'])
+  })
+  it('hata yoksa sekmeler değişmez', () => {
+    expect(tabsOf(entries, ['videos', 'playlists'], [])).toEqual(['videos', 'playlists'])
+  })
+  it('satır sayıları oynatma listelerini saymaz', () => {
+    expect(tabCounts(entries)).toEqual([['videos', 3]])
+  })
+})
+
+describe('bot_check satır metni', () => {
+  it('kendiliğinden deneneceğini söylemez', () => {
+    expect(errorText(dictionaries.tr, 'bot_check', 'youtube').next).toBe('Biraz bekleyip yeniden deneyin. Hesabınızı bağlamak bunu azaltır.')
+    expect(errorText(dictionaries.en, 'bot_check', 'youtube').next).not.toContain('by itself')
   })
 })
