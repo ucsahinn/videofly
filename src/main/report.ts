@@ -1,7 +1,7 @@
 import { homedir, hostname, userInfo } from 'node:os'
 import { basename } from 'node:path'
 import type { Diagnostic, EngineStatus } from '@shared/types'
-import { scrub } from './lib/scrub'
+import { scrub, secretPatterns } from './lib/scrub'
 import type { State } from './store'
 
 export const LOG_LINES = 300
@@ -75,7 +75,7 @@ export const reportName = (now = new Date()): string =>
 
 export function buildReport(input: ReportInput): string {
   const { settings, downloads, subscriptions } = input.state
-  const known = secrets(input)
+  const known = secretPatterns(secrets(input))
   const clean = (line: string) => scrub(line, known)
   const tr = settings.language === 'tr'
   const t = (turkish: string, english: string) => (tr ? turkish : english)

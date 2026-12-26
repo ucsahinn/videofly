@@ -1,5 +1,5 @@
 import { redact } from '../engine/errors'
-import { siteOf } from './urls'
+import { knownSite } from './urls'
 
 /**
  * Günlüğe ve tanılama raporuna giren her satır buradan geçer: dosya yolları (başlıklar oradadır),
@@ -13,9 +13,9 @@ const APP_PATH = /(?:file:\/{2,3})?[A-Za-z]:[\\/][^'"<>|\r\n]*?app\.asar[\\/]/gi
 /** Tırnaklı yol satırdaki son aynı tırnağa kadar sürer: başlıkta kesme işareti olabilir. */
 const QUOTED_PATH = /(['"`])(?:file:\/{2,3})?(?:[A-Za-z]:[\\/]|\\\\|\/(?:[a-z]\/)?Users\/).*\1/gi
 /** Tırnaksız yolun nerede bittiği bilinemez (boşluklu adlar): satır sonuna kadar silinir. */
-const PATH = /(?:file:\/{2,3}[A-Za-z]:|(?<![A-Za-z])[A-Za-z]:(?=[\\/])|\\\\(?=[\w?.])|\/(?:[a-z]\/)?Users\/|%5CUsers%5C).*$/gim
-const URL_PATTERN = /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s'"<>]+/gi
-const BARE_URL = /(?<![\w.@/-])((?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?\/[^\s'"<>]*/gi
+const PATH = /(?:file:\/{2,3}[A-Za-z]:|(?<![A-Za-z])[A-Za-z]:(?=[\\/])|\\\\(?=[\p{L}\p{N}_?.])|\/(?:[a-z]\/)?Users\/|%5CUsers%5C).*$/gimu
+const URL_PATTERN = /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s"<>]+/gi
+const BARE_URL = /(?<![\w.@/-])((?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?\/[^\s"<>]*/gi
 
 function site(url: string): string {
   let parsed: URL
@@ -26,13 +26,23 @@ function site(url: string): string {
   }
   // Kimlikli, kapılı ya da IP'li adres vekil ya da yerel sunucu olabilir: adı da yazılmaz.
   if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.port || /^[\d.]+$|^\[|^localhost$/.test(parsed.hostname) || !parsed.hostname.includes('.')) return '[adres]'
-  return `[${siteOf(url)}]`
+  return siteLabel(parsed.hostname)
 }
 
-export function scrub(line: string, secrets: readonly string[] = []): string {
+/** Tanınmayan sitenin adı kişisel olabilir (ayse.ornekblog.com): yazılmaz. */
+const siteLabel = (host: string): string => `[${knownSite(host) ?? 'başka site'}]`
+
+/** Bilinen metinlerin desenleri; çok satır temizlenecekse bir kez hazırlanır. */
+export const secretPatterns = (secrets: readonly string[]): RegExp[] =>
+  [...secrets].filter(Boolean).sort((a, b) => b.length - a.length).map((secret) => {
+    const body = escape(secret)
+    return new RegExp(secret.length < 4 ? `(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])` : body, 'giu')
+  })
+
+export function scrub(line: string, known: readonly RegExp[] = []): string {
   let out = line.slice(0, 8000)
   // Netscape çerez satırı: alanlar sekmeyle ayrılır.
-  if (/(?:[^\t]*\t){5}/.test(out)) return '[gizli]'
+  if (out.split(/\t|\\t/, 6).length > 5) return '[gizli]'
   out = out
     .replace(/\b(cookie|set-cookie|authorization)["']?\s*:.*$/gi, '$1: [gizli]')
     .replace(/\bbearer\s+\S+/gi, 'Bearer [gizli]')
@@ -40,16 +50,12 @@ export function scrub(line: string, secrets: readonly string[] = []): string {
     .replace(QUOTED_PATH, '$1[yol]$1')
     .replace(PATH, '[yol]')
     .replace(URL_PATTERN, site)
-    .replace(BARE_URL, (_match, host: string) => `[${siteOf(`https://${host}`)}]`)
+    .replace(BARE_URL, (_match, host: string) => siteLabel(host))
   // Bilinen metinler yol ve adreslerden sonra silinir: önce silinseydi yol tanınmaz, dosya adı kalırdı.
-  for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
-    if (!secret) continue
-    const body = escape(secret)
-    out = out.replace(new RegExp(secret.length < 4 ? `(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])` : body, 'giu'), '[gizli]')
-  }
+  for (const pattern of known) out = out.replace(pattern, '[gizli]')
   out = out
     // yt-dlp satırları "[youtube] <video ya da hesap kimliği>: ..." biçimindedir.
-    .replace(/(\[(?!download\]|info\]|debug\]|ffmpeg\]|merger\])[a-z][\w:+.-]*\]) (?!\[)[^\s:]+:(?=\s|$)/gi, '$1 [kimlik]:')
+    .replace(/(\[(?!download\]|info\]|debug\]|ffmpeg\]|merger\])[a-z][\w:+.-]*\]) (?!\[)\S+:(?=\s|$)/gi, '$1 [kimlik]:')
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[e-posta]')
     .replace(/(?<![\p{L}\p{N}\]])@[\p{L}\p{N}_.-]{2,}/gu, '[hesap]')
     .replace(/\bhost=(['"])[^'"]*\1/gi, 'host=[adres]')

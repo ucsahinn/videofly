@@ -17,7 +17,7 @@ import { query } from './engine/ytdlp'
 import { safeName } from './lib/filenames'
 import { albumArtist, albumTitle, numberPrefix, SECTIONS, selectEntries, stripTopic } from './lib/lists'
 import { writeM3u8 } from './lib/m3u8'
-import { channelRoot, extractUrls, isProfileUrl, knownSite, parseHttpUrl, normalizeUrl, siteFolder, siteOf } from './lib/urls'
+import { SITE_IDS, channelRoot, extractUrls, isProfileUrl, knownSite, parseHttpUrl, normalizeUrl, siteFolder, siteOf } from './lib/urls'
 import { absolutePath, toClip, toPreset } from './settings'
 import { toPublic, toPublicSub, type Expand, type Store, type StoredDownload } from './store'
 
@@ -615,7 +615,7 @@ export class Queue {
       this.deps.onFailed?.(toPublic(item))
       if (failure.code === 'network') this.watchNetwork()
     }
-    this.deps.log(`${item.site} ${item.id}: ${failure.code} ${failure.detail}`)
+    this.deps.log(`${SITE_IDS.some((id) => id === item.site) ? item.site : 'başka site'} ${item.id}: ${failure.code} ${failure.detail}`)
   }
 
   private netFailed(): StoredDownload[] {

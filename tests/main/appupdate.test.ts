@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { appendFileSync, existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -81,6 +81,19 @@ async function setup(options: Options = {}) {
 const files = (dir: string) => (existsSync(dir) ? readdirSync(dir) : [])
 
 describe('uygulama güncellemesi', () => {
+  it('indirilen dosya silindiyse hazırda takılmaz, yeniden indirilebilir', async () => {
+    const { updater, dir, calls } = await setup()
+    await updater.check()
+    await updater.settled()
+    rmSync(join(dir, 'Videofly-Kurulum-1.1.0.exe'))
+    expect(await updater.install()).toMatchObject({ ok: false })
+    expect(updater.get().state).toBe('error')
+    expect(calls).toEqual([])
+    await updater.check()
+    await updater.settled()
+    expect(updater.get().state).toBe('ready')
+  })
+
   it('yeni sürümü indirir, doğrular ve sessiz kurulumu başlatıp kapanır', async () => {
     const { updater, dir, events, calls, seen } = await setup()
     const result = await updater.check()

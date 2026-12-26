@@ -76,12 +76,18 @@ const HOSTILE = [
   '.youtube.com\tTRUE\t/\tTRUE\t1999999999\t__Secure-3PSID\tsupersecretvalue',
   'kullanıcı AYSE-PC üzerinde ayse@example.com ve @gizlikanal',
   'dosya \\\\sunucu\\paylasim\\ayse\\video.mp4 ve /c/Users/Ayşe Yılmaz/x',
-  'file:///C:/Users/Ay%C5%9Fe%20Y%C4%B1lmaz/AppData/x.html yüklenemedi'
+  'file:///C:/Users/Ay%C5%9Fe%20Y%C4%B1lmaz/AppData/x.html yüklenemedi',
+  "https://site.example/it's-gizli-ad/video olmadı",
+  'WARNING: skipping cookie file entry: .x.com\\tTRUE\\t/\\tTRUE\\t0\\tauth_token\\tkisacerez',
+  'açılamadı \\\\Şirket\\ortakdizin\\a.mp4',
+  'ERROR: [generic] kimlik:parca99: olmadı',
+  'https://ayse.ornekblog.com/a reddedildi'
 ]
 const LEAKS = [
   'Ayşe', 'Yılmaz', 'Gizli Başlık', 'Videosu', 'Arşiv', 'dQw4w9WgXcQ', 'PL123', 'gizlikisi', 'AbC123', '1234567890',
   'proxyuser', 'w0rd', 'proxy.sirket', '10.20.30.40', 'abcdef123', 'qwerty987', 'eyJhbGci', 'Zm9vYmFy', 'supersecretvalue',
-  'AYSE-PC', 'ayse@', 'gizlikanal', 'paylasim', 'Ay%C5%9Fe'
+  'AYSE-PC', 'ayse@', 'gizlikanal', 'paylasim', 'Ay%C5%9Fe',
+  'gizli-ad', 'kisacerez', 'ortakdizin', 'parca99', 'ornekblog'
 ]
 
 describe('rapor temizliği', () => {
@@ -103,6 +109,18 @@ describe('rapor temizliği', () => {
   it('düşmanca örneklerden hiçbir kişisel bilgi geçmez', () => {
     const text = report()
     for (const leak of LEAKS) expect(text, leak).not.toContain(leak)
+  })
+
+  it('uzun listede de çabuk hazırlanır', () => {
+    const { store } = setup()
+    store.state.downloads = Array.from({ length: 5000 }, (_, i) => record({ id: `d${i}`, title: `Uzunca bir video başlığı numara ${i}` }))
+    const started = performance.now()
+    buildReport({
+      state: store.state, engine, accounts: 0, appVersion: '1.0.0', electron: '45.0.0', windows: '10.0.26300', diagnostics: [],
+      logs: Array.from({ length: LOG_LINES }, () => 'youtube a1b2: network HTTP Error 403: Forbidden '.repeat(4)), defaultFolder: 'x', identity: []
+    })
+    const ms = performance.now() - started
+    expect(ms).toBeLessThan(5000)
   })
 
   it('işe yarar bilgi kalır', () => {

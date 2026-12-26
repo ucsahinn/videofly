@@ -8,7 +8,8 @@ import { EngineError, toFailure } from './engine/errors'
 import { fetchBuffer } from './lib/http'
 import type { ProxyAuth } from './lib/proxy'
 
-export const LATEST_RELEASE = 'https://api.github.com/repos/ucsahinn/videofly/releases/latest'
+/** Deponun değişmez numarası (ucsahinn/videofly): hesap adı el değiştirse de başkasının deposuna gidilmez. */
+export const LATEST_RELEASE = 'https://api.github.com/repositories/1511998602/releases/latest'
 const HOSTS = new Set(['api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'])
 const MAX_SIZE = 600 * 1024 * 1024
 const DAY = 86_400_000
@@ -266,10 +267,11 @@ export class AppUpdater {
     this.installing = true
     const info = { version: ready.version, notes: this.state.notes, checkedAt: this.state.checkedAt }
     try {
-      if ((await hashFile(ready.file)) !== ready.sha256) {
+      // Antivirüs dosyayı silmiş olabilir: okunamayan dosya da geçersizdir, yeniden indirilir.
+      if ((await hashFile(ready.file).catch(() => '')) !== ready.sha256) {
         this.ready = undefined
         await rm(ready.file, { force: true })
-        throw new EngineError('unknown', 'kurulum dosyası indirildikten sonra değişmiş')
+        throw new EngineError('unknown', 'kurulum dosyası indirildikten sonra değişmiş ya da silinmiş')
       }
       this.deps.flush()
       await (this.deps.launch ?? launchDetached)(ready.file, INSTALL_ARGS)
