@@ -25,6 +25,8 @@ export interface Internal {
   /** Gönderideki bütün dosyalar ve yan dosyalar (silme için). */
   files?: string[]
   attempts?: number
+  /** Ağ geri gelince yapılan tek deneme kullanıldı. */
+  netRetried?: boolean
 }
 export interface Naming {
   prefix?: string
@@ -53,7 +55,7 @@ export interface State {
 }
 
 export function toPublic(item: StoredDownload): Download {
-  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, ...rest } = item
+  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, ...rest } = item
   // Yalnız sırada beklerken anlamlı.
   if (rest.status !== 'queued') delete rest.heldUntil
   return rest

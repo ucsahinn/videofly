@@ -5,10 +5,11 @@ import { strings } from './strings'
 
 const GROUP_MS = 2000
 
-export function createNotifier(settings: () => Settings, icon: string): (item: Download) => void {
+/** Art arda gelenleri tek bildirimde toplar. */
+function grouped(settings: () => Settings, icon: string, present: (items: Download[], t: ReturnType<typeof strings>) => { title: string; body: string; click: () => void } | null) {
   let batch: Download[] = []
   let timer: NodeJS.Timeout | undefined
-  return (item) => {
+  return (item: Download): void => {
     batch.push(item)
     clearTimeout(timer)
     timer = setTimeout(() => {
@@ -16,17 +17,33 @@ export function createNotifier(settings: () => Settings, icon: string): (item: D
       batch = []
       const { notifications, language } = settings()
       if (!notifications || !Notification.isSupported()) return
-      const t = strings(language)
-      const last = items.at(-1)!
-      const notification = new Notification({
-        title: items.length > 1 ? t.finishedMany(items.length) : t.finishedOne,
-        body: items.length > 1 ? last.folder : basename(last.filePath ?? last.title),
-        icon
-      })
-      notification.on('click', () => {
-        if (last.filePath) shell.showItemInFolder(last.filePath)
-      })
+      const content = present(items, strings(language))
+      if (!content) return
+      const notification = new Notification({ title: content.title, body: content.body, icon })
+      notification.on('click', content.click)
       notification.show()
     }, GROUP_MS)
   }
+}
+
+export function createNotifier(settings: () => Settings, icon: string): (item: Download) => void {
+  return grouped(settings, icon, (items, t) => {
+    const last = items.at(-1)!
+    return {
+      title: items.length > 1 ? t.finishedMany(items.length) : t.finishedOne,
+      body: items.length > 1 ? last.folder : basename(last.filePath ?? last.title),
+      click: () => {
+        if (last.filePath) shell.showItemInFolder(last.filePath)
+      }
+    }
+  })
+}
+
+/** Başarısızlıklar yalnız pencereye bakılmıyorken bildirilir. */
+export function createFailureNotifier(settings: () => Settings, icon: string, focused: () => boolean, show: () => void): (item: Download) => void {
+  return grouped(settings, icon, (items, t) => (focused() ? null : {
+    title: items.length > 1 ? t.failedMany(items.length) : t.failedOne,
+    body: items.at(-1)!.title,
+    click: show
+  }))
 }

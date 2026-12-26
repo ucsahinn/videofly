@@ -20,6 +20,7 @@ const api: VideoflyApi = {
   resume: call('resume'),
   retry: call('retry'),
   remove: call('remove'),
+  createShortcut: call('createShortcut'),
   openFile: call('openFile'),
   showInFolder: call('showInFolder'),
   startDrag: (id) => ipcRenderer.send('vf:startDrag', id),

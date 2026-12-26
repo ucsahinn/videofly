@@ -175,6 +175,36 @@ export function isPostUrl(value: string): boolean {
   }
 }
 
+/** Yolun ilk parçası kullanıcı adı olmayan sayfalar. */
+const X_PAGES = new Set(['home', 'explore', 'search', 'i', 'intent', 'share', 'settings', 'messages', 'notifications', 'login', 'signup', 'hashtag', 'compose', 'tos', 'privacy', 'about', 'jobs'])
+const INSTAGRAM_PAGES = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 's', 'share', 'about', 'developer', 'legal', 'web', 'highlights', 'api'])
+const FACEBOOK_PAGES = new Set(['watch', 'reel', 'reels', 'share', 'videos', 'video', 'story', 'photo', 'events', 'groups', 'plugins', 'login', 'sharer', 'gaming', 'marketplace', 'posts', 'permalink', 'hashtag', 'stories', 'search', 'help', 'ads'])
+
+/** Tek tek gönderisi inen ama bütünü inmeyen profil sayfası (yt-dlp'de çalışan profil çıkarıcısı yok). */
+export function isProfileUrl(value: string): boolean {
+  const url = parseHttpUrl(value)
+  if (!url) return false
+  const parts = url.pathname.split('/').filter(Boolean)
+  const [first = '', second, ...rest] = parts.map((p) => p.toLowerCase())
+  const tab = (tabs: string[]) => !rest.length && (second === undefined || tabs.includes(second))
+  switch (knownSite(url.hostname)) {
+    case 'x':
+      return !!first && !X_PAGES.has(first) && /^\w{1,15}$/.test(first) && tab(['media', 'with_replies', 'likes', 'highlights', 'articles', 'superfollows'])
+    case 'instagram':
+      return !!first && !INSTAGRAM_PAGES.has(first) && /^[\w.]+$/.test(first) && tab(['reels', 'tagged', 'saved', 'reposts'])
+    case 'facebook': {
+      if (onDomain(url.hostname, 'fb.watch')) return false
+      if (first === 'profile.php') return parts.length === 1
+      if (first === 'people' || first === 'pg') return parts.length >= 2 && parts.length <= (first === 'people' ? 3 : 2)
+      return !!first && !first.endsWith('.php') && !FACEBOOK_PAGES.has(first) && tab(['videos', 'reels', 'photos', 'about'])
+    }
+    case 'reddit':
+      return (first === 'user' || first === 'u') && !!second && (!rest.length || (rest.length === 1 && ['submitted', 'posts', 'overview'].includes(rest[0]!)))
+    default:
+      return false
+  }
+}
+
 export function isChannelUrl(value: string): boolean {
   const url = parseHttpUrl(value)
   if (!url) return false

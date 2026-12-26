@@ -1,6 +1,6 @@
-import { mkdirSync } from 'node:fs'
-import { join, resolve } from 'node:path'
-import { app, BrowserWindow, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { existsSync, mkdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { app, BrowserWindow, nativeTheme, net, powerSaveBlocker, protocol, session, shell } from 'electron'
 import type { AppEvent, Settings } from '@shared/types'
 import { Accounts, PARTITION } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
@@ -11,9 +11,10 @@ import { killAll } from './engine/run'
 import { EngineUpdater } from './engine/update'
 import { registerIpc } from './ipc'
 import { chromiumProxy } from './lib/proxy'
-import { sweep } from './lib/sweep'
+import { retireTemp, sweep } from './lib/sweep'
 import { createLogger } from './log'
-import { createNotifier } from './notify'
+import { createFailureNotifier, createNotifier } from './notify'
+import { APP_ID, createShortcuts } from './shortcuts'
 import { Throttle } from './engine/throttle'
 import { Queue } from './queue'
 import { applySettings, defaultSettings } from './settings'
@@ -31,7 +32,7 @@ const sessionData = testData
   : join(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), 'Videofly', 'session')
 mkdirSync(sessionData, { recursive: true })
 app.setPath('sessionData', sessionData)
-app.setAppUserModelId('com.videofly.app')
+app.setAppUserModelId(APP_ID)
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } }
@@ -43,15 +44,37 @@ async function main(): Promise<void> {
   const resources = app.isPackaged ? process.resourcesPath : app.getAppPath()
   const asset = (name: string) => join(resources, app.isPackaged ? '' : 'build', name)
   const icon = asset('icon.ico')
-  const temp = join(userData, 'tmp')
+  // Çerez dosyaları gezici profile (userData) değil, oturumun yanına yazılır.
+  const temp = join(dirname(sessionData), 'tmp')
   sweep(temp)
+  retireTemp(join(userData, 'tmp'), temp)
   const logDir = join(userData, 'logs')
   const log = createLogger(join(logDir, 'main.log'))
   process.on('unhandledRejection', (e) => log(`işlenmeyen hata: ${e instanceof Error ? e.stack : e}`))
 
   const language = app.getLocale().startsWith('tr') ? 'tr' : 'en'
-  const store = new Store(join(userData, 'state.json'), defaultSettings(join(app.getPath('downloads'), 'Videofly'), language))
+  const stateFile = join(userData, 'state.json')
+  const firstRun = app.isPackaged && !existsSync(stateFile) && !existsSync(`${stateFile}.bak`)
+  const store = new Store(stateFile, defaultSettings(join(app.getPath('downloads'), 'Videofly'), language))
   const settings = () => store.state.settings
+  // İlk açılış bir kez sayılsın: hiçbir şey değişmeden kapatılsa da durum dosyası oluşur.
+  if (firstRun) {
+    store.save()
+    store.flush()
+  }
+  const shortcuts = createShortcuts({
+    packaged: app.isPackaged,
+    exe: process.execPath,
+    icon,
+    testDir: testData ? resolve(testData) : undefined,
+    startMenuDir: join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    desktopDir: app.getPath('desktop'),
+    sharedDirs: {
+      startMenu: join(process.env.ProgramData ?? 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+      desktop: join(process.env.PUBLIC ?? 'C:\\Users\\Public', 'Desktop')
+    },
+    write: (path, operation, options) => shell.writeShortcutLink(path, operation, options)
+  })
   const engines = new Engines({
     user: join(userData, 'bin'),
     bundled: app.isPackaged ? join(process.resourcesPath, 'bin') : join(app.getAppPath(), 'resources', 'bin'),
@@ -118,6 +141,8 @@ async function main(): Promise<void> {
     store, engines, emit, thumbs, log,
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
+    onFailed: createFailureNotifier(settings, asset('icon.png'), () => !!window && !window.isDestroyed() && window.isFocused(), () => navigate('downloads')),
+    online: () => net.isOnline(),
     onActivity: activity,
     onNotReady: (id, videoId) => subscriptions.forget(id, videoId),
     trash: (file) => shell.trashItem(resolve(file))
@@ -198,7 +223,7 @@ async function main(): Promise<void> {
   registerIpc({
     window: () => window, store, queue, subscriptions, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
-    dragIcon: asset('icon.png')
+    dragIcon: asset('icon.png'), shortcuts, firstRun
   })
 
   window = createMainWindow({
@@ -210,6 +235,7 @@ async function main(): Promise<void> {
   })
   window.on('maximize', () => emit({ type: 'window', maximized: true }))
   window.on('unmaximize', () => emit({ type: 'window', maximized: false }))
+  window.on('focus', () => void queue.refreshMissing())
   window.on('closed', () => {
     window = undefined
     app.quit()

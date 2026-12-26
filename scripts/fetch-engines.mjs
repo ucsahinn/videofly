@@ -1,4 +1,5 @@
-// Resmî yt-dlp, Deno ve FFmpeg ikililerini resources/bin'e indirir ve SHA-256 ile doğrular.
+// Resmî yt-dlp, Deno ve FFmpeg ikililerini resources/bin'e indirir. Sürümler ve SHA-256 özetleri
+// engines.lock.json dosyasında sabittir; `--update` son sürümlere geçip dosyayı yeniler.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createReadStream, createWriteStream, existsSync } from 'node:fs'
@@ -13,10 +14,9 @@ const bin = join(root, 'resources', 'bin')
 const cache = join(root, '.engines-cache')
 const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
 
-const YTDLP = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download'
-const DENO = 'https://github.com/denoland/deno/releases/latest/download'
-const DENO_ZIP = 'deno-x86_64-pc-windows-msvc.zip'
-const FFMPEG_ZIP = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+const lockFile = join(root, 'scripts', 'engines.lock.json')
+const updating = process.argv.includes('--update')
+const ffmpegPackage = (version) => `https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-${version}-essentials_build.zip`
 
 async function get(url) {
   const res = await fetch(url, { redirect: 'follow' })
@@ -69,10 +69,29 @@ let manifest = {}
 
 async function verified(name) {
   const file = join(bin, name)
-  if (!existsSync(file) || !manifest[name]) return false
-  if ((await sha256(file)) === manifest[name]) return true
+  if (!existsSync(file) || !lock.files[name]) return false
+  if ((await sha256(file)) === lock.files[name]) return true
   console.log(`özet tutmuyor, yeniden kurulacak: ${name}`)
   return false
+}
+
+/** Son sürümleri ve yayımcının özetlerini okur; yalnız `--update` ile. */
+async function latest() {
+  const tag = async (repo) => (await get(`https://github.com/${repo}/releases/latest`)).url.split('/tag/')[1]
+  const ytdlp = await tag('yt-dlp/yt-dlp')
+  const deno = await tag('denoland/deno')
+  const ffmpeg = (await text('https://www.gyan.dev/ffmpeg/builds/release-version')).trim()
+  if (![ytdlp, deno, ffmpeg].every((v) => /^v?[0-9]+(\.[0-9]+)+$/.test(v ?? ''))) throw new Error('Sürüm okunamadı')
+  const ytdlpBase = `https://github.com/yt-dlp/yt-dlp/releases/download/${ytdlp}`
+  const denoUrl = `https://github.com/denoland/deno/releases/download/${deno}/deno-x86_64-pc-windows-msvc.zip`
+  return {
+    engines: {
+      ytdlp: { version: ytdlp, url: `${ytdlpBase}/yt-dlp.exe`, sha256: findHash(await text(`${ytdlpBase}/SHA2-256SUMS`), 'yt-dlp.exe') },
+      deno: { version: deno, url: denoUrl, sha256: findHash(await text(`${denoUrl}.sha256sum`)) },
+      ffmpeg: { version: ffmpeg, url: ffmpegPackage(ffmpeg), sha256: findHash(await text(`${ffmpegPackage(ffmpeg)}.sha256`)) }
+    },
+    files: {}
+  }
 }
 
 async function place(from, name) {
@@ -83,6 +102,8 @@ async function place(from, name) {
   await new Promise((r) => setTimeout(r, 2000))
   if (!existsSync(join(bin, name))) throw new Error(`${name} kayboldu (antivirüs karantinası?). Durduruldu.`)
   manifest[name] = await sha256(from)
+  if (!updating && manifest[name] !== lock.files[name]) throw new Error(`${name} kilit dosyasındaki özetle uyuşmuyor`)
+  lock.files[name] = manifest[name]
   if ((await sha256(join(bin, name))) !== manifest[name]) throw new Error(`${name} kopyası kaynağıyla uyuşmuyor`)
   await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
 }
@@ -90,33 +111,31 @@ async function place(from, name) {
 const has = (...names) => names.every((n) => existsSync(join(bin, n)))
 
 async function ytdlp() {
-  if (!(await verified('yt-dlp.exe'))) {
-    const sums = await text(`${YTDLP}/SHA2-256SUMS`)
-    await place(await download(`${YTDLP}/yt-dlp.exe`, 'yt-dlp.exe', findHash(sums, 'yt-dlp.exe')), 'yt-dlp.exe')
-  }
-  if (!has('yt-dlp.LICENSE.txt', 'yt-dlp.THIRD_PARTY_LICENSES.txt')) {
-    const raw = 'https://raw.githubusercontent.com/yt-dlp/yt-dlp/master'
+  const { version, url, sha256: expected } = lock.engines.ytdlp
+  if (!(await verified('yt-dlp.exe'))) await place(await download(url, 'yt-dlp.exe', expected), 'yt-dlp.exe')
+  if (updating || !has('yt-dlp.LICENSE.txt', 'yt-dlp.THIRD_PARTY_LICENSES.txt')) {
+    const raw = `https://raw.githubusercontent.com/yt-dlp/yt-dlp/${version}`
     await writeFile(join(bin, 'yt-dlp.LICENSE.txt'), await text(`${raw}/LICENSE`))
     await writeFile(join(bin, 'yt-dlp.THIRD_PARTY_LICENSES.txt'), await text(`${raw}/THIRD_PARTY_LICENSES.txt`))
   }
 }
 
 async function deno() {
+  const { version, url, sha256: expected } = lock.engines.deno
   if (!(await verified('deno.exe'))) {
-    const hash = findHash(await text(`${DENO}/${DENO_ZIP}.sha256sum`))
-    const dir = await unzip(await download(`${DENO}/${DENO_ZIP}`, DENO_ZIP, hash))
+    const dir = await unzip(await download(url, 'deno-x86_64-pc-windows-msvc.zip', expected))
     await place(join(dir, 'deno.exe'), 'deno.exe')
     await rm(dir, { recursive: true, force: true })
   }
-  if (!has('deno.LICENSE.md')) {
-    await writeFile(join(bin, 'deno.LICENSE.md'), await text('https://raw.githubusercontent.com/denoland/deno/main/LICENSE.md'))
+  if (updating || !has('deno.LICENSE.md')) {
+    await writeFile(join(bin, 'deno.LICENSE.md'), await text(`https://raw.githubusercontent.com/denoland/deno/${version}/LICENSE.md`))
   }
 }
 
 async function ffmpeg() {
+  const { url, sha256: expected } = lock.engines.ffmpeg
   if ((await verified('ffmpeg.exe')) && (await verified('ffprobe.exe')) && has('ffmpeg.LICENSE.txt')) return
-  const hash = findHash(await text(`${FFMPEG_ZIP}.sha256`))
-  const dir = await unzip(await download(FFMPEG_ZIP, 'ffmpeg-release-essentials.zip', hash))
+  const dir = await unzip(await download(url, 'ffmpeg-release-essentials.zip', expected))
   const [top] = await readdir(dir)
   if (!top) throw new Error('FFmpeg arşivi boş')
   await place(join(dir, top, 'bin', 'ffmpeg.exe'), 'ffmpeg.exe')
@@ -129,7 +148,9 @@ async function ffmpeg() {
 await mkdir(bin, { recursive: true })
 await mkdir(cache, { recursive: true })
 manifest = JSON.parse(await readFile(manifestFile, 'utf8').catch(() => '{}'))
+const lock = updating ? await latest() : JSON.parse(await readFile(lockFile, 'utf8'))
 await ytdlp()
 await deno()
 await ffmpeg()
+if (updating) await writeFile(lockFile, `${JSON.stringify(lock, null, 2)}\n`)
 console.log(`motorlar hazır: ${bin}`)

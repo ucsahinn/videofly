@@ -15,6 +15,25 @@ export interface ArgContext {
 
 export interface AlbumTags { title: string; track: number; total: number; artist?: string }
 
+/**
+ * Yalnız gerçek kapsayıcılar açılır. Medya kılığındaki DASH/concat listesi başka dosyalara (file:, UNC)
+ * başvurabilir; UNC yolu Windows kimliğini karşıya gönderir.
+ */
+export const FORMATS = 'mov,matroska,mpegts,mpeg,mp3,aac,ac3,eac3,ogg,flac,wav,aiff,flv,avi,asf,gif,srt,webvtt,ass,ffmetadata,image2,png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,mjpeg'
+export const FORMAT_GUARD = ['-format_whitelist', FORMATS]
+
+const POSTPROCESSORS = [
+  'ExtractAudio', 'Metadata', 'Merger', 'FixupM3u8', 'FixupM4a', 'FixupStretched', 'FixupTimestamp', 'FixupDuration', 'FixupDuplicateMoov',
+  'EmbedSubtitle', 'EmbedThumbnail', 'ThumbnailsConvertor', 'SubtitlesConvertor'
+]
+
+/** yt-dlp'nin kendi FFmpeg çağrıları için aynı sınır (anahtar son işlem başına verilmek zorunda). */
+export function guardArgs(): string[] {
+  const guard = (pp: string, formats: string) => ['--postprocessor-args', `${pp}+ffmpeg_i:-format_whitelist ${formats}`]
+  // SponsorBlock kesimi concat listesiyle yapılır.
+  return [...POSTPROCESSORS.flatMap((pp) => guard(pp, FORMATS)), ...guard('ModifyChapters', `concat,${FORMATS}`)]
+}
+
 /** yt-dlp --postprocessor-args değeri POSIX kurallarıyla bölünür. */
 export const shlexQuote = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`
 
@@ -25,7 +44,7 @@ export function albumArgs(album: AlbumTags, cover: boolean): string[] {
   return [
     '--embed-metadata',
     // Sanatçı adındaki " - Topic" eki (otomatik müzik kanalları) etikete yazılmaz.
-    '--replace-in-metadata', 'artist,creator,uploader,channel', '\\s+-\\s+Topic$', '',
+    '--replace-in-metadata', 'artist,creator,uploader,channel', '(?<!\\s)\\s+-\\s+Topic$', '',
     '--postprocessor-args', `Metadata+ffmpeg_o:${tags.map(([k, v]) => `-metadata ${shlexQuote(`${k}=${v}`)}`).join(' ')}`,
     // Kapak kare kırpılır. JPG kaynak dönüştürülmediği (ve kırpılamadığı) için PNG istenir.
     ...(cover ? ['--convert-thumbnails', 'png', '--postprocessor-args', `ThumbnailsConvertor+ffmpeg_o:-vf ${shlexQuote("crop='min(iw,ih)':'min(iw,ih)'")}`] : [])
@@ -96,6 +115,7 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
       args.push(...(preset.subtitles.embed && !ctx.clip ? ['--embed-subs'] : ['--convert-subs', 'srt']))
     }
   }
+  args.push(...guardArgs())
   if (preset.embedMetadata) args.push('--embed-metadata', '--embed-chapters')
   // WAV kapak görseli taşıyamaz.
   if (preset.embedThumbnail && (video || preset.audioFormat !== 'wav')) args.push('--embed-thumbnail')

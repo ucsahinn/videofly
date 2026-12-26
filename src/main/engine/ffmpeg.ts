@@ -1,7 +1,7 @@
 import { rename, rm } from 'node:fs/promises'
 import { extname } from 'node:path'
 import type { MediaInfo } from '@shared/types'
-import type { EnginePaths } from './args'
+import { FORMAT_GUARD, type EnginePaths } from './args'
 import { EngineError, mapError } from './errors'
 import { run } from './run'
 
@@ -39,7 +39,7 @@ export function parseProbe(json: string, file: string): Probe {
 }
 
 export async function probe(paths: EnginePaths, file: string, signal?: AbortSignal): Promise<Probe> {
-  const args = ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', file]
+  const args = ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', ...FORMAT_GUARD, file]
   const result = await run(paths.ffprobe, args, { signal, capture: true, timeoutMs: 60_000 })
   if (result.code !== 0) throw new EngineError('unknown', result.stderr.trim().slice(-300))
   return parseProbe(result.stdout, file)
@@ -60,7 +60,7 @@ export async function toUniversal(
   const stem = file.slice(0, -extname(file).length)
   const temp = `${stem}.conv.mp4`
   const args = [
-    '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', '-i', file,
+    '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...FORMAT_GUARD, '-i', file,
     '-map', '0:V:0?', '-map', '0:a?', '-map', '0:s?', '-map_metadata', '0', '-map_chapters', '0',
     // Kapak görseli ikinci görüntü akışı olarak aynen kopyalanır.
     ...(media.cover ? ['-map', '0:v:disp:attached_pic', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic'] : []),

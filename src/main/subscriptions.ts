@@ -99,7 +99,7 @@ export class Subscriptions {
         }
       }
       const { analysis, pendingIds, dates } = parsed
-      if (analysis.type !== 'collection') throw new EngineError('unsupported', 'Takip için kanal ya da liste bağlantısı gerekir')
+      if (analysis.type !== 'collection') throw new EngineError('not_a_list', 'Takip için kanal ya da liste bağlantısı gerekir')
 
       const settings = this.store.state.settings
       // Kanal görseli liste cevabında güvenilir değil; en yeni videonunki kullanılır.

@@ -3,14 +3,17 @@
  * yalnız sesli kesitte baştaki fazlalık atılır. Hedef: bütün akışlar 0'da başlar.
  */
 import { readdirSync } from 'node:fs'
-import { readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { Clip, Preset } from '@shared/types'
-import type { EnginePaths } from './args'
+import { FORMAT_GUARD, type EnginePaths } from './args'
 import { EngineError, mapError } from './errors'
 import { run } from './run'
 
-const TIME = /(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})/
+const TIME = /(\d{1,4}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{1,4}):(\d{2}):(\d{2})[,.](\d{3})/
+
+/** Altyazı site denetimindedir: bundan büyüğü okunmaz. */
+export const SRT_LIMIT = 20 * 1024 * 1024
 
 const millis = (h: string, m: string, s: string, ms: string): number => ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000 + Number(ms)
 
@@ -91,7 +94,7 @@ export function pictureBlock(data: Buffer, { width, height, codec }: Picture): s
 }
 
 async function inspect(paths: EnginePaths, file: string, signal: AbortSignal): Promise<Info> {
-  const args = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', file]
+  const args = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', ...FORMAT_GUARD, file]
   const result = await run(paths.ffprobe, args, { signal, capture: true, timeoutMs: 60_000 })
   if (result.code !== 0) throw new EngineError('unknown', result.stderr.trim().slice(-300))
   const data = JSON.parse(result.stdout) as {
@@ -130,7 +133,7 @@ export async function finishClip(paths: EnginePaths, file: string, clip: Clip, p
     for (const name of readdirSync(dir)) {
       if (!name.startsWith(`${stem}.`) || extname(name).toLowerCase() !== '.srt') continue
       const path = join(dir, name)
-      const cut = cutSrt(await readFile(path, 'utf8'), clip.start, clip.end)
+      const cut = (await stat(path)).size > SRT_LIMIT ? '' : cutSrt(await readFile(path, 'utf8'), clip.start, clip.end)
       if (!cut) {
         await rm(path, { force: true })
         continue
@@ -150,32 +153,33 @@ export async function finishClip(paths: EnginePaths, file: string, clip: Clip, p
   const embed = preset.subtitles.embed ? subs : []
   if (!lead && !chapters && !embed.length) return
 
-  const inputs = lead ? ['-ss', lead.toFixed(3), '-i', file] : ['-i', file]
+  const input = (path: string): string[] => [...FORMAT_GUARD, '-i', path]
+  const inputs = lead ? ['-ss', lead.toFixed(3), ...input(file)] : input(file)
   // Ogg kapsayıcısı görsel akışı kabul etmez: yalnız ses kopyalanır, kapak etikete geri yazılır.
   const ogg = /\.(opus|ogg|oga)$/i.test(file)
   let next = 1
   // Kapak görselinin zamanı 0'dır; atlanmayan ikinci bir girdiden alınır.
   const cover = !ogg && lead && info.cover ? next++ : undefined
-  if (cover !== undefined) inputs.push('-i', file)
+  if (cover !== undefined) inputs.push(...input(file))
   const chapterInput = chapters ? next++ : undefined
-  if (chapterInput !== undefined) inputs.push('-i', chapterFile)
+  if (chapterInput !== undefined) inputs.push(...input(chapterFile))
   const tagFile = join(dir, `${stem}.tags.txt`)
   let tagInput: number | undefined
   if (ogg && info.cover) {
     const image = join(dir, `${stem}.cover${info.cover.codec === 'png' ? '.png' : '.jpg'}`)
-    const taken = await run(paths.ffmpeg, ['-y', '-v', 'error', '-i', file, '-map', '0:v:0', '-c', 'copy', '-frames:v', '1', image], { signal })
+    const taken = await run(paths.ffmpeg, ['-y', '-v', 'error', ...input(file), '-map', '0:v:0', '-c', 'copy', '-frames:v', '1', image], { signal })
     if (taken.code === 0) {
       const escape = (s: string): string => s.replace(/[=;#\\\n]/g, (c) => `\\${c}`)
       const tags = { ...info.tags, METADATA_BLOCK_PICTURE: pictureBlock(await readFile(image), info.cover) }
       // Komut satırına sığmayacak kadar uzun: etiket dosyasıyla verilir.
       await writeFile(tagFile, `;FFMETADATA1\n${Object.entries(tags).map(([k, v]) => `${escape(k)}=${escape(v)}`).join('\n')}\n`, 'utf8')
       tagInput = next++
-      inputs.push('-f', 'ffmetadata', '-i', tagFile)
+      inputs.push('-f', 'ffmetadata', ...input(tagFile))
       await rm(image, { force: true })
     }
   }
   const subInput = next
-  for (const sub of embed) inputs.push('-i', sub.path)
+  for (const sub of embed) inputs.push(...input(sub.path))
 
   await remux(paths, file, [
     ...inputs,

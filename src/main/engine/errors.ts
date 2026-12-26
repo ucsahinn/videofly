@@ -3,7 +3,7 @@ import type { ErrorCode } from '@shared/types'
 // Sıra önemli: özgül olan önce gelir.
 const RULES: [ErrorCode, RegExp][] = [
   ['disk_full', /no space left|disk (is )?full|ENOSPC|errno 28|not enough space/i],
-  ['file_access', /permission denied|EACCES|EPERM|access is denied|winerror (5|32)\b|errno 13|used by another process|unable to (open|rename|create|write)\b.*(file|for writing)/i],
+  ['file_access', /permission denied|EACCES|EPERM|access is denied|winerror (5|32)\b|errno 13|used by another process|unable to (open|rename|create|write)\b.{0,300}(file|for writing)/i],
   ['drm', /\bDRM\b/i],
   ['not_started', /premieres? in|live event will begin|has not (yet )?started|not yet (been )?(started|available)|is upcoming/i],
   ['rate_limited', /HTTP Error 429|too many requests/i],
@@ -21,13 +21,16 @@ const RULES: [ErrorCode, RegExp][] = [
 
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g
 
+/** Site denetimindeki metin: önce kısaltılır, desenler de doğrusaldır (ana süreç kilitlenmesin). */
+const REDACT_LIMIT = 8000
+
 export function redact(line: string): string {
-  return line
+  return line.slice(0, REDACT_LIMIT)
     // Vekil adresindeki kullanıcı:parola; parola '@' içerebilir.
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s'"]+@/gi, '$1[gizli]@')
+    .replace(/([a-z][a-z0-9+.-]{0,30}:\/\/)[^/\s'"]+@/gi, '$1[gizli]@')
     .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1')
     .replace(/\b(cookie|set-cookie|authorization)\s*:.*$/gi, '$1: [gizli]')
-    .replace(/\b([\w-]*(token|session|sessionid|sid|sapisid|password|secret|c_user|login_info)[\w-]*)\s*[=:]\s*[^\s;,&]+/gi, '$1=[gizli]')
+    .replace(/(?<![\w-])(?=[\w-]*(?:token|session|sid|password|secret|c_user|login_info))([\w-]+)\s*[=:]\s*[^\s;,&]+/gi, '$1=[gizli]')
 }
 
 export function errorDetail(stderr: string): string {

@@ -2,6 +2,7 @@ const TR = {
   open: "Videofly'ı aç", downloads: 'İndirilenler', subscriptions: 'Takip', settings: 'Ayarlar',
   pauseAll: 'Tümünü duraklat', resumeAll: 'Tümünü sürdür', quit: 'Çıkış',
   finishedOne: 'İndirme bitti', finishedMany: (n: number) => `${n} indirme bitti`,
+  failedOne: 'İndirme tamamlanamadı', failedMany: (n: number) => `${n} indirme tamamlanamadı`,
   back: 'Geri', forward: 'İleri', reload: 'Yenile', address: 'Adres', go: 'Git',
   downloadThis: 'Bu sayfadaki videoyu indir', added: 'Listeye eklendi', duplicate: 'Zaten listede',
   pickFolder: 'İndirme klasörünü seç', pickCookies: 'Çerez dosyasını seç', exportTitle: 'Dışa aktar', importTitle: 'İçe aktar'
@@ -11,6 +12,7 @@ const EN: typeof TR = {
   open: 'Open Videofly', downloads: 'Downloads', subscriptions: 'Subscriptions', settings: 'Settings',
   pauseAll: 'Pause all', resumeAll: 'Resume all', quit: 'Quit',
   finishedOne: 'Download finished', finishedMany: (n: number) => `${n} downloads finished`,
+  failedOne: 'Download failed', failedMany: (n: number) => `${n} downloads failed`,
   back: 'Back', forward: 'Forward', reload: 'Reload', address: 'Address', go: 'Go',
   downloadThis: 'Download this video', added: 'Added to the list', duplicate: 'Already in the list',
   pickFolder: 'Choose download folder', pickCookies: 'Choose cookie file', exportTitle: 'Export', importTitle: 'Import'

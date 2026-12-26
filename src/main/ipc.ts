@@ -1,18 +1,17 @@
-import { existsSync } from 'node:fs'
-import { extname } from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
-import type { AddRequest, AppEvent, Result, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
+import type { AddRequest, AppEvent, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
 import type { Accounts } from './accounts/accounts'
 import type { SiteWindows } from './accounts/sitewindow'
 import type { ClipboardWatcher } from './clipboard'
 import { exportData, importData } from './data'
 import { toFailure } from './engine/errors'
+import { fileActions } from './files'
 import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
-import { MEDIA_EXTENSIONS } from './lib/filenames'
 import { toSections } from './lib/lists'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
+import type { ShortcutService } from './shortcuts'
 import { isObject, toPreset } from './settings'
 import { strings } from './strings'
 import { toPublicSub, type Store } from './store'
@@ -32,9 +31,9 @@ export interface IpcDeps {
   appVersion: string
   logDir: string
   dragIcon: string
+  shortcuts: ShortcutService
+  firstRun: boolean
 }
-
-const OPENABLE = new Set(MEDIA_EXTENSIONS)
 
 const text = (v: unknown, max = 200_000): string => {
   if (typeof v !== 'string') throw new TypeError('metin bekleniyordu')
@@ -49,7 +48,6 @@ const site = (v: unknown): SiteId => {
   if (!SITE_IDS.includes(v as SiteId)) throw new TypeError('bilinmeyen site')
   return v as SiteId
 }
-const fail = (code: 'file_access' | 'unavailable', detail: string): Result<null> => ({ ok: false, error: { code, detail } })
 
 type Invokable = Exclude<keyof VideoflyApi, 'onEvent' | 'startDrag'>
 
@@ -73,10 +71,7 @@ export function registerIpc(deps: IpcDeps): void {
     ...store.state.subscriptions.map((s) => s.folder)
   ])
 
-  const file = (id: unknown): string | undefined => {
-    const path = store.state.downloads.find((d) => d.id === id)?.filePath
-    return path && existsSync(path) ? path : undefined
-  }
+  const files = fileActions(queue, shell)
 
   const openDialog = async (options: OpenDialogOptions): Promise<string | null> => {
     const result = await dialog.showOpenDialog(deps.window()!, options)
@@ -90,7 +85,9 @@ export function registerIpc(deps: IpcDeps): void {
     settings: store.state.settings,
     engine: deps.engine.get(),
     appVersion: deps.appVersion,
-    maximized: deps.window()?.isMaximized() ?? false
+    maximized: deps.window()?.isMaximized() ?? false,
+    shortcuts: deps.shortcuts.status(),
+    firstRun: deps.firstRun
   }))
   handle('analyze', (url) => queue.analyze(text(url, 4000)))
   handle('search', (query) => queue.search(text(query, 500)))
@@ -115,22 +112,18 @@ export function registerIpc(deps: IpcDeps): void {
   handle('retry', (list) => queue.retry(ids(list)))
   handle('remove', (list, deleteFiles) => queue.remove(ids(list), deleteFiles === true))
 
-  handle('openFile', async (id) => {
-    const path = file(id)
-    if (!path) return fail('unavailable', 'Dosya bulunamadı')
-    if (!OPENABLE.has(extname(path).toLowerCase())) return fail('file_access', 'Bu dosya türü açılmaz')
-    const error = await shell.openPath(path)
-    return error ? fail('file_access', error) : { ok: true, value: null }
-  })
-  handle('showInFolder', (id) => {
-    const path = file(id)
-    if (!path) return fail('unavailable', 'Dosya bulunamadı')
-    shell.showItemInFolder(path)
-    return { ok: true, value: null }
-  })
+  handle('openFile', (id) => files.open(text(id)))
+  handle('showInFolder', (id) => files.show(text(id)))
   ipcMain.on('vf:startDrag', (event, id) => {
-    const path = trusted(event) ? file(id) : undefined
+    const path = trusted(event) && typeof id === 'string' ? files.dragPath(id) : undefined
     if (path) event.sender.startDrag({ file: path, icon: deps.dragIcon })
+  })
+  handle('createShortcut', (where) => {
+    if (where !== 'startMenu' && where !== 'desktop') throw new TypeError('bilinmeyen kısayol yeri')
+    const result = deps.shortcuts.create(where)
+    const shortcuts = deps.shortcuts.status()
+    if (result.ok && shortcuts) deps.emit({ type: 'shortcuts', shortcuts })
+    return result
   })
 
   handle('subscribe', (req) => {

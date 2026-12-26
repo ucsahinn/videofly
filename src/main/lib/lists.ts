@@ -35,7 +35,7 @@ export function selectEntries(analysis: CollectionAnalysis, choice: Pick<Collect
 export const numberPrefix = (position: number, size: number): string =>
   String(position).padStart(Math.max(2, String(size).length), '0')
 
-export const stripTopic = (name: string): string => name.replace(/\s+-\s+Topic$/i, '')
+export const stripTopic = (name: string): string => name.replace(/\s+/g, ' ').replace(/ - Topic$/i, '')
 
 /** YouTube Music albüm listeleri "Album - Ad" diye adlandırılır. */
 export const albumTitle = (title: string): string => title.replace(/^Album\s+-\s+/, '')

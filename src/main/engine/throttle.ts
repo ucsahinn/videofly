@@ -35,9 +35,17 @@ class Bucket {
   }
 }
 
+/** Bozuk % kaçışı ana süreci düşürmesin: olduğu gibi gönderilir. */
+const decode = (value: string): string => {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
 const basic = (user: string, password: string): string => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`
 const credentials = (url: URL): string | undefined =>
-  url.username || url.password ? basic(decodeURIComponent(url.username), decodeURIComponent(url.password)) : undefined
+  url.username || url.password ? basic(decode(url.username), decode(url.password)) : undefined
 const hostOf = (url: URL): string => url.hostname.replace(/^\[|\]$/g, '')
 
 const SUPPORTED = /^(https?|socks5h?):$/
@@ -76,15 +84,17 @@ function read(socket: net.Socket, length: number): Promise<Buffer> {
 async function socks5(proxy: URL, host: string, port: number): Promise<net.Socket> {
   const socket = await connected(net.connect(Number(proxy.port || 1080), hostOf(proxy)))
   try {
-    const user = Buffer.from(decodeURIComponent(proxy.username))
-    const password = Buffer.from(decodeURIComponent(proxy.password))
+    const user = Buffer.from(decode(proxy.username))
+    const password = Buffer.from(decode(proxy.password))
+    const name = Buffer.from(host)
+    // SOCKS uzunlukları tek bayttır.
+    if (name.length > 255 || user.length > 255 || password.length > 255) throw new Error('SOCKS için ad çok uzun')
     socket.write(Buffer.from(user.length ? [5, 2, 0, 2] : [5, 1, 0]))
     const [, method] = await read(socket, 2)
     if (method === 2 && user.length) {
       socket.write(Buffer.concat([Buffer.from([1, user.length]), user, Buffer.from([password.length]), password]))
       if ((await read(socket, 2))[1] !== 0) throw new Error('SOCKS kimliği reddedildi')
     } else if (method !== 0) throw new Error('SOCKS kimlik yöntemi kabul edilmedi')
-    const name = Buffer.from(host)
     socket.write(Buffer.concat([Buffer.from([5, 1, 0, 3, name.length]), name, Buffer.from([port >> 8, port & 255])]))
     const head = await read(socket, 4)
     if (head[1] !== 0) throw new Error(`SOCKS bağlantısı reddedildi (${head[1]})`)
@@ -247,7 +257,12 @@ export class Throttle {
       }
     }
     const outgoing = http.request({ ...options, method: request.method, headers }, (incoming) => {
-      response.writeHead(incoming.statusCode ?? 502, incoming.headers)
+      const status = incoming.statusCode ?? 502
+      if (status < 200 || status > 599) {
+        incoming.destroy()
+        return fail()
+      }
+      response.writeHead(status, incoming.headers)
       pipeline(incoming, this.slow(), response, () => undefined)
     })
     outgoing.on('error', fail)

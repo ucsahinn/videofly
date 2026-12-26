@@ -1,4 +1,4 @@
-import { readdirSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, rmdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const erase = (path: string) => rmSync(path, { recursive: true, force: true })
@@ -17,5 +17,16 @@ export function sweep(dir: string, remove: (path: string) => void = erase): void
     } catch {
       // Sonraki açılışta yeniden denenir.
     }
+  }
+}
+
+/** Eski sürümün geçici klasörü (çerez artıkları kalmış olabilir) bir kez temizlenip kaldırılır. */
+export function retireTemp(old: string, current: string): void {
+  if (old.toLowerCase() === current.toLowerCase() || !existsSync(old)) return
+  sweep(old)
+  try {
+    rmdirSync(old)
+  } catch {
+    // Kilitli dosya kaldıysa sonraki açılışta yeniden denenir.
   }
 }

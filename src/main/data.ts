@@ -4,7 +4,7 @@ import { resolve, sep } from 'node:path'
 import type { AddResult, AppEvent, Group } from '@shared/types'
 import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
-import { normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
+import { isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, isObject, toClip, toPreset } from './settings'
 import { migrateSub, toPublic, toPublicSub, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
@@ -14,7 +14,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : [])
 
 /** Yedekten kendiliğinden değişmemesi gereken ayarlar: ağ, dosya konumu, oturum ve Windows başlangıcı. */
-const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin']
+const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine']
 
 export async function exportData(store: Store, kind: 'links' | 'backup', file: string): Promise<void> {
   const { downloads, subscriptions, settings } = store.state
@@ -41,11 +41,17 @@ const key = (d: Pick<StoredDownload, 'url' | 'preset' | 'clip'>) => `${d.url}|${
 
 type Folder = (v: unknown) => string
 
+/** Yedekteki bağlantı yalnız dış bir siteyi gösterebilir: yerel ağ adresleri alınmaz. */
+function remoteUrl(value: string): boolean {
+  const url = parseHttpUrl(value)
+  return !!url && !isLocalHost(url.hostname)
+}
+
 function toGroup(v: unknown, folderFrom: Folder): Group | undefined {
   if (!isObject(v)) return undefined
   const id = str(v.id, 40)
   const url = str(v.url, 2000)
-  if (!id || !/^[\w-]+$/.test(id) || !url || !parseHttpUrl(url)) return undefined
+  if (!id || !/^[\w-]+$/.test(id) || !url || !remoteUrl(url)) return undefined
   return {
     id, url, title: str(v.title) ?? url, kind: v.kind === 'channel' ? 'channel' : 'playlist',
     folder: folderFrom(v.folder), total: num(v.total) ?? 1
@@ -90,7 +96,7 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
   const groupIds = new Map<string, string>()
   for (const raw of array(data.subscriptions)) {
     const url = str(raw.url, 2000)
-    if (!url || !parseHttpUrl(url)) continue
+    if (!url || !remoteUrl(url)) continue
     let sub: StoredSubscription | undefined = state.subscriptions.find((s) => s.url === url)
     if (!sub) {
       sub = migrateSub({
@@ -114,7 +120,7 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
   const restored: StoredDownload[] = []
   for (const raw of array(data.downloads)) {
     const rawUrl = str(raw.url, 2000)
-    if (!rawUrl || !parseHttpUrl(rawUrl)) {
+    if (!rawUrl || !remoteUrl(rawUrl)) {
       result.invalid++
       continue
     }

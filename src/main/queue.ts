@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { lstat, readdir, rmdir } from 'node:fs/promises'
+import { access, lstat, readdir, rmdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type {
   AddRequest, AddResult, Analysis, AppEvent, CollectionAnalysis, CollectionChoice, CollectionEntry, Download, Group, Preset, Result, Section
@@ -17,7 +17,7 @@ import { query } from './engine/ytdlp'
 import { safeName } from './lib/filenames'
 import { albumArtist, albumTitle, numberPrefix, SECTIONS, selectEntries, stripTopic } from './lib/lists'
 import { writeM3u8 } from './lib/m3u8'
-import { channelRoot, extractUrls, normalizeUrl, parseHttpUrl, siteFolder, siteOf } from './lib/urls'
+import { channelRoot, extractUrls, isProfileUrl, knownSite, parseHttpUrl, normalizeUrl, siteFolder, siteOf } from './lib/urls'
 import { absolutePath, toClip, toPreset } from './settings'
 import { toPublic, toPublicSub, type Expand, type Store, type StoredDownload } from './store'
 
@@ -30,6 +30,10 @@ export interface QueueDeps {
   cookies: (url: string) => Promise<CookieLease>
   thumbs: { register: (url: string, referer: string) => string; prefetch: (url: string) => Promise<boolean> | void }
   onFinished: (item: Download) => void
+  /** İndirme kendiliğinden düzelmeyecek biçimde başarısız oldu. */
+  onFailed?: (item: Download) => void
+  /** Ağ var mı; ağ hatası alan işler bağlantı geri gelince bir kez yeniden denenir. */
+  online?: () => boolean
   onActivity: () => void
   /** Takipten gelen video henüz yayınlanmamış ya da canlı. */
   onNotReady: (subscriptionId: string, videoId: string) => void
@@ -46,8 +50,9 @@ export interface Pacing {
   botRetryMs: number
   /** Bot denetimi sürerken aynı sitede iki iş arası; her yeni uyarıda ikiye katlanır. */
   botDelayMs: number
+  netPollMs: number
 }
-const PACING: Pacing = { batchMs: [500, 2_000], botRetryMs: 60_000, botDelayMs: 5_000 }
+const PACING: Pacing = { batchMs: [500, 2_000], botRetryMs: 60_000, botDelayMs: 5_000, netPollMs: 5_000 }
 /** Bekletme arayüzde açıklanabilir kalsın: en çok bir dakika. */
 const BOT_DELAY_MAX = 60_000
 /** Uyarı kesilince bu süre sonra normal hıza dönülür. */
@@ -71,6 +76,8 @@ export interface EntryOptions {
 }
 
 const ANALYSIS_LIMIT = 3
+const PROFILE = 'Profil sayfasının tamamı indirilemiyor'
+const REFRESH_WORKERS = 8
 /** Liste ayrıntıları: grup boyu, liste başına en çok girdi, saklanan kayıt. */
 const FILL_BATCH = 6
 const FILL_MAX = 200
@@ -100,8 +107,13 @@ export class Queue {
   private waiting = new Map<string, NodeJS.Timeout>()
   private emitted = new Map<string, { at: number; timer?: NodeJS.Timeout }>()
   private closing = false
+  /** Kapanışta iptal edilir: sonradan ne yeni motor süreci ne çerez dosyası açılır. */
+  private readonly quit = new AbortController()
   private collected = new Map<string, [string, string][]>()
   private readonly pacing: Pacing
+  private refreshing?: Promise<void>
+  private netTimer?: NodeJS.Timeout
+  private wasOffline = false
   private filling?: { controller: AbortController; owner?: string }
   /** Adres -> çözümlemede görülen başlık ve görsel. */
   private seen = new Map<string, Seen>()
@@ -115,6 +127,8 @@ export class Queue {
   constructor(private readonly deps: QueueDeps) {
     this.pacing = { ...PACING, ...deps.pacing }
     for (const [url, referer] of deps.store.thumbSources()) deps.thumbs.register(url, referer)
+    // Önceki oturumdan kalan ağ hataları.
+    if (this.netFailed().length) this.watchNetwork()
   }
 
   private get settings() {
@@ -132,9 +146,43 @@ export class Queue {
   list(): Download[] {
     return this.items.map((item) => {
       const view = toPublic(item)
-      if (item.status === 'done' && item.filePath) view.missing = !existsSync(item.filePath)
+      if (item.status === 'done' && item.filePath) view.missing = item.missing = !existsSync(item.filePath)
       return view
     })
+  }
+
+  private setMissing(item: StoredDownload, missing: boolean): void {
+    if (!!item.missing === missing) return
+    item.missing = missing
+    this.changed(item)
+  }
+
+  /** Açma/gösterme/sürükleme öncesi: dosya yerinde mi; değilse öğe "eksik" olur ve yayınlanır. */
+  locate(id: string): { path: string; present: boolean } | undefined {
+    const item = this.find(id)
+    if (!item?.filePath) return undefined
+    const present = existsSync(item.filePath)
+    this.setMissing(item, !present)
+    return { path: item.filePath, present }
+  }
+
+  /** Pencere öne gelince: diskte silinen/geri gelen dosyalar. Eşzamansız ve sınırlı; yalnız değişenler yayınlanır. */
+  refreshMissing(): Promise<void> {
+    this.refreshing ??= (async () => {
+      const queue = this.items.filter((i) => i.status === 'done' && i.filePath)
+      let next = 0
+      const worker = async () => {
+        while (next < queue.length && !this.closing) {
+          const item = queue[next++]!
+          const path = item.filePath!
+          const missing = await access(path).then(() => false, (e: NodeJS.ErrnoException) => e.code === 'ENOENT' || e.code === 'ENOTDIR')
+          // Bu arada kaldırılmış ya da yeniden indirmeye alınmış olabilir.
+          if (item.status === 'done' && item.filePath === path && this.find(item.id) === item) this.setMissing(item, missing)
+        }
+      }
+      await Promise.all(Array.from({ length: REFRESH_WORKERS }, worker))
+    })().finally(() => (this.refreshing = undefined))
+    return this.refreshing
   }
 
   activity(): { active: number; progress: number | null } {
@@ -197,8 +245,15 @@ export class Queue {
     return folder
   }
 
-  private existing(url: string, kind: Preset['kind']): StoredDownload | undefined {
-    return this.items.find((i) => i.status !== 'error' && i.preset.kind === kind && normalizeUrl(i.url).url === url) // eski kayıtlar başka yazılışta olabilir
+  /** Bitmiş ama dosyası artık yerinde olmayan kayıt: kopya sayılmaz. */
+  private stale(item: StoredDownload): boolean {
+    return item.status === 'done' && !!item.filePath && !existsSync(item.filePath)
+  }
+
+  /** Yeniden indirilen bağlantının dosyasız eski satırı kalmaz; grup sayıları bozulmasın diye gruptakiler durur. */
+  private dropStale(items: StoredDownload[]): void {
+    const ids = items.filter((i) => !i.group).map((i) => i.id)
+    if (ids.length) this.drop(ids)
   }
 
   private build(url: string, preset: Preset, folder: string, patch: Partial<StoredDownload>): StoredDownload {
@@ -232,18 +287,25 @@ export class Queue {
     result.invalid += Math.max(0, urls.length - MAX_ADD)
     for (const raw of urls.slice(0, MAX_ADD)) {
       const { url, listUrl } = normalizeUrl(raw)
-      const duplicate = this.existing(url, preset.kind)
+      // Eski kayıtlar başka yazılışta olabilir.
+      const same = this.items.filter((i) => i.status !== 'error' && i.preset.kind === preset.kind && normalizeUrl(i.url).url === url)
+      const stale = same.filter((i) => this.stale(i))
+      const duplicate = same.find((i) => !stale.includes(i))
       if (duplicate && !req.allowDuplicate && !clip) {
         result.duplicates.push({ url, existingId: duplicate.id })
         continue
       }
+      if (!clip) this.dropStale(stale)
       const known = this.seen.get(url)
       const item = this.build(url, preset, this.targetFolder(base, siteOf(url)), {
         status: 'analyzing', listUrl, clip, baseFolder: base,
         ...(known && { title: known.title, author: known.author, duration: known.duration, thumb: known.thumb })
       })
+      const profile = isProfileUrl(url)
+      if (profile) Object.assign(item, { status: 'error', error: { code: 'profile', detail: PROFILE } })
       this.insert(item)
       if (item.thumb) this.keepThumb(item)
+      if (profile) this.deps.onFailed?.(toPublic(item))
       result.added.push(item.id)
     }
     this.pump()
@@ -254,7 +316,15 @@ export class Queue {
   addEntries(entries: CollectionEntry[], options: EntryOptions): AddResult {
     const result: AddResult = { added: [], duplicates: [], invalid: 0 }
     // Binlerce öğede her biri için bütün listeyi taramamak için.
-    const known = new Map(this.items.filter((i) => i.status !== 'error' && i.preset.kind === options.preset.kind).map((i) => [normalizeUrl(i.url).url, i.id]))
+    const known = new Map<string, StoredDownload[]>()
+    for (const i of this.items) {
+      if (i.status === 'error' || i.preset.kind !== options.preset.kind) continue
+      const key = normalizeUrl(i.url).url
+      const same = known.get(key)
+      if (same) same.push(i)
+      else known.set(key, [i])
+    }
+    const replaced: StoredDownload[] = []
     const members = options.group ? this.items.filter((i) => i.group?.id === options.group!.id) : []
     const videos: StoredDownload[] = []
     const added: StoredDownload[] = []
@@ -265,11 +335,14 @@ export class Queue {
       }
       const { url } = normalizeUrl(entry.url)
       const list = entry.section === 'playlists'
-      const duplicate = list ? undefined : known.get(url)
+      const same = list ? [] : known.get(url) ?? []
+      const stale = same.filter((i) => this.stale(i))
+      const duplicate = same.find((i) => !stale.includes(i))
       if (duplicate && !options.allowDuplicate) {
-        result.duplicates.push({ url, existingId: duplicate })
+        result.duplicates.push({ url, existingId: duplicate.id })
         return
       }
+      replaced.push(...stale)
       const site = siteOf(url)
       const folder = options.exact ? options.folder : this.targetFolder(options.folder, site, options.collectionTitle)
       const shared = {
@@ -290,12 +363,13 @@ export class Queue {
           ...shared, author: entry.author, duration: entry.duration, naming: prefix || album ? { prefix, album } : undefined
         })
         videos.push(item)
-        known.set(url, item.id)
+        known.set(url, [item])
       }
       added.push(item)
       result.added.push(item.id)
     })
     result.invalid += Math.max(0, entries.length - MAX_ADD)
+    this.dropStale(replaced)
     if (options.group && videos.length) {
       const group: Group = { ...options.group, folder: videos[0]!.folder, total: members.length + videos.length }
       let index = Math.max(0, ...members.map((i) => i.groupIndex ?? 0))
@@ -331,11 +405,16 @@ export class Queue {
       const batch = bare.slice(i, i + FILL_BATCH)
       const wanted = batch.filter((e) => !this.seen.get(e.url)?.duration).map((e) => e.url)
       let blocked = false
-      if (wanted.length) {
-        const lease = await this.deps.cookies(wanted[0]!)
+      // Bir süreçte tek sitenin adresleri ve çerezleri olur; tanınmayan siteye çerez verilmez.
+      const groups = new Map<string, string[]>()
+      for (const url of wanted) groups.set(siteOf(url), [...(groups.get(siteOf(url)) ?? []), url])
+      for (const urls of groups.values()) {
+        const lease: CookieLease = knownSite(parseHttpUrl(urls[0]!)?.hostname ?? '')
+          ? await this.lease(urls[0]!, signal)
+          : { args: [], done: async () => undefined }
         try {
-          const result = await details(this.deps.engines, { urls: wanted, proxy: this.settings.proxy, cookieArgs: lease.args, signal })
-          blocked = result.blocked
+          const result = await details(this.deps.engines, { urls, proxy: this.settings.proxy, cookieArgs: lease.args, signal })
+          blocked ||= result.blocked
           for (const [url, raw] of result.found) {
             let source: Seen['source']
             const entry = toEntry({ ...raw, webpage_url: url }, 0, listUrl, (thumb, referer) => {
@@ -398,7 +477,7 @@ export class Queue {
   }
 
   private markEntries(entries: CollectionEntry[]): CollectionEntry[] {
-    const done = new Set(this.items.filter((i) => i.status === 'done').map((i) => normalizeUrl(i.url).url))
+    const done = new Set(this.items.filter((i) => i.status === 'done' && !i.missing).map((i) => normalizeUrl(i.url).url))
     return entries.map((e) => ({ ...e, alreadyDownloaded: done.has(normalizeUrl(e.url).url) }))
   }
 
@@ -406,10 +485,27 @@ export class Queue {
     return { ...analysis, entries: this.markEntries(analysis.entries.map((e) => this.recall(e))) }
   }
 
-  private async querySingle(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register): Promise<ParsedInfo> {
+  /** Çerez dosyası; kapanış ya da iptal sırasında verilmez. */
+  private async lease(url: string, signal?: AbortSignal): Promise<CookieLease> {
+    const check = () => {
+      if (this.quit.signal.aborted || signal?.aborted) throw new EngineError('unknown', 'aborted')
+    }
+    check()
     const lease = await this.deps.cookies(url)
     try {
-      const info: RawInfo = await query(this.deps.engines, { target: url, proxy: this.settings.proxy, cookieArgs: lease.args, signal, limit })
+      check()
+    } catch (e) {
+      await lease.done()
+      throw e
+    }
+    return lease
+  }
+
+  private async querySingle(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register): Promise<ParsedInfo> {
+    const stop = signal ? AbortSignal.any([signal, this.quit.signal]) : this.quit.signal
+    const lease = await this.lease(url, stop)
+    try {
+      const info: RawInfo = await query(this.deps.engines, { target: url, proxy: this.settings.proxy, cookieArgs: lease.args, signal: stop, limit })
       return parseInfo(info, url, register)
     } finally {
       await lease.done()
@@ -418,6 +514,7 @@ export class Queue {
 
   /** Kanal bağlantısında sekmeler ayrı ayrı sorgulanır; her sorgu kendi çerez dosyasıyla. */
   private inspect(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register, sections?: Section[], tolerate?: boolean): Promise<ParsedInfo> {
+    if (isProfileUrl(url)) return Promise.reject(new EngineError('profile', PROFILE))
     const channel = channelRoot(url)
     if (!channel) return this.querySingle(url, signal, limit, register)
     const wanted = sections ?? (channel.tab ? [channel.tab] : SECTIONS)
@@ -515,8 +612,40 @@ export class Queue {
     } else {
       item.status = 'error'
       item.error = failure
+      this.deps.onFailed?.(toPublic(item))
+      if (failure.code === 'network') this.watchNetwork()
     }
     this.deps.log(`${item.site} ${item.id}: ${failure.code} ${failure.detail}`)
+  }
+
+  private netFailed(): StoredDownload[] {
+    return this.items.filter((i) => i.status === 'error' && i.error?.code === 'network' && !i.netRetried)
+  }
+
+  /** Yalnız ağ hatalı iş varken yoklanır; kopup geri gelen bağlantıda her biri bir kez denenir. */
+  private watchNetwork(): void {
+    const online = this.deps.online
+    if (!online || this.netTimer || this.closing) return
+    this.wasOffline ||= !online()
+    this.netTimer = setInterval(() => {
+      const targets = this.netFailed()
+      const up = online()
+      if (targets.length && (!up || !this.wasOffline)) {
+        this.wasOffline ||= !up
+        return
+      }
+      clearInterval(this.netTimer)
+      this.netTimer = undefined
+      this.wasOffline = false
+      for (const item of targets) {
+        item.status = 'queued'
+        item.error = undefined
+        item.attempts = 0
+        item.netRetried = true
+        this.changed(item)
+      }
+      this.pump()
+    }, this.pacing.netPollMs)
   }
 
   private later(item: StoredDownload, delay: number): void {
@@ -644,7 +773,7 @@ export class Queue {
     item.status = item.analyzed ? 'downloading' : 'analyzing'
     item.error = undefined
     this.changed(item)
-    const lease = await this.deps.cookies(item.url)
+    const lease = await this.lease(item.url, signal)
     try {
       if (!item.analyzed) {
         const parsed = await this.resolve(item, signal)
@@ -701,6 +830,7 @@ export class Queue {
       item.progress = 1
       item.speed = item.eta = undefined
       item.filePath = result.files[0]
+      item.missing = undefined
       item.files = [...result.files, ...result.extras]
       item.media = result.media
       item.warnings = result.warnings.length ? result.warnings : undefined
@@ -888,6 +1018,7 @@ export class Queue {
       item.error = undefined
       item.attempts = 0
       item.botRetried = false
+      item.netRetried = false
       this.changed(item)
     }
     this.pump()
@@ -906,7 +1037,7 @@ export class Queue {
       } else if (item.status === 'done' && item.filePath && !present) {
         item.status = 'queued'
         item.progress = null
-        item.filePath = item.files = item.media = item.warnings = item.bytesDone = item.bytesTotal = undefined
+        item.filePath = item.files = item.media = item.warnings = item.bytesDone = item.bytesTotal = item.missing = undefined
         this.changed(item)
       }
     }
@@ -995,6 +1126,8 @@ export class Queue {
   /** Kapanış: durumlar olduğu gibi kalır ki açılışta sıraya dönsün. */
   shutdown(): void {
     this.closing = true
+    this.quit.abort()
+    clearInterval(this.netTimer)
     this.filling?.controller.abort()
     this.flushPlaylists()
     clearTimeout(this.wake)
