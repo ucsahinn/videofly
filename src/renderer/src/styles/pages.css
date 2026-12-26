@@ -273,3 +273,18 @@
 .setting-chips:disabled .chip {
   cursor: default;
 }
+
+/* Kanal takibinde hangi sekmeler */
+.follow-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.follow-tabs > span {
+  color: var(--muted);
+}

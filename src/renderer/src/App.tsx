@@ -5,9 +5,9 @@ import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { DialogHost } from './dialogs/DialogHost'
 import { siteName, useT } from './i18n'
-import { visibleIds } from './lib/list'
+import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, removeItems, takeText, toast } from './store/actions'
+import { add, dict, offerList, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
@@ -18,7 +18,10 @@ const isTextTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')
 
 const listShown = () => useStore.getState().view === 'downloads' && !useStore.getState().search
-const shownIds = () => visibleIds(Object.values(useStore.getState().downloads), useStore.getState().list)
+const shownIds = () => {
+  const { downloads, list, expanded } = useStore.getState()
+  return [...new Set(buildRows(Object.values(downloads), list, expanded).flatMap(rowIds))]
+}
 
 function onKeyDown(event: KeyboardEvent): void {
   const state = useStore.getState()
@@ -109,6 +112,7 @@ export function App() {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('paste', onPaste)
     const stopItems = onItemChange((item, previous) => {
+      offerList(item)
       if (!previous || previous.status === item.status) return
       if (item.status === 'done') useStore.setState({ announcement: dict().toast.done(item.title) })
       else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(item.title) })

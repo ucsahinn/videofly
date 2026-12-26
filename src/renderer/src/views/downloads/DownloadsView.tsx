@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useT } from '../../i18n'
-import { counts, visibleIds } from '../../lib/list'
+import { buildRows } from '../../lib/groups'
+import { counts } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { useStore } from '../../store/store'
 import { DownloadList } from './DownloadList'
@@ -16,7 +17,8 @@ export function DownloadsView() {
   const engine = useStore((s) => s.engine)
   const downloads = useStore((s) => s.downloads)
   const list = useStore((s) => s.list)
-  const ids = useMemo(() => visibleIds(Object.values(downloads), list), [downloads, list])
+  const expanded = useStore((s) => s.expanded)
+  const rows = useMemo(() => buildRows(Object.values(downloads), list, expanded), [downloads, list, expanded])
   const total = counts(downloads).total
 
   return (
@@ -46,8 +48,8 @@ export function DownloadsView() {
           <Toolbar />
           <div className="scroller" onClick={(event) => event.target === event.currentTarget && useStore.setState({ selection: EMPTY_SELECTION })}>
             <div className="column">
-              {ids.length ? (
-                <DownloadList ids={ids} />
+              {rows.length ? (
+                <DownloadList rows={rows} />
               ) : (
                 <p className="nothing">
                   {t.list.noMatch}{' '}

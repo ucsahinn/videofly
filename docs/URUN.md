@@ -48,3 +48,12 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 - Boş ekran bir davettir, servis logosu duvarı değil.
 - Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme, kart ızgarası, gradyan süs yok.
 - Metin: düz Türkçe, fiille başlar. Hata ne olduğunu ve ne yapılacağını söyler.
+
+## Listeler, kanallar ve müzik
+
+- **Liste satırı üç yol sunar:** "Tümünü indir", "MP3 olarak indir", "Seç". İlk ikisi tek tıktır.
+- **Kanal bağlantısı** sekmelere ayrılır: Videolar, Shorts, Canlı yayınlar, Oynatma listeleri. Shorts, normal videolarla hiçbir zaman sessizce karışmaz. "Tümünü indir" kanalda hangi sekmelerin ineceğini sayılarıyla sorar; varsayılan yalnız Videolar.
+- **Seçim penceresi** toplu iş içindir: arama, sıralama (en yeni, en eski, en çok izlenen, süre), "son 10 / 25 / 50", "indirilmemişler", Shift ile aralık seçimi. Seçim sekmeler arasında korunur. Altta video/ses ve kalite seçimi, toplam adet ve süre durur.
+- **Müzik listesi:** liste adı albüm, sıra parça numarası olur, kapak gömülür, klasöre çalma listesi (.m3u8) yazılır.
+- **Grup satırı:** aynı listeden inenler tek satırda toplanır ("42 videodan 12'si indi"), açılınca tek tek görünür; duraklat, sürdür, hatalıları yeniden dene ve klasörü aç grubun tamamına uygulanır. 500 videoluk kanal, listeyi boğmaz.
+- **Takip**, kanalda hangi sekmelerin izleneceğini sorar; varsayılan yalnız Videolar.

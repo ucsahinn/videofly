@@ -1,26 +1,29 @@
-import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Settings2, Trash2, X } from 'lucide-react'
+import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Settings2, Trash2, X } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
 import { IconButton } from '../../components/controls'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
-import { siteName, useLang, useT } from '../../i18n'
+import { errorText, siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
-import { CONNECTABLE } from '../../lib/sites'
+import { canConnect } from '../../lib/sites'
 import { add, deleteFiles, openFile, removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
+import { ChooseActions } from './ChooseActions'
 import { metaParts, thumbState } from './rowText'
 
 interface Props {
   id: string
+  /** Açık bir grubun içindeki satır. */
+  child: boolean
   index: number
   top: number
   active: boolean
   onSelect: (id: string, event: MouseEvent) => void
 }
 
-export const DownloadRow = memo(function DownloadRow({ id, index, top, active, onSelect }: Props) {
+export const DownloadRow = memo(function DownloadRow({ id, child, index, top, active, onSelect }: Props) {
   const item = useStore((s) => s.downloads[id])
   const selected = useStore((s) => s.selection.ids.has(id))
   const t = useT()
@@ -37,8 +40,9 @@ export const DownloadRow = memo(function DownloadRow({ id, index, top, active, o
 
   return (
     <div
-      className="row"
+      className={child ? 'row is-child' : 'row'}
       role="row"
+      aria-level={child ? 2 : undefined}
       aria-rowindex={index + 1}
       style={{ top }}
       data-id={id}
@@ -107,10 +111,9 @@ export const DownloadRow = memo(function DownloadRow({ id, index, top, active, o
 function Details({ item, tab }: { item: Download; tab: number }) {
   const t = useT()
   const lang = useLang()
-  const followed = useStore((s) => s.subscriptions.some((sub) => sub.url === item.url))
 
   if (item.status === 'error' && item.error) {
-    const message = t.errors[item.error.code]
+    const message = errorText(t, item.error.code, item.site)
     return (
       <div className="row-error">
         <p>{message.what}</p>
@@ -121,25 +124,10 @@ function Details({ item, tab }: { item: Download; tab: number }) {
 
   if (item.status === 'choose' && item.collection) {
     const { count, kind } = item.collection
-    const follow = async () => {
-      const result = await api().subscribe({ url: item.url, preset: item.preset, folder: item.folder, downloadLatest: 0 })
-      if (!result.ok) return toast(t.errors[result.error.code].what)
-      toast(t.collection.followed, { actions: [{ label: t.collection.seeFollowing, run: () => useStore.setState({ view: 'subscriptions' }) }] })
-    }
     return (
       <>
         <p className="row-meta">{t.collection[kind](count)}</p>
-        <div className="row-choose">
-          <button type="button" className="button is-small is-outline" tabIndex={tab} onClick={() => void api().chooseEntries(item.id, null)}>
-            {t.collection.all}
-          </button>
-          <button type="button" className="button is-small" tabIndex={tab} onClick={() => useStore.setState({ dialog: { type: 'collection', id: item.id } })}>
-            {t.collection.pick}
-          </button>
-          <button type="button" className="button is-small" tabIndex={tab} disabled={followed} onClick={() => void follow()}>
-            {followed ? t.collection.following : t.collection.follow}
-          </button>
-        </div>
+        <ChooseActions item={item} tab={tab} />
       </>
     )
   }
@@ -158,7 +146,8 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   const t = useT()
   const ids = [item.id]
   const done = item.status === 'done' && !item.missing
-  const needsLogin = item.status === 'error' && item.error?.code === 'login_required' && CONNECTABLE.includes(item.site)
+  const needsLogin = item.status === 'error' && canConnect(item.error?.code, item.site)
+  const followed = useStore((s) => s.subscriptions.some((sub) => sub.url === item.url))
   const retryable = item.status === 'error' && item.error?.code !== 'drm'
 
   const entries: MenuEntry[] = [
@@ -166,6 +155,19 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
     { type: 'item', label: t.row.openInBrowser, icon: <ExternalLink size={15} />, onSelect: () => void api().openExternal(item.url) },
     { type: 'item', label: t.row.again, icon: <Settings2 size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'options', url: item.url, preset: item.preset, again: true } }) }
   ]
+  // Liste satırında yeniden indirme seçenekleri anlamsız; yerine takip durur.
+  if (item.status === 'choose' && item.collection) {
+    entries.pop()
+    const kind = item.collection.kind
+    const follow = async () => {
+      const result = await api().subscribe({
+        url: item.url, preset: item.preset, folder: item.folder, downloadLatest: 0, sections: kind === 'channel' ? ['videos'] : undefined
+      })
+      if (!result.ok) return toast(errorText(t, result.error.code, item.site).what)
+      toast(t.collection.followed, { actions: [{ label: t.collection.seeFollowing, run: () => useStore.setState({ view: 'subscriptions' }) }] })
+    }
+    entries.unshift({ type: 'item', label: followed ? t.collection.following : t.collection.follow, icon: <Rss size={15} />, onSelect: () => !followed && void follow() })
+  }
   const listUrl = item.listUrl
   if (listUrl) entries.push({ type: 'item', label: t.row.wholeList, icon: <ListVideo size={15} />, onSelect: () => void add({ text: listUrl }) })
   const detail = item.error?.detail

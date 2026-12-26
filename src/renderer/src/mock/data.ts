@@ -73,13 +73,36 @@ export function scene(name: string): Download[] {
   serial = 0
   if (name === 'empty') return []
   if (name === 'errors') {
-    const codes: ErrorCode[] = ['login_required', 'private', 'geo', 'unavailable', 'network', 'disk_full', 'no_video', 'unsupported', 'rate_limited', 'drm', 'not_started', 'engine_missing', 'file_access', 'unknown']
+    const codes: ErrorCode[] = ['bot_check', 'login_required', 'private', 'geo', 'unavailable', 'network', 'disk_full', 'no_video', 'unsupported', 'rate_limited', 'drm', 'not_started', 'engine_missing', 'file_access', 'unknown']
     return codes.map((code, i) => failed(i, code, code === 'login_required' ? { site: 'instagram', url: 'https://www.instagram.com/reel/mock' } : {}))
+  }
+  const choose = (title: string, url: string, count: number, kind: 'playlist' | 'channel', patch: Partial<Download> = {}) =>
+    makeDownload(0, { status: 'choose', progress: null, title, url, collection: { title, count, kind }, duration: undefined, media: undefined, filePath: undefined, ...patch })
+  if (name === 'channel') return [choose('Mavi Rota', 'https://www.youtube.com/@mavirota', 864, 'channel'), makeDownload(2)]
+  if (name === 'single') return [choose('Tek Sekme Atölyesi', 'https://www.youtube.com/@tekkanal', 24, 'channel')]
+  if (name === 'huge') return [choose('Dev Arşiv', 'https://www.youtube.com/@devarsiv', 10040, 'channel')]
+  if (name === 'music') return [choose('Akşam Dinletisi', 'https://www.youtube.com/playlist?list=music', 24, 'playlist', { preset: audio, thumb: still(7) })]
+  if (name === 'groups') {
+    const member = (id: string, title: string, total: number, i: number, patch: Partial<Download> = {}): Download =>
+      makeDownload(i + 2, {
+        title: `${i + 1}. bölüm: ${TITLES[(i + 2) % TITLES.length]}`, createdAt: now - 1000, groupIndex: i + 1,
+        group: { id, title, kind: 'playlist', url: `https://www.youtube.com/playlist?list=${id}`, folder: FOLDER, total }, ...patch
+      })
+    const queued = { status: 'queued' as const, progress: null, media: undefined, filePath: undefined }
+    return [
+      ...Array.from({ length: 42 }, (_, i) =>
+        member('g1', 'Anadolu Yolculuğu, tüm bölümler', 42, i,
+          i < 12 ? {} : i < 14 ? { status: 'error', progress: null, error: { code: i === 12 ? 'bot_check' : 'network', detail: 'mock' }, filePath: undefined, media: undefined, site: 'youtube' }
+            : i < 17 ? { status: 'downloading', progress: 0.2 * (i - 13), bytesTotal: 400 * MB, bytesDone: 80 * (i - 13) * MB, speed: 6 * MB, media: undefined, filePath: undefined } : queued)),
+      ...Array.from({ length: 3 }, (_, i) => member('g2', 'Sabah kahvesi sohbetleri', 3, i, { createdAt: now - 60000 })),
+      member('g3', 'Tek kalan liste', 1, 0, { title: 'Grupta tek öğe: normal satır', createdAt: now - 120000 }),
+      makeDownload(1, { createdAt: now - 180000 })
+    ]
   }
   if (name === 'collection') {
     return [
       makeDownload(0, { status: 'choose', progress: null, collection: { title: 'Anadolu Yolculuğu, tüm bölümler', count: 42, kind: 'playlist' }, url: 'https://www.youtube.com/playlist?list=mock' }),
-      makeDownload(1, { status: 'choose', progress: null, collection: { title: 'Mavi Rota', count: 318, kind: 'channel' }, url: 'https://www.youtube.com/@mavirota' }),
+      makeDownload(1, { status: 'choose', progress: null, collection: { title: 'Mavi Rota', count: 864, kind: 'channel' }, url: 'https://www.youtube.com/@mavirota' }),
       makeDownload(2),
       makeDownload(5, { listUrl: 'https://www.youtube.com/playlist?list=mock2' })
     ]
@@ -118,13 +141,31 @@ export function entries(count: number): CollectionEntry[] {
   }))
 }
 
+/** Kanal sekmeleri: videolar, dikey Shorts, canlı yayınlar ve listeler. */
+export function channelEntries(counts: { videos: number; shorts: number; streams: number; playlists: number }): CollectionEntry[] {
+  return (Object.keys(counts) as (keyof typeof counts)[]).flatMap((section) =>
+    entries(counts[section]).map((e, i): CollectionEntry => ({
+      ...e,
+      id: `${section}-${i}`,
+      url: section === 'playlists' ? `https://www.youtube.com/playlist?list=p${i}` : `https://www.youtube.com/watch?v=${section}${i}`,
+      title: section === 'playlists' ? `${TITLES[(i + 1) % TITLES.length]}: seçki ${i + 1}` : `${TITLES[(i * 3 + 1) % TITLES.length]} ${i + 1}`,
+      section,
+      duration: section === 'playlists' ? undefined : section === 'shorts' ? 15 + ((i * 7) % 45) : section === 'streams' ? 3600 + i * 311 : e.duration,
+      count: section === 'playlists' ? 8 + i * 5 : undefined,
+      views: section === 'playlists' ? undefined : 900 + ((i * 7919) % 2_400_000),
+      publishedAt: section === 'playlists' ? undefined : now - i * 86_400_000,
+      alreadyDownloaded: section !== 'playlists' && i % 9 === 2
+    }))
+  )
+}
+
 export function subscriptions(name: string): Subscription[] {
   if (name === 'empty') return []
-  const base = { site: 'youtube', preset: DEFAULT_PRESET, folder: FOLDER, enabled: true, checking: false }
+  const base = { site: 'youtube', kind: 'playlist' as const, preset: DEFAULT_PRESET, folder: FOLDER, enabled: true, checking: false }
   return [
-    { ...base, id: 's1', url: 'https://www.youtube.com/@mavirota', title: 'Mavi Rota', thumb: still(1), lastCheckedAt: now - 7 * 60000, downloadedCount: 34 },
+    { ...base, kind: 'channel', sections: ['videos', 'shorts'], id: 's1', url: 'https://www.youtube.com/@mavirota', title: 'Mavi Rota', thumb: still(1), lastCheckedAt: now - 7 * 60000, downloadedCount: 34 },
     { ...base, id: 's2', url: 'https://www.youtube.com/playlist?list=a', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), lastCheckedAt: now - 3 * 3600000, downloadedCount: 12, preset: { ...DEFAULT_PRESET, quality: 1080 }, folder: `${FOLDER}\\Gezi` },
     { ...base, id: 's3', url: 'https://vimeo.com/sahne', site: 'vimeo', title: 'Sahne Kayıtları 🎻', thumb: still(7), enabled: false, downloadedCount: 3, preset: audio },
-    { ...base, id: 's4', url: 'https://www.instagram.com/atolye', site: 'instagram', title: 'atolye.sohbetleri', downloadedCount: 0, lastCheckedAt: now - 26 * 3600000, error: { code: 'login_required', detail: '' } }
+    { ...base, kind: 'channel', sections: ['videos'], id: 's4', url: 'https://www.instagram.com/atolye', site: 'instagram', title: 'atolye.sohbetleri', downloadedCount: 0, lastCheckedAt: now - 26 * 3600000, error: { code: 'login_required', detail: '' } }
   ]
 }

@@ -1,7 +1,10 @@
 import type { Dict } from './tr'
 
+const num = (n: number): string => n.toLocaleString('en-US')
+
 export const en: Dict = {
   errors: {
+    bot_check: { what: 'The site is asking for verification right now.', next: 'It will be tried again by itself shortly.' },
     login_required: { what: 'This video needs a sign-in.', next: 'Connect your account and the download restarts by itself.' },
     private: { what: 'This video is private.', next: 'Connect an account that has access, then retry.' },
     geo: { what: 'This video cannot be watched in your country.', next: 'Add a proxy under Settings, Network, then retry.' },
@@ -51,14 +54,40 @@ export const en: Dict = {
   },
   warnings: { subtitles: 'Subtitles unavailable', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
   collection: {
-    playlist: (n) => `Playlist: ${n} videos`,
-    channel: (n) => `Channel: ${n} videos`,
-    all: 'Download all', pick: 'Choose', follow: 'Follow',
-    search: 'Search this list', selectAll: 'Select all', selectNone: 'Clear selection', downloaded: 'Downloaded before',
-    confirm: (n) => (n ? `Download ${n} ${n === 1 ? 'video' : 'videos'}` : 'Select videos'),
+    playlist: (n) => `Playlist, ${num(n)} videos`,
+    channel: (n) => `Channel, ${num(n)} videos`,
+    all: 'Download all', mp3: 'Download as MP3', pick: 'Choose',
+    sections: { videos: 'Videos', shorts: 'Shorts', streams: 'Live streams', playlists: 'Playlists' },
+    whichTabs: 'What to download', tabs: 'Channel tabs',
+    sorts: { listed: 'List order', newest: 'Newest', oldest: 'Oldest', views: 'Most viewed', shortest: 'Shortest', longest: 'Longest' },
+    sortBy: 'Sort', quick: 'Quick select', last: (n) => `Latest ${num(n)}`, fresh: 'Not downloaded', everything: 'Select all', saved: 'Saved',
+    numbered: 'Number files', album: 'Save as album',
+    views: (n) => `${n} views`, listCount: (n) => `${num(n)} ${n === 1 ? 'video' : 'videos'}`,
+    picked: (n) => `${num(n)} selected`,
+    nothing: 'Nothing selected yet', chooseSome: 'Select videos',
+    atLeast: (d) => `at least ${d}`, total: (d) => `${d} in total`,
+    summary: (videos, lists, audio) =>
+      [lists ? `${num(lists)} ${lists === 1 ? 'list' : 'lists'}` : '', videos ? `${num(videos)} ${audio ? (videos === 1 ? 'track' : 'tracks') : videos === 1 ? 'video' : 'videos'}` : ''].filter(Boolean).join(' and ') + ' selected',
+    get: (videos, lists, audio, format) => {
+      const noun = audio ? (videos === 1 ? 'track' : 'tracks') : videos === 1 ? 'video' : 'videos'
+      const what = [lists ? `${num(lists)} ${lists === 1 ? 'list' : 'lists'}` : '', videos ? `${num(videos)} ${noun}` : ''].filter(Boolean).join(' and ')
+      return `Download ${what}${audio && format ? ` as ${format}` : ''}`
+    }, follow: 'Follow',
+    search: 'Search this list', selectNone: 'Clear selection', downloaded: 'Downloaded before',
     following: 'Following', followed: 'Added to following', seeFollowing: 'Open Following',
-    loading: 'Loading the list…', noMatch: 'No video matches that search.', selected: (n, total) => `${n} of ${total} selected`
+    loading: 'Loading the list…', noMatch: 'No video matches that search.'
   },
+  group: {
+    progress: (done, total, audio, state) => {
+      const noun = audio ? (total === 1 ? 'track' : 'tracks') : total === 1 ? 'video' : 'videos'
+      if (!done) return state === 'running' ? `Downloading ${total} ${noun}` : `${total} ${noun}${state === 'queued' ? ' queued' : ''}`
+      return done === total ? `All ${total} ${noun} downloaded` : `${done} of ${total} ${noun} downloaded`
+    },
+    errors: (n) => `${n} failed`,
+    expand: (title) => `Show the items in ${title}`, collapse: (title) => `Hide the items in ${title}`,
+    pause: 'Pause the group', resume: 'Resume', retry: 'Retry failed', folder: 'Open folder', remove: 'Remove from list'
+  },
+  botCheck: { youtube: 'YouTube is asking for verification right now.', connect: 'Connecting your account makes this rarer.' },
   row: {
     pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
     copyLink: 'Copy link', openInBrowser: 'Open in browser', again: 'Download again with options',
@@ -86,7 +115,7 @@ export const en: Dict = {
   },
   toast: {
     duplicate: 'You already downloaded this video', open: 'Open', again: 'Download again', dismiss: 'Dismiss',
-    clipboard: (site) => `There is a ${site} link on the clipboard`, download: 'Download',
+    clipboard: (site) => `There is a ${site} link on the clipboard`, download: 'Download', getList: 'Download the list too',
     removed: (n, kept) => `${n === 1 ? 'Entry' : `${n} entries`} removed from the list.${kept ? (kept === 1 ? ' The downloaded file stays on disk.' : ' Downloaded files stay on disk.') : ''}`,
     done: (title) => `Downloaded: ${title}`, failed: (title) => `Download failed: ${title}`
   },
@@ -123,6 +152,7 @@ export const en: Dict = {
     latest: 'Right now', latestNone: 'Skip older videos', latestN: (n) => `Get the last ${n}`,
     loginNext: 'This channel needs a sign-in.',
     retryNext: 'It will be tried again at the next check.',
+    watch: 'Watch', playlist: 'Playlist', channel: (tabs) => `Channel: ${tabs}`,
     emptyTitle: 'Your following list is empty',
     emptyBody: 'Paste a channel or playlist link above. Videofly checks it regularly and downloads new videos.',
     checkAll: 'Check all', check: 'Check now', checking: 'Checking…', never: 'Not checked yet',

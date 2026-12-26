@@ -159,7 +159,7 @@
 
 .segmented span {
   display: block;
-  padding: 6px;
+  padding: 6px 10px;
   border-radius: 9px;
   color: var(--muted);
   font-weight: 600;
@@ -217,6 +217,11 @@
 
 .check-note {
   padding: 0 10px;
+}
+
+.check.is-flush {
+  padding: 0;
+  font-weight: 600;
 }
 
 .field-line {
@@ -452,7 +457,8 @@
 .picker {
   display: flex;
   flex-direction: column;
-  height: min(520px, calc(100vh - 248px));
+  height: min(560px, calc(100vh - 296px));
+  min-height: 232px;
 }
 
 .picker-tools {
@@ -474,8 +480,9 @@
   border-radius: 10px;
 }
 
+/* Halka listede değil, etkin öğededir. */
 .picker-list:focus-visible {
-  outline-offset: 0;
+  outline: none;
 }
 
 .entry {
@@ -488,17 +495,26 @@
   gap: 12px;
   height: 60px;
   padding: 0 10px;
+  /* Yan yana seçili satırlar arasında 2px kalır. */
+  border-block: 1px solid transparent;
   border-radius: 10px;
+  background-clip: padding-box;
   cursor: pointer;
 }
 
 .entry:hover,
 .picker-list:focus .entry.is-active {
-  background: var(--hover);
+  background-color: var(--hover);
+}
+
+:root:not([data-theme='light']) .entry[aria-selected='true'] {
+  background-color: var(--selected);
+  box-shadow: inset 0 0 0 1.5px var(--focus);
 }
 
 .picker-list:focus-visible .entry.is-active {
-  box-shadow: inset 0 0 0 2px var(--focus);
+  outline: 2px solid var(--text);
+  outline-offset: -3px;
 }
 
 .entry-box {
@@ -555,7 +571,7 @@
 }
 
 /* Kısa pencerede başlık tek satıra iner. */
-@media (max-height: 700px) {
+@media (max-height: 820px) {
   .options-hero:not(.is-loading) {
     align-items: center;
     gap: 12px;
@@ -602,4 +618,205 @@
 
 :root[data-theme='light'] .qualities label:has(:checked) {
   box-shadow: inset 0 0 0 1.5px var(--focus);
+}
+
+/* Toplu seçim */
+.section-tabs {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section-tabs button {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 6px 10px 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.section-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
+.section-tabs button:hover {
+  color: var(--text);
+}
+
+.section-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.section-tabs small {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.section-tabs em {
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11.5px;
+  font-style: normal;
+}
+
+.picker-tools {
+  align-items: center;
+}
+
+.picker-quick {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: 2px;
+  margin: -4px 0 6px -8px;
+}
+
+.picker-quickmenu {
+  display: none;
+}
+
+.picker-list.is-shorts .short {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.short-still {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--surface);
+}
+
+.short-still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.short-still .entry-box {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 20px;
+  height: 20px;
+  border-color: #fff;
+  background: rgb(15 18 30 / 0.6);
+}
+
+.short[aria-selected='true'] .short-still {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.short[aria-selected='true'] .entry-box {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Klavye halkası karenin içindedir; dıştaki koyu çizgi açık renkli karede de ayırır. */
+.picker-list:focus-visible .short.is-active .short-still::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.65), inset 0 0 0 1px rgb(0 0 0 / 0.65);
+  pointer-events: none;
+}
+
+.short bdi {
+  display: -webkit-box;
+  flex: none;
+  height: 36px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+/* Daha önce inenler: süre etiketinin karşı köşesinde. */
+.short-still .short-have {
+  bottom: calc(1lh + 10px);
+  left: 5px;
+  right: auto;
+  color: #58cfa0;
+}
+
+.entry-blank {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.picker-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.picker-format,
+.picker-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.picker-format .segmented {
+  min-width: 172px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.picker-submit .dialog-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Kısa pencere: listeye yer açılır. */
+@media (max-height: 700px) {
+  .picker {
+    height: calc(100vh - 292px);
+    min-height: 200px;
+  }
+
+  .picker-quick {
+    display: none;
+  }
+
+  .picker-quickmenu {
+    display: block;
+    flex: none;
+  }
+
+  .picker-tools,
+  .section-tabs {
+    margin-bottom: 6px;
+  }
+
 }

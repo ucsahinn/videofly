@@ -1,22 +1,31 @@
 import { FolderOpen, MoreHorizontal, RefreshCw, UserMinus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import type { ErrorCode, Preset, SiteId, Subscription } from '@shared/types'
+import type { ErrorCode, Preset, Section, SiteId, Subscription } from '@shared/types'
 import { api } from '../../api'
 import { IconButton, Select, Switch } from '../../components/controls'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
-import { siteName, useLang, useT } from '../../i18n'
+import { errorText, siteName, useLang, useT } from '../../i18n'
 import { folderName, formatAgo } from '../../lib/format'
 import { extractLinks } from '../../lib/links'
 import { AUDIO_FORMATS, audioLabel, presetSummary, qualityChoices, qualityLabel } from '../../lib/preset'
-import { CONNECTABLE } from '../../lib/sites'
+import { canConnect } from '../../lib/sites'
 import { useStore } from '../../store/store'
+
+const WATCHABLE: Section[] = ['videos', 'shorts', 'streams']
+const isChannel = (url: string) => /youtube\.com\/(@|channel\/|c\/|user\/)/.test(url)
+/** En az bir sekme izlenir; sıra sabit kalır. */
+const toggled = (current: Section[], section: Section): Section[] => {
+  const next = WATCHABLE.filter((s) => (s === section ? !current.includes(s) : current.includes(s)))
+  return next.length ? next : current
+}
 
 export function SubscriptionsView() {
   const t = useT()
   const items = useStore((s) => s.subscriptions)
   const [url, setUrl] = useState('')
   const [latest, setLatest] = useState(3)
+  const [sections, setSections] = useState<Section[]>(['videos'])
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<ErrorCode | 'invalid' | null>(null)
 
@@ -26,7 +35,7 @@ export function SubscriptionsView() {
     if (!link) return setError('invalid')
     setAdding(true)
     setError(null)
-    const result = await api().subscribe({ url: link, downloadLatest: latest })
+    const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? sections : undefined })
     setAdding(false)
     if (result.ok) setUrl('')
     else setError(result.error.code)
@@ -74,6 +83,17 @@ export function SubscriptionsView() {
               {adding ? t.subs.adding : t.subs.add}
             </button>
           </form>
+          {isChannel(url) && (
+            <div className="follow-tabs" role="group" aria-labelledby="follow-tabs-label">
+              <span id="follow-tabs-label">{t.subs.watch}</span>
+              {WATCHABLE.map((section) => (
+                <label key={section} className="check">
+                  <input type="checkbox" checked={sections.includes(section)} onChange={() => setSections((c) => toggled(c, section))} />
+                  <span>{t.collection.sections[section]}</span>
+                </label>
+              ))}
+            </div>
+          )}
           {error && (
             <p id="follow-error" className="form-error" role="alert">
               {error === 'invalid' ? t.subs.invalid : `${t.errors[error].what} ${t.errors[error].next}`}
@@ -102,7 +122,8 @@ function Row({ item }: { item: Subscription }) {
   const t = useT()
   const lang = useLang()
   const defaultFolder = useStore((s) => s.settings.folder)
-  const needsLogin = item.error?.code === 'login_required'
+  const connectable = canConnect(item.error?.code, item.site)
+  const watched = item.sections?.length ? item.sections : (['videos'] as Section[])
   const setPreset = (patch: Partial<Preset>) => void api().updateSubscription(item.id, { preset: { ...item.preset, ...patch } })
   const changeFolder = async () => {
     const folder = await api().pickFolder()
@@ -118,7 +139,20 @@ function Row({ item }: { item: Subscription }) {
       ? qualityChoices(item.preset.quality).map((quality) => ({ type: 'item', role: 'radio', label: qualityLabel(quality, lang), checked: item.preset.quality === quality, onSelect: () => setPreset({ quality }) }))
       : AUDIO_FORMATS.map((audioFormat) => ({ type: 'item', role: 'radio', label: audioLabel(audioFormat, lang), checked: item.preset.audioFormat === audioFormat, onSelect: () => setPreset({ audioFormat }) }))
 
+  const tabs: MenuEntry[] =
+    item.kind === 'channel'
+      ? [
+          { type: 'heading', label: t.subs.watch },
+          ...WATCHABLE.map((section): MenuEntry => ({
+            type: 'item', role: 'checkbox', keepOpen: true, label: t.collection.sections[section], checked: watched.includes(section),
+            onSelect: () => void api().updateSubscription(item.id, { sections: toggled(watched, section) })
+          })),
+          { type: 'separator' }
+        ]
+      : []
+
   const entries: MenuEntry[] = [
+    ...tabs,
     { type: 'heading', label: t.preset.kind },
     ...(['video', 'audio'] as const).map((kind): MenuEntry => ({ type: 'item', role: 'radio', label: t.preset[kind], checked: item.preset.kind === kind, onSelect: () => setPreset({ kind }) })),
     { type: 'separator' },
@@ -136,6 +170,7 @@ function Row({ item }: { item: Subscription }) {
         <h3 dir="auto">{item.title}</h3>
         <p className="row-meta">
           <span>{siteName(item.site)}</span>
+          <span>{item.kind === 'channel' ? t.subs.channel(watched.map((s) => t.collection.sections[s]).join(', ')) : t.subs.playlist}</span>
           <span>{presetSummary(item.preset, lang)}</span>
           {item.folder !== defaultFolder && (
             <span>
@@ -145,7 +180,11 @@ function Row({ item }: { item: Subscription }) {
         </p>
         {item.error ? (
           <p className="row-meta" data-tone="error">
-            {needsLogin ? t.subs.loginNext : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
+            {item.error.code === 'login_required'
+              ? t.subs.loginNext
+              : item.error.code === 'bot_check'
+                ? `${errorText(t, 'bot_check', item.site).what} ${errorText(t, 'bot_check', item.site).next}`
+                : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
           </p>
         ) : (
           <p className="row-meta">
@@ -155,7 +194,7 @@ function Row({ item }: { item: Subscription }) {
         )}
       </div>
       <div className="sub-actions">
-        {needsLogin && CONNECTABLE.includes(item.site) && (
+        {connectable && (
           <button type="button" className="button is-small is-outline" onClick={() => void api().openSite(item.site as SiteId)}>
             {t.row.connectShort(siteName(item.site))}
           </button>

@@ -509,3 +509,11 @@ input[type='radio']:checked::after {
     outline: 3px dashed CanvasText;
   }
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}

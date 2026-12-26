@@ -38,6 +38,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   selection: Selection
   dialog: Dialog | null
   listSearchOpen: boolean
+  /** Açılıp kapatılan gruplar; uygulama açık kaldıkça hatırlanır. */
+  expanded: Record<string, boolean>
   toasts: Toast[]
   announcement: string
 }
@@ -53,7 +55,7 @@ const INITIAL: State = {
   engine: { ready: true, updating: false },
   view: 'downloads', settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
-  selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, toasts: [], announcement: ''
+  selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: ''
 }
 
 export const useStore = create<State>(() => INITIAL)
@@ -68,7 +70,7 @@ export function onItemChange(listener: Listener): () => void {
 
 function retryAfterConnect(sites: SiteId[]): void {
   const ids = Object.values(useStore.getState().downloads)
-    .filter((d) => d.status === 'error' && d.error?.code === 'login_required' && sites.includes(d.site as SiteId))
+    .filter((d) => d.status === 'error' && (d.error?.code === 'login_required' || d.error?.code === 'bot_check') && sites.includes(d.site as SiteId))
     .map((d) => d.id)
   if (ids.length) void api().retry(ids)
 }
@@ -97,7 +99,7 @@ export function applyEvent(event: AppEvent): void {
       for (const id of event.ids) delete downloads[id]
       const ids = new Set([...state.selection.ids].filter((id) => downloads[id]))
       const anchor = state.selection.anchor
-      useStore.setState({ downloads, selection: { ids, anchor: anchor && downloads[anchor] ? anchor : null } })
+      useStore.setState({ downloads, selection: { ids, anchor: anchor && (anchor.startsWith('g:') || downloads[anchor]) ? anchor : null } })
       break
     }
     case 'subscription': {

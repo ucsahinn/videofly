@@ -15,6 +15,7 @@ export function Toolbar() {
   const list = useStore((s) => s.list)
   const selected = useStore((s) => s.selection.ids)
   const total = useStore((s) => counts(s.downloads).total)
+  const videos = useStore((s) => counts(s.downloads).videos)
   const running = useStore((s) => counts(s.downloads).running)
   const done = useStore((s) => counts(s.downloads).done)
   const searchOpen = useStore((s) => s.listSearchOpen)
@@ -61,7 +62,7 @@ export function Toolbar() {
   return (
     <div className="toolbar">
       <p className="toolbar-summary">
-        <span>{t.list.count(total)}</span>
+        {videos > 0 && <span>{t.list.count(videos)}</span>}
         {running > 0 && <span>{t.list.running(running)}</span>}
       </p>
       {(many || searchOpen || list.query) && (

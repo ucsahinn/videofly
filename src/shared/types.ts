@@ -31,6 +31,8 @@ export type Status =
   | 'error'
 
 export type ErrorCode =
+  /** Site "bot değilsin, doğrula" diyor: geçici; beklemek ya da hesap bağlamak çözer. */
+  | 'bot_check'
   | 'login_required' | 'private' | 'geo' | 'unavailable' | 'network' | 'disk_full' | 'no_video'
   | 'unsupported' | 'rate_limited' | 'drm' | 'not_started' | 'engine_missing' | 'file_access' | 'unknown'
 
@@ -76,9 +78,15 @@ export interface Download {
   /** Tek video olarak eklendi ama bağlantı bir listenin de parçası. */
   listUrl?: string
   subscriptionId?: string
+  group?: Group
+  /** Gruptaki sıra, 1'den başlar. */
+  groupIndex?: number
   createdAt: number
   finishedAt?: number
 }
+
+/** Kanal sekmeleri. Oynatma listeleri sekmesinin girdileri video değil, listedir. */
+export type Section = 'videos' | 'shorts' | 'streams' | 'playlists'
 
 export interface VideoOption { height: number; fps: number; hdr: boolean; codec: string; bytes?: number }
 export interface LangOption { code: string; name: string; auto?: boolean }
@@ -94,12 +102,36 @@ export interface VideoAnalysis {
   audioTracks: LangOption[]
   listUrl?: string
 }
-export interface CollectionEntry { id: string; url: string; title: string; duration?: number; thumb?: string; author?: string; alreadyDownloaded: boolean }
+export interface CollectionEntry { id: string; url: string; title: string; duration?: number; thumb?: string; author?: string; alreadyDownloaded: boolean
+  section?: Section
+  /** Sitenin bildirdiği izlenme ve tarih (ms); bilinmiyorsa yok. */
+  views?: number; publishedAt?: number
+  /** section 'playlists': listedeki video sayısı, biliniyorsa. */
+  count?: number
+}
 export interface CollectionAnalysis {
   type: 'collection'
   url: string; site: string; title: string; author?: string; kind: 'playlist' | 'channel'
   entries: CollectionEntry[]
+  /** Yalnız kanallarda: var olan sekmeler, gösterim sırasıyla. */
+  sections?: Section[]
 }
+
+/** Bir listeden toplu indirme. */
+export interface CollectionChoice {
+  /** null: sections içindeki tüm girdiler; sections da yoksa listenin tamamı. */
+  entryIds: string[] | null
+  sections?: Section[]
+  preset?: Preset
+  folder?: string
+  /** Dosya adının başına liste sırası: "01 Başlık". */
+  numbered?: boolean
+  /** Ses listesi: liste adı albüm, sıra parça numarası olarak yazılır ve .m3u8 çalma listesi oluşturulur. */
+  asAlbum?: boolean
+}
+
+/** Aynı listeden gelen indirmeler arayüzde tek grup olarak gösterilir. */
+export interface Group { id: string; title: string; kind: 'playlist' | 'channel'; url: string; folder: string; total: number }
 export type Analysis = VideoAnalysis | CollectionAnalysis
 
 /** Reddedilen API çağrıları atmaz; hata kodunu taşır. */
@@ -119,6 +151,9 @@ export interface AddResult { added: string[]; duplicates: { url: string; existin
 export interface Subscription {
   id: string; url: string; site: string; title: string; thumb?: string
   preset: Preset; folder: string; enabled: boolean
+  kind: 'playlist' | 'channel'
+  /** Kanalda izlenen sekmeler; listede yok. */
+  sections?: Section[]
   lastCheckedAt?: number; downloadedCount: number; checking: boolean
   error?: { code: ErrorCode; detail: string }
 }
@@ -186,8 +221,8 @@ export interface VideoflyApi {
   add(req: AddRequest): Promise<AddResult>
   /** 'choose' durumundaki öğenin içeriği. */
   collection(id: string): Promise<Result<CollectionAnalysis>>
-  /** entryIds null: tümü. 'choose' satırı kaldırılır, yerine video satırları gelir. */
-  chooseEntries(id: string, entryIds: string[] | null, preset?: Preset): Promise<Result<AddResult>>
+  /** 'choose' satırı kaldırılır, yerine video satırları gelir. */
+  chooseEntries(id: string, choice: CollectionChoice): Promise<Result<AddResult>>
   pause(ids: string[]): Promise<void>
   resume(ids: string[]): Promise<void>
   retry(ids: string[]): Promise<void>
@@ -197,8 +232,8 @@ export interface VideoflyApi {
   /** Sürükle-bırak ile dosyayı başka uygulamaya taşımayı başlatır. */
   startDrag(id: string): void
 
-  subscribe(req: { url: string; preset?: Preset; folder?: string; downloadLatest: number }): Promise<Result<Subscription>>
-  updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder'>>): Promise<void>
+  subscribe(req: { url: string; preset?: Preset; folder?: string; downloadLatest: number; sections?: Section[] }): Promise<Result<Subscription>>
+  updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder' | 'sections'>>): Promise<void>
   unsubscribe(id: string): Promise<void>
   checkSubscriptions(id?: string): Promise<void>
 

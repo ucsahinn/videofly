@@ -1,19 +1,28 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useT } from '../../i18n'
+import { rowIds, type ListRow } from '../../lib/groups'
 import { select, selectAll } from '../../lib/selection'
 import { openFile } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { DownloadRow } from './DownloadRow'
+import { GroupRow } from './GroupRow'
 
 const OVERSCAN = 6
 
 /** Yalnız görünen satırlar (ve odaktaki) çizilir; satır yüksekliği CSS'te sabittir. */
-export function DownloadList({ ids }: { ids: string[] }) {
+export const toggleGroup = (groupId: string, open: boolean) => useStore.setState((s) => ({ expanded: { ...s.expanded, [groupId]: open } }))
+
+export function DownloadList({ rows }: { rows: ListRow[] }) {
   const t = useT()
   const anchor = useStore((s) => s.selection.anchor)
   const ref = useRef<HTMLDivElement>(null)
-  const order = useRef(ids)
-  order.current = ids
+  const ids = rows.map((row) => row.key)
+  const expand = (key: string) => {
+    const row = rows.find((r) => r.key === key)
+    return row ? rowIds(row) : []
+  }
+  const current = useRef({ ids, expand })
+  current.current = { ids, expand }
   const [cursor, setCursor] = useState<string | null>(null)
   const [rowHeight, setRowHeight] = useState(114)
   const [range, setRange] = useState({ first: 0, last: 20 })
@@ -58,7 +67,8 @@ export function DownloadList({ ids }: { ids: string[] }) {
 
   const onSelect = useCallback((id: string, event: MouseEvent) => {
     setCursor(id)
-    useStore.setState((s) => ({ selection: select(s.selection, order.current, id, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey }) }))
+    const { ids, expand } = current.current
+    useStore.setState((s) => ({ selection: select(s.selection, ids, id, { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey }, expand) }))
     ;(event.currentTarget as HTMLElement).focus()
   }, [])
 
@@ -68,13 +78,13 @@ export function DownloadList({ ids }: { ids: string[] }) {
     // Satır henüz çizilmemiş olabilir; odak çizimden sonra verilir ve liste ona kayar.
     pendingFocus.current = id
     setCursor(id)
-    useStore.setState((s) => ({ selection: select(s.selection, ids, id, { shift }) }))
+    useStore.setState((s) => ({ selection: select(s.selection, ids, id, { shift }, expand) }))
   }
 
   function onKeyDown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault()
-      useStore.setState({ selection: selectAll(ids) })
+      useStore.setState({ selection: selectAll([...new Set(rows.flatMap(rowIds))]) })
       return
     }
     const row = event.target as HTMLElement
@@ -86,9 +96,18 @@ export function DownloadList({ ids }: { ids: string[] }) {
     else if (event.key === 'ArrowUp') moveTo(index - 1, event.shiftKey)
     else if (event.key === 'Home') moveTo(0, event.shiftKey)
     else if (event.key === 'End') moveTo(ids.length - 1, event.shiftKey)
-    else if (event.key === ' ') useStore.setState((s) => ({ selection: select(s.selection, ids, id, { ctrl: true }) }))
+    else if (event.key === ' ') useStore.setState((s) => ({ selection: select(s.selection, ids, id, { ctrl: true }, expand) }))
     else if (event.key === 'Enter') {
-      if (useStore.getState().downloads[id]?.status === 'done') void openFile(id)
+      const entry = rows[index]
+      if (entry?.type === 'group') toggleGroup(entry.group.id, !entry.open)
+      else if (useStore.getState().downloads[id]?.status === 'done') void openFile(id)
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      const entry = rows[index]
+      const open = event.key === 'ArrowRight'
+      if (entry?.type === 'group') {
+        if (entry.open !== open) toggleGroup(entry.group.id, open)
+        else if (open) moveTo(index + 1, false)
+      } else if (!open && entry?.groupKey) moveTo(ids.indexOf(entry.groupKey), false)
     } else return
     event.preventDefault()
   }
@@ -106,7 +125,7 @@ export function DownloadList({ ids }: { ids: string[] }) {
     <div
       ref={ref}
       className="list"
-      role="grid"
+      role={rows.some((row) => row.type === 'group') ? 'treegrid' : 'grid'}
       aria-label={t.list.label}
       aria-multiselectable="true"
       aria-rowcount={ids.length}
@@ -117,9 +136,15 @@ export function DownloadList({ ids }: { ids: string[] }) {
         if (id) setCursor(id)
       }}
     >
-      {shown.map((i) => (
-        <DownloadRow key={ids[i]} id={ids[i]!} index={i} top={i * rowHeight} active={ids[i] === active} onSelect={onSelect} />
-      ))}
+      {shown.map((i) => {
+        const row = rows[i]!
+        const common = { index: i, top: i * rowHeight, active: row.key === active, onSelect }
+        return row.type === 'group' ? (
+          <GroupRow key={row.key} row={row} {...common} />
+        ) : (
+          <DownloadRow key={row.key} id={row.id} child={row.child} {...common} />
+        )
+      })}
     </div>
   )
 }

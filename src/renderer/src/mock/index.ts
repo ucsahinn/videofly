@@ -1,6 +1,6 @@
-import type { AddRequest, AddResult, AppEvent, Download, Preset, Result, Settings, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import type { AddRequest, AddResult, AppEvent, CollectionAnalysis, Download, Result, Settings, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
-import { accounts as seedAccounts, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
+import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
 import { still } from './thumbs'
 
 const MB = 1024 * 1024
@@ -90,14 +90,15 @@ export function createMockApi(search: string): VideoflyApi {
   async function begin(item: Download): Promise<void> {
     await wait(1100)
     if (/playlist|\/@|\/channel\//.test(item.url)) {
-      update(item.id, { status: 'choose', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), collection: { title: 'Anadolu Yolculuğu, tüm bölümler', count: 42, kind: item.url.includes('@') ? 'channel' : 'playlist' } })
+      update(item.id, { status: 'choose', title: collectionOf(item.url).title, thumb: still(0), collection: { title: collectionOf(item.url).title, count: collectionOf(item.url).entries.filter((e) => e.section !== 'playlists').length, kind: item.url.includes('@') ? 'channel' : 'playlist' } })
     } else if (item.url.includes('instagram') && !accounts.find((a) => a.site === 'instagram')?.connected) {
       update(item.id, { status: 'error', error: { code: 'login_required', detail: 'login required' } })
     } else if (item.url.includes('hata')) {
       update(item.id, { status: 'error', error: { code: 'unavailable', detail: 'Video unavailable' } })
     } else {
       const i = Number(item.id.slice(1))
-      update(item.id, { status: 'downloading', title: TITLES[i % TITLES.length], thumb: still(i), duration: 640, progress: 0, bytesDone: 0, bytesTotal: 320 * MB })
+      const listUrl = /[?&]list=/.test(item.url) ? 'https://www.youtube.com/playlist?list=mock2' : undefined
+      update(item.id, { listUrl, status: 'downloading', title: TITLES[i % TITLES.length], thumb: still(i), duration: 640, progress: 0, bytesDone: 0, bytesTotal: 320 * MB })
     }
   }
 
@@ -140,10 +141,22 @@ export function createMockApi(search: string): VideoflyApi {
     listUrl: 'https://www.youtube.com/playlist?list=mock'
   })
 
-  const collectionOf = (url: string) => ({
-    type: 'collection' as const, url, site: 'youtube', title: 'Anadolu Yolculuğu, tüm bölümler', author: 'Gezgin Kamera',
-    kind: 'playlist' as const, entries: entries(url.includes('@') ? 318 : 42)
-  })
+  const collectionOf = (url: string): CollectionAnalysis => {
+    const base = { type: 'collection' as const, url, site: 'youtube', author: 'Gezgin Kamera' }
+    if (url.includes('@')) {
+      const huge = url.includes('devarsiv')
+      if (url.includes('tekkanal')) return { ...base, title: 'Tek Sekme Atölyesi', kind: 'channel', sections: ['videos'], entries: channelEntries({ videos: 24, shorts: 0, streams: 0, playlists: 0 }) }
+      return {
+        ...base, title: huge ? 'Dev Arşiv' : 'Mavi Rota', kind: 'channel',
+        sections: ['videos', 'shorts', 'streams', 'playlists'],
+        entries: channelEntries(huge ? { videos: 5000, shorts: 5000, streams: 40, playlists: 20 } : { videos: 312, shorts: 540, streams: 12, playlists: 9 })
+      }
+    }
+    if (url.includes('list=music')) {
+      return { ...base, title: 'Akşam Dinletisi', kind: 'playlist', entries: entries(24).map((e, i) => ({ ...e, title: `Parça ${i + 1}: ney ve piyano`, duration: 150 + ((i * 37) % 200) })) }
+    }
+    return { ...base, title: 'Anadolu Yolculuğu, tüm bölümler', kind: 'playlist', entries: entries(42) }
+  }
 
   const setSub = (id: string, patch: Partial<Subscription>) => {
     subs = subs.map((s) => (s.id === id ? { ...s, ...patch } : s))
@@ -182,13 +195,27 @@ export function createMockApi(search: string): VideoflyApi {
       await wait(400)
       return ok(collectionOf(downloads.find((d) => d.id === id)?.url ?? ''))
     },
-    chooseEntries: async (id, entryIds, preset?: Preset) => {
+    chooseEntries: async (id, choice) => {
       const row = downloads.find((d) => d.id === id)
       if (!row) return { ok: false, error: { code: 'unknown', detail: '' } }
-      const chosen = collectionOf(row.url).entries.filter((e) => !entryIds || entryIds.includes(e.id))
+      const all = collectionOf(row.url)
+      const chosen = all.entries.filter((e) =>
+        choice.entryIds ? choice.entryIds.includes(e.id) : !choice.sections || choice.sections.includes(e.section ?? 'videos'))
       downloads = downloads.filter((d) => d.id !== id)
       emit({ type: 'download-removed', ids: [id] })
-      return ok(await add({ text: chosen.map((e) => e.url).join(' '), preset, allowDuplicate: true }))
+      const group = { id: `g${Date.now()}`, title: all.title, kind: all.kind, url: row.url, folder: choice.folder ?? row.folder, total: chosen.length }
+      const added = chosen.map((e, i): Download => {
+        const item = makeDownload(i, {
+          url: e.url, title: e.title, thumb: e.thumb, duration: e.duration, group, groupIndex: i + 1, preset: choice.preset ?? row.preset,
+          status: i < settings.concurrent ? 'downloading' : 'queued', progress: i < settings.concurrent ? 0 : null,
+          bytesTotal: 120 * MB, bytesDone: 0, media: undefined, filePath: undefined, createdAt: Date.now()
+        })
+        item.id = `c${Date.now()}-${i}`
+        return item
+      })
+      downloads = [...added, ...downloads]
+      added.forEach((item) => emit({ type: 'download', item }))
+      return ok({ added: added.map((d) => d.id), duplicates: [], invalid: 0 })
     },
     pause: async (ids) => each(ids, (d) => (d.status === 'downloading' || d.status === 'queued' ? { status: 'paused', speed: undefined, eta: undefined } : null)),
     resume: async (ids) => each(ids, (d) => (d.status === 'paused' ? { status: 'downloading' } : null)),
@@ -203,10 +230,10 @@ export function createMockApi(search: string): VideoflyApi {
     openFile: async () => ok(null),
     showInFolder: async () => ok(null),
     startDrag: () => undefined,
-    subscribe: async ({ url, preset, folder }) => {
+    subscribe: async ({ url, preset, folder, sections }) => {
       await wait(800)
       if (url.includes('hata')) return { ok: false, error: { code: 'unsupported', detail: '' } }
-      const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
+      const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', kind: url.includes('@') ? 'channel' : 'playlist', sections, thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
       subs = [item, ...subs]
       emit({ type: 'subscription', item })
       return ok(item)

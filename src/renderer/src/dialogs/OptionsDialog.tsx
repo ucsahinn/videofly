@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Clip, Preset, Quality, VideoAnalysis, VideoOption, ErrorCode } from '@shared/types'
 import { api } from '../api'
-import { Select, Switch } from '../components/controls'
+import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Thumb } from '../components/Thumb'
 import { siteName, useLang, useT } from '../i18n'
@@ -191,10 +191,10 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
         <div>
           {!!analysis.duration && !analysis.isLive && (
             <div>
-              <div className="field-line is-spread">
+              <label className="check is-flush">
+                <input type="checkbox" checked={!!clip} onChange={(e) => setClip(e.target.checked ? { start: 0, end: Math.round(analysis.duration ?? 0) } : null)} />
                 <span>{t.options.clip}</span>
-                <Switch label={t.options.clip} checked={!!clip} onChange={(on) => setClip(on ? { start: 0, end: Math.round(analysis.duration ?? 0) } : null)} />
-              </div>
+              </label>
               {clip && <ClipRange duration={Math.round(analysis.duration)} clip={clip} onChange={setClip} />}
             </div>
           )}

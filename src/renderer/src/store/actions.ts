@@ -19,8 +19,22 @@ export function dismissToast(id: number): void {
   useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
 }
 
+/** Bu oturumda eklenen ve bir listenin de parçası olduğu henüz söylenmemiş indirmeler. */
+const unannounced = new Set<string>()
+
+export function offerList(item: Download | undefined): void {
+  const listUrl = item?.listUrl
+  if (!item || !listUrl || item.group || !unannounced.delete(item.id)) return
+  const t = dict()
+  toast(t.options.partOfList, { actions: [{ label: t.toast.getList, run: () => void add({ text: listUrl }) }] })
+}
+
 export function reportAdd(result: AddResult, request: AddRequest): void {
   const t = dict()
+  for (const id of result.added) {
+    unannounced.add(id)
+    offerList(useStore.getState().downloads[id])
+  }
   for (const duplicate of result.duplicates) {
     toast(t.toast.duplicate, {
       actions: [

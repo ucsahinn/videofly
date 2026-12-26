@@ -122,7 +122,7 @@ describe('özel kalite yüksekliği', () => {
 describe('sayaçlar', () => {
   it('toplam, süren ve biten', () => {
     const item = (status: Download['status']) => ({ status }) as Download
-    expect(counts({ a: item('done'), b: item('downloading'), c: item('processing'), d: item('error') })).toEqual({ total: 4, running: 2, done: 1 })
+    expect(counts({ a: item('done'), b: item('downloading'), c: item('processing'), d: item('error') })).toEqual({ total: 4, videos: 4, running: 2, done: 1 })
   })
 })
 

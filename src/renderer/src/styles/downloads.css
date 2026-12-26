@@ -213,11 +213,11 @@ h2.toolbar-summary {
   background: var(--hover);
 }
 
+/* Saydam kenar yüksekliği değiştirmez; yan yana seçili satırlar arasında 2px bırakır. */
 .row[aria-selected='true'] {
-  background: var(--selected);
-}
-
-:root[data-theme='light'] .row[aria-selected='true'] {
+  padding-block: 11px;
+  border-block: 1px solid transparent;
+  background: var(--selected) padding-box;
   box-shadow: inset 0 0 0 1.5px var(--focus);
 }
 
@@ -706,4 +706,144 @@ h2.toolbar-summary {
 .column.downloads-head,
 .toolbar {
   width: calc(100% - 24px);
+}
+
+/* Grup: üst üste duran kareler */
+.row.is-group .row-thumb {
+  isolation: isolate;
+}
+
+.row.is-group .row-thumb::before,
+.row.is-group .row-thumb::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 8px;
+  right: 8px;
+  top: -4px;
+  height: 12px;
+  border-radius: 8px;
+  background: var(--edge);
+  opacity: 0.6;
+}
+
+.row.is-group .row-thumb::after {
+  left: 16px;
+  right: 16px;
+  top: -8px;
+  opacity: 0.3;
+}
+
+.row.is-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-line-clamp: none;
+}
+
+.row.is-group h3 span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.disclosure {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin-left: -4px;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.disclosure:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.disclosure svg {
+  transition: rotate var(--fast) var(--ease);
+}
+
+.disclosure[aria-expanded='true'] svg {
+  rotate: 90deg;
+}
+
+.row.is-group .row-meta > span:first-of-type {
+  color: var(--text);
+}
+
+.row.is-group .row-meta > span:first-of-type {
+  flex: none;
+}
+
+/* Hata satırı: sayı ve ne yapılabileceği, her genişlikte yazıyla. */
+.group-failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.group-failed [data-tone='error'] {
+  color: var(--error);
+}
+
+.group-failed .text-button {
+  padding: 1px 4px;
+  margin-inline: -4px;
+  font-size: 13px;
+}
+
+/* Grubun öğeleri içeride durur; ince çizgi aidiyeti gösterir. */
+.list > .row.is-child {
+  left: 28px;
+}
+
+.row.is-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 2px;
+  background: var(--line);
+}
+
+/* Seçim kutucuğu (kanal sekmeleri) */
+.popbox {
+  min-width: 232px;
+  padding: 12px;
+}
+
+.popbox fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.popbox legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.popbox .check small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.popbox .button {
+  width: 100%;
+}
+
+.popbox-note {
+  color: var(--muted);
 }

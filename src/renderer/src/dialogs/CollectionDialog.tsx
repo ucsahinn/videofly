@@ -1,39 +1,41 @@
-import { Check, Search } from 'lucide-react'
+import { Check, ChevronDown, ListVideo, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { CollectionAnalysis, CollectionEntry, ErrorCode } from '@shared/types'
+import type { AudioFormat, CollectionAnalysis, CollectionChoice, CollectionEntry, ErrorCode, Preset, Quality, Section } from '@shared/types'
 import { api } from '../api'
+import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
-import { useT } from '../i18n'
-import { formatDuration } from '../lib/format'
+import { Menu } from '../components/Menu'
+import { errorText, useLang, useT } from '../i18n'
+import { availableSorts, latest, replaceIn, sectionOf, sectionsOf, setRange, sortEntries, totals, type SortKey } from '../lib/collection'
+import { formatDuration, formatNumber, formatTotal } from '../lib/format'
 import { matches } from '../lib/list'
-import { add, reportAdd, toast, dict, whenChoosable } from '../store/actions'
+import { AUDIO_FORMATS, audioLabel, qualityChoices, qualityLabel } from '../lib/preset'
+import { add, dict, reportAdd, toast, whenChoosable } from '../store/actions'
 import { useStore } from '../store/store'
 
-const ROW = 60
 const close = () => useStore.setState({ dialog: null })
-const failed = (code: ErrorCode) => toast(`${dict().errors[code].what} ${dict().errors[code].next}`)
 
-async function download(analysis: CollectionAnalysis, id: string | null, entries: CollectionEntry[]): Promise<void> {
-  const all = entries.length === analysis.entries.length
+async function download(analysis: CollectionAnalysis, id: string | null, chosen: CollectionEntry[], choice: CollectionChoice): Promise<void> {
   let rowId = id
   if (!rowId) {
     // Liste klasörü kuralı işlesin diye önce liste satırı açılır, seçim onun üzerinden yapılır.
     const added = await api().add({ text: analysis.url, allowDuplicate: true })
     rowId = added.added[0] ?? null
     if (!rowId || !(await whenChoosable(rowId))) {
-      await add({ text: entries.map((e) => e.url).join('\n'), allowDuplicate: true })
+      await add({ text: chosen.map((e) => e.url).join('\n'), preset: choice.preset, allowDuplicate: true })
       return
     }
   }
-  const result = await api().chooseEntries(rowId, all ? null : entries.map((e) => e.id))
+  const result = await api().chooseEntries(rowId, choice)
   if (result.ok) reportAdd(result.value, { text: analysis.url })
-  else failed(result.error.code)
+  else toast(`${errorText(dict(), result.error.code, analysis.site).what} ${errorText(dict(), result.error.code, analysis.site).next}`)
 }
 
 export function CollectionById({ id }: { id: string }) {
   const t = useT()
   const [analysis, setAnalysis] = useState<CollectionAnalysis | null>(null)
   const [error, setError] = useState<ErrorCode | null>(null)
+  const site = useStore((s) => s.downloads[id]?.site)
 
   useEffect(() => {
     let alive = true
@@ -53,7 +55,7 @@ export function CollectionById({ id }: { id: string }) {
   return (
     <Dialog title={t.collection.loading} onClose={close}>
       <div className="dialog-message" role="status">
-        {error ? (<><p>{t.errors[error].what}</p><p>{t.errors[error].next}</p></>) : <p>{t.collection.loading}</p>}
+        {error ? (<><p>{errorText(t, error, site).what}</p><p>{errorText(t, error, site).next}</p></>) : <p>{t.collection.loading}</p>}
       </div>
     </Dialog>
   )
@@ -61,77 +63,74 @@ export function CollectionById({ id }: { id: string }) {
 
 export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysis; id: string | null }) {
   const t = useT()
-  const [query, setQuery] = useState('')
-  const [picked, setPicked] = useState(() => new Set(analysis.entries.filter((e) => !e.alreadyDownloaded).map((e) => e.id)))
-  const [active, setActive] = useState(0)
-  const [view, setView] = useState({ top: 0, height: 420 })
-  const list = useRef<HTMLDivElement>(null)
-
-  const shown = useMemo(
-    () => (query.trim() ? analysis.entries.filter((e) => matches(`${e.title} ${e.author ?? ''}`, query)) : analysis.entries),
-    [analysis, query]
+  const lang = useLang()
+  const { kind } = analysis
+  const base = useStore((s) => (id ? s.downloads[id]?.preset : undefined) ?? s.settings.preset)
+  const sections = useMemo(() => sectionsOf(analysis.entries, analysis.sections), [analysis])
+  const [section, setSection] = useState<Section | null>(sections[0] ?? null)
+  const inSection = useMemo(
+    () => (section ? analysis.entries.filter((e) => sectionOf(e) === section) : analysis.entries),
+    [analysis, section]
   )
+  const [query, setQuery] = useState('')
+  const sorts = useMemo(() => availableSorts(inSection, kind), [inSection, kind])
+  const [wanted, setSort] = useState<SortKey>(kind === 'channel' ? 'newest' : 'listed')
+  const sort = sorts.includes(wanted) ? wanted : sorts[0]!
+  const shown = useMemo(() => {
+    const sorted = sortEntries(inSection, sort, kind)
+    return query.trim() ? sorted.filter((e) => matches(`${e.title} ${e.author ?? ''}`, query)) : sorted
+  }, [inSection, sort, kind, query])
+  // Oynatma listesinde inmemişler hazır seçili gelir; kanalda seçim boş başlar.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(
+    () => new Set(kind === 'playlist' ? analysis.entries.filter((e) => !e.alreadyDownloaded).map((e) => e.id) : [])
+  )
+  const [format, setFormat] = useState<{ kind: Preset['kind']; quality: Quality; audioFormat: AudioFormat }>(() => ({
+    kind: base.kind,
+    quality: base.quality,
+    audioFormat: base.kind === 'audio' || base.audioFormat !== 'original' ? base.audioFormat : 'mp3'
+  }))
+  const [numbered, setNumbered] = useState(false)
+  // Elle değiştirilene dek: oynatma listesinde ya da bütün bir liste seçiliyken açık.
+  const [albumChoice, setAlbum] = useState<boolean | null>(null)
 
-  useEffect(() => {
-    const node = list.current
-    if (!node) return
-    const observer = new ResizeObserver(() => setView((v) => ({ ...v, height: node.clientHeight })))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
+  const chosen = useMemo(() => analysis.entries.filter((e) => picked.has(e.id)), [analysis, picked])
+  const sum = totals(chosen)
+  const audio = format.kind === 'audio'
+  const album = albumChoice ?? (kind === 'playlist' || sum.lists > 0)
+  const perSection = useMemo(() => {
+    const counts = new Map<Section, { all: number; picked: number }>()
+    for (const entry of analysis.entries) {
+      const count = counts.get(sectionOf(entry)) ?? { all: 0, picked: 0 }
+      count.all++
+      if (picked.has(entry.id)) count.picked++
+      counts.set(sectionOf(entry), count)
+    }
+    return counts
+  }, [analysis, picked])
 
-  useEffect(() => {
-    setActive(0)
-    if (list.current) list.current.scrollTop = 0
-  }, [query])
+  const pick = (entries: CollectionEntry[]) => setPicked((current) => replaceIn(current, shown, entries))
+  const quick: [string, () => void][] = [
+    ...[10, 25, 50]
+      .filter((n) => n < shown.length)
+      .map((n): [string, () => void] => [t.collection.last(n), () => pick(latest(sortEntries(shown, kind === 'channel' ? 'newest' : 'listed', kind), n, kind))]),
+    ...(section === 'playlists' ? [] : [[t.collection.fresh, () => pick(shown.filter((e) => !e.alreadyDownloaded))] as [string, () => void]]),
+    [t.collection.everything, () => pick(shown)],
+    [t.collection.selectNone, () => setPicked(new Set())]
+  ]
 
-  const first = Math.max(0, Math.floor(view.top / ROW) - 4)
-  const last = Math.min(shown.length, Math.ceil((view.top + view.height) / ROW) + 4)
-
-  const toggle = (entryId: string) =>
-    setPicked((current) => {
-      const next = new Set(current)
-      if (!next.delete(entryId)) next.add(entryId)
-      return next
-    })
-  const setShown = (on: boolean) =>
-    setPicked((current) => {
-      const next = new Set(current)
-      for (const entry of shown) {
-        if (on) next.add(entry.id)
-        else next.delete(entry.id)
-      }
-      return next
-    })
-
-  function move(index: number) {
-    const next = Math.max(0, Math.min(shown.length - 1, index))
-    setActive(next)
-    const node = list.current
-    if (!node) return
-    if (next * ROW < node.scrollTop) node.scrollTop = next * ROW
-    else if ((next + 1) * ROW > node.scrollTop + node.clientHeight) node.scrollTop = (next + 1) * ROW - node.clientHeight
-  }
-
-  function onKeyDown(event: KeyboardEvent) {
-    const entry = shown[active]
-    if (event.key === 'ArrowDown') move(active + 1)
-    else if (event.key === 'ArrowUp') move(active - 1)
-    else if (event.key === 'PageDown') move(active + Math.floor(view.height / ROW))
-    else if (event.key === 'PageUp') move(active - Math.floor(view.height / ROW))
-    else if (event.key === 'Home') move(0)
-    else if (event.key === 'End') move(shown.length - 1)
-    else if (event.key === ' ' && entry) toggle(entry.id)
-    else if (event.ctrlKey && event.key.toLowerCase() === 'a') setShown(true)
-    else return
-    event.preventDefault()
-  }
-
-  const chosen = analysis.entries.filter((e) => picked.has(e.id))
   const submit = () => {
+    const whole = !sections.length && chosen.length === analysis.entries.length
+    const choice: CollectionChoice = {
+      entryIds: whole ? null : chosen.map((e) => e.id),
+      preset: { ...base, ...format },
+      numbered: numbered || undefined,
+      asAlbum: (audio && album) || undefined
+    }
     close()
-    void download(analysis, id, chosen)
+    void download(analysis, id, chosen, choice)
   }
+
+  const duration = sum.seconds ? (sum.partial ? t.collection.atLeast : t.collection.total)(formatTotal(sum.seconds, lang)) : ''
 
   return (
     <Dialog
@@ -139,68 +138,286 @@ export function CollectionPicker({ analysis, id }: { analysis: CollectionAnalysi
       size="large"
       onClose={close}
       footer={
-        <>
-          <p className="dialog-note" aria-live="polite">{t.collection.selected(chosen.length, analysis.entries.length)}</p>
-          <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          <button type="button" className="button is-primary" disabled={!chosen.length} onClick={submit}>{t.collection.confirm(chosen.length)}</button>
-        </>
+        <div className="picker-foot">
+          <div className="picker-format">
+            <div className="segmented" role="radiogroup" aria-label={t.options.kind}>
+              {(['video', 'audio'] as const).map((value) => (
+                <label key={value}>
+                  <input type="radio" name="collection-kind" checked={format.kind === value} onChange={() => setFormat((f) => ({ ...f, kind: value }))} />
+                  <span>{value === 'video' ? t.options.video : t.preset.audio}</span>
+                </label>
+              ))}
+            </div>
+            {audio ? (
+              <Select
+                label={t.preset.audioFormat}
+                value={format.audioFormat}
+                onChange={(audioFormat) => setFormat((f) => ({ ...f, audioFormat }))}
+                options={AUDIO_FORMATS.map((value) => ({ value, label: audioLabel(value, lang) }))}
+              />
+            ) : (
+              <Select
+                label={t.preset.quality}
+                value={format.quality}
+                onChange={(quality) => setFormat((f) => ({ ...f, quality }))}
+                options={qualityChoices(format.quality).map((value) => ({ value, label: qualityLabel(value, lang) }))}
+              />
+            )}
+            <label className="check">
+              <input type="checkbox" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
+              <span>{t.collection.numbered}</span>
+            </label>
+            {audio && (
+              <label className="check">
+                <input type="checkbox" checked={album} onChange={(e) => setAlbum(e.target.checked)} />
+                <span>{t.collection.album}</span>
+              </label>
+            )}
+          </div>
+          <div className="picker-submit">
+            <p className="dialog-note" aria-live="polite">
+              {chosen.length ? [t.collection.summary(sum.videos, sum.lists, audio), duration].filter(Boolean).join(', ') : t.collection.nothing}
+            </p>
+            <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
+            <button type="button" className="button is-primary" disabled={!chosen.length} onClick={submit}>
+              {chosen.length
+                ? t.collection.get(sum.videos, sum.lists, audio, format.audioFormat === 'original' ? '' : audioLabel(format.audioFormat, lang))
+                : t.collection.chooseSome}
+            </button>
+          </div>
+        </div>
       }
     >
       <div className="picker">
-        <div className="picker-tools">
-          <label className="toolbar-search">
-            <Search size={15} aria-hidden />
-            <input type="search" autoFocus spellCheck={false} autoComplete="off" aria-label={t.collection.search} placeholder={t.collection.search} value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
-          <button type="button" className="text-button" onClick={() => setShown(true)}>{t.collection.selectAll}</button>
-          <button type="button" className="text-button" onClick={() => setShown(false)}>{t.collection.selectNone}</button>
-        </div>
-        <div
-          ref={list}
-          className="picker-list"
-          role="listbox"
-          tabIndex={0}
-          aria-label={analysis.title}
-          aria-multiselectable="true"
-          aria-activedescendant={shown[active] ? `entry-${active}` : undefined}
-          onScroll={(event) => setView({ top: event.currentTarget.scrollTop, height: event.currentTarget.clientHeight })}
-          onKeyDown={onKeyDown}
-        >
-          {!shown.length && <p className="nothing">{t.collection.noMatch}</p>}
-          <div style={{ height: shown.length * ROW }} role="presentation">
-            {shown.slice(first, last).map((entry, i) => {
-              const index = first + i
-              const on = picked.has(entry.id)
+        {sections.length > 0 && (
+          <div
+            className="section-tabs"
+            role="tablist"
+            aria-label={t.collection.tabs}
+            onKeyDown={(event) => {
+              const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+              if (!step || !section) return
+              event.preventDefault()
+              const next = sections[(sections.indexOf(section) + step + sections.length) % sections.length]!
+              setSection(next)
+              event.currentTarget.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus()
+            }}
+          >
+            {sections.map((each) => {
+              const count = perSection.get(each)
               return (
-                <div
-                  key={entry.id}
-                  id={`entry-${index}`}
-                  role="option"
-                  aria-selected={on}
-                  aria-setsize={shown.length}
-                  aria-posinset={index + 1}
-                  className={index === active ? 'entry is-active' : 'entry'}
-                  style={{ transform: `translateY(${index * ROW}px)` }}
-                  onClick={() => {
-                    setActive(index)
-                    toggle(entry.id)
-                  }}
+                <button
+                  key={each}
+                  type="button"
+                  role="tab"
+                  id={`tab-${each}`}
+                  data-section={each}
+                  aria-selected={section === each}
+                  aria-controls="picker-list"
+                  tabIndex={section === each ? 0 : -1}
+                  onClick={() => setSection(each)}
                 >
-                  <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
-                  {entry.thumb ? <img src={entry.thumb} alt="" width={80} height={45} loading="lazy" decoding="async" /> : <span className="entry-blank" />}
-                  <span className="entry-text">
-                    <bdi>{entry.title}</bdi>
-                    <small>
-                      {entry.duration !== undefined && <span>{formatDuration(entry.duration)}</span>}
-                      {entry.alreadyDownloaded && <span data-tone="ok">{t.collection.downloaded}</span>}
-                    </small>
-                  </span>
-                </div>
+                  <span>{t.collection.sections[each]}</span>
+                  <small>{formatNumber(count?.all ?? 0, lang)}</small>
+                  {!!count?.picked && <em>{t.collection.picked(count.picked)}</em>}
+                </button>
               )
             })}
           </div>
+        )}
+        <div className="picker-tools">
+          <label className="toolbar-search">
+            <Search size={15} aria-hidden />
+            <input type="search" data-autofocus autoFocus spellCheck={false} autoComplete="off" aria-label={t.collection.search} placeholder={t.collection.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+          {sorts.length > 1 && (
+            <Select label={t.collection.sortBy} value={sort} onChange={setSort} options={sorts.map((value) => ({ value, label: t.collection.sorts[value] }))} />
+          )}
+          {/* Kısa pencerede hızlı seçimler tek menüye iner. */}
+          <div className="picker-quickmenu">
+            <Menu className="text-button" entries={quick.map(([label, run]) => ({ type: 'item', label, onSelect: run }))}>
+              {t.collection.quick}
+              <ChevronDown size={14} aria-hidden />
+            </Menu>
+          </div>
         </div>
+        <div className="picker-quick" role="group" aria-label={t.collection.quick}>
+          {quick.map(([label, run]) => (
+            <button key={label} type="button" className="text-button" onClick={run}>{label}</button>
+          ))}
+        </div>
+        <Entries
+          key={section ?? 'all'}
+          label={section ? t.collection.sections[section] : analysis.title}
+          shorts={section === 'shorts'}
+          entries={shown}
+          picked={picked}
+          resetKey={`${query} ${sort}`}
+          onChange={setPicked}
+        />
       </div>
     </Dialog>
+  )
+}
+
+const GAP = 8
+const LIST_ROW = 60
+/** Dikey karenin altındaki iki satırlık başlık. */
+const CAPTION = 40
+
+interface EntriesProps {
+  label: string
+  shorts: boolean
+  entries: CollectionEntry[]
+  picked: ReadonlySet<string>
+  resetKey: string
+  onChange: (next: ReadonlySet<string>) => void
+}
+
+/** Sanal liste; Shorts için dikey kareli ızgara. Aynı seçim kuralları ikisinde de geçerli. */
+function Entries({ label, shorts, entries, picked, resetKey, onChange }: EntriesProps) {
+  const t = useT()
+  const lang = useLang()
+  const [active, setActive] = useState(0)
+  const [view, setView] = useState({ top: 0, width: 760, height: 360 })
+  const list = useRef<HTMLDivElement>(null)
+  const anchor = useRef(0)
+
+  // Kare, kısa pencerede de bütün görünecek kadar küçülür.
+  const wanted = Math.max(72, Math.min(112, ((view.height - CAPTION - GAP) * 9) / 16))
+  const columns = shorts ? Math.max(1, Math.ceil((view.width + GAP) / (wanted + GAP))) : 1
+  const tile = shorts ? (view.width - GAP * (columns - 1)) / columns : view.width
+  const rowHeight = shorts ? Math.round((tile * 16) / 9) + CAPTION + GAP : LIST_ROW
+  const rows = Math.ceil(entries.length / columns)
+
+  useEffect(() => {
+    const node = list.current
+    if (!node) return
+    const observer = new ResizeObserver(() => setView({ top: node.scrollTop, width: node.clientWidth, height: node.clientHeight }))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    setActive(0)
+    anchor.current = 0
+    if (list.current) list.current.scrollTop = 0
+  }, [resetKey])
+
+  const first = Math.max(0, Math.floor(view.top / rowHeight) - 3) * columns
+  const last = Math.min(entries.length, (Math.ceil((view.top + view.height) / rowHeight) + 3) * columns)
+
+  function move(index: number, shift: boolean) {
+    const next = Math.max(0, Math.min(entries.length - 1, index))
+    setActive(next)
+    if (shift) onChange(setRange(picked, entries, anchor.current, next, true))
+    else anchor.current = next
+    const node = list.current
+    if (!node) return
+    const top = Math.floor(next / columns) * rowHeight
+    if (top < node.scrollTop) node.scrollTop = top
+    else if (top + rowHeight > node.scrollTop + node.clientHeight) node.scrollTop = top + rowHeight - node.clientHeight
+  }
+
+  /** Shift ile çapadan buraya kadar aynı duruma getirilir. */
+  function toggle(index: number, shift: boolean) {
+    const entry = entries[index]
+    if (!entry) return
+    setActive(index)
+    const on = !picked.has(entry.id)
+    onChange(setRange(picked, entries, shift ? anchor.current : index, index, on))
+    if (!shift) anchor.current = index
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    const page = Math.max(1, Math.floor(view.height / rowHeight)) * columns
+    if (event.key === 'ArrowDown') move(active + columns, event.shiftKey)
+    else if (event.key === 'ArrowUp') move(active - columns, event.shiftKey)
+    else if (event.key === 'ArrowRight' && shorts) move(active + 1, event.shiftKey)
+    else if (event.key === 'ArrowLeft' && shorts) move(active - 1, event.shiftKey)
+    else if (event.key === 'PageDown') move(active + page, event.shiftKey)
+    else if (event.key === 'PageUp') move(active - page, event.shiftKey)
+    else if (event.key === 'Home') move(0, event.shiftKey)
+    else if (event.key === 'End') move(entries.length - 1, event.shiftKey)
+    else if (event.key === ' ') toggle(active, event.shiftKey)
+    else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') onChange(setRange(picked, entries, 0, entries.length - 1, true))
+    else return
+    event.preventDefault()
+  }
+
+  return (
+    <div
+      ref={list}
+      id="picker-list"
+      className={shorts ? 'picker-list is-shorts' : 'picker-list'}
+      role="listbox"
+      tabIndex={0}
+      aria-label={label}
+      aria-multiselectable="true"
+      aria-activedescendant={entries[active] ? `entry-${active}` : undefined}
+      onScroll={(event) => setView((v) => ({ ...v, top: (event.target as HTMLElement).scrollTop }))}
+      onKeyDown={onKeyDown}
+    >
+      {!entries.length && <p className="nothing">{t.collection.noMatch}</p>}
+      <div style={{ height: rows * rowHeight }} role="presentation">
+        {entries.slice(first, last).map((entry, i) => {
+          const index = first + i
+          const on = picked.has(entry.id)
+          const isList = sectionOf(entry) === 'playlists'
+          const facts = [
+            !isList && entry.duration !== undefined ? formatDuration(entry.duration) : '',
+            isList && entry.count !== undefined ? t.collection.listCount(entry.count) : '',
+            !shorts && entry.views !== undefined ? t.collection.views(new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(entry.views)) : ''
+          ].filter(Boolean)
+          return (
+            <div
+              key={entry.id}
+              id={`entry-${index}`}
+              role="option"
+              aria-selected={on}
+              aria-setsize={entries.length}
+              aria-posinset={index + 1}
+              className={`${shorts ? 'short' : 'entry'}${index === active ? ' is-active' : ''}`}
+              style={
+                shorts
+                  ? { width: tile, height: rowHeight - GAP, transform: `translate(${(index % columns) * (tile + GAP)}px, ${Math.floor(index / columns) * rowHeight}px)` }
+                  : { transform: `translateY(${index * rowHeight}px)` }
+              }
+              onMouseDown={(event) => event.shiftKey && event.preventDefault()}
+              onClick={(event) => {
+                list.current?.focus({ preventScroll: true })
+                toggle(index, event.shiftKey)
+              }}
+              title={shorts ? entry.title : undefined}
+            >
+              {shorts ? (
+                <>
+                  <span className="short-still">
+                    {entry.thumb ? <img src={entry.thumb} alt="" loading="lazy" decoding="async" /> : <span className="entry-blank" />}
+                    <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
+                    {!!facts.length && <span className="thumb-time">{facts[0]}</span>}
+                    {entry.alreadyDownloaded && <span className="thumb-time short-have" aria-hidden title={t.collection.downloaded}>{t.collection.saved}</span>}
+                  </span>
+                  <bdi>{entry.title}</bdi>
+                  {entry.alreadyDownloaded && <span className="sr-only">{t.collection.downloaded}</span>}
+                </>
+              ) : (
+                <>
+                  <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
+                  {entry.thumb ? <img src={entry.thumb} alt="" width={80} height={45} loading="lazy" decoding="async" /> : <span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>}
+                  <span className="entry-text">
+                    <bdi>{entry.title}</bdi>
+                    <small>
+                      {facts.map((fact) => <span key={fact}>{fact}</span>)}
+                      {entry.alreadyDownloaded && <span data-tone="ok">{t.collection.downloaded}</span>}
+                    </small>
+                  </span>
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }

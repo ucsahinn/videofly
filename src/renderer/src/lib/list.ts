@@ -7,7 +7,7 @@ export interface ListView { query: string; state: StateFilter; kind: KindFilter;
 
 export const ACTIVE: Status[] = ['analyzing', 'choose', 'queued', 'downloading', 'processing', 'paused']
 
-const fold = (text: string) => text.toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '')
+export const fold = (text: string) => text.toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '')
 
 export function matches(text: string, query: string): boolean {
   return fold(text).includes(fold(query.trim()))
@@ -23,15 +23,17 @@ function haystack(item: Download): string {
   return text
 }
 
-export interface Counts { total: number; running: number; done: number }
+/** `videos`: seçim bekleyen liste satırları sayılmaz. */
+export interface Counts { total: number; videos: number; running: number; done: number }
 const counted = new WeakMap<Record<string, Download>, Counts>()
 export function counts(downloads: Record<string, Download>): Counts {
   let result = counted.get(downloads)
   if (!result) {
-    result = { total: 0, running: 0, done: 0 }
+    result = { total: 0, videos: 0, running: 0, done: 0 }
     for (const id in downloads) {
       const { status } = downloads[id]!
       result.total++
+      if (status !== 'choose') result.videos++
       if (status === 'done') result.done++
       else if (status === 'downloading' || status === 'processing') result.running++
     }
@@ -40,20 +42,27 @@ export function counts(downloads: Record<string, Download>): Counts {
   return result
 }
 
+/** Aranan metin (katlanmış); boşsa her şey eşleşir. */
+export function passes(item: Download, view: ListView, query = fold(view.query.trim())): boolean {
+  if (view.state === 'active' && !ACTIVE.includes(item.status)) return false
+  if ((view.state === 'done' || view.state === 'error') && item.status !== view.state) return false
+  if (view.kind !== 'all' && item.preset.kind !== view.kind) return false
+  return !query || haystack(item).includes(query)
+}
+
+export interface SortFields { createdAt: number; title: string; size: number }
+export const sizeOf = (d: Download): number => d.bytesTotal ?? d.bytesDone ?? 0
+
+export function compareBy(sort: Sort): (a: SortFields, b: SortFields) => number {
+  if (sort === 'oldest') return (a, b) => a.createdAt - b.createdAt
+  if (sort === 'title') return (a, b) => collator.compare(a.title, b.title)
+  if (sort === 'size') return (a, b) => b.size - a.size
+  return (a, b) => b.createdAt - a.createdAt
+}
+
 export function visibleIds(items: Download[], view: ListView): string[] {
   const query = fold(view.query.trim())
-  const kept = items.filter((item) => {
-    if (view.state === 'active' && !ACTIVE.includes(item.status)) return false
-    if ((view.state === 'done' || view.state === 'error') && item.status !== view.state) return false
-    if (view.kind !== 'all' && item.preset.kind !== view.kind) return false
-    return !query || haystack(item).includes(query)
-  })
-  const size = (d: Download) => d.bytesTotal ?? d.bytesDone ?? 0
-  kept.sort((a, b) => {
-    if (view.sort === 'oldest') return a.createdAt - b.createdAt
-    if (view.sort === 'title') return collator.compare(a.title, b.title)
-    if (view.sort === 'size') return size(b) - size(a)
-    return b.createdAt - a.createdAt
-  })
-  return kept.map((item) => item.id)
+  const compare = compareBy(view.sort)
+  const fields = (d: Download): SortFields => ({ createdAt: d.createdAt, title: d.title, size: sizeOf(d) })
+  return items.filter((item) => passes(item, view, query)).sort((a, b) => compare(fields(a), fields(b))).map((item) => item.id)
 }

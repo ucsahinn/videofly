@@ -151,21 +151,25 @@ function Quality() {
         <Select label={t.settings.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => updatePreset({ audioFormat })} />
       </Row>
       <Toggle name={t.settings.subs} hint={t.settings.subsHint} checked={subs.enabled} onChange={(enabled) => setSubs({ enabled })} />
-      <fieldset className="chips setting-chips is-child" disabled={!subs.enabled}>
-        <legend>{t.settings.subLangs}</legend>
-        {SUBTITLE_LANGS.map((code) => (
-          <label key={code} className="chip">
-            <input
-              type="checkbox"
-              checked={subs.langs.includes(code)}
-              onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
-            />
-            <span>{languageName(code, lang)}</span>
-          </label>
-        ))}
-      </fieldset>
-      <Toggle child off={!subs.enabled} name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
-      <Toggle child off={!subs.enabled} name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
+      {subs.enabled && (
+        <>
+        <fieldset className="chips setting-chips is-child">
+          <legend>{t.settings.subLangs}</legend>
+          {SUBTITLE_LANGS.map((code) => (
+            <label key={code} className="chip">
+              <input
+                type="checkbox"
+                checked={subs.langs.includes(code)}
+                onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
+              />
+              <span>{languageName(code, lang)}</span>
+            </label>
+          ))}
+        </fieldset>
+        <Toggle child name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
+        <Toggle child name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
+        </>
+      )}
       {flags.map(([key, name, hint]) => (
         <Toggle key={key} name={name} hint={hint} checked={preset[key]} onChange={(value) => updatePreset({ [key]: value })} />
       ))}

@@ -47,6 +47,15 @@ export function formatDuration(seconds: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
+/** Bir seçimin toplam süresi: okunacak kadar kaba, saat damgası değil. */
+export function formatTotal(seconds: number, lang: Lang): string {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  const [h, m] = lang === 'tr' ? ['sa', 'dk'] : ['h', 'min']
+  if (minutes < 60) return `${minutes} ${m}`
+  if (minutes < 6000) return [`${Math.floor(minutes / 60)} ${h}`, minutes % 60 ? `${minutes % 60} ${m}` : ''].filter(Boolean).join(' ')
+  return `${formatNumber(Math.round(minutes / 60), lang)} ${lang === 'tr' ? 'saat' : 'hours'}`
+}
+
 /** "1:02:03", "2:05" ya da "90" biçimini saniyeye çevirir. */
 export function parseTime(text: string): number | null {
   const parts = text.trim().split(':')

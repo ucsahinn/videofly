@@ -1,6 +1,15 @@
 import type { ErrorCode } from '@shared/types'
 
+/** "12'si", "40'ı": iyelik eki sayının okunuşuna uyar. */
+export function ofThem(n: number): string {
+  const units = ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u']
+  const tens = ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı']
+  const suffix = n === 0 ? 'ı' : n % 10 ? units[n % 10] : n % 100 ? tens[(n % 100) / 10] : n % 1000 ? 'ü' : 'i'
+  return `${n}'${suffix}`
+}
+
 const errors: Record<ErrorCode, { what: string; next: string }> = {
+  bot_check: { what: 'Site şu an doğrulama istiyor.', next: 'Birazdan kendiliğinden yeniden denenecek.' },
   login_required: { what: 'Bu video için giriş gerekiyor.', next: 'Hesabınızı bağlayın, indirme kendiliğinden yeniden başlar.' },
   private: { what: 'Video gizli.', next: 'Erişiminiz olan bir hesapla bağlanıp yeniden deneyin.' },
   geo: { what: 'Bu video bulunduğunuz ülkede izlenemiyor.', next: 'Ayarlar, Ağ bölümünden vekil sunucu girip yeniden deneyin.' },
@@ -16,6 +25,8 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
   file_access: { what: 'Dosya yazılamadı ya da açılamadı.', next: 'Klasör iznini kontrol edin ya da başka klasör seçin.' },
   unknown: { what: 'İndirme tamamlanamadı.', next: 'Yeniden deneyin; sürerse motoru güncelleyin.' }
 }
+
+const num = (n: number): string => n.toLocaleString('tr-TR')
 
 export const tr = {
   errors,
@@ -53,14 +64,40 @@ export const tr = {
   },
   warnings: { subtitles: 'Altyazı alınamadı', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
   collection: {
-    playlist: (n: number) => `Oynatma listesi: ${n} video`,
-    channel: (n: number) => `Kanal: ${n} video`,
-    all: 'Tümünü indir', pick: 'Seç', follow: 'Takip et',
-    search: 'Listede ara', selectAll: 'Tümünü seç', selectNone: 'Seçimi temizle', downloaded: 'Daha önce indirildi',
-    confirm: (n: number) => (n ? `${n} videoyu indir` : 'Video seçin'),
+    playlist: (n: number) => `Oynatma listesi, ${num(n)} video`,
+    channel: (n: number) => `Kanal, ${num(n)} video`,
+    all: 'Tümünü indir', mp3: 'MP3 olarak indir', pick: 'Seç',
+    sections: { videos: 'Videolar', shorts: 'Shorts', streams: 'Canlı yayınlar', playlists: 'Oynatma listeleri' },
+    whichTabs: 'Hangileri insin', tabs: 'Kanal sekmeleri',
+    sorts: { listed: 'Liste sırası', newest: 'En yeni', oldest: 'En eski', views: 'En çok izlenen', shortest: 'En kısa', longest: 'En uzun' },
+    sortBy: 'Sıralama', quick: 'Hızlı seçim', last: (n: number) => `Son ${num(n)}`, fresh: 'İndirilmemişler', everything: 'Tümünü seç', saved: 'İndi',
+    numbered: 'Dosyaları numaralandır', album: 'Albüm olarak kaydet',
+    views: (n: string) => `${n} izlenme`, listCount: (n: number) => `${num(n)} video`,
+    picked: (n: number) => `${num(n)} seçili`,
+    nothing: 'Henüz seçim yok', chooseSome: 'Video seçin',
+    atLeast: (d: string) => `en az ${d}`, total: (d: string) => `toplam ${d}`,
+    summary: (videos: number, lists: number, audio: boolean) => [lists ? `${num(lists)} liste` : '', videos ? `${num(videos)} ${audio ? 'parça' : 'video'}` : ''].filter(Boolean).join(' ve ') + ' seçili',
+    get: (videos: number, lists: number, audio: boolean, format: string) => {
+      const as = audio && format ? `${format} olarak ` : ''
+      if (lists && !videos) return `${num(lists)} listeyi ${as}indir`
+      const what = audio ? 'parça' : 'video'
+      const head = lists ? `${num(lists)} liste ve ` : ''
+      // "3 liste ve 5 video indir": belirtisiz nesne; tek türde "5 videoyu indir".
+      if (lists) return `${head}${num(videos)} ${audio && format ? 'parçayı' : what} ${as}indir`
+      return `${num(videos)} ${audio ? 'parçayı' : 'videoyu'} ${as}indir`
+    }, follow: 'Takip et',
+    search: 'Listede ara', selectNone: 'Seçimi temizle', downloaded: 'Daha önce indirildi',
     following: 'Takipte', followed: 'Takibe eklendi', seeFollowing: 'Takip’i aç',
-    loading: 'Liste alınıyor…', noMatch: 'Bu aramayla eşleşen video yok.', selected: (n: number, total: number) => `${total} videodan ${n} tanesi seçili`
+    loading: 'Liste alınıyor…', noMatch: 'Bu aramayla eşleşen video yok.'
   },
+  group: {
+    progress: (done: number, total: number, audio: boolean, state: 'running' | 'queued' | 'idle') =>
+      !done ? `${total} ${audio ? 'parça' : 'video'}${state === 'running' ? ' iniyor' : state === 'queued' ? ' sırada' : ''}` : done === total ? `${total} ${audio ? 'parçanın' : 'videonun'} tamamı indi` : `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(done)} indi`,
+    errors: (n: number) => `${n} hata`,
+    expand: (title: string) => `${title} içindekileri göster`, collapse: (title: string) => `${title} içindekileri gizle`,
+    pause: 'Grubu duraklat', resume: 'Sürdür', retry: 'Hatalıları yeniden dene', folder: 'Klasörü aç', remove: 'Listeden kaldır'
+  },
+  botCheck: { youtube: 'YouTube şu an doğrulama istiyor.', connect: 'Hesabınızı bağlamak bunu azaltır.' },
   row: {
     pause: 'Duraklat', resume: 'Sürdür', retry: 'Yeniden dene', open: 'Aç', folder: 'Klasörde göster', more: 'Diğer işlemler',
     copyLink: 'Bağlantıyı kopyala', openInBrowser: 'Tarayıcıda aç', again: 'Seçeneklerle yeniden indir',
@@ -88,7 +125,7 @@ export const tr = {
   },
   toast: {
     duplicate: 'Bu video zaten indirildi', open: 'Aç', again: 'Yeniden indir', dismiss: 'Bildirimi kapat',
-    clipboard: (site: string) => `Panoda bir ${site} bağlantısı var`, download: 'İndir',
+    clipboard: (site: string) => `Panoda bir ${site} bağlantısı var`, download: 'İndir', getList: 'Listeyi de indir',
     removed: (n: number, kept: number) => `${n === 1 ? 'Kayıt' : `${n} kayıt`} listeden kaldırıldı.${kept ? (kept === 1 ? ' İnen dosya diskte duruyor.' : ' İnen dosyalar diskte duruyor.') : ''}`,
     done: (title: string) => `İndirildi: ${title}`, failed: (title: string) => `İndirilemedi: ${title}`
   },
@@ -125,6 +162,7 @@ export const tr = {
     latest: 'Şimdi ayrıca', latestNone: 'Eski video indirme', latestN: (n: number) => `Son ${n} videoyu indir`,
     loginNext: 'Bu kanal için giriş gerekiyor.',
     retryNext: 'Sonraki denetimde yeniden denenecek.',
+    watch: 'İzlenecek', playlist: 'Oynatma listesi', channel: (tabs: string) => `Kanal: ${tabs}`,
     emptyTitle: 'Takip listeniz boş',
     emptyBody: 'Bir kanalın ya da listenin bağlantısını yukarıya yapıştırın. Videofly belirli aralıklarla bakar ve yeni videoları indirir.',
     checkAll: 'Tümünü denetle', check: 'Şimdi denetle', checking: 'Denetleniyor…', never: 'Henüz denetlenmedi',
