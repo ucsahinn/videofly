@@ -3,6 +3,7 @@ import type { ThumbState } from '../../components/Thumb'
 import { siteName, type Dict } from '../../i18n'
 import { formatBytes, formatPercent, formatRemaining, formatSpeed, type Lang } from '../../lib/format'
 import { audioLabel } from '../../lib/preset'
+import { isUnnamed } from '../../lib/sites'
 
 export function thumbState(item: Download): ThumbState {
   if (item.status === 'done') return item.missing ? 'idle' : 'done'
@@ -12,6 +13,13 @@ export function thumbState(item: Download): ThumbState {
   if (item.status === 'analyzing') return 'busy'
   if (item.status === 'downloading') return item.progress === null ? 'busy' : 'progress'
   return 'idle'
+}
+
+/** Başlık henüz okunmadıysa ham adres yerine sitenin adı yazılır. */
+export function rowTitle(item: Download, t: Dict): string {
+  if (item.status === 'choose' && item.collection) return item.collection.title
+  const unread = /^https?:\/\//i.test(item.title) || isUnnamed(item.title, item.url)
+  return unread ? t.row[item.preset.kind === 'audio' ? 'siteAudio' : 'siteVideo'](siteName(item.site)) : item.title
 }
 
 /** Durum satırı; her parça ayrı gösterilir. */

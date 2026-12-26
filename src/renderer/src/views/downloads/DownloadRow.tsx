@@ -7,11 +7,11 @@ import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { errorText, siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
-import { canConnect, isUnnamed } from '../../lib/sites'
+import { canConnect } from '../../lib/sites'
 import { add, deleteFiles, openFile, removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { ChooseActions } from './ChooseActions'
-import { metaParts, thumbState } from './rowText'
+import { metaParts, thumbState, rowTitle } from './rowText'
 
 interface Props {
   id: string
@@ -34,9 +34,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
   const busy = ['downloading', 'queued', 'processing', 'analyzing', 'paused'].includes(item.status)
   const percent = item.progress === null ? undefined : Math.floor(item.progress * 100)
 
-  // Başlık henüz okunmadıysa ham adres yerine sitenin adı yazılır.
-  const unread = item.status !== 'error' && (/^https?:\/\//i.test(item.title) || isUnnamed(item.title, item.url))
-  const title = item.status === 'choose' && item.collection ? item.collection.title : unread ? t.row[item.preset.kind === 'audio' ? 'siteAudio' : 'siteVideo'](siteName(item.site)) : item.title
+  const title = rowTitle(item, t)
 
   return (
     <div
@@ -69,7 +67,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
         }}
       >
         <Thumb src={item.thumb} state={thumbState(item)} progress={item.progress ?? 0} audio={item.preset.kind === 'audio'}>
-          {item.duration !== undefined && item.status !== 'choose' && <span className="thumb-time">{formatDuration(item.duration)}</span>}
+          {item.duration !== undefined && item.status !== 'choose' && <span className="thumb-time">{formatDuration(item.clip ? item.clip.end - item.clip.start : item.duration)}</span>}
         </Thumb>
         {done && (
           <span className="thumb-play" aria-hidden>
@@ -123,10 +121,10 @@ function Details({ item, tab }: { item: Download; tab: number }) {
   }
 
   if (item.status === 'choose' && item.collection) {
-    const { count, kind } = item.collection
+    const { count, kind, audioOnly } = item.collection
     return (
       <>
-        <p className="row-meta">{t.collection[kind](count)}</p>
+        <p className="row-meta">{t.collection[audioOnly ? 'music' : kind](count)}</p>
         <ChooseActions item={item} tab={tab} />
       </>
     )

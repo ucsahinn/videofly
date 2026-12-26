@@ -65,6 +65,7 @@ export const en: Dict = {
   warnings: { subtitles: 'Not all the subtitles you asked for could be downloaded.', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
   collection: {
     playlist: (n) => `Playlist, ${num(n)} videos`,
+    music: (n) => `Music list, ${num(n)} tracks`,
     channel: (n) => `Channel, ${num(n)} videos`,
     all: 'Download all', mp3: 'Download as MP3', pick: 'Choose',
     sections: { videos: 'Videos', shorts: 'Shorts', streams: 'Live streams', playlists: 'Playlists' },

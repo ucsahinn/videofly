@@ -86,7 +86,8 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
 
   if (video && preset.subtitles.enabled) {
     const langs = preset.subtitles.langs.filter(isLangCode)
-    const wanted = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-[A-Z]{2}`])
+    // yt-dlp deseni harf ayırmadan eşler: (?-i:) olmazsa "tr" isteği tr-en, tr-fr gibi onlarca çeviriyi de ister.
+    const wanted = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-(?-i:[A-Z]{2})`])
     // Alınamayan diller dışarıda bırakılır (yt-dlp "-dil"); kalanlar yine iner.
     const patterns = wanted.length ? [...wanted, ...(ctx.skipSubs ?? []).map((l) => `-${l}`)] : wanted
     if (patterns.length) {

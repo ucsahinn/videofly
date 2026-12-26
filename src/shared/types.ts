@@ -74,7 +74,7 @@ export interface Download {
   error?: { code: ErrorCode; detail: string }
   warnings?: Warning[]
   /** status 'choose' iken dolu. */
-  collection?: { title: string; count: number; kind: 'playlist' | 'channel' }
+  collection?: { title: string; count: number; kind: 'playlist' | 'channel'; audioOnly?: boolean }
   /** Tek video olarak eklendi ama bağlantı bir listenin de parçası. */
   listUrl?: string
   subscriptionId?: string

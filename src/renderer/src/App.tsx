@@ -13,6 +13,7 @@ import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
 import { SettingsView } from './views/settings/SettingsView'
 import { SubscriptionsView } from './views/subscriptions/SubscriptionsView'
+import { rowTitle } from './views/downloads/rowText'
 
 const isTextTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')
@@ -114,8 +115,8 @@ export function App() {
     const stopItems = onItemChange((item, previous) => {
       offerList(item)
       if (!previous || previous.status === item.status) return
-      if (item.status === 'done') useStore.setState({ announcement: dict().toast.done(item.title) })
-      else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(item.title) })
+      if (item.status === 'done') useStore.setState({ announcement: dict().toast.done(rowTitle(item, dict())) })
+      else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(rowTitle(item, dict())) })
     })
     const stopEvents = api().onEvent((event) => {
       if (event.type === 'duplicate') return offerDuplicate(event.url, event.existingId)

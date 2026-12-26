@@ -489,7 +489,7 @@ export class Queue {
       this.deps.store.setList(item.id, { analysis, thumbs: this.collected.get(item.id) ?? [] })
       // Kanaldaki oynatma listeleri video sayılmaz.
       const count = analysis.kind === 'channel' ? analysis.entries.filter((e) => e.section !== 'playlists').length : analysis.entries.length
-      item.collection = { title: analysis.title, count, kind: analysis.kind }
+      item.collection = { title: analysis.title, count, kind: analysis.kind, ...(analysis.audioOnly && { audioOnly: true }) }
       this.collected.delete(item.id)
     } else {
       item.analyzed = true

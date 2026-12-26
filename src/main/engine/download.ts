@@ -220,6 +220,12 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
       if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
       continue
     }
+    // Windows'ta parça dosyası bazen birleştirilirken bulunamıyor; inen kısım korunup bir kez sürdürülür.
+    if (/\[Errno 2\].*\.part-Frag\d+/.test(failure.detail) && !retried.has('fragment')) {
+      retried.add('fragment')
+      job.log(`parça dosyası bulunamadı, sürdürülüyor: ${failure.detail}`)
+      continue
+    }
     const index = pending.findIndex((e) => e.pattern.test(failure.detail))
     if (index < 0 || failure.code === 'disk_full' || failure.code === 'bot_check') throw new EngineError(failure.code, failure.detail)
     job.log(`ek özellik kapatılıp yeniden deneniyor: ${failure.detail}`)

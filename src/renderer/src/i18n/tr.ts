@@ -75,6 +75,7 @@ export const tr = {
   warnings: { subtitles: 'İstediğiniz altyazıların hepsi alınamadı.', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
   collection: {
     playlist: (n: number) => `Oynatma listesi, ${num(n)} video`,
+    music: (n: number) => `Müzik listesi, ${num(n)} parça`,
     channel: (n: number) => `Kanal, ${num(n)} video`,
     all: 'Tümünü indir', mp3: 'MP3 olarak indir', pick: 'Seç',
     sections: { videos: 'Videolar', shorts: 'Shorts', streams: 'Canlı yayınlar', playlists: 'Oynatma listeleri' },
