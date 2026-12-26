@@ -115,6 +115,7 @@ export const tr = {
     about: (size: string) => `yaklaşık ${size}`,
     clip: 'Yalnız bir bölümünü indir', start: 'Başlangıç', end: 'Bitiş', clipLength: (d: string) => `Seçilen bölüm ${d}`,
     subtitles: 'Altyazılar', auto: 'otomatik', dubs: 'Ek ses dilleri', dubsHint: 'Özgün ses her zaman dosyada kalır.',
+    allLanguages: (n: number) => `Tüm diller (${n})`, searchLanguage: 'Dil ara', noLanguage: 'Eşleşen dil yok.',
     folder: 'Klasör', change: 'Değiştir', download: 'İndir', live: 'Canlı yayın: yayın bitene kadar kayıt sürer.',
     partOfList: 'Bu video bir listenin parçası.', showList: 'Listeyi göster'
   },

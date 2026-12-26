@@ -256,10 +256,6 @@ h2.toolbar-summary {
   opacity: 1;
 }
 
-.row[data-status='downloading'] .row-meta {
-  font-variant-numeric: tabular-nums;
-}
-
 .row-body {
   display: flex;
   flex-direction: column;
@@ -304,8 +300,17 @@ h2.toolbar-summary {
   max-width: 100%;
 }
 
+/* Orantılı rakamlar; değer değişirken komşular oynamasın diye her parçaya sabit taban. */
+.row[data-status='downloading'] .row-meta > span:nth-of-type(2) {
+  min-width: 11ch;
+}
+
+.row[data-status='downloading'] .row-meta > span:nth-of-type(3) {
+  min-width: 12ch;
+}
+
 .row[data-status='downloading'] .row-meta > span:first-of-type {
-  min-width: 4ch;
+  min-width: 5ch;
   color: var(--text);
   font-weight: 600;
 }
@@ -632,7 +637,6 @@ h2.toolbar-summary {
   margin-bottom: 12px;
   font-size: 28px;
   line-height: 1.15;
-  letter-spacing: -0.015em;
 }
 
 .empty p {

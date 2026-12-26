@@ -3,6 +3,7 @@ import { DEFAULT_PRESET, type Download, type Preset } from '@shared/types'
 import { folderName, formatBytes, formatDuration, formatPercent, formatRemaining, formatSpeed, parseTime } from '@/lib/format'
 import { extractLinks } from '@/lib/links'
 import { QUALITIES, presetSentence, qualityChoices } from '@/lib/preset'
+import { languageLabel, splitLanguages } from '@/lib/languages'
 import { counts, visibleIds, type ListView } from '@/lib/list'
 import { EMPTY_SELECTION, select, selectAll } from '@/lib/selection'
 
@@ -122,5 +123,20 @@ describe('sayaçlar', () => {
   it('toplam, süren ve biten', () => {
     const item = (status: Download['status']) => ({ status }) as Download
     expect(counts({ a: item('done'), b: item('downloading'), c: item('processing'), d: item('error') })).toEqual({ total: 4, running: 2, done: 1 })
+  })
+})
+
+describe('languages', () => {
+  const auto = (code: string) => ({ code, name: code, auto: true })
+  it('adları arayüz dilinde yazar, tanımadığında motorun adını bırakır', () => {
+    expect(languageLabel(auto('en-US'), 'tr')).toBe('İngilizce (ABD)')
+    expect(languageLabel(auto('en-orig'), 'tr')).toBe('İngilizce (özgün)')
+    expect(languageLabel({ code: 'en-ehkg1hFWq8A', name: 'English - CC1' }, 'tr')).toBe('English - CC1')
+  })
+  it('tercih, Türkçe, İngilizce, özgün dil ve elle hazırlananları öne alır', () => {
+    const options = [auto('ab'), auto('ja-orig'), { code: 'fr', name: 'French' }, auto('en'), auto('tr'), auto('de')]
+    const { featured, rest } = splitLanguages(options, ['de'], ['ja'], true)
+    expect(featured.map((o) => o.code)).toEqual(['de', 'tr', 'en', 'ja-orig', 'fr'])
+    expect(rest.map((o) => o.code)).toEqual(['ab'])
   })
 })

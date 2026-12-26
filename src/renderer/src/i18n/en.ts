@@ -113,6 +113,7 @@ export const en: Dict = {
     about: (size) => `about ${size}`,
     clip: 'Download only a part', start: 'Start', end: 'End', clipLength: (d) => `Selected part ${d}`,
     subtitles: 'Subtitles', auto: 'automatic', dubs: 'Extra audio languages', dubsHint: 'The original audio always stays in the file.',
+    allLanguages: (n) => `All languages (${n})`, searchLanguage: 'Search languages', noLanguage: 'No matching language.',
     folder: 'Folder', change: 'Change', download: 'Download', live: 'Live stream: recording continues until it ends.',
     partOfList: 'This video is part of a list.', showList: 'Show the list'
   },

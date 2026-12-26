@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
-import type { Clip, LangOption, Preset, Quality, VideoAnalysis, VideoOption, ErrorCode } from '@shared/types'
+import type { Clip, Preset, Quality, VideoAnalysis, VideoOption, ErrorCode } from '@shared/types'
 import { api } from '../api'
 import { Select, Switch } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Thumb } from '../components/Thumb'
 import { siteName, useLang, useT } from '../i18n'
 import { formatBytes, formatDuration } from '../lib/format'
+import { originalLanguages } from '../lib/languages'
 import { AUDIO_FORMATS, audioLabel, codecLabel } from '../lib/preset'
 import { add } from '../store/actions'
 import { useStore, type Dialog as DialogState } from '../store/store'
 import { ClipRange } from './ClipRange'
+import { LanguagePicker } from './LanguagePicker'
 
 type Request = Extract<DialogState, { type: 'options' }>
 const close = () => useStore.setState({ dialog: null })
@@ -91,6 +93,7 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   const choice = preset.kind === 'audio' ? audioLabel(preset.audioFormat, lang) : chosen && heightLabel(chosen.height)
   const summary = [choice, chosenBytes ? sizeText(chosenBytes) : ''].filter(Boolean).join(', ')
 
+  const originals = originalLanguages(analysis.subtitles)
   const offered = new Set(analysis.subtitles.map((s) => s.code))
   const subs = preset.subtitles
   const chosenSubs = subs.enabled ? subs.langs.filter((code) => offered.has(code)) : []
@@ -109,21 +112,6 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
     const next = await api().pickFolder()
     if (next) setFolder(next)
   }
-
-  const chips = (title: string, options: LangOption[], selected: string[], toggle: (code: string, on: boolean) => void) => (
-    <fieldset className="chips">
-      <legend>{title}</legend>
-      {options.map((option) => (
-        <label key={option.code} className="chip">
-          <input type="checkbox" checked={selected.includes(option.code)} onChange={(event) => toggle(option.code, event.target.checked)} />
-          <span>
-            {option.name}
-            {option.auto && <small> {t.options.auto}</small>}
-          </span>
-        </label>
-      ))}
-    </fieldset>
-  )
 
   return (
     <Dialog
@@ -210,12 +198,11 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
               {clip && <ClipRange duration={Math.round(analysis.duration)} clip={clip} onChange={setClip} />}
             </div>
           )}
-          {preset.kind === 'video' && analysis.subtitles.length > 0 && chips(t.options.subtitles, analysis.subtitles, chosenSubs, toggleSub)}
+          {preset.kind === 'video' && analysis.subtitles.length > 0 && (
+            <LanguagePicker title={t.options.subtitles} options={analysis.subtitles} selected={chosenSubs} onToggle={toggleSub} preferred={settings.preset.subtitles.langs} originals={originals} human />
+          )}
           {preset.kind === 'video' && analysis.audioTracks.length > 0 && (
-            <div>
-              {chips(t.options.dubs, analysis.audioTracks, preset.audioLangs, toggleDub)}
-              <p className="hint">{t.options.dubsHint}</p>
-            </div>
+            <LanguagePicker title={t.options.dubs} options={analysis.audioTracks} selected={preset.audioLangs} onToggle={toggleDub} preferred={settings.preset.audioLangs} originals={originals} hint={t.options.dubsHint} />
           )}
           <div className="field-line is-spread">
             <span className="folder-line">

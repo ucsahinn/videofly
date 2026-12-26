@@ -132,8 +132,11 @@ export function createMockApi(search: string): VideoflyApi {
       { height: 360, fps: 30, hdr: false, codec: 'H.264', bytes: 70 * MB }
     ],
     audioBytes: 12 * MB,
-    subtitles: [{ code: 'tr', name: 'Türkçe' }, { code: 'en', name: 'English' }, { code: 'de', name: 'Deutsch', auto: true }, { code: 'fr', name: 'Français', auto: true }],
-    audioTracks: [{ code: 'en', name: 'English' }, { code: 'es', name: 'Español' }],
+    subtitles: [
+      { code: 'tr', name: 'Türkçe' }, { code: 'en-US', name: 'English (United States)' }, { code: 'de-DE', name: 'German (Germany)' },
+      ...['en-orig', 'ab', 'aa', 'af', 'ak', 'sq', 'am', 'ar', 'hy', 'as', 'ay', 'az', 'bn', 'ba', 'eu', 'be', 'bho', 'fr', 'de', 'es-419', 'iw', 'zh-Hans', 'ja', 'fil'].map((code) => ({ code, name: code, auto: true }))
+    ],
+    audioTracks: ['en-US', 'es-419', 'de', 'fr', 'ja', 'pt-BR', 'hi'].map((code) => ({ code, name: code })),
     listUrl: 'https://www.youtube.com/playlist?list=mock'
   })
 
