@@ -2,6 +2,9 @@
 
 ## 1.1.1
 
+- "Conversion failed!" hatası: bozuk kapak, altyazı ya da bilgi yüzünden video artık başarısız olmaz; o ek bırakılır ve satırda söylenir.
+- MP4'e birleştirilemeyen video MKV olarak kaydedilir; dönüştürme için disk yetmezse neden olarak bu gösterilir.
+- "Dosya hazırlanıyor" aşaması zamanında görünür.
 - "Yeniden başlat ve güncelle" basılınca ne olacağını hemen söyler.
 - Kurulum, bilgisayarda yaklaşık 220 MB'lık gereksiz kopya bırakmaz; eskiden kalanı da siler.
 - Tanılama: vekil açıkken YouTube'a ulaşılamazsa vekil ayarını önerir.

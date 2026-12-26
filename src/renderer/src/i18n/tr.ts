@@ -80,7 +80,7 @@ export const tr = {
     analyzing: 'Bağlantı inceleniyor…', queued: 'Sırada bekliyor', downloading: 'İndiriliyor', processing: 'Dosya hazırlanıyor…',
     paused: 'Duraklatıldı', missing: 'Dosya diskten silinmiş', done: 'İndirildi', choose: 'Seçim bekliyor', error: 'Hata'
   },
-  warnings: { subtitles: 'Altyazıların bir kısmı ya da tümü alınamadı.', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
+  warnings: { subtitles: 'Altyazıların bir kısmı ya da tümü alınamadı.', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı', metadata: 'Başlık ve bölüm bilgileri dosyaya yazılamadı' },
   collection: {
     playlist: (n: number) => `Oynatma listesi, ${num(n)} video`,
     music: (n: number) => `Müzik listesi, ${num(n)} parça`,

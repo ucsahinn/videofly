@@ -9,6 +9,8 @@ export interface ArgContext {
   mp4Only?: boolean
   /** Albüm olarak indirilen ses listesi. */
   album?: AlbumTags
+  /** Akışlar MP4'e yazılamadı: her birleşimi kabul eden MKV istenir. */
+  forceMkv?: boolean
   /** İndirilemeyen altyazı dilleri. */
   skipSubs?: string[]
 }
@@ -85,7 +87,7 @@ function videoArgs(preset: Preset, ctx: ArgContext): string[] {
     '-f', format,
     '-S', sort.join(','),
     ...(dubs ? ['--audio-multistreams'] : []),
-    '--merge-output-format', dubs && preset.compat === 'max' ? 'mkv' : ctx.mp4Only ? 'mp4' : 'mp4/mkv'
+    '--merge-output-format', ctx.forceMkv || (dubs && preset.compat === 'max') ? 'mkv' : ctx.mp4Only ? 'mp4' : 'mp4/mkv'
   ]
 }
 

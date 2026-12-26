@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs'
-import { mkdir, rm, rmdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, rm, rmdir, stat, statfs } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
@@ -49,13 +49,26 @@ const QUIET_STEPS = /^(MoveFiles|ThumbnailsConvertor|SubtitlesConvertor|SponsorB
 
 const SUBTITLE_RETRY_MS = 8_000
 
-interface Extra { warning: Warning; pattern: RegExp; disable: (preset: Preset) => Preset }
+/** steps: hata metni adımı söylemediğinde ("Conversion failed!") bakılan yt-dlp işlemleri. */
+interface Extra { warning: Warning; pattern: RegExp; steps: RegExp; disable: (preset: Preset) => Preset }
 /** Bunlar yüzünden video başarısız sayılmaz: özellik kapatılıp yeniden denenir. */
 const EXTRAS: Extra[] = [
-  { warning: 'subtitles', pattern: /subtitle/i, disable: (p) => ({ ...p, subtitles: { ...p.subtitles, enabled: false } }) },
-  { warning: 'thumbnail', pattern: /thumbnail/i, disable: (p) => ({ ...p, embedThumbnail: false, saveThumbnail: false }) },
-  { warning: 'sponsorblock', pattern: /sponsorblock/i, disable: (p) => ({ ...p, sponsorBlock: false }) }
+  { warning: 'subtitles', pattern: /subtitle/i, steps: /^(EmbedSubtitle|SubtitlesConvertor)$/, disable: (p) => ({ ...p, subtitles: { ...p.subtitles, enabled: false } }) },
+  { warning: 'thumbnail', pattern: /thumbnail/i, steps: /^(EmbedThumbnail|ThumbnailsConvertor)$/, disable: (p) => ({ ...p, embedThumbnail: false, saveThumbnail: false }) },
+  { warning: 'sponsorblock', pattern: /sponsorblock/i, steps: /^ModifyChapters$/, disable: (p) => ({ ...p, sponsorBlock: false }) },
+  { warning: 'metadata', pattern: /(?!)/, steps: /^Metadata$/, disable: (p) => ({ ...p, embedMetadata: false }) }
 ]
+
+/** FFmpeg dosyanın bir kopyasını yazar; yer yoksa yt-dlp yarım kopyayı siler ve asıl neden görünmez. */
+async function lacksRoom(dir: string): Promise<boolean> {
+  try {
+    const sizes = await Promise.all((await readdir(dir)).map(async (name) => (await stat(join(dir, name))).size))
+    const { bavail, bsize } = await statfs(dir)
+    return bavail * bsize < sizes.reduce((sum, size) => sum + size, 0) * 1.05
+  } catch {
+    return false
+  }
+}
 
 export function parsePlan(parts: string[]): { entry: number; entries: number; streams: PlannedStream[] } {
   const [entry, entries, formatId = '', size, json = ''] = parts
@@ -72,7 +85,7 @@ export function parsePlan(parts: string[]): { entry: number; entries: number; st
   return { entry: Number(entry) || 1, entries: Number(entries) || 1, streams }
 }
 
-async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir: string): Promise<{ files: string[]; stderr: string; code: number }> {
+async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir: string): Promise<{ files: string[]; stderr: string; code: number; step: string }> {
   const paths = engines.paths()
   const args = [
     ...baseArgs(paths, dirname(paths.ffmpeg)),
@@ -93,6 +106,7 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
   const files = new Set<string>()
   const clipLength = job.clip ? job.clip.end - job.clip.start : 0
   let clipFraction = 0
+  let step = ''
 
   const result = await run(paths.ytdlp, args, {
     signal: job.signal,
@@ -112,13 +126,17 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
           total: Number(total) || undefined, finished: status === 'finished'
         })
         job.onProgress({ ...state, speed: Number(speed) || undefined, eta: Number(eta) || undefined })
-      } else if (tag === '__vfpp__') {
-        if (parts[0] && !QUIET_STEPS.test(parts[0])) job.onProcessing()
       } else if (tag === '__vffile__' && parts[0]) {
         files.add(parts[0])
       }
     },
     onStderr: (line) => {
+      // yt-dlp işlem adımlarını (indirme ilerlemesinden farklı olarak) stderr'e yazar.
+      if (line.startsWith(`__vfpp__${SEP}`)) {
+        step = line.slice(line.indexOf(SEP) + 1).trim()
+        if (step && !QUIET_STEPS.test(step)) job.onProcessing()
+        return
+      }
       // Klipte indirmeyi ffmpeg yapar; ilerleme onun zaman damgasından okunur.
       const time = /\btime=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(line)
       if (time && clipLength > 0) {
@@ -128,7 +146,7 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
       }
     }
   })
-  return { files: [...files].filter((f) => existsSync(f)), stderr: result.stderr, code: result.code }
+  return { files: [...files].filter((f) => existsSync(f)), stderr: result.stderr, code: result.code, step }
 }
 
 /** İndirilen dosyaları yan dosyalarıyla hedef klasöre, var olanı ezmeden taşır. */
@@ -196,9 +214,10 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   const warnings: Warning[] = []
   const skipSubs: string[] = []
   const retried = new Set<string>()
+  let forceMkv = false
   let files: string[]
   for (;;) {
-    const result = await fetchFiles(engines, { ...job, context: { ...job.context, skipSubs } }, preset, dir)
+    const result = await fetchFiles(engines, { ...job, context: { ...job.context, skipSubs, forceMkv } }, preset, dir)
     if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code === 0) {
       files = result.files
@@ -226,9 +245,25 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
       job.log(`parça dosyası bulunamadı, sürdürülüyor: ${failure.detail}`)
       continue
     }
-    const index = pending.findIndex((e) => e.pattern.test(failure.detail))
-    if (index < 0 || failure.code === 'disk_full' || failure.code === 'bot_check') throw new EngineError(failure.code, failure.detail)
-    job.log(`ek özellik kapatılıp yeniden deneniyor: ${failure.detail}`)
+    // "Conversion failed!" nedeni söylemez: son çalışan adıma bakılır.
+    const step = /Postprocessing:/i.test(failure.detail) && failure.code === 'unknown' ? result.step : ''
+    if (step && await lacksRoom(dir)) throw new EngineError('disk_full', `${failure.detail} (${step})`)
+    if (step === 'Merger' && preset.kind === 'video' && !forceMkv) {
+      forceMkv = true
+      job.log(`birleştirme olmadı, MKV ile yeniden deneniyor: ${failure.detail}`)
+      continue
+    }
+    const index = pending.findIndex((e) => e.pattern.test(failure.detail) || e.steps.test(step))
+    if (index < 0 && step && !retried.has('fresh')) {
+      // Bozuk inmiş veri yeniden denemede olduğu gibi kullanılırdı: bir kez baştan indirilir.
+      retried.add('fresh')
+      job.log(`${step} adımı olmadı, baştan indiriliyor: ${failure.detail}`)
+      await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+      await mkdir(dir, { recursive: true })
+      continue
+    }
+    if (index < 0 || failure.code === 'disk_full' || failure.code === 'bot_check') throw new EngineError(failure.code, step ? `${failure.detail} (${step})` : failure.detail)
+    job.log(`ek özellik kapatılıp yeniden deneniyor${step && ` (${step})`}: ${failure.detail}`)
     const [extra] = pending.splice(index, 1)
     if (!warnings.includes(extra!.warning)) warnings.push(extra!.warning)
     preset = extra!.disable(preset)

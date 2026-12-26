@@ -43,7 +43,7 @@ export type ErrorCode =
   | 'unsupported' | 'rate_limited' | 'drm' | 'not_started' | 'engine_missing' | 'file_access' | 'unknown'
 
 /** Video indi ama istenen bu ek alınamadı. */
-export type Warning = 'subtitles' | 'thumbnail' | 'sponsorblock'
+export type Warning = 'subtitles' | 'thumbnail' | 'sponsorblock' | 'metadata'
 
 export interface Clip { start: number; end: number }
 
