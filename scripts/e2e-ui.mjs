@@ -1,5 +1,6 @@
 // Gerçek arayüzden tam (kesitsiz) indirme: alana bağlantı yazılır, "İndir"e basılır, inen dosya ölçülür.
 // Kullanım: node scripts/e2e-ui.mjs [bağlantı] [en az yükseklik]
+// Paketli uygulama için VIDEOFLY_EXE=dist/win-unpacked/Videofly.exe (tam yol).
 import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -17,7 +18,7 @@ await mkdir(profile)
 await writeFile(join(profile, 'state.json'), JSON.stringify({
   version: 1, settings: { language: 'tr', theme: 'dark', folder: join(base, 'indirilen'), autoUpdateEngine: false, notifications: false, closeToTray: false }
 }))
-const app = await _electron.launch({ args: [root], env: { ...process.env, VIDEOFLY_USER_DATA: profile } })
+const app = await _electron.launch({ ...(process.env.VIDEOFLY_EXE ? { executablePath: process.env.VIDEOFLY_EXE } : { args: [root] }), env: { ...process.env, VIDEOFLY_USER_DATA: profile } })
 let failed = false
 try {
   const page = await app.firstWindow()
