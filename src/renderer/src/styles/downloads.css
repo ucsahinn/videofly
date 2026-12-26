@@ -66,7 +66,7 @@
 
 .slot:hover,
 .slot[aria-expanded='true'] {
-  text-decoration-color: var(--accent);
+  text-decoration-color: var(--mark);
   text-decoration-thickness: 2px;
   background: var(--hover);
 }

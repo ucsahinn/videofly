@@ -15,8 +15,11 @@ export function explain(t: Dict, result: Diagnostic, proxy: string): Explained {
     if (result.code === 'bot_check' || result.code === 'login_required') {
       return { what: measured(t.diagnose.youtubeCheck.what), next: t.diagnose.youtubeCheck.next, fix: 'youtube' }
     }
-    // Ağ sorunu motoru güncellemekle çözülmez.
-    return { what: measured(text[result.status]), next: text.next, fix: result.code === 'network' ? undefined : 'engine' }
+    // Ağ sorunu motoru güncellemekle çözülmez; vekil açıksa ilk şüpheli odur.
+    if (result.code === 'network') {
+      return { what: measured(text[result.status]), next: proxy ? t.diagnose.proxy.next : t.diagnose.internet.next, fix: proxy ? 'proxy' : undefined }
+    }
+    return { what: measured(text[result.status]), next: text.next, fix: 'engine' }
   }
   // Sürüm bilgisi alınamadıysa yeni sürüm var denmez.
   if (result.id === 'update' && result.code) return { what: `${text.fail}.`, next: t.diagnose.internet.next }

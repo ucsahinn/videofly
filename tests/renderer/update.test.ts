@@ -78,3 +78,13 @@ describe('tanılama yanlış alarm vermez', () => {
     expect(explain(dict, { id: 'update', status: 'warn', detail: '1.2.0' }, '').what).toBe('Videofly için yeni sürüm var (1.2.0).')
   })
 })
+
+describe('YouTube ağ hatasında doğru öneri', () => {
+  it('vekil açıksa vekili, kapalıysa bağlantıyı gösterir; motoru önermez', async () => {
+    const { explain } = await import('../../src/renderer/src/lib/diagnose')
+    const { tr: dict } = await import('../../src/renderer/src/i18n/tr')
+    const failed = { id: 'youtube', status: 'fail', code: 'network' } as const
+    expect(explain(dict, failed, 'http://127.0.0.1:9')).toMatchObject({ fix: 'proxy', next: dict.diagnose.proxy.next })
+    expect(explain(dict, failed, '')).toMatchObject({ fix: undefined, next: dict.diagnose.internet.next })
+  })
+})

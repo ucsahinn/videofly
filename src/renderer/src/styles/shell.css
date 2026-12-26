@@ -130,6 +130,13 @@
   scrollbar-gutter: stable both-edges;
 }
 
+/* Kalıcı bildirim varken listenin sonu altında kalmasın. */
+.app:has(.toast) .scroller:not(.is-empty)::after {
+  content: '';
+  display: block;
+  height: 88px;
+}
+
 .toasts {
   position: fixed;
   right: 16px;
