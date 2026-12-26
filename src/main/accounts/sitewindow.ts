@@ -1,6 +1,6 @@
 import { BrowserWindow, WebContentsView, type WebContents } from 'electron'
 import type { SiteId } from '@shared/types'
-import { parseHttpUrl } from '../lib/urls'
+import { isMediaPage, parseHttpUrl } from '../lib/urls'
 import { strings } from '../strings'
 import { PARTITION } from './accounts'
 
@@ -26,10 +26,11 @@ function toolbarHtml(language: 'tr' | 'en', dark: boolean): string {
 a{text-decoration:none;color:inherit}a:focus-visible,input:focus-visible{outline:2px solid #FFC542}
 .b{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;font-size:17px}.b:hover{background:${surface}}
 form{flex:1;display:flex;margin:0}input{flex:1;height:32px;border:1px solid ${line};border-radius:8px;background:${surface};color:${text};padding:0 10px}
+.h{white-space:nowrap;opacity:.8}[hidden]{display:none}
 .d{background:#FFC542;color:#1B2033;border-radius:8px;padding:8px 14px;font-weight:600;white-space:nowrap}</style>
 <body>${button('back', t.back, '&#8592;')}${button('forward', t.forward, '&#8594;')}${button('reload', t.reload, '&#8635;')}
 <form action="${ACTION}go"><input name="u" aria-label="${escape(t.address)}" autocomplete="off" spellcheck="false"></form>
-<a class="d" id="download" href="${ACTION}download">${escape(t.downloadThis)}</a></body></html>`
+<span class="h" id="hint">${escape(t.signInHint)}</span><a class="d" id="download" hidden href="${ACTION}download">${escape(t.downloadThis)}</a></body></html>`
 }
 
 function guard(contents: WebContents, opened: (child: BrowserWindow) => void): void {
@@ -121,8 +122,8 @@ export class SiteWindows {
     })
     const showAddress = () => {
       if (window.isDestroyed()) return
-      const url = JSON.stringify(page.getURL())
-      void window.webContents.executeJavaScript(`document.querySelector('input').value=${url}`).catch(() => undefined)
+      const media = isMediaPage(page.getURL())
+      void window.webContents.executeJavaScript(`document.querySelector('input').value=${JSON.stringify(page.getURL())};document.getElementById('download').hidden=${!media};document.getElementById('hint').hidden=${media}`).catch(() => undefined)
       window.setTitle(page.getTitle() || site)
     }
     page.on('did-navigate', showAddress)
@@ -138,7 +139,7 @@ export class SiteWindows {
       if (target.pathname === '/back' && history.canGoBack()) history.goBack()
       else if (target.pathname === '/forward' && history.canGoForward()) history.goForward()
       else if (target.pathname === '/reload') page.reload()
-      else if (target.pathname === '/download') this.feedback(window, this.options.onDownload(page.getURL()))
+      else if (target.pathname === '/download' && isMediaPage(page.getURL())) this.feedback(window, this.options.onDownload(page.getURL()))
       else if (target.pathname === '/go') {
         const typed = (target.searchParams.get('u') ?? '').trim()
         const url = parseHttpUrl(/^[a-z]+:\/\//i.test(typed) ? typed : `https://${typed}`)

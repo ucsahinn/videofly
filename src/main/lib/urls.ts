@@ -175,6 +175,13 @@ export function isPostUrl(value: string): boolean {
   }
 }
 
+/** Giriş, ana sayfa, mesaj gibi video olmayan sayfalar: site penceresi buralarda indirme önermez. */
+export function isMediaPage(value: string): boolean {
+  const url = parseHttpUrl(value)
+  if (!url || url.pathname === '/' || GOOGLE.test(url.hostname) || /^(accounts?|login|auth|id|passport)\./.test(url.hostname)) return false
+  return !/^\/(login|log_in|signin|sign_in|signup|register|join|accounts?|i\/flow|checkpoint|challenge|two_factor|two_step_verification|recover|oauth2?|consent|home|explore|notifications|messages|direct|settings|feed)([/.]|$)/i.test(url.pathname)
+}
+
 /** Yolun ilk parçası kullanıcı adı olmayan sayfalar. */
 const X_PAGES = new Set(['home', 'explore', 'search', 'i', 'intent', 'share', 'settings', 'messages', 'notifications', 'login', 'signup', 'hashtag', 'compose', 'tos', 'privacy', 'about', 'jobs'])
 const INSTAGRAM_PAGES = new Set(['p', 'reel', 'reels', 'tv', 'stories', 'explore', 'accounts', 'direct', 's', 'share', 'about', 'developer', 'legal', 'web', 'highlights', 'api'])

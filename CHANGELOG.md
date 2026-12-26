@@ -23,7 +23,7 @@
 
 ### Hesaplar
 
-- YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit ve Twitch için uygulama içi giriş; açık sayfadaki videoyu indirme.
+- YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit ve Twitch için uygulama içi giriş; açık sayfadaki videoyu indirme (düğme yalnız video olabilecek sayfalarda çıkar).
 - Firefox ya da çerez dosyası yedek seçenek olarak.
 
 ### Uygulama

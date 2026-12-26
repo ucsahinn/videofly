@@ -4,7 +4,7 @@ const TR = {
   finishedOne: 'İndirme bitti', finishedMany: (n: number) => `${n} indirme bitti`,
   failedOne: 'İndirme tamamlanamadı', failedMany: (n: number) => `${n} indirme tamamlanamadı`,
   back: 'Geri', forward: 'İleri', reload: 'Yenile', address: 'Adres', go: 'Git',
-  downloadThis: 'Bu sayfadaki videoyu indir', added: 'Listeye eklendi', duplicate: 'Zaten listede',
+  downloadThis: 'Bu sayfadaki videoyu indir', signInHint: 'Giriş yapınca bu pencereyi kapatabilirsiniz', added: 'Listeye eklendi', duplicate: 'Zaten listede',
   pickFolder: 'İndirme klasörünü seç', pickCookies: 'Çerez dosyasını seç', exportTitle: 'Dışa aktar', importTitle: 'İçe aktar'
 }
 
@@ -14,7 +14,7 @@ const EN: typeof TR = {
   finishedOne: 'Download finished', finishedMany: (n: number) => `${n} downloads finished`,
   failedOne: 'Download failed', failedMany: (n: number) => `${n} downloads failed`,
   back: 'Back', forward: 'Forward', reload: 'Reload', address: 'Address', go: 'Go',
-  downloadThis: 'Download this video', added: 'Added to the list', duplicate: 'Already in the list',
+  downloadThis: 'Download this video', signInHint: 'You can close this window once you are signed in', added: 'Added to the list', duplicate: 'Already in the list',
   pickFolder: 'Choose download folder', pickCookies: 'Choose cookie file', exportTitle: 'Export', importTitle: 'Import'
 }
 
