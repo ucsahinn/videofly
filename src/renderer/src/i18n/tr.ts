@@ -24,7 +24,7 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
   rate_limited: { what: 'Site çok sık istek geldiğini söylüyor.', next: 'Birkaç dakika bekleyip yeniden deneyin.' },
   drm: { what: 'Video kopya korumalı (DRM).', next: 'Korumalı videolar indirilemez.' },
   not_started: { what: 'Yayın henüz başlamadı.', next: 'Başladıktan sonra yeniden deneyin.' },
-  engine_missing: { what: 'İndirme motoru bulunamadı.', next: 'Ayarlar, Motor bölümünden güncelleyin.' },
+  engine_missing: { what: 'İndirme motoru bulunamadı.', next: 'Ayarlar, Güncelleme bölümünden motoru güncelleyin.' },
   file_access: { what: 'Dosya yazılamadı ya da açılamadı.', next: 'Dosya başka bir programda açıksa kapatın; klasöre yazma izniniz olduğundan emin olup yeniden deneyin.' },
   unknown: { what: 'İndirme tamamlanamadı.', next: 'Yeniden deneyin; sürerse motoru güncelleyin.' }
 }
@@ -118,7 +118,7 @@ export const tr = {
   row: {
     pause: 'Duraklat', resume: 'Sürdür', retry: 'Yeniden dene', open: 'Aç', folder: 'Klasörde göster', more: 'Diğer işlemler',
     copyLink: 'Bağlantıyı kopyala', openInBrowser: 'Tarayıcıda aç', again: 'Seçeneklerle yeniden indir',
-    wholeList: 'Listenin tamamını indir', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
+    wholeList: 'Listenin tamamını indir', diagnose: 'Sorunu denetle', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
     connect: (site: string) => `${site} hesabını bağla`,
     connectShort: (site: string) => (TO[site] ? `${TO[site]} bağlan` : 'Hesabınızı bağlayın'),
     copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteProfile: (site: string) => `${site} profili`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
@@ -198,7 +198,7 @@ export const tr = {
   },
   settings: {
     title: 'Ayarlar', sections: 'Ayar bölümleri',
-    download: 'İndirme', quality: 'Biçim ve kalite', accounts: 'Hesaplar', app: 'Uygulama', network: 'Ağ', engine: 'Motor', data: 'Veri',
+    download: 'İndirme', quality: 'Biçim ve kalite', accounts: 'Hesaplar', app: 'Uygulama', network: 'Ağ', update: 'Güncelleme', diagnose: 'Tanılama', data: 'Veri',
     folder: 'İndirme klasörü', change: 'Değiştir',
     perSite: 'Her site için ayrı klasör', perSiteHint: 'YouTube, Instagram gibi alt klasörler açılır.',
     perList: 'Listeler için ayrı klasör', perListHint: 'Oynatma listesi ve kanal videoları kendi klasöründe toplanır.',
@@ -232,13 +232,45 @@ export const tr = {
     cookies: 'Çerez kaynağı', cookiesHint: 'Uygulama içi giriş çalışmazsa oturum buradan okunur.',
     cookieNone: 'Kullanma', cookieFirefox: 'Firefox', cookieFile: 'Dosyadan',
     cookiePath: 'Çerez dosyası', noFile: 'Dosya seçilmedi', pickFile: 'Dosya seç',
-    versions: 'Sürümler', ready: 'Motor hazır', notReady: 'Motor hazır değil', update: 'Güncelle', updating: 'Güncelleniyor…', updated: 'Motor güncel',
+    engineName: 'İndirme motoru', engineReady: 'Hazır', engineBroken: 'Çalışmıyor', updateEngine: 'Motoru güncelle', updating: 'Güncelleniyor…', updated: 'Motor güncel',
     autoUpdate: 'Motoru kendiliğinden güncelle', autoUpdateHint: 'Site değişiklikleri güncellemeyle çözülür.',
-    logs: 'Günlükler', logsHint: 'Sorun bildirirken işe yarar.', openLogs: 'Klasörü aç', appVersion: (v: string) => `Videofly ${v}`,
     links: 'Bağlantıları dışa aktar', linksHint: 'İndirdiklerinizin adresleri metin dosyasına yazılır.', export: 'Dışa aktar',
     backup: 'Yedek al', backupHint: 'Ayarlar, takip ve liste tek dosyada.', backupAction: 'Yedekle',
     import: 'İçe aktar', importHint: 'Yedek ya da bağlantı listesi yükler.', importAction: 'Dosya seç',
     exported: 'Dosya kaydedildi', imported: (n: number) => `${n} bağlantı eklendi`
+  },
+  update: {
+    never: 'Henüz denetlenmedi.', current: 'Güncel.', checked: (ago: string) => `Güncel. Son denetim ${ago}.`,
+    checking: 'Denetleniyor…', check: 'Güncellemeleri denetle',
+    available: (v: string) => `${v} yayınlandı, henüz indirilmedi.`, get: 'İndir',
+    downloading: (v: string) => `${v} indiriliyor…`, progress: 'Güncelleme indirme ilerlemesi',
+    ready: (v: string) => `Videofly ${v} hazır`, install: 'Yeniden başlat ve güncelle', later: 'Sonra',
+    resumes: 'Süren indirmeler yeniden başlatınca devam eder.', notes: 'Bu sürümde neler var',
+    network: 'Güncelleme denetlenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.',
+    diskFull: 'Güncelleme için diskte yer yok. Yer açıp yeniden deneyin.',
+    other: 'Güncelleme alınamadı. Biraz sonra yeniden deneyin.', retry: 'Yeniden dene',
+    installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
+    auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir; kurulum siz tıklayınca başlar.',
+    settingsMark: 'Ayarlar, güncelleme hazır'
+  },
+  diagnose: {
+    intro: 'Bir şey çalışmıyorsa buradan başlayın.',
+    privacy: 'Rapor bu bilgisayara kaydedilir, hiçbir yere gönderilmez; bağlantılar, başlıklar, hesap bilgileri ve kullanıcı adı çıkarılır.',
+    run: 'Sorunları denetle', running: 'Denetleniyor…', failed: 'Denetim yapılamadı. Yeniden deneyin.',
+    allOk: 'Denetim bitti: sorun bulunmadı.', found: (n: number) => `Denetim bitti: ${n} konuya bakmanız gerekiyor.`,
+    results: 'Denetim sonuçları', status: { ok: 'Tamam', warn: 'Dikkat', fail: 'Sorun' },
+    save: 'Raporu kaydet', copy: 'Raporu kopyala', logs: 'Günlük klasörünü aç', clear: 'Günlükleri temizle',
+    saved: 'Rapor kaydedildi', copied: 'Rapor kopyalandı', cleared: 'Günlükler temizlendi',
+    clearTitle: 'Günlükler temizlensin mi?', clearBody: 'Bu bilgisayardaki günlük kayıtları silinir. İndirmeleriniz etkilenmez.',
+    fix: { folder: 'Klasörü değiştir', engine: 'Motoru güncelle', proxy: 'Vekil ayarını aç', youtube: 'YouTube’a bağlan', update: 'Güncellemeye git' },
+    engine: { ok: 'İndirme motoru çalışıyor', warn: 'İndirme motoru eski olabilir', fail: 'İndirme motoru çalışmıyor', next: 'Motoru güncelleyin.' },
+    folder: { ok: 'İndirme klasörüne yazılabiliyor', warn: 'İndirme klasörüne yazılamıyor', fail: 'İndirme klasörüne yazılamıyor', next: 'Başka bir klasör seçin.' },
+    disk: { ok: 'Diskte yeterli yer var', warn: 'Diskte yer azalıyor', fail: 'Diskte yer kalmadı', next: 'Yer açın ya da başka bir diskte klasör seçin.' },
+    internet: { ok: 'İnternet bağlantısı çalışıyor', warn: 'İnternet bağlantısı zayıf', fail: 'İnternete ulaşılamıyor', next: 'Bağlantınızı kontrol edip yeniden denetleyin.' },
+    youtube: { ok: 'YouTube’a erişiliyor', warn: 'YouTube’a erişimde sorun var', fail: 'YouTube’a ulaşılamıyor', next: 'Biraz sonra yeniden denetleyin; sürerse motoru güncelleyin.' },
+    youtubeCheck: { what: 'YouTube şu an doğrulama istiyor', next: 'YouTube hesabınızı bağlayın ya da biraz bekleyin.' },
+    proxy: { ok: 'Vekil sunucu çalışıyor', warn: 'Vekil sunucu yavaş ya da kararsız', fail: 'Vekil sunucuya ulaşılamıyor', next: 'Adresi kontrol edin ya da boş bırakın.' },
+    update: { ok: 'Videofly güncel', warn: 'Videofly için yeni sürüm var', fail: 'Güncelleme denetlenemedi', next: 'Güncelleme bölümüne bakın.' }
   },
   engine: { preparing: 'İndirme motoru hazırlanıyor… Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' }
 }

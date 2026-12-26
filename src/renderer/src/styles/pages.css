@@ -227,21 +227,100 @@
   border-bottom: 1px solid var(--line);
 }
 
-.versions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 32px;
-  padding: 12px 0;
+/* Güncelleme ve tanılama */
+.update-progress {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  height: 4px;
+  margin-top: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.update-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.update-progress::-webkit-progress-value {
+  background: var(--focus);
+}
+
+.update-notes {
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 
-.versions div {
-  display: flex;
-  gap: 8px;
+.update-notes summary {
+  width: fit-content;
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
 }
 
-.versions dt {
+.update-notes p {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.diagnose-status {
+  padding-top: 10px;
+  font-weight: 600;
+}
+
+.diagnose-status:empty {
+  padding: 0;
+}
+
+.diagnoses li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.diagnoses svg {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+}
+
+.diagnoses li[data-status='ok'] svg {
+  color: var(--ok);
+}
+
+.diagnoses li[data-status='warn'] svg {
+  color: var(--text);
+}
+
+.diagnoses li[data-status='fail'] svg,
+.diagnoses li[data-status='fail'] strong {
+  color: var(--error);
+}
+
+.diagnoses li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.diagnoses li p + p {
   color: var(--muted);
+  font-size: 13px;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
 }
 
 @media (max-width: 860px) {
@@ -306,4 +385,18 @@
   gap: 10px;
   color: var(--text);
   white-space: nowrap;
+}
+
+.engine-versions {
+  display: block;
+}
+
+.button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Uzun cümleli satırlarda düğme sütunu metni ezmesin. */
+#set-diagnose .setting > div:first-child {
+  max-width: 52ch;
 }

@@ -8,7 +8,7 @@ const now = Date.now()
 export const settings: Settings = {
   language: 'tr', theme: 'system', folder: FOLDER, subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
   concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
-  closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true,
+  closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true, autoUpdateApp: true,
   cookieSource: 'none', cookieFile: ''
 }
 
@@ -116,7 +116,9 @@ export function scene(name: string): Download[] {
       failed(3, 'file_missing', { missing: true }),
       makeDownload(4, { missing: true }),
       makeDownload(6),
-      failed(7, 'network')
+      failed(7, 'network'),
+      failed(8, 'unknown'),
+      failed(9, 'engine_missing')
     ]
   }
   if (name === 'single') return [choose('Tek Sekme Atölyesi', 'https://www.youtube.com/@tekkanal', 24, 'channel')]

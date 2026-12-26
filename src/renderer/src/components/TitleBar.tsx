@@ -21,6 +21,9 @@ export function TitleBar() {
   const view = useStore((s) => s.view)
   const maximized = useStore((s) => s.maximized)
   const go = (next: View) => useStore.setState({ view: next })
+  const ready = useStore((s) => s.update?.state === 'ready')
+  const toggleSettings = () =>
+    useStore.setState(view === 'settings' ? { view: 'downloads' } : { view: 'settings', settingsSection: ready ? 'update' : null })
 
   return (
     <header className="titlebar">
@@ -39,11 +42,12 @@ export function TitleBar() {
         <button
           type="button"
           className="icon-button"
-          aria-label={t.nav.settings}
+          aria-label={ready ? t.update.settingsMark : t.nav.settings}
           aria-current={view === 'settings' ? 'page' : undefined}
-          onClick={() => go(view === 'settings' ? 'downloads' : 'settings')}
+          onClick={toggleSettings}
         >
           <Settings size={17} />
+          {ready && <span className="update-dot" aria-hidden />}
         </button>
         <div className="caption-buttons">
           <button type="button" aria-label={t.window.minimize} onClick={() => void api().window('minimize')}>

@@ -1,4 +1,4 @@
-import type { AddRequest, AddResult, AppEvent, CollectionAnalysis, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import type { AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
 import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
 import { still } from './thumbs'
@@ -56,6 +56,23 @@ export function createMockApi(search: string): VideoflyApi {
   }
   // ?scene=noshortcuts: paketsiz çalışma; ?first: paketli uygulamanın ilk açılışı.
   let shortcuts: Shortcuts | null = name === 'noshortcuts' ? null : { startMenu: false, desktop: false }
+  // ?update=none|idle|checking|available|downloading|ready|error, ?diag=ok|problems
+  const version = '1.2.0'
+  const notes = '- Yinelenen bağlantılar tek bildirimde toplanır.\n- Tanılama ekranı eklendi.\n- Kanal indirmelerinde daha az bekleme.'
+  const updates: Record<string, AppUpdate> = {
+    idle: { state: 'idle', checkedAt: Date.now() - 5 * 60000 },
+    checking: { state: 'checking' },
+    available: { state: 'available', version },
+    downloading: { state: 'downloading', version, progress: 0.42 },
+    ready: { state: 'ready', version, notes },
+    error: { state: 'error', error: 'network' }
+  }
+  const updateParam = params.get('update') ?? 'idle'
+  let appUpdate: AppUpdate | null = updateParam === 'none' ? null : (updates[updateParam] ?? updates.idle!)
+  const setUpdate = (next: AppUpdate) => {
+    appUpdate = next
+    emit({ type: 'update', update: next })
+  }
   const listeners = new Set<(e: AppEvent) => void>()
   const emit = (event: AppEvent) => listeners.forEach((listener) => listener(event))
 
@@ -204,7 +221,7 @@ export function createMockApi(search: string): VideoflyApi {
   Object.assign(window, { vfMock: { emit } })
 
   return {
-    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, firstRun: params.has('first') }),
+    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -322,6 +339,43 @@ export function createMockApi(search: string): VideoflyApi {
       emit({ type: 'engine', engine })
       return ok(engine)
     },
+    checkAppUpdate: async () => {
+      setUpdate({ state: 'checking' })
+      await wait(900)
+      setUpdate({ state: 'downloading', version, progress: 0.3 })
+      void wait(900).then(() => setUpdate({ state: 'downloading', version, progress: 0.7 })).then(() => wait(900)).then(() => setUpdate(updates.ready!))
+      return ok(appUpdate!)
+    },
+    installAppUpdate: async () => ok(null),
+    diagnose: async () => {
+      const bad = params.get('diag') !== 'ok'
+      const results: Diagnostic[] = bad
+        ? [
+            { id: 'engine', status: 'warn', detail: '2026.06.01' },
+            { id: 'folder', status: 'fail', code: 'file_access' },
+            { id: 'disk', status: 'warn', detail: params.get('lang') === 'en' ? '1.2 GB free' : '1,2 GB boş' },
+            { id: 'internet', status: 'ok' },
+            { id: 'youtube', status: 'fail', code: 'bot_check' },
+            { id: 'proxy', status: 'fail', code: 'network' },
+            { id: 'update', status: 'ok', detail: '1.0.0' }
+          ]
+        : [
+            { id: 'engine', status: 'ok', detail: '2026.12.11' },
+            { id: 'folder', status: 'ok' },
+            { id: 'disk', status: 'ok', detail: params.get('lang') === 'en' ? '212 GB free' : '212 GB boş' },
+            { id: 'internet', status: 'ok' },
+            { id: 'youtube', status: 'ok' },
+            { id: 'update', status: 'ok', detail: '1.0.0' }
+          ]
+      for (const result of results) {
+        await wait(350)
+        emit({ type: 'diagnostic', result })
+      }
+      return results
+    },
+    saveReport: async () => ok('D:\\videofly-rapor.txt'),
+    copyReport: async () => ok(null),
+    clearLogs: async () => ok(null),
     openLogs: async () => undefined,
     openExternal: async () => undefined,
     readClipboard: async () => (name === 'empty' ? '' : 'https://www.youtube.com/watch?v=pano'),

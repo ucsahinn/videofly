@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppEvent, CollectionEntry, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis } from '@shared/types'
+import type { AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis } from '@shared/types'
 import { DEFAULT_PRESET } from '@shared/types'
 import { api } from '../api'
 import type { ListView } from '../lib/list'
@@ -33,6 +33,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   downloads: Record<string, Download>
   view: View
   settingsSection: string | null
+  /** Son tanılama; görünüm değişince kaybolmaz. */
+  diagnosis: { running: boolean; results: Diagnostic[] } | null
   field: string
   search: SearchState | null
   list: ListView
@@ -53,9 +55,10 @@ const INITIAL: State = {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
     closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true,
+    autoUpdateApp: true,
     cookieSource: 'none', cookieFile: ''
   },
-  engine: { ready: true, updating: false }, shortcuts: null, firstRun: false,
+  engine: { ready: true, updating: false }, shortcuts: null, firstRun: false, update: null, diagnosis: null,
   view: 'downloads', settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
   selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: '', late: {}
@@ -130,6 +133,15 @@ export function applyEvent(event: AppEvent): void {
       break
     case 'shortcuts':
       useStore.setState({ shortcuts: event.shortcuts })
+      break
+    case 'update':
+      useStore.setState({ update: event.update })
+      break
+    case 'diagnostic':
+      if (state.diagnosis?.running) {
+        const results = [...state.diagnosis.results.filter((r) => r.id !== event.result.id), event.result]
+        useStore.setState({ diagnosis: { running: true, results } })
+      }
       break
     case 'window':
       useStore.setState({ maximized: event.maximized })

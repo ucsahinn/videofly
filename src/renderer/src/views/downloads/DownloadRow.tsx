@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Settings2, Trash2, X } from 'lucide-react'
+import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Settings2, Stethoscope, Trash2, X } from 'lucide-react'
 import { memo, useId, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -9,7 +9,7 @@ import { errorText, siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
 import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
-import { add, deleteFiles, openFile, removeItems, showInFolder, toast } from '../../store/actions'
+import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { ChooseActions } from './ChooseActions'
 import { metaParts, thumbState, rowTitle } from './rowText'
@@ -170,6 +170,13 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   }
   const listUrl = item.listUrl
   if (listUrl) entries.push({ type: 'item', label: t.row.wholeList, icon: <ListVideo size={15} />, onSelect: () => void add({ text: listUrl }) })
+  if (item.status === 'error' && (item.error?.code === 'unknown' || item.error?.code === 'engine_missing')) {
+    const check = () => {
+      useStore.setState({ view: 'settings', settingsSection: 'diagnose' })
+      void runDiagnosis()
+    }
+    entries.push({ type: 'item', label: t.row.diagnose, icon: <Stethoscope size={15} />, onSelect: check })
+  }
   const detail = item.error?.detail
   const copyDetail = () => void api().copyText(detail ?? '').then(() => toast(t.row.copied))
   if (detail) entries.push({ type: 'item', label: t.row.copyError, icon: <FileWarning size={15} />, onSelect: copyDetail })

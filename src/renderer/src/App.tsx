@@ -8,7 +8,7 @@ import { siteName, useT } from './i18n'
 import { recoverFocus, trackFocus } from './lib/focus'
 import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, offerList, offerShortcut, queueDuplicate, removeItems, takeText, toast } from './store/actions'
+import { add, dict, offerList, offerShortcut, offerUpdate, queueDuplicate, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
@@ -147,6 +147,11 @@ export function App() {
   useEffect(() => {
     if (offer) offerShortcut()
   }, [offer])
+
+  const ready = useStore((s) => (s.update?.state === 'ready' ? (s.update.version ?? '') : null))
+  useEffect(() => {
+    if (ready !== null) offerUpdate(ready)
+  }, [ready])
 
   return (
     <div className="app">

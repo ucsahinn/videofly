@@ -30,7 +30,7 @@ export function DownloadsView() {
           <p className="notice" role="status">
             <span>{engine.error ? t.engine.broken : t.engine.preparing}</span>
             {engine.error && (
-              <button type="button" className="text-button is-accent" onClick={() => useStore.setState({ view: 'settings', settingsSection: 'engine' })}>
+              <button type="button" className="text-button is-accent" onClick={() => useStore.setState({ view: 'settings', settingsSection: 'update' })}>
                 {t.engine.fix}
               </button>
             )}

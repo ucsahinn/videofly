@@ -22,7 +22,7 @@ export const en: Dict = {
     rate_limited: { what: 'The site says there were too many requests.', next: 'Wait a few minutes, then retry.' },
     drm: { what: 'The video is copy protected (DRM).', next: 'Protected videos cannot be downloaded.' },
     not_started: { what: 'The stream has not started yet.', next: 'Retry after it starts.' },
-    engine_missing: { what: 'The download engine is missing.', next: 'Update it under Settings, Engine.' },
+    engine_missing: { what: 'The download engine is missing.', next: 'Update the engine under Settings, Updates.' },
     file_access: { what: 'The file could not be written or opened.', next: 'Close any program using the file, make sure you can write to the folder, then retry.' },
     unknown: { what: 'The download did not finish.', next: 'Retry; if it keeps failing, update the engine.' }
   },
@@ -106,7 +106,7 @@ export const en: Dict = {
   row: {
     pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
     copyLink: 'Copy link', openInBrowser: 'Open in browser', again: 'Download again with options',
-    wholeList: 'Download the whole list', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
+    wholeList: 'Download the whole list', diagnose: 'Check this problem', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
     connect: (site) => `Connect ${site} account`,
     connectShort: (site) => `Connect ${site}`,
     copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteProfile: (site) => `${site} profile`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
@@ -186,7 +186,7 @@ export const en: Dict = {
   },
   settings: {
     title: 'Settings', sections: 'Settings sections',
-    download: 'Downloading', quality: 'Format and quality', accounts: 'Accounts', app: 'Application', network: 'Network', engine: 'Engine', data: 'Data',
+    download: 'Downloading', quality: 'Format and quality', accounts: 'Accounts', app: 'Application', network: 'Network', update: 'Updates', diagnose: 'Diagnostics', data: 'Data',
     folder: 'Download folder', change: 'Change',
     perSite: 'A folder per site', perSiteHint: 'Creates subfolders such as YouTube and Instagram.',
     perList: 'A folder per list', perListHint: 'Playlist and channel videos are kept together.',
@@ -220,13 +220,45 @@ export const en: Dict = {
     cookies: 'Cookie source', cookiesHint: 'Used to read a session if signing in here does not work.',
     cookieNone: 'Do not use', cookieFirefox: 'Firefox', cookieFile: 'From a file',
     cookiePath: 'Cookie file', noFile: 'No file chosen', pickFile: 'Choose file',
-    versions: 'Versions', ready: 'Engine ready', notReady: 'Engine not ready', update: 'Update', updating: 'Updating…', updated: 'Engine is up to date',
+    engineName: 'Download engine', engineReady: 'Ready', engineBroken: 'Not working', updateEngine: 'Update engine', updating: 'Updating…', updated: 'Engine is up to date',
     autoUpdate: 'Update the engine automatically', autoUpdateHint: 'Updates are what fix changes on the sites.',
-    logs: 'Logs', logsHint: 'Useful when reporting a problem.', openLogs: 'Open folder', appVersion: (v) => `Videofly ${v}`,
     links: 'Export links', linksHint: 'Writes the addresses of your downloads to a text file.', export: 'Export',
     backup: 'Back up', backupHint: 'Settings, followed items and the list in one file.', backupAction: 'Back up',
     import: 'Import', importHint: 'Loads a backup or a list of links.', importAction: 'Choose file',
     exported: 'File saved', imported: (n) => `${n} ${n === 1 ? 'link' : 'links'} added`
+  },
+  update: {
+    never: 'Not checked yet.', current: 'Up to date.', checked: (ago) => `Up to date. Checked ${ago}.`,
+    checking: 'Checking…', check: 'Check for updates',
+    available: (v) => `${v} is out and not downloaded yet.`, get: 'Download',
+    downloading: (v) => `Downloading ${v}…`, progress: 'Update download progress',
+    ready: (v) => `Videofly ${v} is ready`, install: 'Restart and update', later: 'Later',
+    resumes: 'Running downloads continue after the restart.', notes: 'What is new in this version',
+    network: 'Could not check for updates. Check your internet connection and try again.',
+    diskFull: 'There is no room for the update. Free up space and try again.',
+    other: 'The update could not be downloaded. Try again a little later.', retry: 'Try again',
+    installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
+    auto: 'Update Videofly automatically', autoHint: 'New versions download in the background; installing starts only when you click.',
+    settingsMark: 'Settings, update ready'
+  },
+  diagnose: {
+    intro: 'If something is not working, start here.',
+    privacy: 'The report is saved on this computer and nothing is sent; links, titles, account details and your user name are removed.',
+    run: 'Check for problems', running: 'Checking…', failed: 'The check could not run. Try again.',
+    allOk: 'Check finished: no problems found.', found: (n) => `Check finished: ${n} ${n === 1 ? 'thing needs' : 'things need'} your attention.`,
+    results: 'Check results', status: { ok: 'Fine', warn: 'Note', fail: 'Problem' },
+    save: 'Save report', copy: 'Copy report', logs: 'Open log folder', clear: 'Clear logs',
+    saved: 'Report saved', copied: 'Report copied', cleared: 'Logs cleared',
+    clearTitle: 'Clear the logs?', clearBody: 'The log records on this computer are deleted. Your downloads are not touched.',
+    fix: { folder: 'Change folder', engine: 'Update engine', proxy: 'Open proxy setting', youtube: 'Connect YouTube', update: 'Go to updates' },
+    engine: { ok: 'The download engine works', warn: 'The download engine may be out of date', fail: 'The download engine is not working', next: 'Update the engine.' },
+    folder: { ok: 'The download folder can be written to', warn: 'The download folder cannot be written to', fail: 'The download folder cannot be written to', next: 'Choose another folder.' },
+    disk: { ok: 'There is enough disk space', warn: 'Disk space is running low', fail: 'The disk is full', next: 'Free up space or choose a folder on another disk.' },
+    internet: { ok: 'The internet connection works', warn: 'The internet connection is weak', fail: 'The internet cannot be reached', next: 'Check your connection and run the check again.' },
+    youtube: { ok: 'YouTube can be reached', warn: 'There is trouble reaching YouTube', fail: 'YouTube cannot be reached', next: 'Run the check again a little later; if it persists, update the engine.' },
+    youtubeCheck: { what: 'YouTube is asking for verification right now', next: 'Connect your YouTube account or wait a little.' },
+    proxy: { ok: 'The proxy server works', warn: 'The proxy server is slow or unstable', fail: 'The proxy server cannot be reached', next: 'Check the address or leave it empty.' },
+    update: { ok: 'Videofly is up to date', warn: 'A new Videofly version is available', fail: 'Could not check for updates', next: 'See the Updates section.' }
   },
   engine: { preparing: 'Preparing the download engine… Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' }
 }

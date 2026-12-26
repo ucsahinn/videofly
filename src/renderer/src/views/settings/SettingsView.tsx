@@ -1,54 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import type { Preset, Result, SiteId } from '@shared/types'
 import { api } from '../../api'
-import { CommitInput, Select, Switch } from '../../components/controls'
+import { CommitInput, Select } from '../../components/controls'
 import { siteName, useLang, useT } from '../../i18n'
 import { AUDIO_FORMATS, audioLabel, languageName, qualityChoices, qualityLabel } from '../../lib/preset'
 import { createShortcut, pickDefaultFolder, reportAdd, toast, updatePreset, updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { SUBTITLE_LANGS } from '../downloads/PresetSentence'
+import { Diagnose } from './DiagnoseSection'
+import { Row, Section, Toggle, type SectionId } from './parts'
+import { Updates } from './UpdateSection'
 
-const SECTIONS = ['download', 'quality', 'accounts', 'app', 'network', 'engine', 'data'] as const
-type SectionId = (typeof SECTIONS)[number]
-
-function Section({ id, children }: { id: SectionId; children: ReactNode }) {
-  const t = useT()
-  return (
-    <section id={`set-${id}`} className="settings-section" aria-labelledby={`set-${id}-title`}>
-      <h2 id={`set-${id}-title`} tabIndex={-1}>{t.settings[id]}</h2>
-      {children}
-    </section>
-  )
-}
-
-interface RowProps {
-  name: string
-  hint?: ReactNode
-  /** Üstteki ayara bağlı: içeriden başlar, o kapalıyken kullanılamaz. */
-  child?: boolean
-  off?: boolean
-  children: ReactNode
-}
-
-function Row({ name, hint, child, off, children }: RowProps) {
-  return (
-    <div className={child ? 'setting is-child' : 'setting'} data-off={off || undefined}>
-      <div>
-        <p className="setting-name">{name}</p>
-        {hint && <p className="setting-hint">{hint}</p>}
-      </div>
-      <div className="setting-control">{children}</div>
-    </div>
-  )
-}
-
-function Toggle({ name, hint, checked, onChange, child, off }: Omit<RowProps, 'children'> & { checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <Row name={name} hint={hint} child={child} off={off}>
-      <Switch label={name} checked={checked} disabled={off} onChange={onChange} />
-    </Row>
-  )
-}
+const SECTIONS: SectionId[] = ['download', 'quality', 'accounts', 'app', 'network', 'update', 'diagnose', 'data']
 
 export function SettingsView() {
   const t = useT()
@@ -92,7 +55,8 @@ export function SettingsView() {
             <Accounts />
             <Application />
             <Connection />
-            <Engine />
+            <Updates />
+            <Diagnose />
             <Data />
           </div>
         </div>
@@ -280,39 +244,6 @@ function Connection() {
           <button type="button" className="button is-small" onClick={() => void pick()}>{t.settings.pickFile}</button>
         </Row>
       )}
-    </Section>
-  )
-}
-
-function Engine() {
-  const t = useT()
-  const engine = useStore((s) => s.engine)
-  const auto = useStore((s) => s.settings.autoUpdateEngine)
-  const version = useStore((s) => s.appVersion)
-  const update = async () => {
-    const result = await api().updateEngine()
-    toast(result.ok ? t.settings.updated : `${t.errors[result.error.code].what} ${t.errors[result.error.code].next}`)
-  }
-  const versions = [['Videofly', version], ['yt-dlp', engine.ytdlp], ['FFmpeg', engine.ffmpeg], ['Deno', engine.deno]] as const
-  return (
-    <Section id="engine">
-      <Row name={engine.ready ? t.settings.ready : t.settings.notReady} hint={engine.error}>
-        <button type="button" className="button is-small" disabled={engine.updating} onClick={() => void update()}>
-          {engine.updating ? t.settings.updating : t.settings.update}
-        </button>
-      </Row>
-      <dl className="versions" aria-label={t.settings.versions}>
-        {versions.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value ?? '?'}</dd>
-          </div>
-        ))}
-      </dl>
-      <Toggle name={t.settings.autoUpdate} hint={t.settings.autoUpdateHint} checked={auto} onChange={(autoUpdateEngine) => void updateSettings({ autoUpdateEngine })} />
-      <Row name={t.settings.logs} hint={t.settings.logsHint}>
-        <button type="button" className="button is-small" onClick={() => void api().openLogs()}>{t.settings.openLogs}</button>
-      </Row>
     </Section>
   )
 }

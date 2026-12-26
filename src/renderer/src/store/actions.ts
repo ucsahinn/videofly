@@ -87,6 +87,81 @@ export async function createShortcut(where: keyof Shortcuts): Promise<void> {
   if (!result.ok) toast(`${dict().errors[result.error.code].what} ${dict().errors[result.error.code].next}`)
 }
 
+function failToast(code: ErrorCode): void {
+  const error = dict().errors[code]
+  toast(`${error.what} ${error.next}`)
+}
+
+export async function updateEngine(): Promise<void> {
+  const result = await api().updateEngine()
+  if (result.ok) toast(dict().settings.updated)
+  else failToast(result.error.code)
+}
+
+/** Güncelleme durumu 'update' olayıyla gelir; burada yalnız reddedilen çağrı söylenir. */
+export async function checkUpdate(): Promise<void> {
+  const result = await api().checkAppUpdate()
+  if (result.ok) useStore.setState({ update: result.value })
+  else failToast(result.error.code)
+}
+
+export async function installUpdate(): Promise<void> {
+  const result = await api().installAppUpdate()
+  if (!result.ok) toast(dict().update.installFailed)
+}
+
+/** Her sürüm için bir kez, engellemeden haber verir; sonrasını ayarlar düğmesindeki işaret taşır. */
+export function offerUpdate(version: string): void {
+  const key = 'vf-update-hinted'
+  if (localStorage.getItem(key) === version) return
+  localStorage.setItem(key, version)
+  const t = dict()
+  const running = Object.values(useStore.getState().downloads).some((d) => ACTIVE.includes(d.status) && d.status !== 'paused' && d.status !== 'choose')
+  toast(running ? `${t.update.ready(version)}. ${t.update.resumes}` : t.update.ready(version), {
+    sticky: true,
+    actions: [
+      { label: t.update.install, run: () => void installUpdate() },
+      { label: t.update.later, run: () => undefined }
+    ]
+  })
+}
+
+export async function runDiagnosis(): Promise<void> {
+  if (useStore.getState().diagnosis?.running) return
+  useStore.setState({ diagnosis: { running: true, results: [] } })
+  try {
+    const results = await api().diagnose()
+    useStore.setState({ diagnosis: { running: false, results } })
+  } catch {
+    useStore.setState({ diagnosis: null })
+    toast(dict().diagnose.failed)
+  }
+}
+
+export async function saveReport(): Promise<void> {
+  const result = await api().saveReport()
+  if (!result.ok) failToast(result.error.code)
+  else if (result.value) toast(dict().diagnose.saved)
+}
+
+export async function copyReport(): Promise<void> {
+  const result = await api().copyReport()
+  if (result.ok) toast(dict().diagnose.copied)
+  else failToast(result.error.code)
+}
+
+export function clearLogs(): void {
+  const t = dict()
+  const run = async () => {
+    const result = await api().clearLogs()
+    if (result.ok) toast(t.diagnose.cleared)
+    else failToast(result.error.code)
+  }
+  useStore.setState({
+    dialog: { type: 'confirm', title: t.diagnose.clearTitle, body: t.diagnose.clearBody, action: t.diagnose.clear, run: () => void run() }
+  })
+}
+
 export function reportAdd(result: AddResult, request: AddRequest): void {
   const t = dict()
   for (const id of result.added) {
