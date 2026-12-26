@@ -2,33 +2,37 @@ import { createHash } from 'node:crypto'
 import { existsSync, renameSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { net } from 'electron'
 import type { EngineStatus, Result } from '@shared/types'
+import { fetchBuffer } from '../lib/http'
+import type { ProxyAuth } from '../lib/proxy'
 import { EngineError, toFailure } from './errors'
 import type { Engines } from './paths'
+import { isNewer, matureTag, type Release } from './release'
 import { engineBusy, onEngineIdle, run } from './run'
 
-const RELEASE = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download'
+const RELEASES = 'https://github.com/yt-dlp/yt-dlp/releases'
+const RELEASE_LIST = 'https://api.github.com/repos/yt-dlp/yt-dlp/releases?per_page=15'
 const DAY = 86_400_000
 
 const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
-async function fetchOk(url: string): Promise<Response> {
-  const response = await net.fetch(url, { signal: AbortSignal.timeout(300_000) })
-  if (!response.ok) throw new EngineError('network', `HTTP Error ${response.status}: ${url}`)
-  return response
+async function fetchOk(url: string, proxyAuth?: ProxyAuth): Promise<Buffer> {
+  const { status, data } = await fetchBuffer(url, { maxBytes: 100_000_000, timeoutMs: 300_000, proxyAuth })
+  if (status !== 200) throw new EngineError('network', `HTTP Error ${status}: ${url}`)
+  return data
 }
 
 export class EngineUpdater {
   private status: EngineStatus = { ready: false, updating: false }
   private pending: string | undefined
-  private running: Promise<Result<EngineStatus>> | undefined
+  private running: { manual: boolean; done: Promise<Result<EngineStatus>> } | undefined
 
   constructor(
     private readonly engines: Engines,
     private readonly checkedAt: { get: () => number; set: (value: number) => void },
     private readonly emit: (engine: EngineStatus) => void,
-    private readonly log: (message: string) => void
+    private readonly log: (message: string) => void,
+    private readonly proxyAuth: () => ProxyAuth | undefined = () => undefined
   ) {
     onEngineIdle(() => void this.swap())
   }
@@ -69,37 +73,62 @@ export class EngineUpdater {
 
   /** Günde en çok bir kez, otomatik güncelleme için. */
   async updateIfDue(): Promise<void> {
-    if (Date.now() - this.checkedAt.get() >= DAY) await this.update()
+    if (!this.engines.ytdlp() || Date.now() - this.checkedAt.get() >= DAY) await this.update(false)
   }
 
-  update(): Promise<Result<EngineStatus>> {
-    this.running ??= this.download().finally(() => (this.running = undefined))
-    return this.running
+  /** manual: kullanıcının "Güncelle" düğmesi en son sürümü alır. */
+  update(manual = true): Promise<Result<EngineStatus>> {
+    if (this.running) {
+      const { done } = this.running
+      return manual && !this.running.manual ? done.then(() => this.update(true)) : done
+    }
+    const done = this.download(manual).finally(() => (this.running = undefined))
+    this.running = { manual, done }
+    return done
   }
 
-  private async download(): Promise<Result<EngineStatus>> {
+  /** İndirilecek sürümün adres kökü; yapılacak iş yoksa undefined. */
+  private async source(manual: boolean, installed: boolean): Promise<string | undefined> {
+    if (manual) return `${RELEASES}/latest/download`
+    const list: unknown = JSON.parse((await fetchOk(RELEASE_LIST, this.proxyAuth())).toString('utf8'))
+    const tag = Array.isArray(list) ? matureTag(list as Release[], Date.now()) : undefined
+    // Elle alınmış daha yeni sürüm geri düşürülmez.
+    if (!tag || (installed && this.status.ytdlp && !isNewer(tag, this.status.ytdlp))) return undefined
+    return `${RELEASES}/download/${tag}`
+  }
+
+  private async download(manual: boolean): Promise<Result<EngineStatus>> {
     this.set({ updating: true, error: undefined })
     const dir = this.engines.dirs.user
     const temp = join(dir, 'yt-dlp.new.exe')
+    let writing = false
     try {
-      const sums = await (await fetchOk(`${RELEASE}/SHA2-256SUMS`)).text()
-      const expected = /^([a-f0-9]{64}) [ *]yt-dlp\.exe$/im.exec(sums)?.[1]?.toLowerCase()
-      if (!expected) throw new EngineError('unknown', 'SHA2-256SUMS içinde yt-dlp.exe yok')
-      const current = this.engines.paths().ytdlp
-      if (sha256(await readFile(current)) !== expected) {
-        const data = Buffer.from(await (await fetchOk(`${RELEASE}/yt-dlp.exe`)).arrayBuffer())
-        if (sha256(data) !== expected) throw new EngineError('unknown', 'yt-dlp SHA-256 uyuşmuyor')
-        await mkdir(dir, { recursive: true })
-        await writeFile(temp, data)
-        this.log(`yt-dlp indirildi: ${await this.version(temp, ['--version'])}`)
-        this.pending = temp
-        await this.swap()
+      // Eksik ya da karantinaya alınmış dosya okunamaz; o zaman yeniden indirilir.
+      const current = this.engines.ytdlp()
+      const installed = current ? await readFile(current).catch(() => undefined) : undefined
+      const base = await this.source(manual, !!installed)
+      if (base) {
+        const sums = (await fetchOk(`${base}/SHA2-256SUMS`, this.proxyAuth())).toString('utf8')
+        const expected = /^([a-f0-9]{64}) [ *]yt-dlp\.exe$/im.exec(sums)?.[1]?.toLowerCase()
+        if (!expected) throw new EngineError('unknown', 'SHA2-256SUMS içinde yt-dlp.exe yok')
+        if (!installed || sha256(installed) !== expected) {
+          const data = await fetchOk(`${base}/yt-dlp.exe`, this.proxyAuth())
+          if (sha256(data) !== expected) throw new EngineError('unknown', 'yt-dlp SHA-256 uyuşmuyor')
+          await mkdir(dir, { recursive: true })
+          // Yazım sürerken swap() yarım dosyayı taşımasın.
+          this.pending = undefined
+          writing = true
+          await writeFile(temp, data)
+          this.log(`yt-dlp indirildi: ${await this.version(temp, ['--version'])}`)
+          this.pending = temp
+          await this.swap()
+        }
       }
       this.checkedAt.set(Date.now())
       this.set({ updating: false })
       return { ok: true, value: this.status }
     } catch (e) {
-      await rm(temp, { force: true }).catch(() => undefined)
+      if (writing && !this.pending) await rm(temp, { force: true }).catch(() => undefined)
       const failure = toFailure(e)
       this.log(`motor güncellenemedi: ${failure.detail}`)
       this.set({ updating: false, error: failure.detail })

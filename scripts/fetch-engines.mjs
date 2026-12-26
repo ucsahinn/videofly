@@ -63,6 +63,18 @@ async function unzip(zip) {
   return dir
 }
 
+// Yerleştirilen ikililerin özetleri. Dosyanın varlığı yetmez: bozulmuş ya da değiştirilmiş olan yeniden kurulur.
+const manifestFile = join(bin, 'engines.json')
+let manifest = {}
+
+async function verified(name) {
+  const file = join(bin, name)
+  if (!existsSync(file) || !manifest[name]) return false
+  if ((await sha256(file)) === manifest[name]) return true
+  console.log(`özet tutmuyor, yeniden kurulacak: ${name}`)
+  return false
+}
+
 async function place(from, name) {
   const tmp = join(bin, `${name}.tmp`)
   await copyFile(from, tmp)
@@ -70,12 +82,15 @@ async function place(from, name) {
   // Antivirüs karantinaya aldıysa dosya birkaç saniye içinde kaybolur.
   await new Promise((r) => setTimeout(r, 2000))
   if (!existsSync(join(bin, name))) throw new Error(`${name} kayboldu (antivirüs karantinası?). Durduruldu.`)
+  manifest[name] = await sha256(from)
+  if ((await sha256(join(bin, name))) !== manifest[name]) throw new Error(`${name} kopyası kaynağıyla uyuşmuyor`)
+  await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
 }
 
 const has = (...names) => names.every((n) => existsSync(join(bin, n)))
 
 async function ytdlp() {
-  if (!has('yt-dlp.exe')) {
+  if (!(await verified('yt-dlp.exe'))) {
     const sums = await text(`${YTDLP}/SHA2-256SUMS`)
     await place(await download(`${YTDLP}/yt-dlp.exe`, 'yt-dlp.exe', findHash(sums, 'yt-dlp.exe')), 'yt-dlp.exe')
   }
@@ -87,7 +102,7 @@ async function ytdlp() {
 }
 
 async function deno() {
-  if (!has('deno.exe')) {
+  if (!(await verified('deno.exe'))) {
     const hash = findHash(await text(`${DENO}/${DENO_ZIP}.sha256sum`))
     const dir = await unzip(await download(`${DENO}/${DENO_ZIP}`, DENO_ZIP, hash))
     await place(join(dir, 'deno.exe'), 'deno.exe')
@@ -99,7 +114,7 @@ async function deno() {
 }
 
 async function ffmpeg() {
-  if (has('ffmpeg.exe', 'ffprobe.exe', 'ffmpeg.LICENSE.txt')) return
+  if ((await verified('ffmpeg.exe')) && (await verified('ffprobe.exe')) && has('ffmpeg.LICENSE.txt')) return
   const hash = findHash(await text(`${FFMPEG_ZIP}.sha256`))
   const dir = await unzip(await download(FFMPEG_ZIP, 'ffmpeg-release-essentials.zip', hash))
   const [top] = await readdir(dir)
@@ -113,6 +128,7 @@ async function ffmpeg() {
 
 await mkdir(bin, { recursive: true })
 await mkdir(cache, { recursive: true })
+manifest = JSON.parse(await readFile(manifestFile, 'utf8').catch(() => '{}'))
 await ytdlp()
 await deno()
 await ffmpeg()

@@ -80,3 +80,8 @@ export function freeBaseName({ dir, title, suffixes, id, exists, join }: NameReq
   }
   throw new Error('Unable to create file: no free name')
 }
+
+export const MEDIA_EXTENSIONS = ['.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.flv', '.wmv', '.mpg', '.mpeg', '.ts', '.m2ts', '.mts', '.3gp', '.ogv',
+  '.m4a', '.mp3', '.opus', '.ogg', '.wav', '.aac', '.flac', '.mka', '.weba']
+/** İndirme çıktısı olarak kullanıcı klasörüne girebilen her şey: medya, altyazı, görsel. */
+export const OUTPUT_EXTENSIONS = new Set([...MEDIA_EXTENSIONS, '.srt', '.vtt', '.ass', '.ssa', '.lrc', '.ttml', '.jpg', '.jpeg', '.png', '.webp', '.gif'])

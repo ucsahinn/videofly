@@ -17,6 +17,11 @@ export class Engines {
     return [join(this.dirs.user, name), join(this.dirs.bundled, name)].find((p) => existsSync(p))
   }
 
+  /** Güncelleyici için: diğer motorlar eksik olsa da, bulunamayabilir. */
+  ytdlp(): string | undefined {
+    return this.find('yt-dlp.exe')
+  }
+
   paths(): EnginePaths {
     const found = {
       ytdlp: this.find('yt-dlp.exe'), ffmpeg: this.find('ffmpeg.exe'),
@@ -29,6 +34,6 @@ export class Engines {
 
   /** PyInstaller açılım klasörleri öldürülen süreçten geride kalır; kendi klasörümüzde toplanıp süpürülür. */
   env(): NodeJS.ProcessEnv {
-    return { ...process.env, TEMP: this.dirs.temp, TMP: this.dirs.temp }
+    return { ...process.env, TEMP: this.dirs.temp, TMP: this.dirs.temp, YTDLP_NO_PLUGINS: '1' }
   }
 }

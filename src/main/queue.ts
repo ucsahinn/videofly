@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type {
   AddRequest, AddResult, Analysis, AppEvent, CollectionAnalysis, CollectionEntry, Download, Preset, Result
 } from '@shared/types'
@@ -26,6 +25,9 @@ export interface QueueDeps {
   thumbs: { register: (url: string, referer: string) => string; prefetch: (url: string) => void }
   onFinished: (item: Download) => void
   onActivity: () => void
+  /** Takipten gelen video henüz yayınlanmamış ya da canlı. */
+  onNotReady: (subscriptionId: string, videoId: string) => void
+  trash: (file: string) => Promise<void>
   log: (message: string) => void
 }
 
@@ -41,6 +43,7 @@ const ANALYSIS_LIMIT = 3
 const MAX_RETRIES = 3
 const RETRY_DELAYS = [3_000, 10_000, 30_000]
 const EMIT_INTERVAL = 200
+const MAX_ADD = 5000
 
 const newId = () => randomBytes(5).toString('hex')
 
@@ -80,12 +83,16 @@ export class Queue {
     return { active: values.length, progress: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null }
   }
 
-  private changed(item: StoredDownload): void {
-    const slot = this.emitted.get(item.id)
-    clearTimeout(slot?.timer)
+  private publish(item: StoredDownload): void {
+    clearTimeout(this.emitted.get(item.id)?.timer)
     this.emitted.set(item.id, { at: Date.now() })
-    this.deps.store.save()
     this.deps.emit({ type: 'download', item: toPublic(item) })
+  }
+
+  /** Durum değişikliği: yayınlanır ve diske yazılır. */
+  private changed(item: StoredDownload): void {
+    this.publish(item)
+    this.deps.store.save()
     this.deps.onActivity()
   }
 
@@ -94,9 +101,14 @@ export class Queue {
     const slot = this.emitted.get(item.id) ?? { at: 0 }
     if (slot.timer) return
     const wait = slot.at + EMIT_INTERVAL - Date.now()
-    if (wait <= 0) return this.changed(item)
+    // Yalnız ilerleme diske yazılmaz.
+    const send = () => {
+      this.publish(item)
+      this.deps.onActivity()
+    }
+    if (wait <= 0) return send()
     slot.timer = setTimeout(() => {
-      if (this.find(item.id)) this.changed(item)
+      if (this.find(item.id)) send()
     }, wait)
     this.emitted.set(item.id, slot)
   }
@@ -117,18 +129,32 @@ export class Queue {
       id: newId(), url, site: siteOf(url), title: url, status: 'queued', preset, progress: null,
       folder, createdAt: Date.now(), ...patch
     }
-    this.items.push(item)
-    this.changed(item)
+    this.insert(item)
     return item
   }
 
+  /** Toplu eklemede etkinlik bildirimi öğe başına değil, sonundaki pump() ile yapılır. */
+  private insert(item: StoredDownload): void {
+    this.items.push(item)
+    this.publish(item)
+    this.deps.store.save()
+  }
+
+  /** Yedekten gelen kayıtlar: olduğu gibi listeye girer, kendiliğinden başlamaz. */
+  restore(items: StoredDownload[]): void {
+    for (const item of items) this.insert(item)
+    this.pump()
+  }
+
   add(req: AddRequest): AddResult {
-    const { urls, invalid } = extractUrls(String(req.text ?? '').slice(0, 200_000))
+    const { urls, invalid } = extractUrls(String(req.text ?? ''))
     const result: AddResult = { added: [], duplicates: [], invalid }
     const preset = toPreset(req.preset ?? this.settings.preset, this.settings.preset)
     const clip = toClip(req.clip)
     const base = absolutePath(req.folder) ? req.folder : this.settings.folder
-    for (const raw of urls.slice(0, 500)) {
+    // Sınırı aşanlar geçersiz sayısına yazılır ki sessizce kaybolmasın.
+    result.invalid += Math.max(0, urls.length - MAX_ADD)
+    for (const raw of urls.slice(0, MAX_ADD)) {
       const { url, listUrl } = normalizeUrl(raw)
       const duplicate = this.existing(url, preset.kind)
       if (duplicate && !req.allowDuplicate && !clip) {
@@ -214,7 +240,6 @@ export class Queue {
   private apply(item: StoredDownload, parsed: ParsedInfo): void {
     const { analysis } = parsed
     if (parsed.upcoming) throw new EngineError('not_started', 'Yayın henüz başlamadı')
-    item.analyzed = true
     item.title = analysis.title
     item.author = analysis.author
     item.videoId = parsed.videoId
@@ -224,10 +249,12 @@ export class Queue {
     }
     if (analysis.type === 'collection') {
       if (!analysis.entries.length) throw new EngineError('no_video', 'Liste boş')
+      item.analyzed = true
       item.status = 'choose'
       item.pending = analysis
       item.collection = { title: analysis.title, count: analysis.entries.length, kind: analysis.kind }
     } else {
+      item.analyzed = true
       item.duration = analysis.duration
       item.originalLang = parsed.originalLang
       item.availableAudio = analysis.audioTracks.length ? analysis.audioTracks.map((t) => t.code) : undefined
@@ -303,6 +330,11 @@ export class Queue {
       if (!item.analyzed) {
         const parsed = await this.inspect(item.url, lease.args, signal)
         if (signal.aborted) return
+        if (item.subscriptionId && (parsed.upcoming || parsed.live)) {
+          this.drop([item.id])
+          if (parsed.videoId) this.deps.onNotReady(item.subscriptionId, parsed.videoId)
+          return
+        }
         this.apply(item, parsed)
         if (item.collection) return
         item.status = 'downloading'
@@ -349,9 +381,10 @@ export class Queue {
       item.media = result.media
       item.warnings = result.warnings.length ? result.warnings : undefined
       item.bytesDone = item.bytesTotal = result.bytes
+      const redownload = !!item.finishedAt
       item.finishedAt = Date.now()
       const subscription = this.deps.store.state.subscriptions.find((s) => s.id === item.subscriptionId)
-      if (subscription) {
+      if (subscription && !redownload) {
         subscription.downloadedCount++
         const { seen: _seen, ...view } = subscription
         this.deps.emit({ type: 'subscription', item: view })
@@ -418,6 +451,20 @@ export class Queue {
   }
 
   retry(ids: string[]): void {
+    for (const item of this.items.filter((i) => ids.includes(i.id))) {
+      const present = !!item.filePath && existsSync(item.filePath)
+      if (item.status === 'error' && present) {
+        // Silinemediği için kalan kayıt: dosya yerinde, yeniden indirmeye gerek yok.
+        item.status = 'done'
+        item.error = undefined
+        this.changed(item)
+      } else if (item.status === 'done' && item.filePath && !present) {
+        item.status = 'queued'
+        item.progress = null
+        item.filePath = item.files = item.media = item.warnings = item.bytesDone = item.bytesTotal = undefined
+        this.changed(item)
+      }
+    }
     this.resume(ids, 'error')
   }
 
@@ -434,15 +481,35 @@ export class Queue {
   async remove(ids: string[], deleteFiles: boolean): Promise<void> {
     const targets = this.items.filter((i) => ids.includes(i.id))
     for (const item of targets) item.status = 'paused'
+    const gone: string[] = []
     for (const item of targets) {
       await this.stop(item.id)
       await removeWorkDir(item.folder, item.id)
-      if (deleteFiles) {
-        for (const file of item.files ?? []) await rm(file, { force: true }).catch(() => this.deps.log(`silinemedi: ${item.id}`))
+      const left = deleteFiles ? await this.trashFiles(item) : []
+      if (!left.length) {
+        gone.push(item.id)
+        continue
       }
+      item.files = left
+      item.status = 'error'
+      item.error = { code: 'file_access', detail: `Dosya silinemedi: ${basename(left[0]!)}` }
+      this.changed(item)
     }
-    if (targets.length) this.drop(targets.map((i) => i.id))
+    if (gone.length) this.drop(gone)
     this.pump()
+  }
+
+  /** Geri Dönüşüm Kutusu'na taşır; taşınamayanları döndürür. */
+  private async trashFiles(item: StoredDownload): Promise<string[]> {
+    const left: string[] = []
+    for (const file of item.files ?? []) {
+      if (!existsSync(file)) continue
+      await this.deps.trash(file).catch((e: unknown) => {
+        this.deps.log(`silinemedi ${item.id}: ${e instanceof Error ? e.message : e}`)
+        left.push(file)
+      })
+    }
+    return left
   }
 
   /** Kapanış: durumlar olduğu gibi kalır ki açılışta sıraya dönsün. */

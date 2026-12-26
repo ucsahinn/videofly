@@ -32,12 +32,14 @@ form{flex:1;display:flex;margin:0}input{flex:1;height:32px;border:1px solid ${li
 <a class="d" id="download" href="${ACTION}download">${escape(t.downloadThis)}</a></body></html>`
 }
 
-function guard(contents: WebContents): void {
+function guard(contents: WebContents, opened: (child: BrowserWindow) => void): void {
   const block = (event: { preventDefault: () => void; url: string }) => {
     if (!parseHttpUrl(event.url) && event.url !== 'about:blank') event.preventDefault()
   }
   contents.on('will-navigate', block)
   contents.on('will-redirect', block)
+  // WebRTC vekili atlayıp doğrudan UDP açmasın.
+  contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp')
   // Giriş akışları açılır pencere ister; aynı kısıtlı ayarlarla açılır.
   contents.setWindowOpenHandler(({ url }) =>
     parseHttpUrl(url) || url === 'about:blank'
@@ -50,7 +52,22 @@ function guard(contents: WebContents): void {
         }
       : { action: 'deny' }
   )
-  contents.on('did-create-window', (child) => guard(child.webContents))
+  contents.on('did-create-window', (child) => {
+    child.setMenu(null)
+    // Başlığı sayfa seçemez: parola yazılan yerin gerçek adresi görünür.
+    const title = () => {
+      const url = parseHttpUrl(child.webContents.getURL())
+      child.setTitle(url ? (url.protocol === 'https:' ? url.host : `http://${url.host}`) : 'about:blank')
+    }
+    child.on('page-title-updated', (event) => {
+      event.preventDefault()
+      title()
+    })
+    child.webContents.on('did-navigate', title)
+    title()
+    opened(child)
+    guard(child.webContents, opened)
+  })
 }
 
 export interface SiteWindowOptions {
@@ -62,6 +79,7 @@ export interface SiteWindowOptions {
 
 export class SiteWindows {
   private windows = new Map<SiteId, BrowserWindow>()
+  private popups = new Map<SiteId, Set<BrowserWindow>>()
 
   constructor(private readonly options: SiteWindowOptions) {}
 
@@ -91,7 +109,11 @@ export class SiteWindows {
     })
 
     const page = view.webContents
-    guard(page)
+    guard(page, (child) => {
+      const set = this.popups.get(site) ?? new Set()
+      this.popups.set(site, set.add(child))
+      child.on('closed', () => set.delete(child))
+    })
     const showAddress = () => {
       if (window.isDestroyed()) return
       const url = JSON.stringify(page.getURL())
@@ -123,7 +145,13 @@ export class SiteWindows {
     void page.loadURL(HOMES[site]).catch(() => undefined)
   }
 
+  /** Sitenin penceresi ve açtığı giriş pencereleri; kapanmadan çerezler silinmez. */
+  close(site: SiteId): void {
+    for (const popup of [...(this.popups.get(site) ?? [])]) popup.destroy()
+    this.windows.get(site)?.destroy()
+  }
+
   closeAll(): void {
-    for (const window of this.windows.values()) window.destroy()
+    for (const site of new Set([...this.windows.keys(), ...this.popups.keys()])) this.close(site)
   }
 }

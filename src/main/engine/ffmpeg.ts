@@ -16,7 +16,7 @@ interface ProbeStream {
   disposition?: { attached_pic?: number }
 }
 
-export interface Probe extends MediaInfo { pixFmt?: string; duration?: number }
+export interface Probe extends MediaInfo { pixFmt?: string; duration?: number; cover?: boolean }
 
 export function parseProbe(json: string, file: string): Probe {
   const data = JSON.parse(json) as { streams?: ProbeStream[]; format?: { duration?: string } }
@@ -33,6 +33,7 @@ export function parseProbe(json: string, file: string): Probe {
     acodec: audio?.codec_name,
     container: extname(file).slice(1).toLowerCase(),
     pixFmt: video?.pix_fmt,
+    cover: streams.some((s) => !!s.disposition?.attached_pic),
     duration: Number(data.format?.duration) || undefined
   }
 }
@@ -61,7 +62,9 @@ export async function toUniversal(
   const args = [
     '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', '-i', file,
     '-map', '0:V:0?', '-map', '0:a?', '-map', '0:s?', '-map_metadata', '0', '-map_chapters', '0',
-    ...(need.video ? ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p'] : ['-c:v', 'copy']),
+    // Kapak görseli ikinci görüntü akışı olarak aynen kopyalanır.
+    ...(media.cover ? ['-map', '0:v:disp:attached_pic', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic'] : []),
+    ...(need.video ? ['-c:v:0', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt:v:0', 'yuv420p'] : ['-c:v:0', 'copy']),
     ...(need.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']),
     '-c:s', 'mov_text', '-movflags', '+faststart', temp
   ]

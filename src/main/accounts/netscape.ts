@@ -40,3 +40,19 @@ export function filterNetscape(text: string, domains: string[]): string | null {
   })
   return lines.length ? `${[HEADER, ...lines].join('\n')}\n` : null
 }
+
+/** Tanınmayan siteler: yalnız tarayıcının bu adrese göndereceği çerezler; çıplak son ek eşleşmesi yok. */
+export function netscapeForUrl(text: string, target: string): string | null {
+  const url = new URL(target)
+  const lines = text.split(/\r?\n/).filter((line) => {
+    const fields = line.split('\t')
+    if (fields.length < 7) return false
+    const domain = fields[0]!.replace(/^#HttpOnly_/, '').replace(/^\./, '').toLowerCase()
+    const path = fields[2]!
+    const under = fields[1] === 'TRUE' && domain.includes('.') && url.hostname.endsWith(`.${domain}`)
+    return (url.hostname === domain || under) &&
+      (url.pathname === path || url.pathname.startsWith(path.endsWith('/') ? path : `${path}/`)) &&
+      (fields[3] !== 'TRUE' || url.protocol === 'https:')
+  })
+  return lines.length ? `${[HEADER, ...lines].join('\n')}\n` : null
+}

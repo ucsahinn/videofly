@@ -58,10 +58,13 @@ function revive(item: StoredDownload): StoredDownload {
 export class Store {
   readonly state: State
   private timer: NodeJS.Timeout | undefined
+  /** Diskteki dosya sağlam mı; her yazışta yeniden okuyup ayrıştırmamak için tutulur. */
+  private healthy: boolean
 
   constructor(private readonly file: string, defaults: Settings, private readonly delayMs = 500) {
     const main = readState(file)
     const data = main ?? readState(`${file}.bak`)
+    this.healthy = !!main
     // Bozuk dosyayı incelenebilsin diye sakla.
     if (!main && existsSync(file)) copyFileSync(file, `${file}.corrupt`)
     const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => isObject(x) && typeof x.id === 'string' && typeof x.url === 'string') as T[]) : [])
@@ -86,8 +89,9 @@ export class Store {
       const temp = `${this.file}.tmp`
       writeFileSync(temp, JSON.stringify(this.state), { encoding: 'utf8', flush: true })
       // Yedek yalnız sağlam dosyadan alınır; bozuk dosya iyi yedeği ezmesin.
-      if (readState(this.file)) copyFileSync(this.file, `${this.file}.bak`)
+      if (this.healthy && existsSync(this.file)) copyFileSync(this.file, `${this.file}.bak`)
       renameSync(temp, this.file)
+      this.healthy = true
     } catch (e) {
       console.error('durum yazılamadı', e instanceof Error ? e.message : e)
     }

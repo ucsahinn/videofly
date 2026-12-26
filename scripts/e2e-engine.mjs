@@ -1,8 +1,10 @@
 // Derlenmiş uygulamayı gerçek ağla uçtan uca sınar. Geçici profil ve klasör kullanır, sonunda siler.
 // Önce: npm run engines && npm run build
-import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { execFileSync, spawn } from 'node:child_process'
+import { createReadStream, existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import http from 'node:http'
+import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -24,6 +26,51 @@ const YT = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
 const X = 'https://x.com/NASA/status/1902118174591521056'
 const INSTA = 'https://www.instagram.com/reel/C8qKqMbOEpS/'
 const LIST = 'https://www.youtube.com/playlist?list=PLbpi6ZahtOH6Blw3RGYpWkSByi_T7Rygb'
+
+// Gerçek sitede üretilemeyen durumlar (boş liste, tek sayfada iki video) için yerel sunucu.
+const media = join(base, 'medya')
+await mkdir(media)
+execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=10', '-t', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(media, '1.mp4')])
+let feedItems = 0
+const local = http.createServer((req, res) => {
+  const host = `http://${req.headers.host}`
+  if (req.url === '/akis.xml') {
+    const items = Array.from({ length: feedItems }, (_, i) => `<item><title>Oge ${i}</title><link>${host}/${i}.mp4</link></item>`).join('')
+    res.setHeader('content-type', 'application/rss+xml')
+    return res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>Akis</title>${items}</channel></rss>`)
+  }
+  if (req.url === '/sayfa') {
+    res.setHeader('content-type', 'text/html')
+    return res.end('<html><title>Iki video</title><video src="/a.mp4"></video><video src="/b.mp4"></video></html>')
+  }
+  res.setHeader('content-type', 'video/mp4')
+  if (req.method === 'HEAD') return res.end()
+  createReadStream(join(media, '1.mp4')).pipe(res)
+})
+await new Promise((done) => local.listen(0, '127.0.0.1', done))
+const LOCAL = `http://127.0.0.1:${local.address().port}`
+
+// Parola isteyen HTTP vekili: hangi ana makineye kimlikle gelindiğini kaydeder.
+const PASSWORD = 'cok-gizli-parola'
+const proxied = []
+const allowed = (req) => req.headers['proxy-authorization'] === `Basic ${Buffer.from(`vf:${PASSWORD}`).toString('base64')}`
+const challenge = 'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="vf"\r\nContent-Length: 0\r\n\r\n'
+const proxy = http.createServer((req, res) => res.writeHead(502).end())
+proxy.on('connect', (req, socket, head) => {
+  socket.on('error', () => undefined)
+  if (!allowed(req)) return socket.end(challenge)
+  const [host, port] = req.url.split(':')
+  proxied.push(host)
+  const upstream = net.connect(Number(port), host, () => {
+    socket.write('HTTP/1.1 200 Connection Established\r\n\r\n')
+    upstream.write(head)
+    upstream.pipe(socket)
+    socket.pipe(upstream)
+  })
+  upstream.on('error', () => socket.destroy())
+  socket.on('close', () => upstream.destroy())
+})
+await new Promise((done) => proxy.listen(0, '127.0.0.1', done))
 
 let app
 let page
@@ -273,6 +320,163 @@ try {
     return { arama: search.value.length, takip: s.title }
   })
 
+  await test('bos-liste-yeniden', async () => {
+    feedItems = 0
+    const id = await addOne({ text: `${LOCAL}/akis.xml` })
+    const empty = await finished(id, 60_000, 'error')
+    expect(empty.error.code === 'no_video', JSON.stringify(empty.error))
+    feedItems = 2
+    await api('retry', [id])
+    const choose = await finished(id, 60_000, 'choose')
+    expect(choose.collection.count === 2, JSON.stringify(choose.collection))
+    await api('remove', [id], false)
+    return { once: empty.error.code, sonra: choose.status }
+  })
+
+  await test('ayni-sayfada-iki-video', async () => {
+    const before = (await snapshot()).downloads.length
+    const id = await addOne({ text: `${LOCAL}/sayfa`, preset: await preset({ embedThumbnail: false }) })
+    const d = await finished(id, 60_000)
+    expect((await snapshot()).downloads.length === before + 1, 'fazladan satır açıldı')
+    const stem = d.filePath.replace(/ \(1\)\.mp4$/, '')
+    expect(existsSync(`${stem} (1).mp4`) && existsSync(`${stem} (2).mp4`), d.filePath)
+
+    // Kilitli dosya silinemez: kayıt file_access ile kalmalı.
+    const lock = spawn('pwsh', ['-NoProfile', '-Command', "$f=[IO.File]::Open($env:VF_LOCK,'Open','Read','None'); 'kilitli'; Start-Sleep 30"],
+      { env: { ...process.env, VF_LOCK: `${stem} (2).mp4` } })
+    await new Promise((done) => lock.stdout.once('data', done))
+    try {
+      await api('remove', [id], true)
+      const kept = await item(id)
+      expect(kept?.status === 'error' && kept.error.code === 'file_access', JSON.stringify(kept))
+      expect(existsSync(`${stem} (2).mp4`), 'kilitli dosya gitmiş')
+    } finally {
+      lock.kill()
+    }
+    await sleep(500)
+    await api('remove', [id], true)
+    expect(!(await item(id)) && !existsSync(`${stem} (2).mp4`), 'kilit kalkınca silinmedi')
+    return { dosyalar: 2, kilitliyken: 'file_access' }
+  })
+
+  await test('silinen-dosya-yeniden', async () => {
+    const id = await addOne({ text: `${LOCAL}/tek.mp4`, preset: await preset({ embedThumbnail: false }) })
+    const d = await finished(id, 60_000)
+    await rm(d.filePath)
+    expect((await item(id)).missing === true, 'missing değil')
+    await api('retry', [id])
+    const again = await until(async () => {
+      const x = await item(id)
+      return x.status === 'done' && !x.missing ? x : null
+    }, 60_000, 'yeniden indirme')
+    await api('remove', [id], true)
+    return { yeniden: again.status }
+  })
+
+  await test('yedek-gidis-donus', async () => {
+    const source = join(base, 'kaynak-yedek.json')
+    const target = join(base, 'disa.json')
+    const record = (i, status) => ({ url: `https://example.com/y/${i}`, status, folder, preset: { kind: 'video', quality: 576 } })
+    await writeFile(source, JSON.stringify({
+      videofly: 1,
+      settings: { theme: 'dark', folder: join(base, 'baska'), proxy: 'http://kotu:1' },
+      downloads: [...Array.from({ length: 600 }, (_, i) => record(i, 'done')), { ...record('yarim', 'downloading'), clip: { start: 1, end: 4 } }]
+    }))
+    const dialogs = (open, save) => app.evaluate(({ dialog }, [o, s]) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [o] })
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath: s })
+    }, [open, save])
+    const mine = async () => (await snapshot()).downloads.filter((d) => d.url.startsWith('https://example.com/y/'))
+    const clear = async () => api('remove', (await mine()).map((d) => d.id), false)
+
+    await dialogs(source, target)
+    const first = await api('importData')
+    expect(first.ok && first.value.added.length === 601, JSON.stringify(first).slice(0, 200))
+    expect((await api('exportData', 'backup')).ok, 'dışa aktarılamadı')
+    await clear()
+    await dialogs(target, target)
+    const second = await api('importData')
+    expect(second.ok && second.value.added.length === 601, JSON.stringify(second).slice(0, 200))
+    const restored = await mine()
+    const paused = restored.find((d) => d.url.endsWith('/yarim'))
+    expect(restored.length === 601 && paused.status === 'paused' && paused.clip.end === 4 && paused.preset.quality === 576, JSON.stringify(paused))
+    const { settings } = await snapshot()
+    expect(settings.theme === 'dark' && settings.folder === folder && settings.proxy === '', JSON.stringify(settings))
+    await clear()
+    await api('updateSettings', { theme: 'system' })
+    return { kayit: restored.length, yarim: paused.status }
+  })
+
+  await test('vekil-kimlik', async () => {
+    await api('updateSettings', { proxy: `http://vf:${PASSWORD}@127.0.0.1:${proxy.address().port}` })
+    try {
+      const update = await api('updateEngine')
+      expect(update.ok, JSON.stringify(update))
+      expect(proxied.includes('github.com'), `güncelleyici vekilden geçmedi: ${proxied}`)
+      await api('openSite', 'vimeo')
+      await until(() => proxied.includes('vimeo.com'), 30_000, 'site penceresi vekilden geçmedi')
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('data:')).close())
+      const failed = await addOne({ text: 'https://example.invalid/v' })
+      await finished(failed, 120_000, 'error')
+      await api('remove', [failed], false)
+    } finally {
+      await api('updateSettings', { proxy: '' })
+    }
+    const log = await readFile(join(userData, 'logs', 'main.log'), 'utf8')
+    expect(!log.includes(PASSWORD), 'parola günlükte')
+    return { vekildenGecen: [...new Set(proxied)].slice(0, 5) }
+  })
+
+  const audioLanguages = (file) => JSON.parse(execFileSync(join(bin, 'ffprobe.exe'),
+    ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream_tags=language', '-of', 'json', file], { encoding: 'utf8' }))
+    .streams.map((s) => s.tags?.language)
+
+  await test('dublaj-sesi', async () => {
+    const id = await addOne({ text: 'https://www.youtube.com/watch?v=_ZUqEla8nko', preset: await preset({ audioLangs: ['es'], quality: 720, compat: 'max', embedThumbnail: false }) })
+    const d = await finished(id)
+    const langs = audioLanguages(d.filePath)
+    expect(langs.length === 2 && langs.includes('spa') && langs.includes('eng'), JSON.stringify(langs))
+    await api('remove', [id], true)
+    return { sesler: langs, ext: extname(d.filePath) }
+  })
+
+  await test('sponsorblock', async () => {
+    // SponsorBlock veritabanında 0-3,76 sn tanıtım bölümü olan 106 saniyelik açık video.
+    const id = await addOne({ text: 'https://www.youtube.com/watch?v=KbJt-RRdSLQ', preset: await preset({ sponsorBlock: true, quality: 360, compat: 'max' }) })
+    const d = await finished(id)
+    const { duration } = ffprobe(d.filePath)
+    expect(!d.warnings, JSON.stringify(d.warnings))
+    expect(duration > 100 && duration < 104, `bölüm kesilmedi, süre ${duration}`)
+    await api('remove', [id], true)
+    return { kaynakSure: 106, cikti: duration }
+  })
+
+  await test('youtube-baglanti-kes', async () => {
+    const names = () => app.evaluate(async ({ session }) =>
+      (await session.fromPartition('persist:accounts').cookies.get({})).filter((c) => /google\.|youtube\./.test(c.domain)).map((c) => `${c.domain} ${c.name}`))
+    const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.getTitle()))
+    await api('openSite', 'youtube')
+    await app.evaluate(({ BrowserWindow }) => {
+      const site = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('data:'))
+      return site.contentView.children[0].webContents.executeJavaScript(`void window.open('https://example.com/')`, true)
+    })
+    await until(async () => (await windows()).includes('example.com'), 30_000, 'açılır pencere başlığı')
+    await app.evaluate(async ({ session }) => {
+      const { cookies } = session.fromPartition('persist:accounts')
+      for (const host of ['google.com', 'google.com.tr', 'youtube.com']) {
+        await cookies.set({ url: `https://accounts.${host}`, domain: `.${host}`, name: 'SAPISID', value: 'sahte', secure: true, expirationDate: Date.now() / 1000 + 3600 })
+      }
+    })
+    expect((await names()).some((n) => n.startsWith('.google.com ')), 'sahte çerez yazılamadı')
+    await api('disconnectAccount', 'youtube')
+    const left = await names()
+    expect(!left.length, `kalan çerez: ${left}`)
+    expect((await windows()).length === 1, `açık pencere: ${await windows()}`)
+    const data = await app.evaluate(({ app }) => app.getPath('sessionData'))
+    expect(data === join(userData, 'session'), data)
+    return { kalanCerez: 0 }
+  })
+
   await test('guvenlik-site-penceresi', async () => {
     const info = await page.evaluate(() => ({ url: location.href, node: typeof window.require + typeof window.process }))
     expect(info.url.startsWith('vf-app://'), info.url)
@@ -305,6 +509,10 @@ try {
   })
 } finally {
   await app?.close().catch(() => undefined)
+  local.closeAllConnections()
+  local.close()
+  proxy.closeAllConnections()
+  proxy.close()
   await sleep(1500)
   const left = engineProcesses()
   results.push(['temizlik', left.length === 0])

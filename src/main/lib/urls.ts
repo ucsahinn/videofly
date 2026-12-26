@@ -1,3 +1,4 @@
+import { BlockList, isIP } from 'node:net'
 import type { SiteId } from '@shared/types'
 
 const SITE_DOMAINS: Record<SiteId, string[]> = {
@@ -35,6 +36,36 @@ export function siteOf(value: string): string {
 }
 
 export const siteDomains = (site: SiteId): string[] => SITE_DOMAINS[site]
+
+const GOOGLE = /(^|\.)google\.(com|[a-z]{2}|(com|co)\.[a-z]{2})$/
+const LOGIN_EXTRA: Partial<Record<SiteId, string[]>> = { facebook: ['messenger.com'] }
+
+/** Bağlantı kesilirken silinecek oturum alan adları. YouTube oturumu Google hesabıdır: ülke alan adları dahil. */
+export const isAuthDomain = (site: SiteId, host: string): boolean =>
+  [...SITE_DOMAINS[site], ...(LOGIN_EXTRA[site] ?? [])].some((d) => onDomain(host, d)) || (site === 'youtube' && GOOGLE.test(host))
+
+export const authDomains = (site: SiteId): string[] =>
+  [...SITE_DOMAINS[site], ...(LOGIN_EXTRA[site] ?? []), ...(site === 'youtube' ? ['google.com'] : [])]
+
+const local = new BlockList()
+for (const [net, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]] as const) {
+  local.addSubnet(net, bits, 'ipv4')
+}
+for (const [net, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]] as const) local.addSubnet(net, bits, 'ipv6')
+
+/** Yerel ağ, geri döngü ya da bağlantı-yerel adres (yazıldığı haliyle; DNS sorgusu yapılmaz). */
+export function isLocalHost(hostname: string): boolean {
+  const host = hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase()
+  const family = isIP(host)
+  if (family) return local.check(host, family === 4 ? 'ipv4' : 'ipv6')
+  return !host.includes('.') || /\.(localhost|local|internal|lan|home\.arpa)$/.test(host)
+}
+
+/** Uzak veriden gelen adres: yerel ağa yalnız kullanıcının verdiği sayfayla aynı ana makinedeyse gidilir. */
+export function remoteAllowed(value: string, source: string): boolean {
+  const url = parseHttpUrl(value)
+  return !!url && (!isLocalHost(url.hostname) || url.hostname === parseHttpUrl(source)?.hostname)
+}
 
 const BARE = /(?<![\w@./-])(?:www\.|m\.)?(?:youtube\.com|youtu\.be|instagram\.com|x\.com|twitter\.com|tiktok\.com|facebook\.com|fb\.watch|vimeo\.com|reddit\.com|twitch\.tv)\/[^\s<>"'`]+/gi
 const FULL = /https?:\/\/[^\s<>"'`]+/gi
@@ -123,6 +154,11 @@ export function isChannelUrl(value: string): boolean {
   if (!url) return false
   if (knownSite(url.hostname) === 'youtube') return /^\/(@|c\/|channel\/|user\/)/.test(url.pathname)
   return !/playlist|\/sets\/|showcase|album|collection/i.test(url.pathname)
+}
+
+/** Listenin başında en yeni video mu duruyor: kanallar ve YouTube "yüklemeler" listesi. */
+export function isNewestFirst(value: string): boolean {
+  return isChannelUrl(value) || /[?&]list=UU/.test(value)
 }
 
 /** Pano izleme yalnız bilinen video sitelerinin içerik bağlantılarını yakalar. */

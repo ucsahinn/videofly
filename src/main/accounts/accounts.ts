@@ -3,9 +3,9 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { session, type Cookie, type Session } from 'electron'
 import type { Account, Settings, SiteId } from '@shared/types'
-import { knownSite, parseHttpUrl, SITE_IDS, siteDomains } from '../lib/urls'
+import { authDomains, isAuthDomain, knownSite, parseHttpUrl, SITE_IDS, siteDomains } from '../lib/urls'
 import type { CookieLease } from '../queue'
-import { filterNetscape, matchesDomains, toNetscape } from './netscape'
+import { filterNetscape, matchesDomains, netscapeForUrl, toNetscape } from './netscape'
 
 export const PARTITION = 'persist:accounts'
 
@@ -66,14 +66,14 @@ export class Accounts {
   }
 
   async disconnect(site: SiteId): Promise<void> {
-    const cookies = await this.session.cookies.get({})
-    for (const c of cookies.filter((c) => matchesDomains(c.domain ?? '', siteDomains(site)))) {
-      const url = `http${c.secure ? 's' : ''}://${(c.domain ?? '').replace(/^\./, '')}${c.path ?? '/'}`
-      await this.session.cookies.remove(url, c.name)
+    const hosts = new Set(authDomains(site).flatMap((d) => [d, `www.${d}`, `m.${d}`, `accounts.${d}`]))
+    for (const c of await this.session.cookies.get({})) {
+      const host = (c.domain ?? '').replace(/^\./, '')
+      if (!isAuthDomain(site, host)) continue
+      hosts.add(host)
+      await this.session.cookies.remove(`http${c.secure ? 's' : ''}://${host}${c.path ?? '/'}`, c.name)
     }
-    for (const domain of siteDomains(site)) {
-      for (const origin of [`https://${domain}`, `https://www.${domain}`]) await this.session.clearStorageData({ origin })
-    }
+    for (const host of hosts) await this.session.clearStorageData({ origin: `https://${host}` })
     await this.session.cookies.flushStore()
     await this.refresh()
   }
@@ -88,18 +88,20 @@ export class Accounts {
   /** İş başına, yalnız bağlantının alan adına ait çerezler. */
   lease = async (url: string): Promise<CookieLease> => {
     const none: CookieLease = { args: [], done: async () => undefined }
-    const host = parseHttpUrl(url)?.hostname
-    if (!host) return none
-    const site = knownSite(host)
-    const domains = site ? siteDomains(site) : [host.replace(/^www\./, '')]
-    const all = await this.session.cookies.get({})
-    const own = all.filter((c) => matchesDomains(c.domain ?? '', domains))
+    const parsed = parseHttpUrl(url)
+    if (!parsed) return none
+    const site = knownSite(parsed.hostname)
+    const own = site
+      ? (await this.session.cookies.get({})).filter((c) => matchesDomains(c.domain ?? '', siteDomains(site)))
+      : await this.session.cookies.get({ url })
     if (site ? signedIn(site, own) : own.length) return this.write(toNetscape(own))
 
     const { cookieSource, cookieFile } = this.settings()
-    if (cookieSource === 'firefox') return { ...none, args: ['--cookies-from-browser', 'firefox'] }
+    // Firefox seçeneği bütün çerez kavanozunu yt-dlp'ye açar: yalnız tanınan sitelerde.
+    if (cookieSource === 'firefox') return site ? { ...none, args: ['--cookies-from-browser', 'firefox'] } : none
     if (cookieSource === 'file' && cookieFile) {
-      const content = filterNetscape(await readFile(cookieFile, 'utf8').catch(() => ''), domains)
+      const text = await readFile(cookieFile, 'utf8').catch(() => '')
+      const content = site ? filterNetscape(text, siteDomains(site)) : netscapeForUrl(text, url)
       if (content) return this.write(content)
     }
     return none

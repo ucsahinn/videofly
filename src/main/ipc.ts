@@ -1,13 +1,15 @@
 import { existsSync } from 'node:fs'
 import { extname } from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
-import type { AddRequest, Result, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
+import type { AddRequest, AppEvent, Result, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
 import type { Accounts } from './accounts/accounts'
 import type { SiteWindows } from './accounts/sitewindow'
 import type { ClipboardWatcher } from './clipboard'
 import { exportData, importData } from './data'
 import { toFailure } from './engine/errors'
+import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
+import { MEDIA_EXTENSIONS } from './lib/filenames'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
 import { isObject, toPreset } from './settings'
@@ -25,12 +27,13 @@ export interface IpcDeps {
   engine: EngineUpdater
   clipboard: ClipboardWatcher
   updateSettings: (patch: unknown) => Settings
+  emit: (event: AppEvent) => void
   appVersion: string
   logDir: string
   dragIcon: string
 }
 
-const OPENABLE = new Set(['.mp4', '.mkv', '.webm', '.mov', '.avi', '.flv', '.m4a', '.mp3', '.opus', '.ogg', '.wav', '.aac', '.flac', '.mka', '.ts', '.3gp'])
+const OPENABLE = new Set(MEDIA_EXTENSIONS)
 
 const text = (v: unknown, max = 200_000): string => {
   if (typeof v !== 'string') throw new TypeError('metin bekleniyordu')
@@ -62,6 +65,13 @@ export function registerIpc(deps: IpcDeps): void {
     })
   }
 
+  const gate = new PathGate(() => [
+    store.state.settings.folder,
+    store.state.settings.cookieFile,
+    ...store.state.downloads.map((d) => d.folder),
+    ...store.state.subscriptions.map((s) => s.folder)
+  ])
+
   const file = (id: unknown): string | undefined => {
     const path = store.state.downloads.find((d) => d.id === id)?.filePath
     return path && existsSync(path) ? path : undefined
@@ -85,7 +95,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('search', (query) => queue.search(text(query, 500)))
   handle('add', (req) => {
     const r = object(req)
-    return queue.add({ ...(r as unknown as AddRequest), text: text(r.text), allowDuplicate: r.allowDuplicate === true })
+    return queue.add({ ...(gate.strip(r, 'folder') as unknown as AddRequest), text: text(r.text, 2_000_000), allowDuplicate: r.allowDuplicate === true })
   })
   handle('collection', (id) => queue.collection(text(id)))
   handle('chooseEntries', (id, entryIds, preset) =>
@@ -115,20 +125,29 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('subscribe', (req) => {
     const r = object(req)
-    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: r.folder, downloadLatest: r.downloadLatest })
+    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: gate.strip(r, 'folder').folder, downloadLatest: r.downloadLatest })
   })
-  handle('updateSubscription', (id, patch) => deps.subscriptions.update(text(id), object(patch)))
+  handle('updateSubscription', (id, patch) => deps.subscriptions.update(text(id), gate.strip(object(patch), 'folder')))
   handle('unsubscribe', (id) => deps.subscriptions.remove(text(id)))
   handle('checkSubscriptions', (id) => deps.subscriptions.check(typeof id === 'string' ? id : undefined))
 
   handle('openSite', (id) => deps.sites.open(site(id)))
-  handle('disconnectAccount', (id) => deps.accounts.disconnect(site(id)))
+  handle('disconnectAccount', (id) => {
+    const target = site(id)
+    deps.sites.close(target)
+    return deps.accounts.disconnect(target)
+  })
 
-  handle('updateSettings', (patch) => deps.updateSettings(patch))
+  handle('updateSettings', (patch) => deps.updateSettings(gate.strip(object(patch), 'folder', 'cookieFile')))
+  const picked = async (options: OpenDialogOptions) => {
+    const path = await openDialog(options)
+    if (path) gate.pick(path)
+    return path
+  }
   handle('pickFolder', () =>
-    openDialog({ title: strings(store.state.settings.language).pickFolder, properties: ['openDirectory', 'createDirectory'] }))
+    picked({ title: strings(store.state.settings.language).pickFolder, properties: ['openDirectory', 'createDirectory'] }))
   handle('pickCookieFile', () =>
-    openDialog({ title: strings(store.state.settings.language).pickCookies, properties: ['openFile'], filters: [{ name: 'cookies.txt', extensions: ['txt'] }] }))
+    picked({ title: strings(store.state.settings.language).pickCookies, properties: ['openFile'], filters: [{ name: 'cookies.txt', extensions: ['txt'] }] }))
   handle('exportData', async (kind) => {
     const links = kind === 'links'
     const target = await dialog.showSaveDialog(deps.window()!, {
@@ -150,8 +169,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (!path) return { ok: true, value: null }
     try {
-      const value = await importData(store, queue, path)
-      deps.updateSettings({})
+      const value = await importData({ store, queue, emit: deps.emit, updateSettings: deps.updateSettings }, path)
       return { ok: true, value }
     } catch (e) {
       return { ok: false, error: toFailure(e) }

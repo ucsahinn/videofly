@@ -1,6 +1,6 @@
 import type { CollectionAnalysis, CollectionEntry, LangOption, VideoAnalysis, VideoOption } from '@shared/types'
 import { cleanTitle } from '../lib/filenames'
-import { isChannelUrl, isPostUrl, parseHttpUrl, siteOf } from '../lib/urls'
+import { isChannelUrl, isPostUrl, normalizeUrl, remoteAllowed, siteOf } from '../lib/urls'
 
 export interface RawFormat {
   format_id?: string
@@ -31,6 +31,9 @@ export interface RawInfo {
   thumbnails?: { url?: string; width?: number; height?: number }[]
   live_status?: string | null
   is_live?: boolean | null
+  timestamp?: number | null
+  release_timestamp?: number | null
+  upload_date?: string | null
   formats?: RawFormat[]
   subtitles?: Record<string, { name?: string }[]>
   automatic_captions?: Record<string, { name?: string }[]>
@@ -46,8 +49,16 @@ export interface ParsedInfo {
   videoId?: string
   originalLang?: string
   upcoming: boolean
+  /** Şu an yayında ya da yayın kaydı henüz işleniyor. */
+  live?: boolean
   entryCount: number
+  /** Koleksiyonda henüz sıradan video olmayan öğeler. */
+  pendingIds?: Set<string>
+  /** Koleksiyonda tarihi bilinen öğeler (yalnız sıralama için). */
+  dates?: Map<string, number>
 }
+
+const isPending = (status: string | null | undefined) => status === 'is_upcoming' || status === 'is_live' || status === 'post_live'
 
 function pickThumb(info: RawInfo): string | undefined {
   if (info.thumbnail) return info.thumbnail
@@ -111,7 +122,9 @@ function subtitleOptions(info: RawInfo): LangOption[] {
 
 function audioLanguages(formats: RawFormat[]): { tracks: LangOption[]; original?: string } {
   const langs = new Map<string, number>()
-  for (const f of formats) {
+  // Dublaj yalnız ayrı ses akışı olarak eklenebilir; birleşik akışlardaki dil seçilemez.
+  const separate = formats.filter((f) => f.language && isAudio(f))
+  for (const f of separate.length ? separate : formats) {
     if (!f.language || f.acodec === 'none') continue
     langs.set(f.language, Math.max(langs.get(f.language) ?? -99, f.language_preference ?? -1))
   }
@@ -119,9 +132,24 @@ function audioLanguages(formats: RawFormat[]): { tracks: LangOption[]; original?
   return { tracks: langs.size > 1 ? [...langs.keys()].map((code) => ({ code, name: langName(code) })) : [], original }
 }
 
+const entryDate = (raw: RawInfo): number | undefined =>
+  raw.timestamp ?? raw.release_timestamp ?? (raw.upload_date ? Date.parse(raw.upload_date.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) / 1000 || undefined : undefined)
+
+/**
+ * Aynı sayfadaki birkaç videonun hepsi sayfanın adresini taşır; tek tek eklenemez.
+ * Liste gibi davranılırsa her seçim aynı sayfayı yeniden açar.
+ */
+function sharesPage(info: RawInfo, entries: RawInfo[], url: string): boolean {
+  const pages = new Set([url, info.webpage_url].filter((u): u is string => !!u).map((u) => normalizeUrl(u).url))
+  return entries.some((e) => {
+    const own = e.webpage_url ?? e.url
+    return !own || pages.has(normalizeUrl(own).url)
+  })
+}
+
 function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRegistrar): CollectionEntry | null {
   const url = raw.webpage_url ?? raw.url
-  if (!url || !parseHttpUrl(url)) return null
+  if (!url || !remoteAllowed(url, referer)) return null
   const thumb = pickThumb(raw)
   return {
     id: raw.id ?? String(index + 1),
@@ -139,8 +167,20 @@ export function parseInfo(info: RawInfo, url: string, register: ThumbRegistrar):
   const isList = info._type === 'playlist' || info._type === 'multi_video'
   const entries = (info.entries ?? []).filter((e): e is RawInfo => !!e)
 
-  if (isList && !isPostUrl(url)) {
-    const list = entries.map((e, i) => toEntry(e, i, url, register)).filter((e): e is CollectionEntry => !!e)
+  if (isList && !isPostUrl(url) && !sharesPage(info, entries, url)) {
+    const seen = new Set<string>()
+    const pendingIds = new Set<string>()
+    const dates = new Map<string, number>()
+    const list: CollectionEntry[] = []
+    entries.forEach((raw, i) => {
+      const entry = toEntry(raw, i, url, register)
+      if (!entry || seen.has(entry.url)) return
+      seen.add(entry.url)
+      list.push(entry)
+      if (isPending(raw.live_status)) pendingIds.add(entry.id)
+      const date = entryDate(raw)
+      if (date !== undefined) dates.set(entry.id, date)
+    })
     const thumb = pickThumb(info) ?? (entries[0] ? pickThumb(entries[0]) : undefined)
     return {
       analysis: {
@@ -153,7 +193,9 @@ export function parseInfo(info: RawInfo, url: string, register: ThumbRegistrar):
       thumbSource: thumb,
       videoId: info.id,
       upcoming: false,
-      entryCount: list.length
+      entryCount: list.length,
+      pendingIds,
+      dates
     }
   }
 
@@ -180,6 +222,7 @@ export function parseInfo(info: RawInfo, url: string, register: ThumbRegistrar):
     videoId: info.id ?? main.id,
     originalLang: original,
     upcoming: main.live_status === 'is_upcoming',
+    live: main.is_live === true || isPending(main.live_status),
     entryCount: isList ? Math.max(1, entries.length) : 1
   }
 }

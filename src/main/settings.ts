@@ -5,7 +5,6 @@ import { isLangCode } from './engine/args'
 type Obj = Record<string, unknown>
 export const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const QUALITIES: Quality[] = ['best', 4320, 2160, 1440, 1080, 720, 480, 360]
 const AUDIO: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav']
 
 const oneOf = <T>(values: readonly T[], v: unknown, fallback: T): T => (values.includes(v as T) ? (v as T) : fallback)
@@ -15,6 +14,8 @@ const int = (v: unknown, min: number, max: number, fallback: number): number =>
 const langs = (v: unknown, fallback: string[]): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((l): l is string => typeof l === 'string' && isLangCode(l)))].slice(0, 30) : [...fallback]
 
+const quality = (v: unknown, fallback: Quality): Quality => (v === 'best' ? v : typeof v === 'number' && Number.isFinite(v) ? int(v, 144, 8640, 0) : fallback)
+
 export const absolutePath = (v: unknown): v is string =>
   typeof v === 'string' && v.length < 200 && isAbsolute(v) && !/[\u0000-\u001f<>"|?*]/.test(v)
 
@@ -23,7 +24,7 @@ export function toPreset(v: unknown, fallback: Preset = DEFAULT_PRESET): Preset 
   const s = isObject(p.subtitles) ? p.subtitles : {}
   return {
     kind: oneOf(['video', 'audio'] as const, p.kind, fallback.kind),
-    quality: oneOf(QUALITIES, p.quality, fallback.quality),
+    quality: quality(p.quality, fallback.quality),
     compat: oneOf(['max', 'universal'] as const, p.compat, fallback.compat),
     audioFormat: oneOf(AUDIO, p.audioFormat, fallback.audioFormat),
     subtitles: {

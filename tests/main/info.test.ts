@@ -19,6 +19,15 @@ describe('liste tanıma', () => {
     const parsed = parseInfo(post, 'https://x.com/a/status/9', register)
     expect([parsed.analysis.type, parsed.entryCount]).toEqual(['video', 2])
   })
+  it('aynı sayfa adresini paylaşan videolar tek gönderidir (seçim döngüsü olmaz)', () => {
+    const page = 'https://example.com/sayfa'
+    const multi = { _type: 'playlist', title: 'Sayfa', webpage_url: page, entries: [
+      { id: 'sayfa-1', webpage_url: page, url: 'https://cdn.example.com/1.mp4' },
+      { id: 'sayfa-2', webpage_url: page, url: 'https://cdn.example.com/2.mp4' }
+    ] }
+    const parsed = parseInfo(multi, page, register)
+    expect([parsed.analysis.type, parsed.entryCount]).toEqual(['video', 2])
+  })
   it('seçenekler: yükseklik + fps + hdr başına en yüksek bit hızı, büyükten küçüğe', () => {
     const options = videoOptions([
       { vcodec: 'avc1.4', width: 1920, height: 1080, fps: 30, tbr: 5, acodec: 'none', filesize: 10 },

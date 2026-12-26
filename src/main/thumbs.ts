@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { net, protocol, session } from 'electron'
-import { parseHttpUrl } from './lib/urls'
+import { protocol, session } from 'electron'
+import { fetchBuffer } from './lib/http'
+import type { ProxyAuth } from './lib/proxy'
+import { remoteAllowed } from './lib/urls'
 
 export const THUMB_SCHEME = 'vf-thumb'
 const MAX_BYTES = 5_000_000
@@ -26,12 +28,16 @@ export class Thumbs {
     return session.fromPartition('thumbs')
   }
 
-  setProxy(proxy: string): Promise<void> {
-    return this.session.setProxy(proxy ? { proxyRules: proxy } : { mode: 'system' })
+  private proxyAuth: ProxyAuth | undefined
+
+  async setProxy(rules: string, auth?: ProxyAuth): Promise<void> {
+    this.proxyAuth = auth
+    await this.session.setProxy(rules ? { proxyRules: rules } : { mode: 'system' })
+    await this.session.closeAllConnections()
   }
 
   register = (url: string, referer: string): string => {
-    if (!parseHttpUrl(url)) return ''
+    if (!remoteAllowed(url, referer)) return ''
     const key = createHash('sha1').update(url).digest('hex')
     this.sources.set(key, { url, referer })
     return `${THUMB_SCHEME}://c/${key}`
@@ -42,30 +48,13 @@ export class Thumbs {
     if (key) void this.load(key)
   }
 
-  private fetch(url: string, referer: string): Promise<Buffer | null> {
-    return new Promise((resolve) => {
-      const request = net.request({ url, session: this.session, useSessionCookies: false, referrerPolicy: 'unsafe-url' })
-      // Instagram gibi CDN'ler Referer ister.
-      request.setHeader('Referer', new URL(referer).origin + '/')
-      const timer = setTimeout(() => request.abort(), 20_000)
-      const done = (value: Buffer | null) => {
-        clearTimeout(timer)
-        resolve(value)
-      }
-      request.on('response', (response) => {
-        const chunks: Buffer[] = []
-        let length = 0
-        response.on('data', (chunk: Buffer) => {
-          length += chunk.length
-          if (length > MAX_BYTES) request.abort()
-          else chunks.push(chunk)
-        })
-        response.on('end', () => done(response.statusCode === 200 ? Buffer.concat(chunks) : null))
-      })
-      request.on('error', () => done(null))
-      request.on('abort', () => done(null))
-      request.end()
+  private async fetch(url: string, referer: string): Promise<Buffer | null> {
+    // Instagram gibi CDN'ler Referer ister.
+    const { status, data } = await fetchBuffer(url, {
+      session: this.session, referer: new URL(referer).origin + '/', maxBytes: MAX_BYTES, timeoutMs: 20_000, proxyAuth: this.proxyAuth,
+      allowRedirect: (next) => remoteAllowed(next, referer)
     })
+    return status === 200 ? data : null
   }
 
   /** Yalnız önbellekteki ya da ana sürecin kaydettiği görseller verilir. */

@@ -21,6 +21,8 @@ const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g
 
 export function redact(line: string): string {
   return line
+    // Vekil adresindeki kullanıcı:parola; parola '@' içerebilir.
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^/\s'"]+@/gi, '$1[gizli]@')
     .replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1')
     .replace(/\b(cookie|set-cookie|authorization)\s*:.*$/gi, '$1: [gizli]')
     .replace(/\b([\w-]*(token|session|sessionid|sid|sapisid|password|secret|c_user|login_info)[\w-]*)\s*[=:]\s*[^\s;,&]+/gi, '$1=[gizli]')

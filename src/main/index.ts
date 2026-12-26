@@ -1,6 +1,6 @@
-import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { app, BrowserWindow, nativeTheme, powerSaveBlocker, protocol, session } from 'electron'
+import { app, BrowserWindow, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
 import type { AppEvent, Settings } from '@shared/types'
 import { Accounts } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
@@ -9,6 +9,8 @@ import { Engines } from './engine/paths'
 import { killAll } from './engine/run'
 import { EngineUpdater } from './engine/update'
 import { registerIpc } from './ipc'
+import { chromiumProxy } from './lib/proxy'
+import { sweep } from './lib/sweep'
 import { createLogger } from './log'
 import { createNotifier } from './notify'
 import { Queue } from './queue'
@@ -21,20 +23,17 @@ import { APP_SCHEME, createMainWindow, serveRenderer } from './window'
 
 const testData = process.env.VIDEOFLY_USER_DATA
 if (testData) app.setPath('userData', resolve(testData))
+// Çerezler ve tarayıcı verisi gezici profile (Roaming) yazılmaz; hazır olmadan önce ayarlanmalı.
+const sessionData = testData
+  ? join(resolve(testData), 'session')
+  : join(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), 'Videofly', 'session')
+mkdirSync(sessionData, { recursive: true })
+app.setPath('sessionData', sessionData)
 app.setAppUserModelId('com.videofly.app')
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } }
 ])
-
-/** Önceki çalışmadan kalan çerez dosyaları ve PyInstaller klasörleri. */
-function sweep(dir: string): void {
-  try {
-    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true })
-  } catch {
-    // Klasör henüz yok.
-  }
-}
 
 async function main(): Promise<void> {
   await app.whenReady()
@@ -75,6 +74,21 @@ async function main(): Promise<void> {
     emit({ type: 'navigate', view })
   }
 
+  const proxy = () => (settings().proxy ? chromiumProxy(settings().proxy) : { rules: '', auth: undefined })
+  app.on('login', (event, _contents, details, info, callback) => {
+    const { auth } = proxy()
+    // Yanlış parolada döngüye girmemek için bir kez yanıtlanır.
+    if (!info.isProxy || !auth || !details.firstAuthAttempt) return
+    event.preventDefault()
+    callback(auth.username, auth.password)
+  })
+
+  // Hiçbir siteye Windows'taki kişisel sertifikalar sunulmaz.
+  app.on('select-client-certificate', (event, _contents, _url, _list, callback) => {
+    event.preventDefault()
+    callback()
+  })
+
   const thumbs = new Thumbs(join(userData, 'thumbs'))
   const accounts = new Accounts(temp, settings, (list) => emit({ type: 'accounts', accounts: list }))
 
@@ -93,14 +107,17 @@ async function main(): Promise<void> {
     store, engines, emit, thumbs, log,
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
-    onActivity: activity
+    onActivity: activity,
+    onNotReady: (id, videoId) => subscriptions.forget(id, videoId),
+    trash: (file) => shell.trashItem(resolve(file))
   })
   const subscriptions = new Subscriptions(store, queue, emit, thumbs.prefetch)
   const engine = new EngineUpdater(
     engines,
     { get: () => store.state.engineCheckedAt, set: (v) => { store.state.engineCheckedAt = v; store.save() } },
     (status) => emit({ type: 'engine', engine: status }),
-    log
+    log,
+    () => proxy().auth
   )
   const clipboardWatcher = new ClipboardWatcher((url, site) => {
     emit({ type: 'clipboard-link', url, site })
@@ -118,28 +135,35 @@ async function main(): Promise<void> {
 
   let updateTray: (language: 'tr' | 'en') => void = () => undefined
 
-  const applyRuntime = (previous?: Settings) => {
+  const applyProxy = async () => {
+    const { rules, auth } = proxy()
+    const config = rules ? { proxyRules: rules } : { mode: 'system' as const }
+    await Promise.all([session.defaultSession, accounts.session].map(async (s) => {
+      await s.setProxy(config)
+      await s.closeAllConnections()
+    }))
+    await thumbs.setProxy(rules, auth)
+  }
+
+  const applyRuntime = async (previous?: Settings) => {
     const next = settings()
     nativeTheme.themeSource = next.theme
     clipboardWatcher.set(next.watchClipboard)
-    if (previous?.proxy !== next.proxy) {
-      const proxy = next.proxy ? { proxyRules: next.proxy } : { mode: 'system' as const }
-      void Promise.all([session.defaultSession.setProxy(proxy), accounts.session.setProxy(proxy), thumbs.setProxy(next.proxy)])
-        .catch((e: unknown) => log(`vekil ayarlanamadı: ${e}`))
-    }
+    const proxied = previous?.proxy !== next.proxy ? applyProxy().catch((e: unknown) => log(`vekil ayarlanamadı: ${e}`)) : undefined
     if (previous?.subscriptionIntervalMin !== next.subscriptionIntervalMin) subscriptions.schedule()
     // Geliştirme ve test çalıştırmaları Windows başlangıcına kayıt yazmaz.
     if (previous && previous.launchAtLogin !== next.launchAtLogin && app.isPackaged && !testData) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
     updateTray(next.language)
+    await proxied
   }
 
   const updateSettings = (patch: unknown): Settings => {
     const previous = settings()
     store.state.settings = applySettings(previous, patch)
     store.save()
-    applyRuntime(previous)
+    void applyRuntime(previous)
     emit({ type: 'settings', settings: settings() })
     activity()
     queue.pump()
@@ -152,7 +176,7 @@ async function main(): Promise<void> {
 
   registerIpc({
     window: () => window, store, queue, subscriptions, accounts, sites, engine,
-    clipboard: clipboardWatcher, updateSettings, appVersion: app.getVersion(), logDir,
+    clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png')
   })
 
@@ -177,7 +201,15 @@ async function main(): Promise<void> {
     resumeAll: () => queue.resume(store.state.downloads.map((d) => d.id)),
     quit: () => app.quit()
   })
-  applyRuntime()
+  const ready = applyRuntime()
+
+  // Windows kapanırken before-quit gelmeyebilir.
+  window.on('session-end', () => {
+    queue.shutdown()
+    killAll()
+    sweep(temp)
+    store.flush()
+  })
 
   app.on('second-instance', show)
   app.on('before-quit', () => {
@@ -192,6 +224,8 @@ async function main(): Promise<void> {
     store.flush()
   })
 
+  // Vekil uygulanmadan ağa çıkılmaz.
+  await ready
   await engine.refresh()
   queue.pump()
   void subscriptions.check()

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, renameSync } from 'node:fs'
 import { mkdir, rm, rmdir, stat } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
-import { freeBaseName } from '../lib/filenames'
+import { freeBaseName, OUTPUT_EXTENSIONS } from '../lib/filenames'
 import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
 import { EngineError, mapError } from './errors'
 import { probe, toUniversal } from './ffmpeg'
@@ -127,6 +127,9 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
 
 /** İndirilen dosyaları yan dosyalarıyla hedef klasöre, var olanı ezmeden taşır. */
 export function moveOutputs(job: Pick<JobRequest, 'title' | 'videoId' | 'preset' | 'folder'>, dir: string, files: string[]): { files: string[]; extras: string[] } {
+  // Tek bir yabancı dosya bile varsa hiçbiri taşınmaz.
+  const foreign = files.find((f) => !OUTPUT_EXTENSIONS.has(extname(f).toLowerCase()))
+  if (foreign) throw new EngineError('unsupported', `İzin verilmeyen dosya türü: ${extname(foreign) || '(uzantısız)'}`)
   const listing = readdirSync(dir)
   const wanted = [
     ...(job.preset.subtitles.enabled && !job.preset.subtitles.embed ? ['srt', 'vtt', 'ass'] : []),
@@ -165,6 +168,8 @@ export async function removeWorkDir(folder: string, id: string): Promise<void> {
 }
 
 export async function download(engines: Engines, job: JobRequest): Promise<JobResult> {
+  // Kesitleri FFmpeg indirir ve SOCKS bilmez: uyarıp doğrudan bağlanırdı.
+  if (job.clip && /^socks/i.test(job.proxy)) throw new EngineError('unsupported', 'SOCKS vekil ile kesit indirilemez; HTTP vekil kullanın')
   const dir = workDir(job.folder, job.id)
   await mkdir(dir, { recursive: true })
 
@@ -203,7 +208,7 @@ export async function download(engines: Engines, job: JobRequest): Promise<JobRe
   await removeWorkDir(job.folder, job.id)
   // Dosya artık yerinde: ölçüm başarısız olsa da indirme bitmiştir.
   const measured = await probe(paths, moved.files[0]!).catch(() => undefined)
-  const { pixFmt: _pix, duration: _duration, ...media } = measured ?? {}
+  const { pixFmt: _pix, duration: _duration, cover: _cover, ...media } = measured ?? {}
   let bytes = 0
   for (const file of moved.files) bytes += (await stat(file)).size
   return { ...moved, media, bytes, warnings }
