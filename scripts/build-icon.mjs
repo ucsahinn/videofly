@@ -1,4 +1,4 @@
-// build/icon.svg dosyasından icon.png (512) ve çok boyutlu icon.ico üretir.
+// build/icon.svg dosyasından icon.png (512) ve çok boyutlu icon.ico üretir; 24 piksele kadar icon-small.svg kullanılır.
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -6,11 +6,12 @@ import { chromium } from 'playwright'
 
 const dir = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'build')
 const svg = await readFile(join(dir, 'icon.svg'), 'utf8')
+const small = await readFile(join(dir, 'icon-small.svg'), 'utf8')
 const browser = await chromium.launch({ channel: 'msedge' })
 
 async function render(size) {
   const page = await browser.newPage({ viewport: { width: size, height: size } })
-  await page.setContent(`<style>html,body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`)
+  await page.setContent(`<style>html,body{margin:0}svg{display:block;width:${size}px;height:${size}px}</style>${size <= 24 ? small : svg}`)
   const png = await page.screenshot({ omitBackground: true })
   await page.close()
   return png

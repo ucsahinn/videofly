@@ -1,6 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#1B2033"/>
-  <!-- Oynat üçgeni: ortadaki kat ve kuyruk çentiği onu kağıt uçağa çevirir. -->
-  <path d="M96 80 L456 256 L176 256 Z" fill="#FFC542"/>
-  <path d="M176 256 L456 256 L96 432 Z" fill="#D99F2B"/>
+  <!-- Sol kanat V, sağ kanadın iki tüyü F: VideoFly. Bütünü aşağıyı, yani indirmeyi gösterir. -->
+  <rect width="512" height="512" rx="116" fill="#FFC542"/>
+  <g stroke-width="32" stroke-linejoin="round">
+    <path d="M92 140 L178 140 L233 270 L233 400 Z" fill="#1B2033" stroke="#1B2033"/>
+    <path d="M420 140 L334 140 L303 214 L380 214 Z" fill="#3A4263" stroke="#3A4263"/>
+    <path d="M354 262 L282 262 L279 270 L279 400 Z" fill="#3A4263" stroke="#3A4263"/>
+  </g>
 </svg>

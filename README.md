@@ -1,3 +1,5 @@
+<img src="build/icon.svg" width="96" height="96" alt="Videofly logosu">
+
 # Videofly
 
 Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows için masaüstü uygulaması. Arayüz Türkçe ve İngilizce, görünüm koyu ya da açık.

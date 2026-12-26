@@ -3,6 +3,19 @@ import { api } from '../api'
 import { useT } from '../i18n'
 import { useStore, type View } from '../store/store'
 
+/** build/icon-small.svg ile aynı çizim. */
+function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 512 512" width="20" height="20" aria-hidden>
+      <rect width="512" height="512" rx="96" fill="#FFC542" />
+      <g strokeWidth="20" strokeLinejoin="round">
+        <path d="M58 98 L168 98 L230 246 L230 430 Z" fill="#1B2033" stroke="#1B2033" />
+        <path d="M454 98 L344 98 L304 194 L404 194 Z M372 256 L286 256 L282 266 L282 430 Z" fill="#3A4263" stroke="#3A4263" />
+      </g>
+    </svg>
+  )
+}
+
 export function TitleBar() {
   const t = useT()
   const view = useStore((s) => s.view)
@@ -11,7 +24,10 @@ export function TitleBar() {
 
   return (
     <header className="titlebar">
-      <span className="wordmark">Videofly</span>
+      <span className="wordmark">
+        <Mark />
+        Videofly
+      </span>
       <nav className="tabs" aria-label={t.nav.main}>
         {(['downloads', 'subscriptions'] as const).map((id) => (
           <button key={id} type="button" className="tab" aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>

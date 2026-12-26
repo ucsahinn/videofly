@@ -195,6 +195,8 @@ export interface Settings {
   preventSleep: boolean
   subscriptionIntervalMin: number // 15-1440
   autoUpdateEngine: boolean
+  /** Uygulamanın yeni sürümü arka planda indirilir; kurulum her zaman kullanıcının tıklamasıyla başlar. */
+  autoUpdateApp: boolean
   /** Uygulama içi giriş çalışmazsa oturum buradan okunur. */
   cookieSource: 'none' | 'firefox' | 'file'
   cookieFile: string
@@ -207,10 +209,27 @@ export interface EngineStatus {
   error?: string
 }
 
+/** Uygulamanın kendi güncellemesi (GitHub sürümleri). Kurulumla gelmeyen çalışmada (geliştirme, klasörden) null. */
+export interface AppUpdate {
+  /** available: yeni sürüm var, indirilmedi. ready: indirildi ve özeti doğrulandı, kurulabilir. */
+  state: 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'error'
+  version?: string
+  /** Sürüm notları, düz metin. */
+  notes?: string
+  progress?: number // 0-1
+  checkedAt?: number
+  error?: ErrorCode
+}
+
+export type DiagnosticId = 'engine' | 'folder' | 'disk' | 'internet' | 'youtube' | 'proxy' | 'update'
+/** detail: kullanıcıya gösterilecek kısa ölçüm ("212 GB boş", "2026.12.12"); cümleyi arayüz kurar. */
+export interface Diagnostic { id: DiagnosticId; status: 'ok' | 'warn' | 'fail'; detail?: string; code?: ErrorCode }
+
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
   shortcuts: Shortcuts | null
+  update: AppUpdate | null
   /** Paketli uygulamanın ilk açılışı: arayüz kısayolu bir kez, sessizce önerir. */
   firstRun: boolean
 }
@@ -224,6 +243,8 @@ export type AppEvent =
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
   | { type: 'shortcuts'; shortcuts: Shortcuts }
+  | { type: 'update'; update: AppUpdate }
+  | { type: 'diagnostic'; result: Diagnostic }
   /** Liste ilk geldiğinde adı, süresi ya da kapağı eksik olan girdiler (SoundCloud) sonradan tamamlanır. */
   | { type: 'collection-entries'; url: string; entries: CollectionEntry[] }
   /** Arayüz dışından (site penceresi, pano) eklenen bağlantı zaten listede. */
@@ -272,6 +293,17 @@ export interface VideoflyApi {
   exportData(kind: 'links' | 'backup'): Promise<Result<string | null>>
   importData(): Promise<Result<AddResult | null>>
   updateEngine(): Promise<Result<EngineStatus>>
+  /** Elle denetim; yeni sürüm varsa indirmeyi de başlatır. İlerleme 'update' olayıyla gelir. */
+  checkAppUpdate(): Promise<Result<AppUpdate>>
+  /** Yalnız 'ready' iken: uygulama kapanır, sessizce kurulur ve yeniden açılır. */
+  installAppUpdate(): Promise<Result<null>>
+  /** Her sonuç bittikçe 'diagnostic' olayıyla da gelir. */
+  diagnose(): Promise<Diagnostic[]>
+  /** Tanılama ve temizlenmiş günlükleri tek metin dosyasına kaydeder; hiçbir yere göndermez. Vazgeçilirse null. */
+  saveReport(): Promise<Result<string | null>>
+  /** Aynı raporun panoya kopyalanan hâli. */
+  copyReport(): Promise<Result<null>>
+  clearLogs(): Promise<Result<null>>
   openLogs(): Promise<void>
   openExternal(url: string): Promise<void>
   readClipboard(): Promise<string>
