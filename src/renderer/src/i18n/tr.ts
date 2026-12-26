@@ -20,7 +20,7 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
 export const tr = {
   errors,
   nav: { downloads: 'İndirilenler', subscriptions: 'Takip', settings: 'Ayarlar', main: 'Ana gezinme' },
-  window: { minimize: 'Küçült', maximize: 'Ekranı kapla', close: 'Kapat' },
+  window: { minimize: 'Küçült', maximize: 'Ekranı kapla', restore: 'Önceki boyut', close: 'Kapat' },
   link: {
     label: 'Video bağlantısı ya da arama',
     placeholder: 'Bağlantıyı yapıştırın ya da YouTube’da arayın',
@@ -51,6 +51,7 @@ export const tr = {
     analyzing: 'Bağlantı inceleniyor', queued: 'Sırada bekliyor', downloading: 'İndiriliyor', processing: 'Dosya hazırlanıyor',
     paused: 'Duraklatıldı', missing: 'Dosya diskten silinmiş', done: 'İndirildi', choose: 'Seçim bekliyor', error: 'Hata'
   },
+  warnings: { subtitles: 'Altyazı alınamadı', thumbnail: 'Kapak görseli eklenemedi', sponsorblock: 'Sponsorlu bölümler çıkarılamadı' },
   collection: {
     playlist: (n: number) => `Oynatma listesi: ${n} video`,
     channel: (n: number) => `Kanal: ${n} video`,

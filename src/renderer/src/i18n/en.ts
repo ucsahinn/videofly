@@ -18,7 +18,7 @@ export const en: Dict = {
     unknown: { what: 'The download did not finish.', next: 'Retry; if it keeps failing, update the engine.' }
   },
   nav: { downloads: 'Downloads', subscriptions: 'Following', settings: 'Settings', main: 'Main navigation' },
-  window: { minimize: 'Minimize', maximize: 'Maximize', close: 'Close' },
+  window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   link: {
     label: 'Video link or search',
     placeholder: 'Paste a link or search YouTube',
@@ -49,6 +49,7 @@ export const en: Dict = {
     analyzing: 'Reading the link', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file',
     paused: 'Paused', missing: 'The file was deleted from disk', done: 'Downloaded', choose: 'Waiting for your choice', error: 'Error'
   },
+  warnings: { subtitles: 'Subtitles unavailable', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
   collection: {
     playlist: (n) => `Playlist: ${n} videos`,
     channel: (n) => `Channel: ${n} videos`,

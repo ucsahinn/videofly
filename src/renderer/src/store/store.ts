@@ -43,7 +43,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, subscriptions: [], accounts: [], appVersion: '',
+  downloads: {}, subscriptions: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -111,6 +111,9 @@ export function applyEvent(event: AppEvent): void {
       break
     case 'engine':
       useStore.setState({ engine: event.engine })
+      break
+    case 'window':
+      useStore.setState({ maximized: event.maximized })
       break
     case 'navigate':
       useStore.setState({ view: event.view, dialog: null })

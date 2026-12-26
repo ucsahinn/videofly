@@ -163,6 +163,8 @@ async function main(): Promise<void> {
     devUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
     hideOnClose: () => !quitting && settings().closeToTray
   })
+  window.on('maximize', () => emit({ type: 'window', maximized: true }))
+  window.on('unmaximize', () => emit({ type: 'window', maximized: false }))
   window.on('closed', () => {
     window = undefined
     app.quit()

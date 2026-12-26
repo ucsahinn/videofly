@@ -131,7 +131,7 @@ export function createMockApi(search: string): VideoflyApi {
   Object.assign(window, { vfMock: { emit } })
 
   return {
-    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '0.1.0' }),
+    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '0.1.0', maximized: false }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)

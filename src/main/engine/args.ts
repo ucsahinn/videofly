@@ -26,7 +26,8 @@ const AAC = "[acodec~=?'^(mp4a|aac)']"
 
 function videoArgs(preset: Preset, ctx: ArgContext): string[] {
   const res = preset.quality === 'best' ? 'res' : `res:${preset.quality}`
-  const sort = ['lang', res, 'fps', 'hdr:12', 'quality', 'vcodec', 'channels', 'acodec', 'proto', 'br']
+  // Aynı çözünürlükte önce görüntü bit hızı: YouTube'un AV1 akışı VP9'un yarısı kadar veri taşıyabiliyor.
+  const sort = ['lang', res, 'fps', 'hdr:12', 'quality', 'vbr', 'vcodec', 'channels', 'acodec', 'proto', 'br']
   const extra = extraAudioLangs(preset, ctx)
   const dubs = extra.map((l) => `+ba[language^=${l}]`).join('')
   let format = 'bv*+ba/b'

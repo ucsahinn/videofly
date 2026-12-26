@@ -64,11 +64,11 @@ export function OptionsDialog({ request }: { request: Request }) {
   )
 }
 
-/** Sözleşmedeki kalite değerlerine en yakın olanı; en üstteki seçenek 'best' sayılır. */
+/** Motor değeri üst sınır sayar: ara yükseklik (ör. 800) yukarı yuvarlanır ki daha düşüğü inmesin. */
 function toQuality(option: VideoOption, index: number): Quality {
   if (index === 0) return 'best'
   const heights = QUALITIES.filter((q): q is Exclude<Quality, 'best'> => q !== 'best')
-  return heights.reduce((a, b) => (Math.abs(b - option.height) < Math.abs(a - option.height) ? b : a))
+  return heights.filter((q) => q >= option.height).at(-1) ?? 'best'
 }
 
 function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request }) {

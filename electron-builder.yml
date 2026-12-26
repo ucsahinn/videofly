@@ -6,6 +6,8 @@ extraResources:
   - { from: resources/bin, to: bin }
   - { from: build/icon.ico, to: icon.ico }
   - { from: build/icon.png, to: icon.png }
+# asar özeti exe'ye gömülmesin: aşağıdaki nedenle exe hiç değişmemeli.
+disableAsarIntegrity: true
 win:
   target: dir
   icon: build/icon.ico

@@ -38,5 +38,6 @@ export function metaParts(item: Download, t: Dict, lang: Lang): string[] {
   const size = item.bytesTotal ?? item.bytesDone
   if (size) facts.push(formatBytes(size, lang))
   facts.push(siteName(item.site))
+  for (const warning of item.warnings ?? []) facts.push(t.warnings[warning])
   return facts
 }

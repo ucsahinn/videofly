@@ -78,7 +78,8 @@ export function registerIpc(deps: IpcDeps): void {
     accounts: deps.accounts.list(),
     settings: store.state.settings,
     engine: deps.engine.get(),
-    appVersion: deps.appVersion
+    appVersion: deps.appVersion,
+    maximized: deps.window()?.isMaximized() ?? false
   }))
   handle('analyze', (url) => queue.analyze(text(url, 4000)))
   handle('search', (query) => queue.search(text(query, 500)))

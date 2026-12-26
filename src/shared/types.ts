@@ -1,6 +1,7 @@
 /** Ana süreç ile arayüz arasındaki tek sözleşme. İki taraf da yalnız buradaki tipleri kullanır. */
 
-export type Quality = 'best' | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
+/** Sayı: kısa kenarın piksel üst sınırı (dikey videoda genişlik). */
+export type Quality = 'best' | number
 /** max: kaynaktaki en iyi görüntü, codec fark etmez. universal: H.264 + AAC MP4, her cihazda açılır. */
 export type Compat = 'max' | 'universal'
 export type AudioFormat = 'original' | 'mp3' | 'm4a' | 'opus' | 'wav'
@@ -158,7 +159,7 @@ export interface EngineStatus {
 
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
-  settings: Settings; engine: EngineStatus; appVersion: string
+  settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
 }
 
 export type AppEvent =
@@ -171,6 +172,7 @@ export type AppEvent =
   | { type: 'engine'; engine: EngineStatus }
   | { type: 'clipboard-link'; url: string; site: string }
   /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
+  | { type: 'window'; maximized: boolean }
   | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'settings' }
 
 export interface VideoflyApi {

@@ -9,7 +9,7 @@ describe('presetArgs', () => {
   it('en iyi kalite: çözünürlük, fps, HDR sırasıyla; yeniden kodlama yok', () => {
     const args = presetArgs(preset())
     expect(value(args, '-f')).toBe('bv*+ba/b')
-    expect(value(args, '-S')).toBe('lang,res,fps,hdr:12,quality,vcodec,channels,acodec,proto,br')
+    expect(value(args, '-S')).toBe('lang,res,fps,hdr:12,quality,vbr,vcodec,channels,acodec,proto,br')
     expect(value(args, '--merge-output-format')).toBe('mp4/mkv')
     expect(args).not.toContain('--recode-video')
     expect(args).not.toContain('--force-keyframes-at-cuts')
