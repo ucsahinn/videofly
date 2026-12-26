@@ -1,8 +1,20 @@
 # Sürüm notları
 
+## 1.1.0
+
+Herkese açık ilk sürüm.
+
+- Yeni logo ve uygulama simgesi.
+- Videofly kendini günceller: yeni sürüm arka planda iner, özeti doğrulanır, siz tıklayınca kurulur.
+- Tanılama: motor, klasör, boş alan, internet, YouTube ve vekil denetimi; her sorunun yanında çözümü.
+- Kişisel bilgilerden arındırılmış sorun raporu; kendiliğinden hiçbir yere gönderilmez.
+- Videoda istenen altyazı yoksa uygulama bunu söyler.
+- Giriş penceresi, giriş sayfasında ve ana sayfada indirme önermez.
+- Lisans: GPL-3.0.
+
 ## 1.0.0
 
-İlk sürüm. Henüz yayımlanmadı.
+Yalnız elden dağıtılan ilk sürüm.
 
 ### İndirme
 
@@ -47,4 +59,3 @@
 - Klip kesimi görüntüyü yeniden kodlar.
 - Takip yalnız uygulama açıkken denetler.
 - Uygulama imzasızdır; Windows SmartScreen uyarı gösterebilir.
-- Lisans henüz belirlenmedi.

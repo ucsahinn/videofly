@@ -32,6 +32,14 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 
 ![Liste seçimi](docs/gorseller/liste-secimi.png)
 
+## Kurulum
+
+1. [Son sürümden](https://github.com/ucsahinn/videofly/releases/latest) `Videofly-Kurulum-<sürüm>.exe` dosyasını indirin ve çift tıklayın. Yönetici izni gerekmez.
+2. Uygulama imzasız olduğu için Windows "bilgisayarınızı korudu" diyebilir: Ek bilgi, sonra Yine de çalıştır.
+3. Yeni sürümler uygulamanın içinden gelir: Ayarlar, Güncelleme.
+
+Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağlantı, başlık, hesap bilgisi ve kullanıcı adı yer almaz.
+
 ## Dosyalar nereye gider
 
 - İndirilenler: varsayılan olarak İndirilenler klasörünün altındaki `Videofly`. Ayarlardan ya da cümledeki klasör adından değiştirilir.
@@ -58,7 +66,7 @@ npm run dev
 | `npm run build` | Derleme (`out/`) |
 | `npm start` | Derlenen uygulamayı açar |
 | `npm run pack` | `dist/win-unpacked` altında çalışan uygulama (`Videofly.exe`) |
-| `npm run installer` | `dist` altında tek dosyalık kurulum (`Videofly-Kurulum-1.0.0.exe`) |
+| `npm run installer` | `dist` altında tek dosyalık kurulum (`Videofly-Kurulum-<sürüm>.exe`) |
 | `npm run dev:ui` | Arayüz, sahte veriyle tarayıcıda |
 
 ## Testler
@@ -84,7 +92,7 @@ Son iki komuttan önce `npm run engines` ve `npm run build` gerekir. Gerçek sit
 
 ## Lisans
 
-Lisans henüz belirlenmedi.
+Videofly [GPL-3.0](LICENSE) ile lisanslanır: kullanabilir, değiştirebilir ve dağıtabilirsiniz; dağıttığınız değişikliklerin kaynağını da aynı lisansla açmanız gerekir.
 
 Videofly'ın kullandığı motorlar ayrı süreç olarak çalışır ve kendi lisanslarıyla gelir. Lisans metinleri `npm run engines` sonrasında `resources/bin` altındadır ve paketlenen uygulamaya da kopyalanır.
 
