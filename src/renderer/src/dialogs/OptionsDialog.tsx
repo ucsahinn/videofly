@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import type { Clip, Preset, Quality, VideoAnalysis, VideoOption, ErrorCode } from '@shared/types'
+import { useCallback, useEffect, useState } from 'react'
+import type { Clip, Preset, Quality, Result, VideoAnalysis, VideoOption } from '@shared/types'
 import { api } from '../api'
 import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
@@ -8,8 +8,10 @@ import { siteName, useLang, useT } from '../i18n'
 import { formatBytes, formatDuration } from '../lib/format'
 import { originalLanguages } from '../lib/languages'
 import { AUDIO_FORMATS, audioLabel, codecLabel } from '../lib/preset'
+import { siteOfUrl } from '../lib/sites'
 import { add } from '../store/actions'
 import { useStore, type Dialog as DialogState } from '../store/store'
+import { AnalysisFailure } from './AnalysisFailure'
 import { ClipRange } from './ClipRange'
 import { LanguagePicker } from './LanguagePicker'
 
@@ -19,7 +21,7 @@ const close = () => useStore.setState({ dialog: null })
 export function OptionsDialog({ request }: { request: Request }) {
   const t = useT()
   const [analysis, setAnalysis] = useState<VideoAnalysis | null>(null)
-  const [error, setError] = useState<ErrorCode | null>(null)
+  const [error, setError] = useState<Extract<Result<never>, { ok: false }>['error'] | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function OptionsDialog({ request }: { request: Request }) {
       .analyze(request.url)
       .then((result) => {
         if (!alive) return
-        if (!result.ok) setError(result.error.code)
+        if (!result.ok) setError(result.error)
         else if (result.value.type === 'video') setAnalysis(result.value)
         else useStore.setState({ dialog: { type: 'collectionPreview', analysis: result.value } })
       })
@@ -38,30 +40,21 @@ export function OptionsDialog({ request }: { request: Request }) {
     }
   }, [request.url, attempt])
 
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+
   if (analysis) return <Form key={analysis.url} analysis={analysis} request={request} />
+  if (error) return <AnalysisFailure title={t.options.title} error={error} site={siteOfUrl(request.url)} onRetry={retry} />
 
   return (
     <Dialog
       title={t.options.title}
       onClose={close}
-      footer={
-        <>
-          <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          {error && <button type="button" className="button is-primary" onClick={() => setAttempt((n) => n + 1)}>{t.row.retry}</button>}
-        </>
-      }
+      footer={<button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>}
     >
-      {error ? (
-        <div className="dialog-message" role="alert">
-          <p>{t.errors[error].what}</p>
-          <p>{t.errors[error].next}</p>
-        </div>
-      ) : (
-        <div className="options-hero is-loading" role="status">
-          <Thumb state="busy" />
-          <p>{t.options.loading}</p>
-        </div>
-      )}
+      <div className="options-hero is-loading" role="status">
+        <Thumb state="busy" />
+        <p>{t.options.loading}</p>
+      </div>
     </Dialog>
   )
 }

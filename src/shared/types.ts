@@ -205,6 +205,8 @@ export type AppEvent =
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
+  /** Arayüz dışından (site penceresi, pano) eklenen bağlantı zaten listede. */
+  | { type: 'duplicate'; url: string; existingId: string }
   | { type: 'clipboard-link'; url: string; site: string }
   /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
   | { type: 'window'; maximized: boolean }

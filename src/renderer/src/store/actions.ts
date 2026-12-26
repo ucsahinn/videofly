@@ -29,20 +29,23 @@ export function offerList(item: Download | undefined): void {
   toast(t.options.partOfList, { actions: [{ label: t.toast.getList, run: () => void add({ text: listUrl }) }] })
 }
 
+export function offerDuplicate(url: string, existingId: string, request?: AddRequest): void {
+  const t = dict()
+  toast(t.toast.duplicate, {
+    actions: [
+      { label: t.toast.open, run: () => void openFile(existingId) },
+      { label: t.toast.again, run: () => void add({ ...request, text: url, allowDuplicate: true }) }
+    ]
+  })
+}
+
 export function reportAdd(result: AddResult, request: AddRequest): void {
   const t = dict()
   for (const id of result.added) {
     unannounced.add(id)
     offerList(useStore.getState().downloads[id])
   }
-  for (const duplicate of result.duplicates) {
-    toast(t.toast.duplicate, {
-      actions: [
-        { label: t.toast.open, run: () => void openFile(duplicate.existingId) },
-        { label: t.toast.again, run: () => void add({ ...request, text: duplicate.url, allowDuplicate: true }) }
-      ]
-    })
-  }
+  for (const { url, existingId } of result.duplicates) offerDuplicate(url, existingId, request)
   if (result.invalid) toast(t.link.invalid(result.invalid))
   if (result.added.length) {
     useStore.setState((s) => ({ announcement: t.link.added(result.added.length), list: { ...s.list, state: 'all', kind: 'all', query: '' } }))
@@ -102,10 +105,11 @@ export function removeRecords(ids: string[]): void {
 export function removeItems(ids: string[]): void {
   if (!ids.length) return
   const { downloads } = useStore.getState()
-  const unfinished = ids.filter((id) => {
-    const item = downloads[id]
-    return item && item.status !== 'choose' && ACTIVE.includes(item.status)
-  }).length
+  const items = ids.flatMap((id) => downloads[id] ?? [])
+  const unfinished = items.filter((i) => i.status !== 'choose' && ACTIVE.includes(i.status)).length
+  // Onay metni için: biten dosya kalır, bitmeyenin (hatalı dahil) yarım verisi silinir.
+  const finished = items.filter((i) => i.status === 'done').length
+  const partial = items.filter((i) => i.status !== 'done' && i.status !== 'choose').length
   if (ids.length === 1 && !unfinished) {
     removeRecords(ids)
     return
@@ -116,7 +120,7 @@ export function removeItems(ids: string[]): void {
     dialog: {
       type: 'confirm',
       title: stopping ? t.confirm.stopTitle(unfinished) : t.confirm.removeTitle(ids.length),
-      body: t.confirm.removeBody(unfinished),
+      body: t.confirm.removeBody(finished, partial),
       action: unfinished ? t.confirm.stopOk : t.confirm.removeOk,
       run: () => void api().remove(ids, false)
     }

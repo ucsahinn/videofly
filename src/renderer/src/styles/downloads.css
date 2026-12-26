@@ -847,3 +847,8 @@ h2.toolbar-summary {
 .popbox-note {
   color: var(--muted);
 }
+
+/* Kapaksız hatalı satırda iki simge üst üste binmesin: uyarı kalır. */
+.thumb[data-state='error'] .thumb-blank svg {
+  display: none;
+}

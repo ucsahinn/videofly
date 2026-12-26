@@ -17,8 +17,15 @@ export const en: Dict = {
     drm: { what: 'The video is copy protected (DRM).', next: 'Protected videos cannot be downloaded.' },
     not_started: { what: 'The stream has not started yet.', next: 'Retry after it starts.' },
     engine_missing: { what: 'The download engine is missing.', next: 'Update it under Settings, Engine.' },
-    file_access: { what: 'The file could not be written or opened.', next: 'Check folder permissions or pick another folder.' },
+    file_access: { what: 'The file could not be written or opened.', next: 'Close any program using the file, make sure you can write to the folder, then retry.' },
     unknown: { what: 'The download did not finish.', next: 'Retry; if it keeps failing, update the engine.' }
+  },
+  silentAudio: { what: 'No audio to save was found.', next: 'The video may be silent; try downloading it as video.' },
+  analysis: {
+    login: 'Connect your account and the link is read again by itself.',
+    botCheck: 'Wait a moment and retry, or connect your account.',
+    unknown: { what: 'The link could not be read.', next: 'Retry; if it keeps failing, update the engine.' },
+    listFailed: 'Could not load the list', copyDetail: 'Copy details'
   },
   nav: { downloads: 'Downloads', subscriptions: 'Following', settings: 'Settings', main: 'Main navigation' },
   window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
@@ -126,7 +133,11 @@ export const en: Dict = {
     deleteOk: 'Delete file',
     stopTitle: (n) => (n === 1 ? 'Cancel this download?' : `Cancel ${n} downloads?`),
     removeTitle: (n) => `Remove ${n} entries from the list?`,
-    removeBody: (unfinished) => `${unfinished ? `${unfinished === 1 ? '1 unfinished download is' : `${unfinished} unfinished downloads are`} stopped. ` : ''}Downloaded files are not deleted; they stay on disk.`,
+    removeBody: (finished, partial) =>
+      [
+        partial ? (partial === 1 ? '1 unfinished download is cancelled and its partial data is deleted.' : `${partial} unfinished downloads are cancelled and their partial data is deleted.`) : '',
+        finished ? `${partial ? 'Finished' : 'Downloaded'} ${finished === 1 ? 'file is not deleted; it stays' : 'files are not deleted; they stay'} on disk.` : ''
+      ].filter(Boolean).join(' ') || 'This only leaves the list; no file is deleted.',
     removeOk: 'Remove from list',
     stopOk: 'Cancel and remove',
     unfollowTitle: 'Stop following?',

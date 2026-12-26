@@ -22,7 +22,7 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
   drm: { what: 'Video kopya korumalı (DRM).', next: 'Korumalı videolar indirilemez.' },
   not_started: { what: 'Yayın henüz başlamadı.', next: 'Başladıktan sonra yeniden deneyin.' },
   engine_missing: { what: 'İndirme motoru bulunamadı.', next: 'Ayarlar, Motor bölümünden güncelleyin.' },
-  file_access: { what: 'Dosya yazılamadı ya da açılamadı.', next: 'Klasör iznini kontrol edin ya da başka klasör seçin.' },
+  file_access: { what: 'Dosya yazılamadı ya da açılamadı.', next: 'Dosya başka bir programda açıksa kapatın; klasöre yazma izniniz olduğundan emin olup yeniden deneyin.' },
   unknown: { what: 'İndirme tamamlanamadı.', next: 'Yeniden deneyin; sürerse motoru güncelleyin.' }
 }
 
@@ -30,6 +30,13 @@ const num = (n: number): string => n.toLocaleString('tr-TR')
 
 export const tr = {
   errors,
+  silentAudio: { what: 'Alınacak ses bulunamadı.', next: 'Video sessiz olabilir; video olarak indirmeyi deneyin.' },
+  analysis: {
+    login: 'Hesabınızı bağlayın, bağlantı kendiliğinden yeniden incelenir.',
+    botCheck: 'Biraz bekleyip yeniden deneyin ya da hesabınızı bağlayın.',
+    unknown: { what: 'Bağlantı incelenemedi.', next: 'Yeniden deneyin; sürerse motoru güncelleyin.' },
+    listFailed: 'Liste alınamadı', copyDetail: 'Ayrıntıyı kopyala'
+  },
   nav: { downloads: 'İndirilenler', subscriptions: 'Takip', settings: 'Ayarlar', main: 'Ana gezinme' },
   window: { minimize: 'Küçült', maximize: 'Ekranı kapla', restore: 'Önceki boyut', close: 'Kapat' },
   link: {
@@ -136,7 +143,11 @@ export const tr = {
     deleteOk: 'Dosyayı sil',
     stopTitle: (n: number) => (n === 1 ? 'İndirme iptal edilsin mi?' : `${n} indirme iptal edilsin mi?`),
     removeTitle: (n: number) => `${n} kayıt listeden kaldırılsın mı?`,
-    removeBody: (unfinished: number) => `${unfinished ? `Bitmemiş ${unfinished === 1 ? 'indirme' : `${unfinished} indirme`} durdurulur. ` : ''}İnen dosyalar silinmez, diskte kalır.`,
+    removeBody: (finished: number, partial: number) =>
+      [
+        partial ? `Bitmemiş ${partial === 1 ? 'indirme' : `${partial} indirme`} iptal edilir, yarım kalan veri silinir.` : '',
+        finished ? `${partial ? 'Bitmiş' : 'İnen'} ${finished === 1 ? 'dosya' : 'dosyalar'} silinmez, diskte kalır.` : ''
+      ].filter(Boolean).join(' ') || 'Yalnız listeden çıkar, dosya silinmez.',
     removeOk: 'Listeden kaldır',
     stopOk: 'İptal edip kaldır',
     unfollowTitle: 'Takipten çıkılsın mı?',

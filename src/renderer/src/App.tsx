@@ -7,7 +7,7 @@ import { DialogHost } from './dialogs/DialogHost'
 import { siteName, useT } from './i18n'
 import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, offerList, removeItems, takeText, toast } from './store/actions'
+import { add, dict, offerDuplicate, offerList, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
@@ -118,6 +118,7 @@ export function App() {
       else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(item.title) })
     })
     const stopEvents = api().onEvent((event) => {
+      if (event.type === 'duplicate') return offerDuplicate(event.url, event.existingId)
       if (event.type !== 'clipboard-link' || useStore.getState().settings.autoDownloadClipboard) return
       toast(dict().toast.clipboard(siteName(event.site)), {
         sticky: true,

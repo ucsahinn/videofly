@@ -4,6 +4,7 @@ import { DEFAULT_PRESET } from '@shared/types'
 import { api } from '../api'
 import type { ListView } from '../lib/list'
 import { EMPTY_SELECTION, type Selection } from '../lib/selection'
+import { canConnect } from '../lib/sites'
 
 export type View = 'downloads' | 'subscriptions' | 'settings'
 
@@ -70,7 +71,7 @@ export function onItemChange(listener: Listener): () => void {
 
 function retryAfterConnect(sites: SiteId[]): void {
   const ids = Object.values(useStore.getState().downloads)
-    .filter((d) => d.status === 'error' && (d.error?.code === 'login_required' || d.error?.code === 'bot_check') && sites.includes(d.site as SiteId))
+    .filter((d) => d.status === 'error' && canConnect(d.error?.code, d.site) && sites.includes(d.site as SiteId))
     .map((d) => d.id)
   if (ids.length) void api().retry(ids)
 }
@@ -132,7 +133,8 @@ export function applyEvent(event: AppEvent): void {
       useStore.setState({ view: event.view, dialog: null })
       break
     case 'clipboard-link':
-      // Teklif metni dile bağlı olduğu için App tarafında üretilir.
+    case 'duplicate':
+      // Bildirim metinleri dile bağlı olduğu için App tarafında üretilir.
       break
   }
 }

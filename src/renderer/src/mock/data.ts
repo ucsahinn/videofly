@@ -74,12 +74,19 @@ export function scene(name: string): Download[] {
   if (name === 'empty') return []
   if (name === 'errors') {
     const codes: ErrorCode[] = ['bot_check', 'login_required', 'private', 'geo', 'unavailable', 'network', 'disk_full', 'no_video', 'unsupported', 'rate_limited', 'drm', 'not_started', 'engine_missing', 'file_access', 'unknown']
-    return codes.map((code, i) => failed(i, code, code === 'login_required' ? { site: 'instagram', url: 'https://www.instagram.com/reel/mock' } : {}))
+    // Sessiz video ses olarak istendi; kapağı olmayan adres kırık görseli dener.
+    const extra: Partial<Record<ErrorCode, Partial<Download>>> = {
+      login_required: { site: 'instagram', url: 'https://www.instagram.com/reel/mock' },
+      bot_check: { thumb: '/yok.jpg' },
+      no_video: { preset: audio }
+    }
+    return codes.map((code, i) => failed(i, code, extra[code]))
   }
   const choose = (title: string, url: string, count: number, kind: 'playlist' | 'channel', patch: Partial<Download> = {}) =>
     makeDownload(0, { status: 'choose', progress: null, title, url, collection: { title, count, kind }, duration: undefined, media: undefined, filePath: undefined, ...patch })
   if (name === 'channel') return [choose('Mavi Rota', 'https://www.youtube.com/@mavirota', 864, 'channel'), makeDownload(2)]
   if (name === 'single') return [choose('Tek Sekme Atölyesi', 'https://www.youtube.com/@tekkanal', 24, 'channel')]
+  if (name === 'listfail') return [choose('Kapalı Liste', 'https://www.instagram.com/playlist/giris', 24, 'playlist', { site: 'instagram' })]
   if (name === 'huge') return [choose('Dev Arşiv', 'https://www.youtube.com/@devarsiv', 10040, 'channel')]
   if (name === 'music') return [choose('Akşam Dinletisi', 'https://www.youtube.com/playlist?list=music', 24, 'playlist', { preset: audio, thumb: still(7) })]
   if (name === 'groups') {

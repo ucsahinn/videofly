@@ -24,8 +24,8 @@ export function siteName(site: string): string {
 }
 
 /** Hata metni; doğrulama isteyen site adıyla yazılır. */
-export function errorText(t: Dict, code: ErrorCode, site?: string): { what: string; next: string } {
-  const base = t.errors[code]
+export function errorText(t: Dict, code: ErrorCode, site?: string, audio?: boolean): { what: string; next: string } {
+  const base = code === 'no_video' && audio ? t.silentAudio : t.errors[code]
   if (code !== 'bot_check' || !site) return base
   return {
     what: site === 'youtube' ? t.botCheck.youtube : base.what,

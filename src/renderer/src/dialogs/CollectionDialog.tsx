@@ -1,10 +1,11 @@
 import { Check, ChevronDown, ListVideo, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { AudioFormat, CollectionAnalysis, CollectionChoice, CollectionEntry, ErrorCode, Preset, Quality, Section } from '@shared/types'
 import { api } from '../api'
 import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Menu } from '../components/Menu'
+import { Still } from '../components/Thumb'
 import { errorText, useLang, useT } from '../i18n'
 import { availableSorts, latest, replaceIn, sectionOf, sectionsOf, setRange, sortEntries, totals, type SortKey } from '../lib/collection'
 import { formatDuration, formatNumber, formatTotal } from '../lib/format'
@@ -12,6 +13,7 @@ import { matches } from '../lib/list'
 import { AUDIO_FORMATS, audioLabel, qualityChoices, qualityLabel } from '../lib/preset'
 import { add, dict, reportAdd, toast, whenChoosable } from '../store/actions'
 import { useStore } from '../store/store'
+import { AnalysisFailure } from './AnalysisFailure'
 
 const close = () => useStore.setState({ dialog: null })
 
@@ -34,28 +36,32 @@ async function download(analysis: CollectionAnalysis, id: string | null, chosen:
 export function CollectionById({ id }: { id: string }) {
   const t = useT()
   const [analysis, setAnalysis] = useState<CollectionAnalysis | null>(null)
-  const [error, setError] = useState<ErrorCode | null>(null)
+  const [error, setError] = useState<{ code: ErrorCode; detail: string } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const site = useStore((s) => s.downloads[id]?.site)
 
   useEffect(() => {
     let alive = true
+    setError(null)
     void api()
       .collection(id)
       .then((result) => {
         if (!alive) return
         if (result.ok) setAnalysis(result.value)
-        else setError(result.error.code)
+        else setError(result.error)
       })
     return () => {
       alive = false
     }
-  }, [id])
+  }, [id, attempt])
 
   if (analysis) return <CollectionPicker analysis={analysis} id={id} />
+  if (error) return <AnalysisFailure title={t.analysis.listFailed} error={error} site={site ?? ''} onRetry={retry} />
   return (
     <Dialog title={t.collection.loading} onClose={close}>
       <div className="dialog-message" role="status">
-        {error ? (<><p>{errorText(t, error, site).what}</p><p>{errorText(t, error, site).next}</p></>) : <p>{t.collection.loading}</p>}
+        <p>{t.collection.loading}</p>
       </div>
     </Dialog>
   )
@@ -393,7 +399,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
               {shorts ? (
                 <>
                   <span className="short-still">
-                    {entry.thumb ? <img src={entry.thumb} alt="" loading="lazy" decoding="async" /> : <span className="entry-blank" />}
+                    <Still src={entry.thumb} fallback={<span className="entry-blank" />} />
                     <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
                     {!!facts.length && <span className="thumb-time">{facts[0]}</span>}
                     {entry.alreadyDownloaded && <span className="thumb-time short-have" aria-hidden title={t.collection.downloaded}>{t.collection.saved}</span>}
@@ -404,7 +410,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
               ) : (
                 <>
                   <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
-                  {entry.thumb ? <img src={entry.thumb} alt="" width={80} height={45} loading="lazy" decoding="async" /> : <span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>}
+                  <Still src={entry.thumb} width={80} height={45} fallback={<span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>} />
                   <span className="entry-text">
                     <bdi>{entry.title}</bdi>
                     <small>

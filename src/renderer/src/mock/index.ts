@@ -171,6 +171,9 @@ export function createMockApi(search: string): VideoflyApi {
   }
   const engine = { ready: true, ytdlp: '2026.12.11', ffmpeg: '8.0.1', deno: '2.6.3', updating: false }
 
+  // ?dupe: arayüz dışından eklenen, zaten listede olan bağlantı.
+  if (params.has('dupe')) setTimeout(() => emit({ type: 'duplicate', url: downloads[0]?.url ?? '', existingId: downloads[0]?.id ?? '' }), 800)
+
   // Ekran görüntüsü ve deneme için olay tetikleme.
   Object.assign(window, { vfMock: { emit } })
 
@@ -183,6 +186,9 @@ export function createMockApi(search: string): VideoflyApi {
     analyze: async (url) => {
       await wait(700)
       if (url.includes('hata')) return { ok: false, error: { code: 'unavailable', detail: '' } }
+      if (url.includes('bilinmeyen')) return { ok: false, error: { code: 'unknown', detail: 'ERROR: [mock] unknown' } }
+      const signedIn = accounts.some((a) => a.site === siteOf(url) && a.connected)
+      if (url.includes('giris') && !signedIn) return { ok: false, error: { code: 'login_required', detail: 'login required' } }
       return ok(/playlist|\/@/.test(url) ? collectionOf(url) : analysis(url))
     },
     search: async (query) => {
@@ -193,7 +199,12 @@ export function createMockApi(search: string): VideoflyApi {
     add,
     collection: async (id) => {
       await wait(400)
-      return ok(collectionOf(downloads.find((d) => d.id === id)?.url ?? ''))
+      const url = downloads.find((d) => d.id === id)?.url ?? ''
+      if (!url.includes('giris')) return ok(collectionOf(url))
+      if (!accounts.some((a) => a.site === siteOf(url) && a.connected)) return { ok: false, error: { code: 'login_required', detail: 'login required' } }
+      // Bir girdinin kapağı bulunamasın: kırık görsel yerine boşluk denenir.
+      const list = collectionOf(url)
+      return ok({ ...list, entries: list.entries.map((e, i) => (i === 1 ? { ...e, thumb: '/yok.jpg' } : e)) })
     },
     chooseEntries: async (id, choice) => {
       const row = downloads.find((d) => d.id === id)

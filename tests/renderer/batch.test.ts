@@ -1,3 +1,5 @@
+import { siteOfUrl, canConnect } from '../../src/renderer/src/lib/sites'
+import { dictionaries, errorText } from '../../src/renderer/src/i18n'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRESET, type CollectionEntry, type Download } from '@shared/types'
 import { en } from '@/i18n/en'
@@ -126,5 +128,28 @@ describe('sayaçlar ve toplam süre', () => {
     expect(tr.group.progress(0, 42, false, 'running')).toBe('42 video iniyor')
     expect(tr.group.progress(0, 2, false, 'idle')).toBe('2 video')
     expect(en.group.progress(0, 2, true, 'queued')).toBe('2 tracks queued')
+  })
+})
+
+describe('silme onayı ve hata metinleri', () => {
+  const { tr, en } = dictionaries
+  it('seçime göre ne silindiğini söyler', () => {
+    expect(tr.confirm.removeBody(2, 0)).toBe('İnen dosyalar silinmez, diskte kalır.')
+    expect(tr.confirm.removeBody(0, 1)).toBe('Bitmemiş indirme iptal edilir, yarım kalan veri silinir.')
+    expect(tr.confirm.removeBody(1, 3)).toBe('Bitmemiş 3 indirme iptal edilir, yarım kalan veri silinir. Bitmiş dosya silinmez, diskte kalır.')
+    expect(en.confirm.removeBody(0, 2)).toBe('2 unfinished downloads are cancelled and their partial data is deleted.')
+    expect(en.confirm.removeBody(2, 1)).toContain('Finished files are not deleted')
+    expect(en.confirm.removeBody(0, 0)).toContain('no file is deleted')
+  })
+  it('sessiz videodan ses istenince ayrı metin', () => {
+    expect(errorText(tr, 'no_video', 'youtube', true).what).toBe('Alınacak ses bulunamadı.')
+    expect(errorText(tr, 'no_video', 'youtube', false).what).toBe(tr.errors.no_video.what)
+  })
+  it('bağlantının sitesi', () => {
+    expect(siteOfUrl('https://youtu.be/abc')).toBe('youtube')
+    expect(siteOfUrl('https://m.facebook.com/x')).toBe('facebook')
+    expect(siteOfUrl('https://notyoutube.com/x')).toBe('notyoutube.com')
+    expect(siteOfUrl('bozuk')).toBe('')
+    expect(canConnect('private', 'instagram')).toBe(true)
   })
 })

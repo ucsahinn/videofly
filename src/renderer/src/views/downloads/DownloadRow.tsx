@@ -113,7 +113,7 @@ function Details({ item, tab }: { item: Download; tab: number }) {
   const lang = useLang()
 
   if (item.status === 'error' && item.error) {
-    const message = errorText(t, item.error.code, item.site)
+    const message = errorText(t, item.error.code, item.site, item.preset.kind === 'audio')
     return (
       <div className="row-error">
         <p>{message.what}</p>
@@ -171,7 +171,8 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   const listUrl = item.listUrl
   if (listUrl) entries.push({ type: 'item', label: t.row.wholeList, icon: <ListVideo size={15} />, onSelect: () => void add({ text: listUrl }) })
   const detail = item.error?.detail
-  if (detail) entries.push({ type: 'item', label: t.row.copyError, icon: <FileWarning size={15} />, onSelect: () => void api().copyText(detail).then(() => toast(t.row.copied)) })
+  const copyDetail = () => void api().copyText(detail ?? '').then(() => toast(t.row.copied))
+  if (detail) entries.push({ type: 'item', label: t.row.copyError, icon: <FileWarning size={15} />, onSelect: copyDetail })
   entries.push({ type: 'separator' }, { type: 'item', label: t.row.remove, icon: <X size={15} />, onSelect: () => removeItems(ids) })
   if (done) entries.push({ type: 'item', label: t.row.deleteFile, icon: <Trash2 size={15} />, danger: true, onSelect: () => deleteFiles(ids) })
 
@@ -181,6 +182,9 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
         <button type="button" className="button is-small is-outline" tabIndex={tab} onClick={() => void api().openSite(item.site as SiteId)}>
           {t.row.connectShort(siteName(item.site))}
         </button>
+      )}
+      {item.status === 'error' && item.error?.code === 'unknown' && detail && (
+        <button type="button" className="button is-small" tabIndex={tab} onClick={copyDetail}>{t.analysis.copyDetail}</button>
       )}
       {(item.status === 'downloading' || item.status === 'queued') && (
         <IconButton label={t.row.pause} tabIndex={tab} onClick={() => void api().pause(ids)}>
