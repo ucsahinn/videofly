@@ -2,6 +2,8 @@ appId: com.videofly.app
 productName: Videofly
 directories: { output: dist, buildResources: build }
 files: [out/**, package.json]
+# Yalnız arayüz dilleri: paket yaklaşık 50 MB küçülür.
+electronLanguages: [tr, en-US]
 extraResources:
   - { from: resources/bin, to: bin }
   - { from: build/icon.ico, to: icon.ico }

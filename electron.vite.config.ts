@@ -12,6 +12,7 @@ export default defineConfig({
     build: { rollupOptions: { output: { format: 'cjs', entryFileNames: '[name].cjs' } } }
   },
   renderer: {
+    build: { minify: true },
     resolve: { alias: { '@shared': shared, '@': resolve('src/renderer/src') } },
     plugins: [react()]
   }
