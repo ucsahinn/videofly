@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
-    "pack": "npm run build && electron-builder --win dir"
+    "pack": "npm run build && node scripts/notices.mjs && electron-builder --win dir"
   },
   "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",

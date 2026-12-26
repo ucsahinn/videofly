@@ -87,6 +87,8 @@ Videofly'ın kullandığı motorlar ayrı süreç olarak çalışır ve kendi li
 
 | Motor | Lisans |
 | --- | --- |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense; exe içindeki üçüncü taraf bileşenlerin lisansları ayrıca listelenir |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Kaynak kodu Unlicense; dağıtılan exe GPLv3+. Exe içindeki bileşenlerin lisansları ayrıca listelenir |
 | [FFmpeg](https://ffmpeg.org) (gyan.dev "essentials" derlemesi, ffmpeg ve ffprobe) | GPL v3 |
 | [Deno](https://deno.com) | MIT |
+
+Arayüzde kullanılan paketlerin ve yazı tiplerinin lisansları `npm run pack` sırasında `THIRD_PARTY_NOTICES.txt` dosyasında toplanır ve paketin `resources` klasörüne konur.

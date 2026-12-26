@@ -11,6 +11,8 @@
 - Yalnız ses: özgün, MP3, M4A, Opus, WAV.
 - Altyazı ve otomatik altyazı, ek dublaj sesleri, klip, SponsorBlock (yalnız YouTube).
 - Duraklatma, sürdürme, yeniden deneme, hız sınırı, vekil sunucu.
+- Hatalıları tek düğmeyle yeniden deneme; internet yüzünden düşenler bağlantı dönünce bir kez kendiliğinden denenir.
+- Zaten listede olan bağlantılar tek bildirimde toplanır; silinmiş dosya yeniden indirilebilir.
 
 ### Liste, kanal ve takip
 
@@ -28,12 +30,15 @@
 
 - Türkçe ve İngilizce; koyu, açık ve sistem görünümü.
 - Pano izleme, bildirim, tepsi, Windows ile başlatma, indirirken uykuya geçmeme.
+- İsteğe bağlı Başlat menüsü ve masaüstü kısayolu.
+- Klavyeyle tam kullanım.
 - Bağlantı dışa aktarma, yedek alma ve içe aktarma.
 - İndirme motorunun (yt-dlp) kendiliğinden güncellenmesi.
 
 ### Bilinen sınırlar
 
 - Yalnız Windows.
+- X, Instagram, Facebook ve Reddit profillerinin tamamı indirilemez; gönderi bağlantısı gerekir.
 - DRM korumalı içerik desteklenmez.
 - YouTube zaman zaman doğrulama ister; bazı videolar giriş gerektirir.
 - Site değişiklikleri bir siteyi geçici olarak bozabilir.
