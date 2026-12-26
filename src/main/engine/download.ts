@@ -255,7 +255,12 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   await removeWorkDir(job.folder, job.id)
   // Dosya artık yerinde: ölçüm başarısız olsa da indirme bitmiştir.
   const measured = await probe(paths, moved.files[0]!).catch(() => undefined)
-  const { pixFmt: _pix, duration: _duration, cover: _cover, ...media } = measured ?? {}
+  const { pixFmt: _pix, duration: _duration, cover: _cover, subtitles: embedded, ...media } = measured ?? {}
+  // Videoda istenen altyazı hiç yoksa yt-dlp hata vermez; kullanıcı yine de bilsin.
+  if (measured && preset.kind === 'video' && preset.subtitles.enabled && preset.subtitles.langs.length && !warnings.includes('subtitles')) {
+    const found = preset.subtitles.embed ? embedded : moved.extras.some((file) => /\.(srt|vtt|ass)$/i.test(file))
+    if (!found) warnings.push('subtitles')
+  }
   let bytes = 0
   for (const file of moved.files) bytes += (await stat(file)).size
   return { ...moved, media, bytes, warnings }

@@ -16,7 +16,7 @@ interface ProbeStream {
   disposition?: { attached_pic?: number }
 }
 
-export interface Probe extends MediaInfo { pixFmt?: string; duration?: number; cover?: boolean }
+export interface Probe extends MediaInfo { pixFmt?: string; duration?: number; cover?: boolean; subtitles?: boolean }
 
 export function parseProbe(json: string, file: string): Probe {
   const data = JSON.parse(json) as { streams?: ProbeStream[]; format?: { duration?: string } }
@@ -34,6 +34,7 @@ export function parseProbe(json: string, file: string): Probe {
     container: extname(file).slice(1).toLowerCase(),
     pixFmt: video?.pix_fmt,
     cover: streams.some((s) => !!s.disposition?.attached_pic),
+    subtitles: streams.some((s) => s.codec_type === 'subtitle'),
     duration: Number(data.format?.duration) || undefined
   }
 }

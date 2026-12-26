@@ -65,7 +65,7 @@ export const en: Dict = {
     analyzing: 'Reading the link…', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file…',
     paused: 'Paused', missing: 'The file was deleted from disk', done: 'Downloaded', choose: 'Waiting for your choice', error: 'Error'
   },
-  warnings: { subtitles: 'Not all the subtitles you asked for could be downloaded.', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
+  warnings: { subtitles: 'Some or all of the subtitles could not be downloaded.', thumbnail: 'Cover image not added', sponsorblock: 'Sponsor segments not removed' },
   collection: {
     playlist: (n) => `Playlist, ${num(n)} videos`,
     music: (n) => `Music list, ${num(n)} tracks`,

@@ -115,4 +115,27 @@ describe.skipIf(!existsSync(paths.ffmpeg))('gerçek FFmpeg ve yt-dlp', () => {
       server.close()
     }
   }, 90_000)
+
+  it.each([true, false])('altyazısı olmayan videoda uyarı verilir (gömme: %s)', async (embed) => {
+    const dir = tempDir()
+    ffmpeg(['-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=15', '-f', 'lavfi', '-i', 'sine', '-t', '2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(dir, 'v.mp4')])
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'video/mp4' })
+      res.end(readFileSync(join(dir, 'v.mp4')))
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    const run = async (enabled: boolean) => (await download({ paths: () => paths, env: () => process.env } as unknown as Engines, {
+      id: `nosub${enabled}`, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v.mp4`, title: 't', folder: join(dir, 'out'),
+      preset: { ...DEFAULT_PRESET, embedThumbnail: false, subtitles: { enabled, langs: ['tr'], auto: true, embed } },
+      context: {}, rateKBps: 0, proxy: '', cookieArgs: [], signal: new AbortController().signal,
+      onProgress: () => undefined, onProcessing: () => undefined, log: () => undefined
+    })).warnings
+    try {
+      expect(await run(true)).toEqual(['subtitles'])
+      expect(await run(false)).toEqual([])
+    } finally {
+      server.closeAllConnections()
+      server.close()
+    }
+  }, 90_000)
 })
