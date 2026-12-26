@@ -34,6 +34,12 @@ export type ErrorCode =
   /** Site "bot değilsin, doğrula" diyor: geçici; beklemek ya da hesap bağlamak çözer. */
   | 'bot_check'
   | 'login_required' | 'private' | 'geo' | 'unavailable' | 'network' | 'disk_full' | 'no_video'
+  /** Tek tek gönderisi inen ama profilinin tamamı inmeyen site (X, Instagram, Facebook). */
+  | 'profile'
+  /** Takibe liste ya da kanal yerine tek video verildi. */
+  | 'not_a_list'
+  /** Dosya silinmiş ya da taşınmış; öğe aynı anda missing olur. */
+  | 'file_missing'
   | 'unsupported' | 'rate_limited' | 'drm' | 'not_started' | 'engine_missing' | 'file_access' | 'unknown'
 
 /** Video indi ama istenen bu ek alınamadı. */
@@ -167,6 +173,9 @@ export interface Subscription {
 export type SiteId = 'youtube' | 'instagram' | 'x' | 'tiktok' | 'facebook' | 'vimeo' | 'reddit' | 'twitch'
 export interface Account { site: SiteId; connected: boolean }
 
+/** Kısayol durumu; paketli olmayan çalışmada null. */
+export interface Shortcuts { startMenu: boolean; desktop: boolean }
+
 export interface Settings {
   language: 'tr' | 'en'
   theme: 'system' | 'dark' | 'light'
@@ -201,6 +210,9 @@ export interface EngineStatus {
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
+  shortcuts: Shortcuts | null
+  /** Paketli uygulamanın ilk açılışı: arayüz kısayolu bir kez, sessizce önerir. */
+  firstRun: boolean
 }
 
 export type AppEvent =
@@ -211,6 +223,7 @@ export type AppEvent =
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
+  | { type: 'shortcuts'; shortcuts: Shortcuts }
   /** Liste ilk geldiğinde adı, süresi ya da kapağı eksik olan girdiler (SoundCloud) sonradan tamamlanır. */
   | { type: 'collection-entries'; url: string; entries: CollectionEntry[] }
   /** Arayüz dışından (site penceresi, pano) eklenen bağlantı zaten listede. */
@@ -237,6 +250,8 @@ export interface VideoflyApi {
   resume(ids: string[]): Promise<void>
   retry(ids: string[]): Promise<void>
   remove(ids: string[], deleteFiles: boolean): Promise<void>
+  /** Yalnız kullanıcı isteyince; var olan kısayol yenilenir. */
+  createShortcut(where: keyof Shortcuts): Promise<Result<null>>
   openFile(id: string): Promise<Result<null>>
   showInFolder(id: string): Promise<Result<null>>
   /** Sürükle-bırak ile dosyayı başka uygulamaya taşımayı başlatır. */
