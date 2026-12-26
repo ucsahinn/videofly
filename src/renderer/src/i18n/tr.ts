@@ -31,6 +31,11 @@ const num = (n: number): string => n.toLocaleString('tr-TR')
 export type CountKind = 'video' | 'audio' | 'mixed'
 const COUNTED: Record<CountKind, string> = { video: 'video', audio: 'parça', mixed: 'öğe' }
 
+/** Yönelme eki okunuşa uyar; listede olmayan sitede ek gerektirmeyen metin kullanılır. */
+const TO: Record<string, string> = {
+  YouTube: 'YouTube’a', Instagram: 'Instagram’a', TikTok: 'TikTok’a', Facebook: 'Facebook’a', Vimeo: 'Vimeo’ya', X: 'X’e', Reddit: 'Reddit’e', Twitch: 'Twitch’e'
+}
+
 export const tr = {
   errors,
   silentAudio: { what: 'Alınacak ses bulunamadı.', next: 'Video sessiz olabilir; video olarak indirmeyi deneyin.' },
@@ -112,7 +117,7 @@ export const tr = {
     copyLink: 'Bağlantıyı kopyala', openInBrowser: 'Tarayıcıda aç', again: 'Seçeneklerle yeniden indir',
     wholeList: 'Listenin tamamını indir', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
     connect: (site: string) => `${site} hesabını bağla`,
-    connectShort: (site: string) => `${site}’a bağlan`,
+    connectShort: (site: string) => (TO[site] ? `${TO[site]} bağlan` : 'Hesabınızı bağlayın'),
     copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
   list: {

@@ -26,7 +26,10 @@ export function languageLabel(option: LangOption, lang: Lang): string {
   } catch {
     // Geçersiz etiket (ör. YouTube'un adlandırılmış parçaları).
   }
-  if (!name) return option.name
+  if (!name) {
+    if (option.name.toLowerCase() !== tag.toLowerCase()) return option.name
+    return lang === 'tr' ? `Bilinmeyen dil (${tag})` : `Unknown language (${tag})`
+  }
   return ORIGINAL.test(option.code) ? `${name} (${lang === 'tr' ? 'özgün' : 'original'})` : name
 }
 

@@ -84,7 +84,7 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   // Uyumlu modda başka kodekli seçeneğin boyutu inecek dosyayı anlatmaz.
   const chosenBytes = preset.kind === 'audio' ? analysis.audioBytes : preset.compat === 'universal' && chosen?.codec !== 'h264' ? undefined : chosen?.bytes
   const choice = preset.kind === 'audio' ? audioLabel(preset.audioFormat, lang) : chosen && heightLabel(chosen.height)
-  const summary = [choice, chosenBytes ? sizeText(chosenBytes) : ''].filter(Boolean).join(', ')
+  const summary = chosenBytes ? [choice, sizeText(chosenBytes)].filter(Boolean).join(', ') : ''
 
   const originals = originalLanguages(analysis.subtitles)
   const offered = new Set(analysis.subtitles.map((s) => s.code))

@@ -258,3 +258,10 @@ describe('sıralama seçenekleri', () => {
     expect(availableSorts([{ ...entry, publishedAt: 1 }], 'channel')).toEqual(['newest', 'oldest'])
   })
 })
+
+describe('site adına gelen ek', () => {
+  it('okunuşa uyar, bilinmeyen sitede eksiz metin kullanılır', () => {
+    expect(['YouTube', 'Vimeo', 'X', 'Reddit', 'Twitch'].map(tr.row.connectShort)).toEqual(['YouTube’a bağlan', 'Vimeo’ya bağlan', 'X’e bağlan', 'Reddit’e bağlan', 'Twitch’e bağlan'])
+    expect(tr.row.connectShort('ornek.com')).toBe('Hesabınızı bağlayın')
+  })
+})

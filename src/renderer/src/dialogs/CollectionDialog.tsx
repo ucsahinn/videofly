@@ -189,16 +189,18 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
                 options={qualityChoices(format.quality).map((value) => ({ value, label: qualityLabel(value, lang) }))}
               />
             )}
-            <label className="check">
-              <input type="checkbox" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
-              <span>{t.collection.numbered}</span>
-            </label>
-            {audio && (
+            <div className="picker-checks">
               <label className="check">
-                <input type="checkbox" checked={album} onChange={(e) => setAlbum(e.target.checked)} />
-                <span>{t.collection.album}</span>
+                <input type="checkbox" checked={numbered} onChange={(e) => setNumbered(e.target.checked)} />
+                <span>{t.collection.numbered}</span>
               </label>
-            )}
+              {audio && (
+                <label className="check">
+                  <input type="checkbox" checked={album} onChange={(e) => setAlbum(e.target.checked)} />
+                  <span>{t.collection.album}</span>
+                </label>
+              )}
+            </div>
           </div>
           <div className="picker-submit">
             <p className="dialog-note" aria-live="polite">
