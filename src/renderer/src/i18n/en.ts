@@ -210,7 +210,7 @@ export const en: Dict = {
     themes: { system: 'System', dark: 'Dark', light: 'Light' },
     clipboard: 'Watch the clipboard', clipboardHint: 'Offers to download video links you copy.',
     autoClipboard: 'Download without asking', autoClipboardHint: 'Links found on the clipboard download at once.',
-    notifications: 'Notifications', notificationsHint: 'A Windows notification when a download finishes.',
+    notifications: 'Notifications', notificationsHint: 'A Windows notification when a download finishes or fails.',
     tray: 'Stay in the tray when closed', trayHint: 'Downloads and following keep running.',
     login: 'Start with Windows', loginHint: 'Videofly opens when the computer starts.',
     startMenu: 'Add to Start menu', desktop: 'Add to desktop', added: 'Added', renew: 'Renew',

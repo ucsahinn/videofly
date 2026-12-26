@@ -222,7 +222,7 @@ export const tr = {
     themes: { system: 'Sistem', dark: 'Koyu', light: 'Açık' },
     clipboard: 'Panoyu izle', clipboardHint: 'Kopyaladığınız video bağlantısı için indirme önerilir.',
     autoClipboard: 'Sormadan indir', autoClipboardHint: 'Panoda bulunan bağlantı hemen indirilir.',
-    notifications: 'Bildirimler', notificationsHint: 'İndirme bitince Windows bildirimi gösterilir.',
+    notifications: 'Bildirimler', notificationsHint: 'İndirme bitince ya da tamamlanamayınca Windows bildirimi gösterilir.',
     tray: 'Kapatınca tepside kal', trayHint: 'İndirme ve takip arka planda sürer.',
     login: 'Windows ile başlat', loginHint: 'Bilgisayar açılınca Videofly da açılır.',
     startMenu: 'Başlat menüsüne ekle', desktop: 'Masaüstüne ekle', added: 'Eklendi', renew: 'Yenile',
