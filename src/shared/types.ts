@@ -115,6 +115,8 @@ export interface CollectionAnalysis {
   entries: CollectionEntry[]
   /** Yalnız kanallarda: var olan sekmeler, gösterim sırasıyla. */
   sections?: Section[]
+  /** Site hata verdiği için alınamayan sekmeler. Videolar alınamazsa inceleme bütünüyle hata verir. */
+  failedSections?: Section[]
 }
 
 /** Bir listeden toplu indirme. */
