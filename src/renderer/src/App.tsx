@@ -5,9 +5,10 @@ import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { DialogHost } from './dialogs/DialogHost'
 import { siteName, useT } from './i18n'
+import { recoverFocus, trackFocus } from './lib/focus'
 import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, offerDuplicate, offerList, removeItems, takeText, toast } from './store/actions'
+import { add, dict, offerList, offerShortcut, queueDuplicate, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
@@ -41,7 +42,11 @@ function onKeyDown(event: KeyboardEvent): void {
   } else if (event.key === 'Escape') {
     if (state.search) closeSearch()
     else if (state.selection.ids.size) useStore.setState({ selection: EMPTY_SELECTION })
-    else if (state.view !== 'downloads') useStore.setState({ view: 'downloads' })
+    else if (state.view !== 'downloads') {
+      useStore.setState({ view: 'downloads' })
+      // Kapanan görünümdeki odak yitmesin.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.titlebar .tab')?.focus())
+    }
     else return
   } else return
   event.preventDefault()
@@ -112,14 +117,17 @@ export function App() {
   useEffect(() => {
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('paste', onPaste)
+    const stopFocus = trackFocus()
     const stopItems = onItemChange((item, previous) => {
       offerList(item)
+      recoverFocus()
       if (!previous || previous.status === item.status) return
       if (item.status === 'done') useStore.setState({ announcement: dict().toast.done(rowTitle(item, dict())) })
       else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(rowTitle(item, dict())) })
     })
     const stopEvents = api().onEvent((event) => {
-      if (event.type === 'duplicate') return offerDuplicate(event.url, event.existingId)
+      if (event.type === 'duplicate') return queueDuplicate(event.url, event.existingId)
+      if (event.type === 'download-removed') return recoverFocus()
       if (event.type !== 'clipboard-link' || useStore.getState().settings.autoDownloadClipboard) return
       toast(dict().toast.clipboard(siteName(event.site)), {
         sticky: true,
@@ -131,8 +139,14 @@ export function App() {
       window.removeEventListener('paste', onPaste)
       stopItems()
       stopEvents()
+      stopFocus()
     }
   }, [])
+
+  const offer = useStore((s) => s.firstRun && s.shortcuts?.startMenu === false)
+  useEffect(() => {
+    if (offer) offerShortcut()
+  }, [offer])
 
   return (
     <div className="app">

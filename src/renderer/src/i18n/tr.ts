@@ -17,6 +17,9 @@ const errors: Record<ErrorCode, { what: string; next: string }> = {
   network: { what: 'Bağlantı kurulamadı.', next: 'İnternetinizi kontrol edip yeniden deneyin.' },
   disk_full: { what: 'Diskte yer kalmadı.', next: 'Yer açın ya da başka bir klasör seçip yeniden deneyin.' },
   no_video: { what: 'Bu sayfada video bulunamadı.', next: 'Videonun kendi bağlantısını yapıştırın.' },
+  profile: { what: 'Profilin tamamı indirilemiyor.', next: 'İstediğiniz gönderinin bağlantısını yapıştırın.' },
+  not_a_list: { what: 'Bu tek bir video.', next: 'Takip için kanal ya da liste bağlantısı yapıştırın.' },
+  file_missing: { what: 'Dosya bulunamadı.', next: 'Silinmiş ya da taşınmış olabilir.' },
   unsupported: { what: 'Bu site desteklenmiyor.', next: 'Ayarlardan motoru güncelleyip yeniden deneyin.' },
   rate_limited: { what: 'Site çok sık istek geldiğini söylüyor.', next: 'Birkaç dakika bekleyip yeniden deneyin.' },
   drm: { what: 'Video kopya korumalı (DRM).', next: 'Korumalı videolar indirilemez.' },
@@ -126,19 +129,22 @@ export const tr = {
     all: 'Tümü', active: 'Devam eden', done: 'Tamamlanan', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
     newest: 'En yeni', oldest: 'En eski', title: 'Ada göre', size: 'Boyuta göre',
     selected: (n: number) => `${n} seçili`, pause: 'Duraklat', resume: 'Sürdür', remove: 'Kaldır', deselect: 'Seçimi temizle',
-    clearDone: 'Tamamlananları temizle', noMatch: 'Eşleşen indirme yok.', reset: 'Filtreyi kaldır'
+    clearDone: 'Tamamlananları temizle', retryFailed: (n: number) => `Hatalıları yeniden dene (${num(n)})`, noMatch: 'Eşleşen indirme yok.', reset: 'Filtreyi kaldır'
   },
   empty: {
     title: 'İlk videonuzu indirin',
     body: 'Videonun bağlantısını kopyalayın ve bu pencerede şu kısayola basın: Ctrl+V. İndirme hemen başlar.',
-    more: 'Bağlantıyı pencereye sürükleyip bırakabilir ya da üstteki alana yazarak YouTube’da arayabilirsiniz.'
+    more: 'Oynatma listesi ya da kanal bağlantısında hangilerinin ineceğini siz seçersiniz. Bağlantıyı pencereye sürükleyip bırakabilir ya da üstteki alandan YouTube’da arayabilirsiniz.'
   },
   search: {
     heading: (q: string) => `“${q}” için YouTube sonuçları`, back: 'İndirilenlere dön', loading: 'Aranıyor…', none: 'Sonuç yok. Başka sözcüklerle arayın.',
     get: 'İndir', added: 'Eklendi', again: 'Yeniden indir'
   },
   toast: {
-    duplicate: 'Bu video zaten indirildi', open: 'Aç', again: 'Yeniden indir', dismiss: 'Bildirimi kapat',
+    duplicate: 'Bu video zaten indirildi', listed: 'Bu video zaten listede',
+    duplicates: (n: number) => `${num(n)} bağlantı zaten indirildi`, listedMany: (n: number) => `${num(n)} bağlantı zaten listede`,
+    againAll: 'Hepsini yeniden indir', againDone: (n: number) => `Bitenleri yeniden indir (${num(n)})`,
+    shortcut: 'Videofly’ı Başlat menüsüne ekleyin', add: 'Ekle', open: 'Aç', again: 'Yeniden indir', dismiss: 'Bildirimi kapat',
     clipboard: (site: string) => `Panoda bir ${site} bağlantısı var`, download: 'İndir', getList: 'Listeyi de indir',
     removed: (n: number, kept: number) => `${n === 1 ? 'Kayıt' : `${n} kayıt`} listeden kaldırıldı.${kept ? (kept === 1 ? ' İnen dosya diskte duruyor.' : ' İnen dosyalar diskte duruyor.') : ''}`,
     done: (title: string) => `İndirildi: ${title}`, failed: (title: string) => `İndirilemedi: ${title}`
@@ -181,6 +187,8 @@ export const tr = {
     loginNext: 'Bu kanal için giriş gerekiyor.',
     retryNext: 'Sonraki denetimde yeniden denenecek.',
     watch: 'İzlenecek', playlist: 'Oynatma listesi', channel: (tabs: string) => `Kanal: ${tabs}`,
+    openOnly: 'Yeni videolar yalnız Videofly açıkken denetlenir; pencereyi kapatınca denetim durur.',
+    openTray: 'Yeni videolar yalnız Videofly açıkken denetlenir; pencereyi kapatsanız da tepside çalışmayı sürdürür.',
     emptyTitle: 'Takip listeniz boş',
     emptyBody: 'Bir kanalın ya da listenin bağlantısını yukarıya yapıştırın. Videofly belirli aralıklarla bakar ve yeni videoları indirir.',
     checkAll: 'Tümünü denetle', check: 'Şimdi denetle', checking: 'Denetleniyor…', never: 'Henüz denetlenmedi',
@@ -217,6 +225,7 @@ export const tr = {
     notifications: 'Bildirimler', notificationsHint: 'İndirme bitince Windows bildirimi gösterilir.',
     tray: 'Kapatınca tepside kal', trayHint: 'İndirme ve takip arka planda sürer.',
     login: 'Windows ile başlat', loginHint: 'Bilgisayar açılınca Videofly da açılır.',
+    startMenu: 'Başlat menüsüne ekle', desktop: 'Masaüstüne ekle', added: 'Eklendi', renew: 'Yenile',
     sleep: 'İndirirken uykuya geçme', sleepHint: 'Bitene kadar bilgisayar uyanık kalır.',
     speed: 'Hız sınırı (KB/sn)', speedHint: 'Boş bırakırsanız sınır yoktur.', unlimited: 'Sınırsız',
     proxy: 'Vekil sunucu', proxyHint: 'Boşsa kapalı. Örnek: socks5://127.0.0.1:1080',

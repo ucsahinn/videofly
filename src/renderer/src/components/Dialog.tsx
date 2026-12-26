@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useT } from '../i18n'
+import { recoverFocus } from '../lib/focus'
 
 interface Props {
   title: string
@@ -47,6 +48,7 @@ export function Dialog({ title, onClose, children, footer, size = 'medium' }: Pr
       dialog.close()
       for (const el of blocked) el.inert = false
       previous?.focus()
+      recoverFocus()
     }
   }, [])
 

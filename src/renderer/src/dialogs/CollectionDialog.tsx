@@ -225,9 +225,10 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
               aria-label={t.collection.tabs}
               onKeyDown={(event) => {
                 const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-                if (!step || !section) return
+                const edge = event.key === 'Home' ? 0 : event.key === 'End' ? open.length - 1 : null
+                if ((!step && edge === null) || !section) return
                 event.preventDefault()
-                const next = open[(open.indexOf(section) + step + open.length) % open.length]!
+                const next = open[edge ?? (open.indexOf(section) + step + open.length) % open.length]!
                 setSection(next)
                 event.currentTarget.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus()
               }}

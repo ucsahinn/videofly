@@ -302,7 +302,7 @@ input[type='radio'] {
 
 input[type='checkbox']:checked,
 input[type='radio']:checked {
-  border-color: var(--accent);
+  border-color: var(--focus);
   background: var(--accent);
 }
 
@@ -344,7 +344,7 @@ input[type='radio']:checked::after {
 
 .switch[aria-checked='true'] {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--focus);
 }
 
 .switch[aria-checked='true'] span {
@@ -396,6 +396,11 @@ input[type='radio']:checked::after {
 
 .menu-item.is-danger {
   color: var(--error);
+}
+
+/* Koyu temada üzerine gelince hata rengi 4.5:1 altına düşmesin. */
+:root:not([data-theme='light']) .menu-item.is-danger:focus {
+  background: rgb(238 241 249 / 0.04);
 }
 
 .menu-mark {

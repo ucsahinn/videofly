@@ -15,6 +15,9 @@ export const en: Dict = {
     network: { what: 'Could not connect.', next: 'Check your internet, then retry.' },
     disk_full: { what: 'The disk is full.', next: 'Free up space or choose another folder, then retry.' },
     no_video: { what: 'No video found on this page.', next: 'Paste the link of the video itself.' },
+    profile: { what: 'A whole profile cannot be downloaded.', next: 'Paste the link of the post you want.' },
+    not_a_list: { what: 'This is a single video.', next: 'To follow, paste a channel or playlist link.' },
+    file_missing: { what: 'File not found.', next: 'It may have been deleted or moved.' },
     unsupported: { what: 'This site is not supported.', next: 'Update the engine in Settings, then retry.' },
     rate_limited: { what: 'The site says there were too many requests.', next: 'Wait a few minutes, then retry.' },
     drm: { what: 'The video is copy protected (DRM).', next: 'Protected videos cannot be downloaded.' },
@@ -114,19 +117,22 @@ export const en: Dict = {
     all: 'All', active: 'In progress', done: 'Completed', failed: 'Failed', allTypes: 'Any type', video: 'Video', audio: 'Audio',
     newest: 'Newest', oldest: 'Oldest', title: 'By name', size: 'By size',
     selected: (n) => `${n} selected`, pause: 'Pause', resume: 'Resume', remove: 'Remove', deselect: 'Clear selection',
-    clearDone: 'Clear completed', noMatch: 'No download matches.', reset: 'Remove the filter'
+    clearDone: 'Clear completed', retryFailed: (n: number) => `Retry failed (${n})`, noMatch: 'No download matches.', reset: 'Remove the filter'
   },
   empty: {
     title: 'Download your first video',
     body: 'Copy a video link and press this shortcut in this window: Ctrl+V. The download starts right away.',
-    more: 'You can also drag a link onto the window, or type in the field above to search YouTube.'
+    more: 'With a playlist or channel link you choose what to download. You can also drag a link onto the window, or search YouTube from the field above.'
   },
   search: {
     heading: (q) => `YouTube results for “${q}”`, back: 'Back to downloads', loading: 'Searching…', none: 'No results. Try other words.',
     get: 'Download', added: 'Added', again: 'Download again'
   },
   toast: {
-    duplicate: 'You already downloaded this video', open: 'Open', again: 'Download again', dismiss: 'Dismiss',
+    duplicate: 'You already downloaded this video', listed: 'This video is already in the list',
+    duplicates: (n: number) => `${n.toLocaleString('en-US')} links were already downloaded`, listedMany: (n: number) => `${n.toLocaleString('en-US')} links are already in the list`,
+    againAll: 'Download all again', againDone: (n: number) => `Download finished ones again (${n})`,
+    shortcut: 'Add Videofly to the Start menu', add: 'Add', open: 'Open', again: 'Download again', dismiss: 'Dismiss',
     clipboard: (site) => `There is a ${site} link on the clipboard`, download: 'Download', getList: 'Download the list too',
     removed: (n, kept) => `${n === 1 ? 'Entry' : `${n} entries`} removed from the list.${kept ? (kept === 1 ? ' The downloaded file stays on disk.' : ' Downloaded files stay on disk.') : ''}`,
     done: (title) => `Downloaded: ${title}`, failed: (title) => `Download failed: ${title}`
@@ -169,6 +175,8 @@ export const en: Dict = {
     loginNext: 'This channel needs a sign-in.',
     retryNext: 'It will be tried again at the next check.',
     watch: 'Watch', playlist: 'Playlist', channel: (tabs) => `Channel: ${tabs}`,
+    openOnly: 'New videos are only checked while Videofly is open; closing the window stops the checks.',
+    openTray: 'New videos are only checked while Videofly is open; it keeps running in the tray when you close the window.',
     emptyTitle: 'Your following list is empty',
     emptyBody: 'Paste a channel or playlist link above. Videofly checks it regularly and downloads new videos.',
     checkAll: 'Check all', check: 'Check now', checking: 'Checking…', never: 'Not checked yet',
@@ -205,6 +213,7 @@ export const en: Dict = {
     notifications: 'Notifications', notificationsHint: 'A Windows notification when a download finishes.',
     tray: 'Stay in the tray when closed', trayHint: 'Downloads and following keep running.',
     login: 'Start with Windows', loginHint: 'Videofly opens when the computer starts.',
+    startMenu: 'Add to Start menu', desktop: 'Add to desktop', added: 'Added', renew: 'Renew',
     sleep: 'Stay awake while downloading', sleepHint: 'The computer will not sleep until it is done.',
     speed: 'Speed limit (KB/s)', speedHint: 'Leave empty for no limit.', unlimited: 'Unlimited',
     proxy: 'Proxy server', proxyHint: 'Empty means off. Example: socks5://127.0.0.1:1080',

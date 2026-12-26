@@ -7,6 +7,10 @@ export interface ListView { query: string; state: StateFilter; kind: KindFilter;
 
 export const ACTIVE: Status[] = ['analyzing', 'choose', 'queued', 'downloading', 'processing', 'paused']
 
+/** Yeniden denemenin bir şeyi değiştirebileceği hatalı indirme. */
+export const canRetry = (item: Download): boolean =>
+  item.status === 'error' && !['drm', 'profile', 'not_a_list'].includes(item.error?.code ?? '')
+
 export const fold = (text: string) => text.toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '')
 
 export function matches(text: string, query: string): boolean {

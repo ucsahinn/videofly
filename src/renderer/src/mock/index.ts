@@ -1,4 +1,4 @@
-import type { AddRequest, AddResult, AppEvent, CollectionAnalysis, Download, Result, Settings, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import type { AddRequest, AddResult, AppEvent, CollectionAnalysis, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
 import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
 import { still } from './thumbs'
@@ -54,6 +54,8 @@ export function createMockApi(search: string): VideoflyApi {
     language: params.get('lang') === 'en' ? 'en' : 'tr',
     theme: params.get('theme') === 'light' ? 'light' : params.get('theme') === 'dark' ? 'dark' : 'system'
   }
+  // ?scene=noshortcuts: paketsiz çalışma; ?first: paketli uygulamanın ilk açılışı.
+  let shortcuts: Shortcuts | null = name === 'noshortcuts' ? null : { startMenu: false, desktop: false }
   const listeners = new Set<(e: AppEvent) => void>()
   const emit = (event: AppEvent) => listeners.forEach((listener) => listener(event))
 
@@ -105,7 +107,7 @@ export function createMockApi(search: string): VideoflyApi {
   async function add(request: AddRequest): Promise<AddResult> {
     const result: AddResult = { added: [], duplicates: [], invalid: 0 }
     for (const url of extractLinks(request.text)) {
-      const existing = downloads.find((d) => d.url === url && d.status === 'done')
+      const existing = downloads.find((d) => d.url === url)
       if (existing && !request.allowDuplicate) {
         result.duplicates.push({ url, existingId: existing.id })
         continue
@@ -202,7 +204,7 @@ export function createMockApi(search: string): VideoflyApi {
   Object.assign(window, { vfMock: { emit } })
 
   return {
-    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '0.1.0', maximized: false }),
+    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -268,11 +270,18 @@ export function createMockApi(search: string): VideoflyApi {
       downloads = downloads.filter((d) => !ids.includes(d.id))
       emit({ type: 'download-removed', ids })
     },
-    openFile: async () => ok(null),
+    createShortcut: async (where) => {
+      shortcuts = { startMenu: false, desktop: false, ...shortcuts, [where]: true }
+      emit({ type: 'shortcuts', shortcuts })
+      return ok(null)
+    },
+    openFile: async (id) =>
+      downloads.find((d) => d.id === id)?.missing ? { ok: false, error: { code: 'file_missing', detail: '' } } : ok(null),
     showInFolder: async () => ok(null),
     startDrag: () => undefined,
     subscribe: async ({ url, preset, folder, sections }) => {
       await wait(800)
+      if (url.includes('watch?v=')) return { ok: false, error: { code: 'not_a_list', detail: '' } }
       if (url.includes('hata')) return { ok: false, error: { code: 'unsupported', detail: '' } }
       const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', kind: url.includes('@') ? 'channel' : 'playlist', sections, thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
       subs = [item, ...subs]

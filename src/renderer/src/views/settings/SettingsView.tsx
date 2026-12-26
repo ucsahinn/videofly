@@ -4,7 +4,7 @@ import { api } from '../../api'
 import { CommitInput, Select, Switch } from '../../components/controls'
 import { siteName, useLang, useT } from '../../i18n'
 import { AUDIO_FORMATS, audioLabel, languageName, qualityChoices, qualityLabel } from '../../lib/preset'
-import { pickDefaultFolder, reportAdd, toast, updatePreset, updateSettings } from '../../store/actions'
+import { createShortcut, pickDefaultFolder, reportAdd, toast, updatePreset, updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { SUBTITLE_LANGS } from '../downloads/PresetSentence'
 
@@ -229,7 +229,26 @@ function Application() {
       {flags.map(([key, name, hint]) => (
         <Toggle key={key} name={name} hint={hint} checked={s[key]} onChange={(value) => void updateSettings({ [key]: value })} />
       ))}
+      <ShortcutRows />
     </Section>
+  )
+}
+
+function ShortcutRows() {
+  const t = useT()
+  const shortcuts = useStore((s) => s.shortcuts)
+  if (!shortcuts) return null
+  return (
+    <>
+      {(['startMenu', 'desktop'] as const).map((where) => (
+        <Row key={where} name={t.settings[where]}>
+          {shortcuts[where] && <span data-tone="ok">{t.settings.added}</span>}
+          <button type="button" className="button is-small" aria-label={`${t.settings[where]}: ${shortcuts[where] ? t.settings.renew : t.toast.add}`} onClick={() => void createShortcut(where)}>
+            {shortcuts[where] ? t.settings.renew : t.toast.add}
+          </button>
+        </Row>
+      ))}
+    </>
   )
 }
 

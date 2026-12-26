@@ -105,6 +105,20 @@ export function scene(name: string): Download[] {
         })).map((d, i) => ({ ...d, id: `${id}-${i}` }))
     return [makeDownload(1, { status: 'queued', progress: 0, heldUntil }), ...batch('bekleyen', 'Bekleyen liste', 0), ...batch('yuruyen', 'Yürüyen liste', 1)]
   }
+  if (name === 'dupes') {
+    return Array.from({ length: 12 }, (_, i) =>
+      makeDownload(i, { url: `https://www.youtube.com/watch?v=dupe${i}`, ...(i < 9 ? {} : { status: 'queued' as const, progress: null, media: undefined }) }))
+  }
+  if (name === 'gaps') {
+    return [
+      failed(1, 'profile', { site: 'x', url: 'https://x.com/atolye' }),
+      failed(2, 'not_a_list'),
+      failed(3, 'file_missing', { missing: true }),
+      makeDownload(4, { missing: true }),
+      makeDownload(6),
+      failed(7, 'network')
+    ]
+  }
   if (name === 'single') return [choose('Tek Sekme Atölyesi', 'https://www.youtube.com/@tekkanal', 24, 'channel')]
   if (name === 'listfail') return [choose('Kapalı Liste', 'https://www.instagram.com/playlist/giris', 24, 'playlist', { site: 'instagram' })]
   if (name === 'huge') return [choose('Dev Arşiv', 'https://www.youtube.com/@devarsiv', 10040, 'channel')]

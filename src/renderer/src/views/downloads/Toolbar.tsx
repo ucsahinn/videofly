@@ -1,9 +1,10 @@
-import { ArrowDownWideNarrow, Eraser, ListFilter, Pause, Play, Search, Trash2 } from 'lucide-react'
+import { ArrowDownWideNarrow, Eraser, ListFilter, Pause, Play, RotateCw, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { api } from '../../api'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { useT } from '../../i18n'
-import { countKind, counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
+import { focusList } from '../../lib/focus'
+import { canRetry, countKind, counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { removeItems, removeRecords } from '../../store/actions'
 import { useStore } from '../../store/store'
@@ -20,6 +21,7 @@ export function Toolbar() {
   const kind = useStore((s) => countKind(Object.values(s.downloads)))
   const runningKind = useStore((s) => countKind(Object.values(s.downloads).filter((d) => d.status === 'downloading' || d.status === 'processing')))
   const done = useStore((s) => counts(s.downloads).done)
+  const failed = useStore((s) => Object.values(s.downloads).filter(canRetry).length)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
   const many = total >= 6
@@ -85,6 +87,7 @@ export function Toolbar() {
               event.preventDefault()
               patch({ query: '' })
               event.currentTarget.blur()
+              requestAnimationFrame(focusList)
             }}
           />
         </label>
@@ -101,6 +104,15 @@ export function Toolbar() {
             <ArrowDownWideNarrow size={15} aria-hidden /> {sorts.find((s) => s[0] === list.sort)?.[1]}
           </Menu>
         </>
+      )}
+      {failed > 0 && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => void api().retry(Object.values(useStore.getState().downloads).filter(canRetry).map((d) => d.id))}
+        >
+          <RotateCw size={15} aria-hidden /> {t.list.retryFailed(failed)}
+        </button>
       )}
       {done >= 3 && (
         <button

@@ -1,5 +1,5 @@
 import { ChevronRight, Copy, ExternalLink, Folder, MoreHorizontal, Pause, Play, X } from 'lucide-react'
-import type { MouseEvent } from 'react'
+import { useId, type MouseEvent } from 'react'
 import type { SiteId } from '@shared/types'
 import { api } from '../../api'
 import { IconButton } from '../../components/controls'
@@ -8,6 +8,7 @@ import { Thumb, type ThumbState } from '../../components/Thumb'
 import { siteName, useLang, useT } from '../../i18n'
 import { formatRemaining, formatSpeed } from '../../lib/format'
 import { summarize, type GroupSummary, type ListRow } from '../../lib/groups'
+import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
 import { removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
@@ -31,6 +32,7 @@ function stillState(s: GroupSummary): ThumbState {
 export function GroupRow({ row, index, top, active, onSelect }: Props) {
   const t = useT()
   const lang = useLang()
+  const heading = useId()
   const { group, members, open, matched, key } = row
   const selected = useStore((s) => matched.every((id) => s.selection.ids.has(id)))
   const summary = summarize(members)
@@ -58,6 +60,7 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
     <div
       className="row is-group"
       role="row"
+      aria-labelledby={heading}
       aria-rowindex={index + 1}
       aria-level={1}
       aria-expanded={open}
@@ -97,7 +100,7 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
           >
             <ChevronRight size={16} aria-hidden />
           </button>
-          <span>{group.title}</span>
+          <span id={heading}>{group.title}</span>
         </h3>
         <p className="row-meta">
           <span>{t.group.progress(summary.done, summary.total, audio, downloading ? 'running' : summary.queued && !held ? 'queued' : 'idle', downloading)}</span>
@@ -110,9 +113,11 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
         {summary.errors > 0 && (
           <p className="group-failed">
             <span data-tone="error">{t.group.errors(summary.errors)}</span>
-            <button type="button" className="text-button is-accent" tabIndex={tab} onClick={() => void api().retry(of('error'))}>
-              {t.row.retry}
-            </button>
+            {members.some(canRetry) && (
+              <button type="button" className="text-button is-accent" tabIndex={tab} onClick={() => void api().retry(members.filter(canRetry).map((m) => m.id))}>
+                {t.row.retry}
+              </button>
+            )}
             {connect && (
               <button type="button" className="text-button is-accent" tabIndex={tab} onClick={() => void api().openSite(connect.site as SiteId)}>
                 {t.row.connectShort(siteName(connect.site))}

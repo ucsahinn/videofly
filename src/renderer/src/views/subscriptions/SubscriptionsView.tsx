@@ -10,6 +10,7 @@ import { folderName, formatAgo } from '../../lib/format'
 import { extractLinks } from '../../lib/links'
 import { AUDIO_FORMATS, audioLabel, presetSummary, qualityChoices, qualityLabel } from '../../lib/preset'
 import { canConnect } from '../../lib/sites'
+import { updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { followSections } from '../../lib/collection'
 
@@ -58,6 +59,8 @@ export function SubscriptionsView() {
               </button>
             )}
           </header>
+
+          <OpenOnly />
 
           <form className="follow-form" onSubmit={(event) => void submit(event)}>
             <input
@@ -118,6 +121,25 @@ export function SubscriptionsView() {
         </div>
       </div>
     </main>
+  )
+}
+
+/** Denetim yalnız uygulama açıkken yapılır; tepside kalma kapalıysa anahtarı burada durur. */
+function OpenOnly() {
+  const t = useT()
+  const tray = useStore((s) => s.settings.closeToTray)
+  // Açınca anahtar kaybolmasın: odak ve geri alma yolu kalır.
+  const [offered] = useState(!tray)
+  return (
+    <div className="follow-note">
+      <p>{tray ? t.subs.openTray : t.subs.openOnly}</p>
+      {(offered || !tray) && (
+        <span>
+          <span aria-hidden>{t.settings.tray}</span>
+          <Switch checked={tray} label={t.settings.tray} onChange={(closeToTray) => void updateSettings({ closeToTray })} />
+        </span>
+      )}
+    </div>
   )
 }
 

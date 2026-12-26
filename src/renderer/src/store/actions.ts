@@ -1,4 +1,4 @@
-import type { AddRequest, AddResult, Download, Settings, Preset } from '@shared/types'
+import type { AddRequest, AddResult, Download, ErrorCode, Settings, Shortcuts, Preset } from '@shared/types'
 import { api } from '../api'
 import { dictionaries } from '../i18n'
 import { ACTIVE } from '../lib/list'
@@ -29,14 +29,62 @@ export function offerList(item: Download | undefined): void {
   toast(t.options.partOfList, { actions: [{ label: t.toast.getList, run: () => void add({ text: listUrl }) }] })
 }
 
-export function offerDuplicate(url: string, existingId: string, request?: AddRequest): void {
+type Duplicate = AddResult['duplicates'][number]
+
+/** Tek bildirim: biten "zaten indirildi", gerisi "zaten listede"; yeniden indirme yalnız bitmişe önerilir. */
+export function offerDuplicates(duplicates: Duplicate[], request?: AddRequest): void {
+  const [first] = duplicates
+  if (!first) return
   const t = dict()
-  toast(t.toast.duplicate, {
-    actions: [
-      { label: t.toast.open, run: () => void openFile(existingId) },
-      { label: t.toast.again, run: () => void add({ ...request, text: url, allowDuplicate: true }) }
-    ]
+  const { downloads } = useStore.getState()
+  const finished = duplicates.filter((d) => {
+    const item = downloads[d.existingId]
+    return item?.status === 'done' && !item.missing
   })
+  // Dosyası silinmiş kayıt da yeniden indirilebilir.
+  const again = duplicates.filter((d) => downloads[d.existingId]?.status === 'done')
+  const redo = () => void add({ ...request, text: again.map((d) => d.url).join('\n'), allowDuplicate: true })
+  const all = finished.length === duplicates.length
+
+  if (duplicates.length === 1) {
+    toast(all ? t.toast.duplicate : t.toast.listed, {
+      actions: again.length
+        ? [...(all ? [{ label: t.toast.open, run: () => void openFile(first.existingId) }] : []), { label: t.toast.again, run: redo }]
+        : undefined
+    })
+    return
+  }
+  toast(all ? t.toast.duplicates(duplicates.length) : t.toast.listedMany(duplicates.length), {
+    actions: again.length
+      ? [{ label: again.length === duplicates.length ? t.toast.againAll : t.toast.againDone(again.length), run: redo }]
+      : undefined
+  })
+}
+
+let queued: Duplicate[] = []
+
+/** Arayüz dışından gelenler tek tek bildirilir; art arda gelenler tek bildirimde toplanır. */
+export function queueDuplicate(url: string, existingId: string): void {
+  if (!queued.length) {
+    setTimeout(() => {
+      offerDuplicates(queued)
+      queued = []
+    }, 150)
+  }
+  queued.push({ url, existingId })
+}
+
+export function offerShortcut(): void {
+  const key = 'vf-shortcut-offered'
+  if (localStorage.getItem(key)) return
+  localStorage.setItem(key, '1')
+  const t = dict()
+  toast(t.toast.shortcut, { sticky: true, actions: [{ label: t.toast.add, run: () => void createShortcut('startMenu') }] })
+}
+
+export async function createShortcut(where: keyof Shortcuts): Promise<void> {
+  const result = await api().createShortcut(where)
+  if (!result.ok) toast(`${dict().errors[result.error.code].what} ${dict().errors[result.error.code].next}`)
 }
 
 export function reportAdd(result: AddResult, request: AddRequest): void {
@@ -45,7 +93,7 @@ export function reportAdd(result: AddResult, request: AddRequest): void {
     unannounced.add(id)
     offerList(useStore.getState().downloads[id])
   }
-  for (const { url, existingId } of result.duplicates) offerDuplicate(url, existingId, request)
+  offerDuplicates(result.duplicates, request)
   if (result.invalid) toast(t.link.invalid(result.invalid))
   if (result.added.length) {
     useStore.setState((s) => ({ announcement: t.link.added(result.added.length), list: { ...s.list, state: 'all', kind: 'all', query: '' } }))
@@ -69,14 +117,19 @@ export function takeText(text: string): void {
   }
 }
 
+function fileFailed(id: string, code: ErrorCode): void {
+  const t = dict()
+  toast(t.errors[code].what, code === 'file_missing' ? { actions: [{ label: t.toast.again, run: () => void api().retry([id]) }] } : {})
+}
+
 export async function openFile(id: string): Promise<void> {
   const result = await api().openFile(id)
-  if (!result.ok) toast(dict().errors[result.error.code].what)
+  if (!result.ok) fileFailed(id, result.error.code)
 }
 
 export async function showInFolder(id: string): Promise<void> {
   const result = await api().showInFolder(id)
-  if (!result.ok) toast(dict().errors[result.error.code].what)
+  if (!result.ok) fileFailed(id, result.error.code)
 }
 
 export async function updateSettings(patch: Partial<Settings>): Promise<void> {

@@ -55,7 +55,7 @@ const INITIAL: State = {
     closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true,
     cookieSource: 'none', cookieFile: ''
   },
-  engine: { ready: true, updating: false },
+  engine: { ready: true, updating: false }, shortcuts: null, firstRun: false,
   view: 'downloads', settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
   selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: '', late: {}
@@ -127,6 +127,9 @@ export function applyEvent(event: AppEvent): void {
       break
     case 'engine':
       useStore.setState({ engine: event.engine })
+      break
+    case 'shortcuts':
+      useStore.setState({ shortcuts: event.shortcuts })
       break
     case 'window':
       useStore.setState({ maximized: event.maximized })

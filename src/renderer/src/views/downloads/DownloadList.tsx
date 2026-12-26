@@ -29,7 +29,10 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
   const pendingFocus = useRef<string | null>(null)
 
   // Sekme sırasında listeden yalnız tek satır durur.
-  const active = cursor && ids.includes(cursor) ? cursor : anchor && ids.includes(anchor) ? anchor : ids[0]
+  // Odaktaki satır silinirse yerine geçen komşusu etkin olur.
+  const lastIndex = useRef(0)
+  const active = cursor && ids.includes(cursor) ? cursor : !cursor && anchor && ids.includes(anchor) ? anchor : ids[Math.min(lastIndex.current, ids.length - 1)]
+  lastIndex.current = Math.max(0, active ? ids.indexOf(active) : 0)
 
   const measure = useCallback(() => {
     const list = ref.current

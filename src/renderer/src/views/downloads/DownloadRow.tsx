@@ -1,5 +1,5 @@
 import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Settings2, Trash2, X } from 'lucide-react'
-import { memo, type MouseEvent } from 'react'
+import { memo, useId, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
 import { IconButton } from '../../components/controls'
@@ -7,6 +7,7 @@ import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { errorText, siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
+import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
 import { add, deleteFiles, openFile, removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
@@ -27,6 +28,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
   const item = useStore((s) => s.downloads[id])
   const selected = useStore((s) => s.selection.ids.has(id))
   const t = useT()
+  const heading = useId()
   if (!item) return null
 
   const tab = active ? 0 : -1
@@ -40,6 +42,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
     <div
       className={child ? 'row is-child' : 'row'}
       role="row"
+      aria-labelledby={heading}
       aria-level={child ? 2 : undefined}
       aria-rowindex={index + 1}
       style={{ top }}
@@ -87,7 +90,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
       </div>
 
       <div role="gridcell" className="row-body">
-        <h3 dir="auto">{title}</h3>
+        <h3 id={heading} dir="auto">{title}</h3>
         <Details item={item} tab={tab} />
         {item.status === 'done' && !item.missing && !!item.warnings?.length && (
           <p className="row-warning">
@@ -146,7 +149,8 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
   const done = item.status === 'done' && !item.missing
   const needsLogin = item.status === 'error' && canConnect(item.error?.code, item.site)
   const followed = useStore((s) => s.subscriptions.some((sub) => sub.url === item.url))
-  const retryable = item.status === 'error' && item.error?.code !== 'drm'
+  const gone = item.status === 'error' && item.error?.code === 'file_missing'
+  const retryable = canRetry(item) && !gone
 
   const entries: MenuEntry[] = [
     { type: 'item', label: t.row.copyLink, icon: <Copy size={15} />, onSelect: () => void api().copyText(item.url).then(() => toast(t.row.copied)) },
@@ -198,7 +202,7 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
           <RotateCw size={17} />
         </IconButton>
       )}
-      {item.missing && (
+      {(item.missing || gone) && (
         <button type="button" className="button is-small" tabIndex={tab} onClick={() => void api().retry(ids)}>
           <RotateCw size={14} aria-hidden /> {t.toast.again}
         </button>

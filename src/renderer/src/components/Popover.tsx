@@ -29,6 +29,13 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
     button.current?.focus()
   }
 
+  // Odak kutudan ve düğmeden çıkınca kapanır. Devre dışı kalan düğme odağı body'ye bırakır; o kapatmaz.
+  const leave = () =>
+    setTimeout(() => {
+      const next = document.activeElement
+      if (next && next !== document.body && next !== button.current && !box.current?.contains(next)) setOpen(false)
+    })
+
   useLayoutEffect(() => {
     const popup = box.current
     const anchor = button.current
@@ -75,6 +82,7 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
         aria-expanded={hasPopup ? open : undefined}
         aria-controls={open ? id : undefined}
         aria-busy={busy || undefined}
+        onBlur={() => open && leave()}
         onClick={() => (onTrigger ? onTrigger() : setOpen(!open))}
       >
         {trigger}
@@ -89,6 +97,7 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
           aria-label={label}
           tabIndex={-1}
           popover="manual"
+          onBlur={leave}
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => {
             event.stopPropagation()
