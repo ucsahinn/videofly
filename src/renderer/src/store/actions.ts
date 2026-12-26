@@ -1,0 +1,116 @@
+import type { AddRequest, AddResult, Download, Settings, Preset } from '@shared/types'
+import { api } from '../api'
+import { dictionaries } from '../i18n'
+import { ACTIVE } from '../lib/list'
+import { extractLinks } from '../lib/links'
+import { onItemChange, useStore, type Toast } from './store'
+
+export const dict = () => dictionaries[useStore.getState().settings.language]
+
+let toastId = 0
+
+export function toast(text: string, options: Omit<Toast, 'id' | 'text'> = {}): void {
+  const next = { id: ++toastId, text, ...options }
+  // Aynı metin yığılmasın.
+  useStore.setState((s) => ({ toasts: [...s.toasts.filter((t) => t.text !== text).slice(-2), next] }))
+}
+
+export function dismissToast(id: number): void {
+  useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }))
+}
+
+export function reportAdd(result: AddResult, request: AddRequest): void {
+  const t = dict()
+  for (const duplicate of result.duplicates) {
+    toast(t.toast.duplicate, {
+      actions: [
+        { label: t.toast.open, run: () => void openFile(duplicate.existingId) },
+        { label: t.toast.again, run: () => void add({ ...request, text: duplicate.url, allowDuplicate: true }) }
+      ]
+    })
+  }
+  if (result.invalid) toast(t.link.invalid(result.invalid))
+  if (result.added.length) {
+    useStore.setState((s) => ({ announcement: t.link.added(result.added.length), list: { ...s.list, state: 'all', kind: 'all', query: '' } }))
+  }
+}
+
+export async function add(request: AddRequest): Promise<AddResult> {
+  const result = await api().add(request)
+  reportAdd(result, request)
+  return result
+}
+
+/** Yapıştırma ve sürükle-bırak: bağlantı varsa hemen indirir, yoksa arama alanına koyar. */
+export function takeText(text: string): void {
+  const links = extractLinks(text)
+  if (links.length) {
+    useStore.setState({ view: 'downloads', field: '', search: null })
+    void add({ text: links.join('\n') })
+  } else if (text.trim()) {
+    useStore.setState({ view: 'downloads', field: text.trim().slice(0, 200) })
+  }
+}
+
+export async function openFile(id: string): Promise<void> {
+  const result = await api().openFile(id)
+  if (!result.ok) toast(dict().errors[result.error.code].what)
+}
+
+export async function showInFolder(id: string): Promise<void> {
+  const result = await api().showInFolder(id)
+  if (!result.ok) toast(dict().errors[result.error.code].what)
+}
+
+export async function updateSettings(patch: Partial<Settings>): Promise<void> {
+  // Arayüz beklemeden güncellenir, ana sürecin yanıtı son sözü söyler.
+  useStore.setState((s) => ({ settings: { ...s.settings, ...patch } }))
+  useStore.setState({ settings: await api().updateSettings(patch) })
+}
+
+export function updatePreset(patch: Partial<Preset>): void {
+  void updateSettings({ preset: { ...useStore.getState().settings.preset, ...patch } })
+}
+
+export async function pickDefaultFolder(): Promise<void> {
+  const folder = await api().pickFolder()
+  if (folder) await updateSettings({ folder })
+}
+
+export function removeItems(ids: string[]): void {
+  const { downloads } = useStore.getState()
+  const unfinished = ids.filter((id) => {
+    const item = downloads[id]
+    return item && item.status !== 'choose' && ACTIVE.includes(item.status)
+  }).length
+  if (!unfinished) {
+    void api().remove(ids, false)
+    return
+  }
+  const t = dict()
+  useStore.setState({
+    dialog: { type: 'confirm', title: t.confirm.stopTitle(unfinished), body: t.confirm.stopBody, action: t.confirm.stopOk, run: () => void api().remove(ids, false) }
+  })
+}
+
+export function deleteFiles(ids: string[]): void {
+  const t = dict()
+  useStore.setState({
+    dialog: { type: 'confirm', title: t.confirm.deleteTitle(ids.length), body: t.confirm.deleteBody, action: t.confirm.deleteOk, run: () => void api().remove(ids, true) }
+  })
+}
+
+/** 'choose' satırı hazır olana kadar bekler; hata olursa false döner. */
+export function whenChoosable(id: string): Promise<boolean> {
+  const check = (item: Download | undefined) => (item?.status === 'choose' ? true : item?.status === 'error' ? false : null)
+  const now = check(useStore.getState().downloads[id])
+  if (now !== null) return Promise.resolve(now)
+  return new Promise((resolve) => {
+    const stop = onItemChange((item) => {
+      const result = item.id === id ? check(item) : null
+      if (result === null) return
+      stop()
+      resolve(result)
+    })
+  })
+}

@@ -1,0 +1,210 @@
+import { existsSync, readdirSync, renameSync } from 'node:fs'
+import { mkdir, rm, rmdir, stat } from 'node:fs/promises'
+import { basename, dirname, extname, join } from 'node:path'
+import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
+import { freeBaseName } from '../lib/filenames'
+import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
+import { EngineError, mapError } from './errors'
+import { probe, toUniversal } from './ffmpeg'
+import type { Engines } from './paths'
+import { ProgressAggregator, type PlannedStream, type ProgressState } from './progress'
+import { run } from './run'
+
+export const TEMP_DIR = '.videofly-temp'
+export const workDir = (folder: string, id: string): string => join(folder, TEMP_DIR, id)
+
+export interface JobRequest {
+  id: string
+  url: string
+  title: string
+  videoId?: string
+  preset: Preset
+  clip?: Clip
+  folder: string
+  context: ArgContext
+  rateKBps: number
+  proxy: string
+  cookieArgs: string[]
+  signal: AbortSignal
+  onProgress: (state: ProgressState & { speed?: number; eta?: number }) => void
+  onProcessing: () => void
+  log: (message: string) => void
+}
+
+export interface JobResult { files: string[]; extras: string[]; media: MediaInfo; bytes: number; warnings: Warning[] }
+
+const SEP = '\t'
+const TEMPLATES = [
+  '--print', `before_dl:__vfplan__${SEP}%(playlist_index|1)s${SEP}%(n_entries|1)s${SEP}%(format_id)s${SEP}%(filesize,filesize_approx|0)s${SEP}%(requested_formats.:.{format_id,filesize,filesize_approx})j`,
+  '--print', `after_move:__vffile__${SEP}%(filepath)s`,
+  '--progress-template', `download:__vfp__${SEP}%(info.playlist_index|1)s${SEP}%(info.format_id)s${SEP}%(progress.status)s${SEP}%(progress.downloaded_bytes|0)s${SEP}%(progress.total_bytes,progress.total_bytes_estimate|0)s${SEP}%(progress.speed|0)s${SEP}%(progress.eta|0)s`,
+  '--progress-template', `postprocess:__vfpp__${SEP}%(progress.postprocessor)s`
+]
+
+const QUIET_STEPS = /^(MoveFiles|ThumbnailsConvertor|SubtitlesConvertor|SponsorBlock|MetadataParser)/
+
+interface Extra { warning: Warning; pattern: RegExp; disable: (preset: Preset) => Preset }
+/** Bunlar yüzünden video başarısız sayılmaz: özellik kapatılıp yeniden denenir. */
+const EXTRAS: Extra[] = [
+  { warning: 'subtitles', pattern: /subtitle/i, disable: (p) => ({ ...p, subtitles: { ...p.subtitles, enabled: false } }) },
+  { warning: 'thumbnail', pattern: /thumbnail/i, disable: (p) => ({ ...p, embedThumbnail: false, saveThumbnail: false }) },
+  { warning: 'sponsorblock', pattern: /sponsorblock/i, disable: (p) => ({ ...p, sponsorBlock: false }) }
+]
+
+export function parsePlan(parts: string[]): { entry: number; entries: number; streams: PlannedStream[] } {
+  const [entry, entries, formatId = '', size, json = ''] = parts
+  let formats: { format_id?: string; filesize?: number; filesize_approx?: number }[] = []
+  try {
+    const parsed: unknown = JSON.parse(json)
+    if (Array.isArray(parsed)) formats = parsed
+  } catch {
+    // Tek akışta alan "NA" gelir.
+  }
+  const streams = formats.length
+    ? formats.map((f) => ({ formatId: f.format_id ?? '', bytes: f.filesize ?? f.filesize_approx }))
+    : [{ formatId, bytes: Number(size) || undefined }]
+  return { entry: Number(entry) || 1, entries: Number(entries) || 1, streams }
+}
+
+async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir: string): Promise<{ files: string[]; stderr: string; code: number }> {
+  const paths = engines.paths()
+  const args = [
+    ...baseArgs(paths, dirname(paths.ffmpeg)),
+    ...networkArgs(job),
+    ...job.cookieArgs,
+    ...presetArgs(preset, { ...job.context, clip: job.clip }),
+    '-N', '4', '--retries', '5', '--fragment-retries', '10', '--abort-on-unavailable-fragments',
+    '--windows-filenames', '--no-mtime', '--continue',
+    '--no-simulate', '--newline', '--progress', ...TEMPLATES,
+    // Gömülen başlıkta gönderi bağlantıları kalmasın.
+    '--replace-in-metadata', 'title', 'https?://\\S+', '',
+    '-P', `home:${dir}`, '-o', '%(playlist_index|0)s.%(ext)s',
+    '--', job.url
+  ]
+
+  const aggregator = new ProgressAggregator()
+  let planned: Set<string> | undefined
+  const files = new Set<string>()
+  const clipLength = job.clip ? job.clip.end - job.clip.start : 0
+  let clipFraction = 0
+
+  const result = await run(paths.ytdlp, args, {
+    signal: job.signal,
+    env: engines.env(),
+    holdsEngine: true,
+    onStdout: (line) => {
+      const [tag, ...parts] = line.split(SEP)
+      if (tag === '__vfplan__') {
+        const plan = parsePlan(parts)
+        planned = new Set(plan.streams.map((s) => s.formatId))
+        aggregator.start(plan.entry, plan.entries, plan.streams)
+      } else if (tag === '__vfp__') {
+        const [entry, formatId = '', status, downloaded, total, speed, eta] = parts
+        if (!planned?.has(formatId)) return
+        const state = aggregator.update({
+          formatId, entry: Number(entry), downloaded: Number(downloaded) || 0,
+          total: Number(total) || undefined, finished: status === 'finished'
+        })
+        job.onProgress({ ...state, speed: Number(speed) || undefined, eta: Number(eta) || undefined })
+      } else if (tag === '__vfpp__') {
+        if (parts[0] && !QUIET_STEPS.test(parts[0])) job.onProcessing()
+      } else if (tag === '__vffile__' && parts[0]) {
+        files.add(parts[0])
+      }
+    },
+    onStderr: (line) => {
+      // Klipte indirmeyi ffmpeg yapar; ilerleme onun zaman damgasından okunur.
+      const time = /\btime=(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(line)
+      if (time && clipLength > 0) {
+        const seconds = Number(time[1]) * 3600 + Number(time[2]) * 60 + Number(time[3])
+        clipFraction = Math.max(clipFraction, Math.min(0.99, seconds / clipLength))
+        job.onProgress({ fraction: clipFraction, bytesDone: 0 })
+      }
+    }
+  })
+  return { files: [...files].filter((f) => existsSync(f)), stderr: result.stderr, code: result.code }
+}
+
+/** İndirilen dosyaları yan dosyalarıyla hedef klasöre, var olanı ezmeden taşır. */
+export function moveOutputs(job: Pick<JobRequest, 'title' | 'videoId' | 'preset' | 'folder'>, dir: string, files: string[]): { files: string[]; extras: string[] } {
+  const listing = readdirSync(dir)
+  const wanted = [
+    ...(job.preset.subtitles.enabled && !job.preset.subtitles.embed ? ['srt', 'vtt', 'ass'] : []),
+    ...(job.preset.saveThumbnail ? ['jpg', 'png', 'webp'] : [])
+  ]
+  const out: { files: string[]; extras: string[] } = { files: [], extras: [] }
+  files.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  files.forEach((file, index) => {
+    const stem = basename(file, extname(file))
+    const sidecars = listing.filter((name) => name.startsWith(`${stem}.`) && name !== basename(file) && wanted.includes(extname(name).slice(1).toLowerCase()))
+    const suffixes = [extname(file).toLowerCase(), ...sidecars.map((name) => name.slice(stem.length))]
+    // Aşağıdaki denetim ve taşıma eşzamanlı: başka iş araya girip aynı adı alamaz.
+    const base = freeBaseName({
+      dir: job.folder,
+      title: files.length > 1 ? `${job.title} (${index + 1})` : job.title,
+      id: job.videoId,
+      suffixes,
+      exists: existsSync,
+      join
+    })
+    const target = join(job.folder, base + suffixes[0])
+    renameSync(file, target)
+    out.files.push(target)
+    sidecars.forEach((name, i) => {
+      const extra = join(job.folder, base + suffixes[i + 1])
+      renameSync(join(dir, name), extra)
+      out.extras.push(extra)
+    })
+  })
+  return out
+}
+
+export async function removeWorkDir(folder: string, id: string): Promise<void> {
+  await rm(workDir(folder, id), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => undefined)
+  await rmdir(join(folder, TEMP_DIR)).catch(() => undefined)
+}
+
+export async function download(engines: Engines, job: JobRequest): Promise<JobResult> {
+  const dir = workDir(job.folder, job.id)
+  await mkdir(dir, { recursive: true })
+
+  let preset = job.preset
+  const pending = [...EXTRAS]
+  const warnings: Warning[] = []
+  let files: string[]
+  for (;;) {
+    const result = await fetchFiles(engines, job, preset, dir)
+    if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
+    if (result.code === 0) {
+      files = result.files
+      break
+    }
+    const failure = mapError(result.stderr)
+    const index = pending.findIndex((e) => e.pattern.test(failure.detail))
+    if (index < 0 || failure.code === 'disk_full') throw new EngineError(failure.code, failure.detail)
+    job.log(`ek özellik kapatılıp yeniden deneniyor: ${failure.detail}`)
+    const [extra] = pending.splice(index, 1)
+    warnings.push(extra!.warning)
+    preset = extra!.disable(preset)
+  }
+  if (!files.length) throw new EngineError('no_video', 'yt-dlp dosya üretmedi')
+
+  const paths = engines.paths()
+  if (preset.kind === 'video' && preset.compat === 'universal') {
+    for (const [i, file] of files.entries()) {
+      job.onProcessing()
+      const media = await probe(paths, file, job.signal)
+      files[i] = await toUniversal(paths, file, media, job.signal, () => job.onProcessing())
+    }
+  }
+  if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
+
+  const moved = moveOutputs({ ...job, preset }, dir, files)
+  await removeWorkDir(job.folder, job.id)
+  // Dosya artık yerinde: ölçüm başarısız olsa da indirme bitmiştir.
+  const measured = await probe(paths, moved.files[0]!).catch(() => undefined)
+  const { pixFmt: _pix, duration: _duration, ...media } = measured ?? {}
+  let bytes = 0
+  for (const file of moved.files) bytes += (await stat(file)).size
+  return { ...moved, media, bytes, warnings }
+}

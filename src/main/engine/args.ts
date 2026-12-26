@@ -1,0 +1,103 @@
+import type { Clip, Preset } from '@shared/types'
+
+export interface ArgContext {
+  clip?: Clip
+  /** Kaynakta var olan dublaj dilleri; bilinmiyorsa istenenler aynen kullanılır. */
+  availableAudio?: string[]
+  originalLang?: string
+  /** X ses akışında codec bildirmiyor, yt-dlp de gereksiz yere MKV seçiyor; akışlar hep H.264 + AAC. */
+  mp4Only?: boolean
+}
+
+const LANG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/
+export const isLangCode = (s: string): boolean => s === 'all' || LANG.test(s)
+
+const base = (code: string) => code.split('-')[0]!.toLowerCase()
+
+export function extraAudioLangs(preset: Preset, ctx: ArgContext): string[] {
+  const available = ctx.availableAudio?.map(base)
+  return preset.audioLangs.filter(
+    (l) => LANG.test(l) && base(l) !== (ctx.originalLang ? base(ctx.originalLang) : '') && (!available || available.includes(base(l)))
+  )
+}
+
+const H264 = "[vcodec~='^(avc|h264)']"
+const AAC = "[acodec~=?'^(mp4a|aac)']"
+
+function videoArgs(preset: Preset, ctx: ArgContext): string[] {
+  const res = preset.quality === 'best' ? 'res' : `res:${preset.quality}`
+  const sort = ['lang', res, 'fps', 'hdr:12', 'quality', 'vcodec', 'channels', 'acodec', 'proto', 'br']
+  const extra = extraAudioLangs(preset, ctx)
+  const dubs = extra.map((l) => `+ba[language^=${l}]`).join('')
+  let format = 'bv*+ba/b'
+  if (preset.compat === 'universal') {
+    format = `bv*${H264}+ba${AAC}/b${H264}${AAC}/bv*${H264}+ba/b${H264}/bv*+ba/b`
+    if (dubs) format = `bv${H264}+ba${AAC}${extra.map((l) => `+ba[language^=${l}]${AAC}`).join('')}/bv+ba${dubs}/${format}`
+  } else if (dubs) {
+    format = `bv+ba${dubs}/${format}`
+  }
+  return [
+    '-f', format,
+    '-S', sort.join(','),
+    ...(dubs ? ['--audio-multistreams'] : []),
+    '--merge-output-format', dubs && preset.compat === 'max' ? 'mkv' : ctx.mp4Only ? 'mp4' : 'mp4/mkv'
+  ]
+}
+
+function audioArgs(preset: Preset): string[] {
+  const codec = preset.audioFormat === 'm4a' ? ['acodec:aac'] : preset.audioFormat === 'opus' ? ['acodec:opus'] : []
+  return [
+    '-f', 'ba/b',
+    '-S', ['lang', 'quality', ...codec, 'channels', 'acodec', 'br'].join(','),
+    '-x', '--audio-format', preset.audioFormat === 'original' ? 'best' : preset.audioFormat,
+    '--audio-quality', '0'
+  ]
+}
+
+export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
+  const video = preset.kind === 'video'
+  const args = video ? videoArgs(preset, ctx) : audioArgs(preset)
+
+  if (video && preset.subtitles.enabled) {
+    const langs = preset.subtitles.langs.filter(isLangCode)
+    const patterns = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-[A-Z]{2}`])
+    if (patterns.length) {
+      args.push('--write-subs', ...(preset.subtitles.auto ? ['--write-auto-subs'] : []), '--sub-langs', patterns.join(','))
+      args.push(...(preset.subtitles.embed ? ['--embed-subs'] : ['--convert-subs', 'srt']))
+    }
+  }
+  if (preset.embedMetadata) args.push('--embed-metadata', '--embed-chapters')
+  // WAV kapak görseli taşıyamaz.
+  if (preset.embedThumbnail && (video || preset.audioFormat !== 'wav')) args.push('--embed-thumbnail')
+  if (preset.saveThumbnail) args.push('--write-thumbnail')
+  if (preset.embedThumbnail || preset.saveThumbnail) args.push('--convert-thumbnails', 'jpg')
+  if (preset.sponsorBlock) args.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction')
+  if (ctx.clip) {
+    args.push('--download-sections', `*${ctx.clip.start}-${ctx.clip.end}`, '--force-keyframes-at-cuts')
+    // Kesin kesim yeniden kodlama ister; görsel kayıp olmayacak ayarla.
+    if (video) args.push('--downloader-args', 'ffmpeg_o:-c:v libx264 -preset veryfast -crf 17 -c:a copy')
+  }
+  return args
+}
+
+export interface NetworkOptions { rateKBps: number; proxy: string }
+
+export function networkArgs({ rateKBps, proxy }: NetworkOptions): string[] {
+  return [
+    '--socket-timeout', '30',
+    ...(rateKBps > 0 ? ['--limit-rate', `${rateKBps}K`] : []),
+    ...(proxy ? ['--proxy', proxy] : [])
+  ]
+}
+
+/** Toplam sınır, aynı anda çalışacak işlere başlangıçta bölünür. */
+export function perJobRate(totalKBps: number, concurrent: number, pending: number): number {
+  if (totalKBps <= 0) return 0
+  return Math.max(1, Math.floor(totalKBps / Math.max(1, Math.min(concurrent, pending))))
+}
+
+export interface EnginePaths { ytdlp: string; ffmpeg: string; ffprobe: string; deno: string }
+
+export function baseArgs(paths: Pick<EnginePaths, 'deno' | 'ffmpeg'>, ffmpegDir: string): string[] {
+  return ['--ignore-config', '--encoding', 'utf-8', '--js-runtimes', `deno:${paths.deno}`, '--ffmpeg-location', ffmpegDir]
+}

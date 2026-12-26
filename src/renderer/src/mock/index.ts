@@ -1,0 +1,223 @@
+import type { AddRequest, AddResult, AppEvent, Download, Preset, Result, Settings, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import { extractLinks } from '../lib/links'
+import { accounts as seedAccounts, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
+import { still } from './thumbs'
+
+const MB = 1024 * 1024
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+
+const siteOf = (url: string) => {
+  const host = new URL(url).hostname.replace(/^www\./, '')
+  if (host.includes('youtu')) return 'youtube'
+  if (host === 'x.com') return 'x'
+  return host.split('.')[0]
+}
+
+/** Sahne ?scene= ile seçilir; ?lang= ve ?theme= ekran görüntüleri içindir. */
+export function createMockApi(search: string): VideoflyApi {
+  const params = new URLSearchParams(search)
+  const name = params.get('scene') ?? 'busy'
+  let downloads = scene(name)
+  let subs = seedSubscriptions(name)
+  let accounts = seedAccounts
+  let settings: Settings = {
+    ...seedSettings,
+    language: params.get('lang') === 'en' ? 'en' : 'tr',
+    theme: params.get('theme') === 'light' ? 'light' : params.get('theme') === 'dark' ? 'dark' : 'system'
+  }
+  const listeners = new Set<(e: AppEvent) => void>()
+  const emit = (event: AppEvent) => listeners.forEach((listener) => listener(event))
+
+  const update = (id: string, patch: Partial<Download>) => {
+    downloads = downloads.map((d) => (d.id === id ? { ...d, ...patch } : d))
+    const item = downloads.find((d) => d.id === id)
+    if (item) emit({ type: 'download', item })
+  }
+  const insert = (item: Download) => {
+    downloads = [item, ...downloads]
+    emit({ type: 'download', item })
+  }
+
+  if (params.get('tick') !== 'off') {
+    setInterval(() => {
+      for (const d of downloads) {
+        if (d.status !== 'downloading') continue
+        const total = d.bytesTotal ?? 500 * MB
+        const speed = (8 + Math.random() * 9) * MB
+        const done = Math.min(total, (d.bytesDone ?? 0) + speed / 2)
+        if (done < total) update(d.id, { bytesDone: done, bytesTotal: total, progress: done / total, speed, eta: (total - done) / speed })
+        else {
+          update(d.id, { status: 'processing', progress: null, speed: undefined, eta: undefined, bytesDone: total })
+          setTimeout(() => update(d.id, { status: 'done', progress: 1, finishedAt: Date.now(), filePath: `${FOLDER}\\${d.id}.mkv`, media: { width: 3840, height: 2160, fps: 60, hdr: true } }), 1800)
+        }
+      }
+      const free = settings.concurrent - downloads.filter((d) => d.status === 'downloading').length
+      downloads.filter((d) => d.status === 'queued').slice(-Math.max(0, free) || downloads.length).forEach((d) => {
+        if (free > 0) update(d.id, { status: 'downloading', progress: 0, bytesDone: 0 })
+      })
+    }, 500)
+  }
+
+  async function begin(item: Download): Promise<void> {
+    await wait(1100)
+    if (/playlist|\/@|\/channel\//.test(item.url)) {
+      update(item.id, { status: 'choose', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), collection: { title: 'Anadolu Yolculuğu, tüm bölümler', count: 42, kind: item.url.includes('@') ? 'channel' : 'playlist' } })
+    } else if (item.url.includes('instagram') && !accounts.find((a) => a.site === 'instagram')?.connected) {
+      update(item.id, { status: 'error', error: { code: 'login_required', detail: 'login required' } })
+    } else if (item.url.includes('hata')) {
+      update(item.id, { status: 'error', error: { code: 'unavailable', detail: 'Video unavailable' } })
+    } else {
+      const i = Number(item.id.slice(1))
+      update(item.id, { status: 'downloading', title: TITLES[i % TITLES.length], thumb: still(i), duration: 640, progress: 0, bytesDone: 0, bytesTotal: 320 * MB })
+    }
+  }
+
+  async function add(request: AddRequest): Promise<AddResult> {
+    const result: AddResult = { added: [], duplicates: [], invalid: 0 }
+    for (const url of extractLinks(request.text)) {
+      const existing = downloads.find((d) => d.url === url && d.status === 'done')
+      if (existing && !request.allowDuplicate) {
+        result.duplicates.push({ url, existingId: existing.id })
+        continue
+      }
+      const item = makeDownload(downloads.length + 1, {
+        url, site: siteOf(url), title: url, status: 'analyzing', progress: null, thumb: undefined, duration: undefined, author: undefined,
+        media: undefined, filePath: undefined, preset: request.preset ?? settings.preset, clip: request.clip, createdAt: Date.now()
+      })
+      item.id = `d${Date.now()}${result.added.length}`
+      insert(item)
+      result.added.push(item.id)
+      void begin(item)
+    }
+    return result
+  }
+
+  const analysis = (url: string): VideoAnalysis => ({
+    type: 'video', url, site: siteOf(url), title: TITLES[0], author: 'Gezgin Kamera', duration: 754, thumb: still(0), isLive: false,
+    videoOptions: [
+      { height: 4320, fps: 60, hdr: true, codec: 'AV1', bytes: 4100 * MB },
+      { height: 2160, fps: 60, hdr: true, codec: 'VP9', bytes: 1900 * MB },
+      { height: 1440, fps: 60, hdr: false, codec: 'VP9', bytes: 940 * MB },
+      { height: 1080, fps: 60, hdr: false, codec: 'H.264', bytes: 520 * MB },
+      { height: 720, fps: 30, hdr: false, codec: 'H.264', bytes: 230 * MB },
+      { height: 360, fps: 30, hdr: false, codec: 'H.264', bytes: 70 * MB }
+    ],
+    audioBytes: 12 * MB,
+    subtitles: [{ code: 'tr', name: 'Türkçe' }, { code: 'en', name: 'English' }, { code: 'de', name: 'Deutsch', auto: true }, { code: 'fr', name: 'Français', auto: true }],
+    audioTracks: [{ code: 'en', name: 'English' }, { code: 'es', name: 'Español' }],
+    listUrl: 'https://www.youtube.com/playlist?list=mock'
+  })
+
+  const collectionOf = (url: string) => ({
+    type: 'collection' as const, url, site: 'youtube', title: 'Anadolu Yolculuğu, tüm bölümler', author: 'Gezgin Kamera',
+    kind: 'playlist' as const, entries: entries(url.includes('@') ? 318 : 42)
+  })
+
+  const setSub = (id: string, patch: Partial<Subscription>) => {
+    subs = subs.map((s) => (s.id === id ? { ...s, ...patch } : s))
+    const item = subs.find((s) => s.id === id)
+    if (item) emit({ type: 'subscription', item })
+  }
+  const each = (ids: string[], patch: (d: Download) => Partial<Download> | null) => {
+    for (const d of downloads.filter((x) => ids.includes(x.id))) {
+      const next = patch(d)
+      if (next) update(d.id, next)
+    }
+  }
+  const engine = { ready: true, ytdlp: '2026.12.11', ffmpeg: '8.0.1', deno: '2.6.3', updating: false }
+
+  // Ekran görüntüsü ve deneme için olay tetikleme.
+  Object.assign(window, { vfMock: { emit } })
+
+  return {
+    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '0.1.0' }),
+    onEvent: (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    analyze: async (url) => {
+      await wait(700)
+      if (url.includes('hata')) return { ok: false, error: { code: 'unavailable', detail: '' } }
+      return ok(/playlist|\/@/.test(url) ? collectionOf(url) : analysis(url))
+    },
+    search: async (query) => {
+      await wait(600)
+      if (query.includes('yok')) return ok([])
+      return ok(entries(8).map((e, i) => ({ ...e, title: TITLES[(i + query.length) % TITLES.length] })))
+    },
+    add,
+    collection: async (id) => {
+      await wait(400)
+      return ok(collectionOf(downloads.find((d) => d.id === id)?.url ?? ''))
+    },
+    chooseEntries: async (id, entryIds, preset?: Preset) => {
+      const row = downloads.find((d) => d.id === id)
+      if (!row) return { ok: false, error: { code: 'unknown', detail: '' } }
+      const chosen = collectionOf(row.url).entries.filter((e) => !entryIds || entryIds.includes(e.id))
+      downloads = downloads.filter((d) => d.id !== id)
+      emit({ type: 'download-removed', ids: [id] })
+      return ok(await add({ text: chosen.map((e) => e.url).join(' '), preset, allowDuplicate: true }))
+    },
+    pause: async (ids) => each(ids, (d) => (d.status === 'downloading' || d.status === 'queued' ? { status: 'paused', speed: undefined, eta: undefined } : null)),
+    resume: async (ids) => each(ids, (d) => (d.status === 'paused' ? { status: 'downloading' } : null)),
+    retry: async (ids) => {
+      each(ids, () => ({ status: 'analyzing', error: undefined, progress: null, missing: false }))
+      downloads.filter((d) => ids.includes(d.id)).forEach((d) => void begin(d))
+    },
+    remove: async (ids) => {
+      downloads = downloads.filter((d) => !ids.includes(d.id))
+      emit({ type: 'download-removed', ids })
+    },
+    openFile: async () => ok(null),
+    showInFolder: async () => ok(null),
+    startDrag: () => undefined,
+    subscribe: async ({ url, preset, folder }) => {
+      await wait(800)
+      if (url.includes('hata')) return { ok: false, error: { code: 'unsupported', detail: '' } }
+      const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
+      subs = [item, ...subs]
+      emit({ type: 'subscription', item })
+      return ok(item)
+    },
+    updateSubscription: async (id, patch) => setSub(id, patch),
+    unsubscribe: async (id) => {
+      subs = subs.filter((s) => s.id !== id)
+      emit({ type: 'subscription-removed', id })
+    },
+    checkSubscriptions: async (id) => {
+      const ids = id ? [id] : subs.map((s) => s.id)
+      ids.forEach((x) => setSub(x, { checking: true }))
+      await wait(1500)
+      ids.forEach((x) => setSub(x, { checking: false, lastCheckedAt: Date.now() }))
+    },
+    openSite: async (site) => {
+      await wait(1200)
+      accounts = accounts.map((a) => (a.site === site ? { ...a, connected: true } : a))
+      emit({ type: 'accounts', accounts })
+    },
+    disconnectAccount: async (site) => {
+      accounts = accounts.map((a) => (a.site === site ? { ...a, connected: false } : a))
+      emit({ type: 'accounts', accounts })
+    },
+    updateSettings: async (patch) => {
+      settings = { ...settings, ...patch }
+      return settings
+    },
+    pickFolder: async () => 'D:\\Videolar\\Arşiv',
+    pickCookieFile: async () => 'D:\\cookies.txt',
+    exportData: async () => ok('D:\\videofly.json'),
+    importData: async () => ok({ added: ['x', 'y'], duplicates: [], invalid: 0 }),
+    updateEngine: async () => {
+      emit({ type: 'engine', engine: { ...engine, updating: true } })
+      await wait(1500)
+      emit({ type: 'engine', engine })
+      return ok(engine)
+    },
+    openLogs: async () => undefined,
+    openExternal: async () => undefined,
+    readClipboard: async () => (name === 'empty' ? '' : 'https://www.youtube.com/watch?v=pano'),
+    copyText: async () => undefined,
+    window: async () => undefined
+  }
+}

@@ -1,0 +1,142 @@
+import { ArrowDownToLine } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import { TitleBar } from './components/TitleBar'
+import { Toasts } from './components/Toasts'
+import { DialogHost } from './dialogs/DialogHost'
+import { siteName, useT } from './i18n'
+import { EMPTY_SELECTION } from './lib/selection'
+import { add, dict, removeItems, takeText, toast } from './store/actions'
+import { onItemChange, useStore } from './store/store'
+import { DownloadsView } from './views/downloads/DownloadsView'
+import { closeSearch } from './views/downloads/SearchResults'
+import { SettingsView } from './views/settings/SettingsView'
+import { SubscriptionsView } from './views/subscriptions/SubscriptionsView'
+
+const isTextTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement && !!target.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')
+
+function onKeyDown(event: KeyboardEvent): void {
+  const state = useStore.getState()
+  if (event.defaultPrevented || state.dialog) return
+  const ctrl = event.ctrlKey || event.metaKey
+  const key = event.key.toLowerCase()
+  const typing = isTextTarget(event.target)
+
+  if (ctrl && key === ',') useStore.setState({ view: 'settings' })
+  else if (ctrl && key === 'f') useStore.setState({ view: 'downloads', search: null, listSearchOpen: true })
+  else if (ctrl && key === 'a' && !typing && state.view === 'downloads') {
+    useStore.setState({ selection: { ids: Object.keys(state.downloads), anchor: null } })
+  } else if (event.key === 'Delete' && !typing && state.view === 'downloads' && state.selection.ids.length) removeItems(state.selection.ids)
+  else if (event.key === 'Escape') {
+    if (state.search) closeSearch()
+    else if (state.selection.ids.length) useStore.setState({ selection: EMPTY_SELECTION })
+    else if (state.view !== 'downloads') useStore.setState({ view: 'downloads' })
+    else return
+  } else return
+  event.preventDefault()
+}
+
+function onPaste(event: ClipboardEvent): void {
+  if (isTextTarget(event.target) || useStore.getState().dialog) return
+  const text = event.clipboardData?.getData('text/plain')
+  if (!text) return
+  event.preventDefault()
+  takeText(text)
+}
+
+function useTheme() {
+  const theme = useStore((s) => s.settings.theme)
+  useEffect(() => {
+    const dark = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      document.documentElement.dataset.theme = theme === 'system' ? (dark.matches ? 'dark' : 'light') : theme
+    }
+    apply()
+    dark.addEventListener('change', apply)
+    return () => dark.removeEventListener('change', apply)
+  }, [theme])
+}
+
+function useDropTarget() {
+  const [over, setOver] = useState(false)
+  useEffect(() => {
+    const accepts = (e: DragEvent) => !!e.dataTransfer?.types.some((type) => type === 'text/plain' || type === 'text/uri-list')
+    const enter = (e: DragEvent) => {
+      if (!accepts(e)) return
+      e.preventDefault()
+      setOver(true)
+    }
+    const leave = (e: DragEvent) => !e.relatedTarget && setOver(false)
+    const drop = (e: DragEvent) => {
+      // Dosya bırakılınca pencere o dosyaya gitmesin.
+      e.preventDefault()
+      setOver(false)
+      const text = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain')
+      if (text && !useStore.getState().dialog) takeText(text)
+    }
+    window.addEventListener('dragover', enter)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', enter)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
+  return over
+}
+
+export function App() {
+  const t = useT()
+  const view = useStore((s) => s.view)
+  const language = useStore((s) => s.settings.language)
+  const announcement = useStore((s) => s.announcement)
+  const over = useDropTarget()
+  useTheme()
+
+  useEffect(() => {
+    document.documentElement.lang = language
+  }, [language])
+
+  useEffect(() => {
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('paste', onPaste)
+    const stopItems = onItemChange((item, previous) => {
+      if (!previous || previous.status === item.status) return
+      if (item.status === 'done') useStore.setState({ announcement: dict().toast.done(item.title) })
+      else if (item.status === 'error') useStore.setState({ announcement: dict().toast.failed(item.title) })
+    })
+    const stopEvents = api().onEvent((event) => {
+      if (event.type !== 'clipboard-link' || useStore.getState().settings.autoDownloadClipboard) return
+      toast(dict().toast.clipboard(siteName(event.site)), {
+        sticky: true,
+        actions: [{ label: dict().toast.download, run: () => void add({ text: event.url }) }]
+      })
+    })
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('paste', onPaste)
+      stopItems()
+      stopEvents()
+    }
+  }, [])
+
+  return (
+    <div className="app">
+      <TitleBar />
+      {view === 'downloads' && <DownloadsView />}
+      {view === 'subscriptions' && <SubscriptionsView />}
+      {view === 'settings' && <SettingsView />}
+      <DialogHost />
+      <Toasts />
+      {over && (
+        <div className="drop">
+          <ArrowDownToLine size={32} aria-hidden />
+          <p>{t.link.drop}</p>
+        </div>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
+    </div>
+  )
+}

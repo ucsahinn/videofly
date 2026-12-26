@@ -1,0 +1,172 @@
+import type { Dict } from './tr'
+
+export const en: Dict = {
+  errors: {
+    login_required: { what: 'This video needs a sign-in.', next: 'Connect your account and the download restarts by itself.' },
+    private: { what: 'This video is private.', next: 'Connect an account that has access, then retry.' },
+    geo: { what: 'This video is blocked in your country.', next: 'Add a proxy under Settings, Connection, then retry.' },
+    unavailable: { what: 'The video was removed or is not available.', next: 'Check the link in your browser.' },
+    network: { what: 'Could not connect.', next: 'Check your internet, then retry.' },
+    disk_full: { what: 'The disk is full.', next: 'Free up space or choose another folder, then retry.' },
+    no_video: { what: 'No video found on this page.', next: 'Paste the link of the video itself.' },
+    unsupported: { what: 'This site is not supported.', next: 'Update the engine in Settings, then retry.' },
+    rate_limited: { what: 'The site says there were too many requests.', next: 'Wait a few minutes, then retry.' },
+    drm: { what: 'The video is copy protected (DRM).', next: 'Protected videos cannot be downloaded.' },
+    not_started: { what: 'The stream has not started yet.', next: 'Retry after it starts.' },
+    engine_missing: { what: 'The download engine is missing.', next: 'Update it under Settings, Engine.' },
+    file_access: { what: 'The file could not be written or opened.', next: 'Check folder permissions or pick another folder.' },
+    unknown: { what: 'The download did not finish.', next: 'Retry; if it keeps failing, update the engine.' }
+  },
+  nav: { downloads: 'Downloads', subscriptions: 'Following', settings: 'Settings', main: 'Main navigation' },
+  window: { minimize: 'Minimize', maximize: 'Maximize', close: 'Close' },
+  link: {
+    label: 'Video link or search',
+    placeholder: 'Paste a link or search YouTube',
+    pasteAndGet: 'Paste and download',
+    get: 'Download',
+    search: 'Search',
+    options: 'Options',
+    clear: 'Clear the field',
+    drop: 'Drop it to start downloading',
+    clipboardEmpty: 'There is no link on the clipboard. Copy the video link and try again.',
+    noLink: 'No link found in that text.',
+    invalid: (n) => `${n} ${n === 1 ? 'link was' : 'links were'} not recognised.`,
+    added: (n) => (n === 1 ? 'Added to downloads' : `${n} videos added`)
+  },
+  preset: {
+    group: 'Download preference',
+    change: (what) => `Change: ${what}`,
+    kind: 'Type', video: 'Video', audio: 'Audio only',
+    quality: 'Quality', qualityNote: 'If this quality is missing, the closest one is used.',
+    compat: 'Compatibility',
+    compatMax: 'Best picture', compatMaxHint: 'The best the source has, in any format',
+    compatUniversal: 'Plays everywhere', compatUniversalHint: 'MP4 (H.264), works on older devices too',
+    audioFormat: 'Audio format',
+    subtitles: 'Subtitles', noSubtitles: 'No subtitles', autoSubtitles: 'Include automatic subtitles',
+    folder: 'Folder', pickFolder: 'Choose another folder', currentFolder: 'Current folder'
+  },
+  status: {
+    analyzing: 'Reading the link', queued: 'Waiting in line', downloading: 'Downloading', processing: 'Preparing the file',
+    paused: 'Paused', missing: 'The file was deleted from disk', done: 'Downloaded', choose: 'Waiting for your choice', error: 'Error'
+  },
+  collection: {
+    playlist: (n) => `Playlist: ${n} videos`,
+    channel: (n) => `Channel: ${n} videos`,
+    all: 'Download all', pick: 'Choose', follow: 'Follow',
+    search: 'Search this list', selectAll: 'Select all', selectNone: 'Select none', downloaded: 'Downloaded before',
+    confirm: (n) => (n ? `Download ${n} ${n === 1 ? 'video' : 'videos'}` : 'Select videos'),
+    following: 'Following', followed: 'Added to following', seeFollowing: 'Open Following',
+    loading: 'Loading the list', noMatch: 'No video matches that search.', selected: (n, total) => `${n} of ${total} selected`
+  },
+  row: {
+    pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
+    copyLink: 'Copy link', openInBrowser: 'Open in browser', again: 'Download again with options',
+    wholeList: 'Download the whole list', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
+    connect: (site) => `Connect ${site} account`,
+    connectShort: (site) => `Connect ${site}`,
+    copied: 'Copied', progress: (title) => `${title}, download progress`
+  },
+  list: {
+    label: 'Downloads', count: (n) => `${n} ${n === 1 ? 'video' : 'videos'}`, running: (n) => `${n} downloading`,
+    search: 'Search the list', filter: 'Filter', sort: 'Sort', state: 'State', type: 'Type',
+    all: 'All', active: 'In progress', done: 'Finished', failed: 'Failed', allTypes: 'Any type', video: 'Video', audio: 'Audio',
+    newest: 'Newest', oldest: 'Oldest', title: 'By name', size: 'By size',
+    selected: (n) => `${n} selected`, pause: 'Pause', resume: 'Resume', remove: 'Remove', deselect: 'Deselect',
+    clearDone: 'Clear finished', noMatch: 'No download matches.', reset: 'Remove the filter'
+  },
+  empty: {
+    title: 'Download your first video',
+    body: 'Copy a video link, then press Ctrl+V in this window. The download starts right away.',
+    more: 'You can also drag a link onto the window, or type in the field above to search YouTube.'
+  },
+  search: {
+    heading: (q) => `YouTube results for “${q}”`, back: 'Back to downloads', loading: 'Searching', none: 'No results. Try other words.',
+    get: 'Download', added: 'Added', again: 'Download again'
+  },
+  toast: {
+    duplicate: 'You already downloaded this video', open: 'Open', again: 'Download again', dismiss: 'Dismiss',
+    clipboard: (site) => `There is a ${site} link on the clipboard`, download: 'Download',
+    done: (title) => `Downloaded: ${title}`, failed: (title) => `Download failed: ${title}`
+  },
+  confirm: {
+    cancel: 'Cancel',
+    deleteTitle: (n) => (n === 1 ? 'Delete this file?' : `Delete ${n} files?`),
+    deleteBody: 'The file is removed from your computer and from the list.',
+    deleteOk: 'Delete file',
+    stopTitle: (n) => (n === 1 ? 'Cancel this download?' : `Cancel ${n} downloads?`),
+    stopBody: 'Unfinished downloads are stopped and removed from the list.',
+    stopOk: 'Cancel and remove',
+    unfollowTitle: 'Stop following?',
+    unfollowBody: (title) => `${title} will no longer be checked. Downloaded videos stay.`,
+    unfollowOk: 'Stop following',
+    disconnectTitle: (site) => `Disconnect ${site}?`,
+    disconnectBody: 'The sign-in stored on this computer is deleted.',
+    disconnectOk: 'Disconnect'
+  },
+  options: {
+    title: 'Download options', loading: 'Reading the link', close: 'Close', kind: 'Type', video: 'Video', audio: 'Audio only',
+    quality: 'Quality', best: 'best', universal: 'Play on any device (MP4, H.264)', audioFormat: 'Audio format',
+    about: (size) => `about ${size}`,
+    clip: 'Download only a part', start: 'Start', end: 'End', clipLength: (d) => `Selected part ${d}`,
+    subtitles: 'Subtitles', auto: 'automatic', dubs: 'Extra audio languages', dubsHint: 'The original audio always stays in the file.',
+    folder: 'Folder', change: 'Change', download: 'Download', live: 'Live stream: recording continues until it ends.',
+    partOfList: 'This video is part of a list.', showList: 'Show the list'
+  },
+  subs: {
+    title: 'Following', intro: 'Add a channel or playlist and new videos download by themselves.',
+    link: 'Channel or playlist link', placeholder: 'Channel or playlist link', add: 'Follow', adding: 'Adding',
+    latest: 'Right now', latestNone: 'Skip older videos', latestN: (n) => `Get the last ${n}`,
+    loginNext: 'Sign-in needed. Connect the account under Settings, Accounts.',
+    retryNext: 'It will be tried again at the next check.',
+    emptyTitle: 'You are not following anything yet',
+    emptyBody: 'Paste a channel or playlist link above. Videofly checks it regularly and downloads new videos.',
+    checkAll: 'Check all', check: 'Check now', checking: 'Checking', never: 'Not checked yet',
+    checked: (ago) => `Checked ${ago}`, downloaded: (n) => `${n} ${n === 1 ? 'video' : 'videos'} downloaded`,
+    enabled: (title) => `Following ${title}`, off: 'Off', options: (title) => `${title} settings`,
+    changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
+  },
+  settings: {
+    title: 'Settings', sections: 'Settings sections',
+    download: 'Downloading', quality: 'Quality defaults', accounts: 'Accounts', follow: 'Following', app: 'Application', network: 'Connection', engine: 'Engine', data: 'Data',
+    folder: 'Download folder', change: 'Change',
+    perSite: 'A folder per site', perSiteHint: 'Creates subfolders such as YouTube and Instagram.',
+    perList: 'A folder per list', perListHint: 'Playlist and channel videos are kept together.',
+    concurrent: 'Downloads at once', concurrentHint: 'The rest wait in line.',
+    kind: 'What to download', kindHint: 'The same choice as the sentence on the main screen.',
+    resolution: 'Picture quality', resolutionHint: 'If this quality is missing, the closest one is used.',
+    compat: 'Compatibility', compatHint: 'Pick MP4 (H.264) for older devices.',
+    audioFormat: 'Audio format', audioHint: 'Original is saved without conversion.',
+    subs: 'Download subtitles', subsHint: 'Taken when they exist in the languages below.', subLangs: 'Subtitle languages',
+    autoSubs: 'Automatic subtitles', autoSubsHint: 'Machine-made ones are used when no written ones exist.',
+    embedSubs: 'Put subtitles inside the video', embedSubsHint: 'When off, they are saved as separate files.',
+    metadata: 'Write details into the file', metadataHint: 'Title, uploader, date and chapters.',
+    embedThumb: 'Put the cover inside the file', embedThumbHint: 'Players show it as artwork.',
+    saveThumb: 'Also save the cover', saveThumbHint: 'Puts an image file next to the video.',
+    sponsor: 'Cut sponsor segments', sponsorHint: 'Uses SponsorBlock community marks, YouTube only.',
+    accountsHint: 'You sign in inside the site’s own window. Videofly never sees your password, and the session stays on this computer.',
+    connected: 'Connected', notConnected: 'Not connected', connect: 'Connect', browse: 'Open site', disconnect: 'Disconnect',
+    interval: 'Check interval', intervalHint: 'How often followed channels and lists are checked.',
+    minutes: (n) => (n < 60 ? `${n} minutes` : n === 1440 ? 'Once a day' : n === 60 ? '1 hour' : `${n / 60} hours`),
+    language: 'Language', languageHint: 'Interface language.', theme: 'Appearance', themeHint: 'System follows your Windows setting.',
+    themes: { system: 'System', dark: 'Dark', light: 'Light' },
+    clipboard: 'Watch the clipboard', clipboardHint: 'Offers to download video links you copy.',
+    autoClipboard: 'Download without asking', autoClipboardHint: 'Links found on the clipboard download at once.',
+    notifications: 'Notifications', notificationsHint: 'A Windows notification when a download finishes.',
+    tray: 'Stay in the tray when closed', trayHint: 'Downloads and following keep running.',
+    login: 'Start with Windows', loginHint: 'Videofly opens when the computer starts.',
+    sleep: 'Stay awake while downloading', sleepHint: 'The computer will not sleep until it is done.',
+    speed: 'Speed limit (KB/s)', speedHint: '0 means no limit.',
+    proxy: 'Proxy server', proxyHint: 'Empty means off. Example: socks5://127.0.0.1:1080',
+    cookies: 'Cookie source', cookiesHint: 'Used to read a session if signing in here does not work.',
+    cookieNone: 'Do not use', cookieFirefox: 'Firefox', cookieFile: 'From a file',
+    cookiePath: 'Cookie file', noFile: 'No file chosen', pickFile: 'Choose file',
+    versions: 'Versions', ready: 'Engine ready', notReady: 'Engine not ready', update: 'Update', updating: 'Updating', updated: 'Engine is up to date',
+    autoUpdate: 'Update the engine automatically', autoUpdateHint: 'Updates are what fix changes on the sites.',
+    logs: 'Logs', logsHint: 'Useful when reporting a problem.', openLogs: 'Open folder', appVersion: (v) => `Videofly ${v}`,
+    links: 'Export links', linksHint: 'Writes the addresses of your downloads to a text file.', export: 'Export',
+    backup: 'Back up', backupHint: 'Settings, followed items and the list in one file.', backupAction: 'Back up',
+    import: 'Import', importHint: 'Loads a backup or a list of links.', importAction: 'Choose file',
+    exported: 'File saved', imported: (n) => `${n} ${n === 1 ? 'link' : 'links'} added`
+  },
+  engine: { preparing: 'Preparing the download engine. Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' }
+}

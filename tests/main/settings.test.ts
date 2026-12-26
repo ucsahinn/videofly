@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { applySettings, defaultSettings, toClip, toPreset } from '../../src/main/settings'
+
+const base = defaultSettings('C:\\v', 'tr')
+
+describe('ayar doğrulama', () => {
+  it('geçersiz alanlar eski değerde kalır, sayılar sınırlanır', () => {
+    const next = applySettings(base, {
+      concurrent: 99, subscriptionIntervalMin: 1, folder: '..\\x', proxy: 'file:///x', theme: 'neon',
+      speedLimitKBps: Number.NaN, notifications: 'evet', preset: { quality: 999, kind: 'audio' }, extra: 1
+    })
+    expect(next).toMatchObject({ concurrent: 8, subscriptionIntervalMin: 15, folder: 'C:\\v', proxy: '', theme: 'system', speedLimitKBps: 0, notifications: true })
+    expect(next.preset).toMatchObject({ quality: 'best', kind: 'audio' })
+    expect(next).not.toHaveProperty('extra')
+  })
+  it('geçerli değerler uygulanır', () => {
+    expect(applySettings(base, { proxy: 'socks5://127.0.0.1:1080', folder: 'D:\\video' })).toMatchObject({ proxy: 'socks5://127.0.0.1:1080', folder: 'D:\\video' })
+  })
+  it('nesne olmayan yama ve ön ayar güvenlidir', () => {
+    expect(applySettings(base, null)).toEqual(base)
+    expect(toPreset('x').quality).toBe('best')
+    expect(toClip({ start: 5, end: 2 })).toBeUndefined()
+    expect(toClip({ start: 0, end: 6 })).toEqual({ start: 0, end: 6 })
+  })
+})

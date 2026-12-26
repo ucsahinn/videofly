@@ -1,0 +1,95 @@
+import { isAbsolute } from 'node:path'
+import { DEFAULT_PRESET, type AudioFormat, type Clip, type Preset, type Quality, type Settings } from '@shared/types'
+import { isLangCode } from './engine/args'
+
+type Obj = Record<string, unknown>
+export const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+const QUALITIES: Quality[] = ['best', 4320, 2160, 1440, 1080, 720, 480, 360]
+const AUDIO: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav']
+
+const oneOf = <T>(values: readonly T[], v: unknown, fallback: T): T => (values.includes(v as T) ? (v as T) : fallback)
+const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
+const int = (v: unknown, min: number, max: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback
+const langs = (v: unknown, fallback: string[]): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((l): l is string => typeof l === 'string' && isLangCode(l)))].slice(0, 30) : [...fallback]
+
+export const absolutePath = (v: unknown): v is string =>
+  typeof v === 'string' && v.length < 200 && isAbsolute(v) && !/[\u0000-\u001f<>"|?*]/.test(v)
+
+export function toPreset(v: unknown, fallback: Preset = DEFAULT_PRESET): Preset {
+  const p = isObject(v) ? v : {}
+  const s = isObject(p.subtitles) ? p.subtitles : {}
+  return {
+    kind: oneOf(['video', 'audio'] as const, p.kind, fallback.kind),
+    quality: oneOf(QUALITIES, p.quality, fallback.quality),
+    compat: oneOf(['max', 'universal'] as const, p.compat, fallback.compat),
+    audioFormat: oneOf(AUDIO, p.audioFormat, fallback.audioFormat),
+    subtitles: {
+      enabled: bool(s.enabled, fallback.subtitles.enabled),
+      langs: langs(s.langs, fallback.subtitles.langs),
+      auto: bool(s.auto, fallback.subtitles.auto),
+      embed: bool(s.embed, fallback.subtitles.embed)
+    },
+    audioLangs: langs(p.audioLangs, fallback.audioLangs),
+    embedMetadata: bool(p.embedMetadata, fallback.embedMetadata),
+    embedThumbnail: bool(p.embedThumbnail, fallback.embedThumbnail),
+    saveThumbnail: bool(p.saveThumbnail, fallback.saveThumbnail),
+    sponsorBlock: bool(p.sponsorBlock, fallback.sponsorBlock)
+  }
+}
+
+export function toClip(v: unknown): Clip | undefined {
+  if (!isObject(v)) return undefined
+  const { start, end } = v
+  return typeof start === 'number' && typeof end === 'number' && Number.isFinite(end) && start >= 0 && end > start
+    ? { start, end }
+    : undefined
+}
+
+export function toProxy(v: unknown, fallback: string): string {
+  if (typeof v !== 'string') return fallback
+  const value = v.trim()
+  if (!value) return ''
+  return /^(https?|socks4a?|socks5h?):\/\/[^\s/]+\/?$/i.test(value) && value.length < 500 ? value : fallback
+}
+
+export function defaultSettings(folder: string, language: 'tr' | 'en'): Settings {
+  return {
+    language, theme: 'system', folder,
+    subfolderPerSite: false, subfolderPerCollection: true,
+    preset: toPreset(DEFAULT_PRESET),
+    concurrent: 3, speedLimitKBps: 0, proxy: '',
+    watchClipboard: false, autoDownloadClipboard: false,
+    notifications: true, closeToTray: false, launchAtLogin: false, preventSleep: true,
+    subscriptionIntervalMin: 60, autoUpdateEngine: true,
+    cookieSource: 'none', cookieFile: ''
+  }
+}
+
+/** Arayüzden ya da diskten gelen yamayı alan alan doğrular; geçersiz alan eski değerde kalır. */
+export function applySettings(current: Settings, patch: unknown): Settings {
+  const p = isObject(patch) ? patch : {}
+  return {
+    language: oneOf(['tr', 'en'] as const, p.language, current.language),
+    theme: oneOf(['system', 'dark', 'light'] as const, p.theme, current.theme),
+    folder: absolutePath(p.folder) ? p.folder : current.folder,
+    subfolderPerSite: bool(p.subfolderPerSite, current.subfolderPerSite),
+    subfolderPerCollection: bool(p.subfolderPerCollection, current.subfolderPerCollection),
+    preset: p.preset === undefined ? current.preset : toPreset(p.preset, current.preset),
+    concurrent: int(p.concurrent, 1, 8, current.concurrent),
+    speedLimitKBps: int(p.speedLimitKBps, 0, 10_000_000, current.speedLimitKBps),
+    proxy: toProxy(p.proxy, current.proxy),
+    watchClipboard: bool(p.watchClipboard, current.watchClipboard),
+    autoDownloadClipboard: bool(p.autoDownloadClipboard, current.autoDownloadClipboard),
+    notifications: bool(p.notifications, current.notifications),
+    closeToTray: bool(p.closeToTray, current.closeToTray),
+    launchAtLogin: bool(p.launchAtLogin, current.launchAtLogin),
+    preventSleep: bool(p.preventSleep, current.preventSleep),
+    subscriptionIntervalMin: int(p.subscriptionIntervalMin, 15, 1440, current.subscriptionIntervalMin),
+    autoUpdateEngine: bool(p.autoUpdateEngine, current.autoUpdateEngine),
+    cookieSource: oneOf(['none', 'firefox', 'file'] as const, p.cookieSource, current.cookieSource),
+    cookieFile: p.cookieFile === '' || absolutePath(p.cookieFile) ? (p.cookieFile as string) : current.cookieFile
+  }
+}

@@ -33,6 +33,9 @@ export type ErrorCode =
   | 'login_required' | 'private' | 'geo' | 'unavailable' | 'network' | 'disk_full' | 'no_video'
   | 'unsupported' | 'rate_limited' | 'drm' | 'not_started' | 'engine_missing' | 'file_access' | 'unknown'
 
+/** Video indi ama istenen bu ek alınamadı. */
+export type Warning = 'subtitles' | 'thumbnail' | 'sponsorblock'
+
 export interface Clip { start: number; end: number }
 
 export interface MediaInfo {
@@ -66,6 +69,7 @@ export interface Download {
   missing?: boolean
   folder: string
   error?: { code: ErrorCode; detail: string }
+  warnings?: Warning[]
   /** status 'choose' iken dolu. */
   collection?: { title: string; count: number; kind: 'playlist' | 'channel' }
   /** Tek video olarak eklendi ama bağlantı bir listenin de parçası. */

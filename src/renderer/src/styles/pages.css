@@ -1,0 +1,261 @@
+.page {
+  padding-top: 16px;
+  padding-bottom: 32px;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.page h1,
+.settings-nav h1 {
+  font-size: 28px;
+  letter-spacing: -0.015em;
+}
+
+.page-head p {
+  color: var(--muted);
+}
+
+.follow-form {
+  display: flex;
+  gap: 8px;
+}
+
+.follow-form .input {
+  flex: 1;
+}
+
+.follow-form .input,
+.follow-form .select,
+.follow-form .button {
+  height: 44px;
+}
+
+.follow-form .input {
+  font-size: 15px;
+}
+
+.form-error {
+  margin-top: 8px;
+  color: var(--error);
+}
+
+.subs {
+  margin-top: 12px;
+}
+
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sub-thumb {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.sub[data-off] .sub-thumb {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.sub[data-off] h3 {
+  color: var(--muted);
+}
+
+.sub-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sub-body h3 {
+  overflow: hidden;
+  font-size: 16px;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sub-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sub-actions .switch {
+  margin-right: 8px;
+}
+
+.spin svg {
+  animation: spin 900ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.page-empty {
+  max-width: 48ch;
+  padding: 56px 2px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.page-empty h2 {
+  margin: 12px 0 6px;
+  color: var(--text);
+  font-size: 20px;
+}
+
+/* Ayarlar */
+.settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 720px);
+  justify-content: center;
+  gap: 40px;
+}
+
+.settings-nav {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 16px;
+}
+
+.settings-nav h1 {
+  margin-bottom: 14px;
+  padding-left: 10px;
+}
+
+.settings-nav button {
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: start;
+}
+
+.settings-nav button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.settings-nav button[aria-current] {
+  color: var(--text);
+  background: var(--surface);
+}
+
+.settings-body {
+  padding: 16px 0 50vh;
+}
+
+.settings-section {
+  margin-bottom: 40px;
+  scroll-margin-top: 16px;
+}
+
+.settings-section h2 {
+  margin-bottom: 4px;
+  font-size: 20px;
+}
+
+.settings-intro {
+  padding: 4px 0 8px;
+  color: var(--muted);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 62px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.setting > div:first-child {
+  min-width: 0;
+}
+
+.setting-name {
+  font-weight: 600;
+}
+
+.setting-hint {
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.setting-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.setting-control .select {
+  min-width: 150px;
+}
+
+.setting-control input[type='number'] {
+  width: 150px;
+}
+
+.setting-control input[type='text'] {
+  width: 240px;
+}
+
+.setting-chips {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.versions div {
+  display: flex;
+  gap: 8px;
+}
+
+.versions dt {
+  color: var(--muted);
+}
+
+@media (max-width: 860px) {
+  .settings {
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .setting-control input[type='text'] {
+    width: 190px;
+  }
+}

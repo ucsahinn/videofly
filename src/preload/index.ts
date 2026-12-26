@@ -1,0 +1,45 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type { AppEvent, VideoflyApi } from '@shared/types'
+
+const call = <K extends keyof VideoflyApi>(name: K) =>
+  ((...args: unknown[]) => ipcRenderer.invoke(`vf:${name}`, ...args)) as VideoflyApi[K]
+
+const api: VideoflyApi = {
+  snapshot: call('snapshot'),
+  onEvent: (cb) => {
+    const listener = (_event: IpcRendererEvent, e: AppEvent) => cb(e)
+    ipcRenderer.on('vf:event', listener)
+    return () => ipcRenderer.removeListener('vf:event', listener)
+  },
+  analyze: call('analyze'),
+  search: call('search'),
+  add: call('add'),
+  collection: call('collection'),
+  chooseEntries: call('chooseEntries'),
+  pause: call('pause'),
+  resume: call('resume'),
+  retry: call('retry'),
+  remove: call('remove'),
+  openFile: call('openFile'),
+  showInFolder: call('showInFolder'),
+  startDrag: (id) => ipcRenderer.send('vf:startDrag', id),
+  subscribe: call('subscribe'),
+  updateSubscription: call('updateSubscription'),
+  unsubscribe: call('unsubscribe'),
+  checkSubscriptions: call('checkSubscriptions'),
+  openSite: call('openSite'),
+  disconnectAccount: call('disconnectAccount'),
+  updateSettings: call('updateSettings'),
+  pickFolder: call('pickFolder'),
+  pickCookieFile: call('pickCookieFile'),
+  exportData: call('exportData'),
+  importData: call('importData'),
+  updateEngine: call('updateEngine'),
+  openLogs: call('openLogs'),
+  openExternal: call('openExternal'),
+  readClipboard: call('readClipboard'),
+  copyText: call('copyText'),
+  window: call('window')
+}
+
+contextBridge.exposeInMainWorld('videofly', api)

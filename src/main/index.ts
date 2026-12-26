@@ -1,0 +1,206 @@
+import { mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { app, BrowserWindow, nativeTheme, powerSaveBlocker, protocol, session } from 'electron'
+import type { AppEvent, Settings } from '@shared/types'
+import { Accounts } from './accounts/accounts'
+import { SiteWindows } from './accounts/sitewindow'
+import { ClipboardWatcher } from './clipboard'
+import { Engines } from './engine/paths'
+import { killAll } from './engine/run'
+import { EngineUpdater } from './engine/update'
+import { registerIpc } from './ipc'
+import { createLogger } from './log'
+import { createNotifier } from './notify'
+import { Queue } from './queue'
+import { applySettings, defaultSettings } from './settings'
+import { Store } from './store'
+import { Subscriptions } from './subscriptions'
+import { THUMB_SCHEME, Thumbs } from './thumbs'
+import { createTray } from './tray'
+import { APP_SCHEME, createMainWindow, serveRenderer } from './window'
+
+const testData = process.env.VIDEOFLY_USER_DATA
+if (testData) app.setPath('userData', resolve(testData))
+app.setAppUserModelId('com.videofly.app')
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } }
+])
+
+/** Önceki çalışmadan kalan çerez dosyaları ve PyInstaller klasörleri. */
+function sweep(dir: string): void {
+  try {
+    for (const name of readdirSync(dir)) rmSync(join(dir, name), { recursive: true, force: true })
+  } catch {
+    // Klasör henüz yok.
+  }
+}
+
+async function main(): Promise<void> {
+  await app.whenReady()
+  const userData = app.getPath('userData')
+  const resources = app.isPackaged ? process.resourcesPath : app.getAppPath()
+  const asset = (name: string) => join(resources, app.isPackaged ? '' : 'build', name)
+  const icon = asset('icon.ico')
+  const temp = join(userData, 'tmp')
+  sweep(temp)
+  const logDir = join(userData, 'logs')
+  const log = createLogger(join(logDir, 'main.log'))
+  process.on('unhandledRejection', (e) => log(`işlenmeyen hata: ${e instanceof Error ? e.stack : e}`))
+
+  const language = app.getLocale().startsWith('tr') ? 'tr' : 'en'
+  const store = new Store(join(userData, 'state.json'), defaultSettings(join(app.getPath('downloads'), 'Videofly'), language))
+  const settings = () => store.state.settings
+  const engines = new Engines({
+    user: join(userData, 'bin'),
+    bundled: app.isPackaged ? join(process.resourcesPath, 'bin') : join(app.getAppPath(), 'resources', 'bin'),
+    temp
+  })
+  mkdirSync(temp, { recursive: true })
+
+  let window: BrowserWindow | undefined
+  let quitting = false
+  let blocker: number | undefined
+  const emit = (event: AppEvent) => {
+    if (window && !window.isDestroyed()) window.webContents.send('vf:event', event)
+  }
+  const show = () => {
+    if (!window || window.isDestroyed()) return
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+  }
+  const navigate = (view: 'downloads' | 'subscriptions' | 'settings') => {
+    show()
+    emit({ type: 'navigate', view })
+  }
+
+  const thumbs = new Thumbs(join(userData, 'thumbs'))
+  const accounts = new Accounts(temp, settings, (list) => emit({ type: 'accounts', accounts: list }))
+
+  const activity = () => {
+    const { active, progress } = queue.activity()
+    const wanted = active > 0 && settings().preventSleep
+    if (wanted && blocker === undefined) blocker = powerSaveBlocker.start('prevent-app-suspension')
+    else if (!wanted && blocker !== undefined) {
+      powerSaveBlocker.stop(blocker)
+      blocker = undefined
+    }
+    if (window && !window.isDestroyed()) window.setProgressBar(progress ?? -1)
+  }
+
+  const queue: Queue = new Queue({
+    store, engines, emit, thumbs, log,
+    cookies: accounts.lease,
+    onFinished: createNotifier(settings, asset('icon.png')),
+    onActivity: activity
+  })
+  const subscriptions = new Subscriptions(store, queue, emit, thumbs.prefetch)
+  const engine = new EngineUpdater(
+    engines,
+    { get: () => store.state.engineCheckedAt, set: (v) => { store.state.engineCheckedAt = v; store.save() } },
+    (status) => emit({ type: 'engine', engine: status }),
+    log
+  )
+  const clipboardWatcher = new ClipboardWatcher((url, site) => {
+    emit({ type: 'clipboard-link', url, site })
+    if (settings().autoDownloadClipboard) queue.add({ text: url })
+  })
+  const sites = new SiteWindows({
+    language: () => settings().language,
+    dark: () => nativeTheme.shouldUseDarkColors,
+    icon,
+    onDownload: (url) => {
+      queue.add({ text: url })
+      navigate('downloads')
+    }
+  })
+
+  let updateTray: (language: 'tr' | 'en') => void = () => undefined
+
+  const applyRuntime = (previous?: Settings) => {
+    const next = settings()
+    nativeTheme.themeSource = next.theme
+    clipboardWatcher.set(next.watchClipboard)
+    if (previous?.proxy !== next.proxy) {
+      const proxy = next.proxy ? { proxyRules: next.proxy } : { mode: 'system' as const }
+      void Promise.all([session.defaultSession.setProxy(proxy), accounts.session.setProxy(proxy), thumbs.setProxy(next.proxy)])
+        .catch((e: unknown) => log(`vekil ayarlanamadı: ${e}`))
+    }
+    if (previous?.subscriptionIntervalMin !== next.subscriptionIntervalMin) subscriptions.schedule()
+    // Geliştirme ve test çalıştırmaları Windows başlangıcına kayıt yazmaz.
+    if (previous && previous.launchAtLogin !== next.launchAtLogin && app.isPackaged && !testData) {
+      app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
+    }
+    updateTray(next.language)
+  }
+
+  const updateSettings = (patch: unknown): Settings => {
+    const previous = settings()
+    store.state.settings = applySettings(previous, patch)
+    store.save()
+    applyRuntime(previous)
+    emit({ type: 'settings', settings: settings() })
+    activity()
+    queue.pump()
+    return settings()
+  }
+
+  serveRenderer(join(import.meta.dirname, '../renderer'))
+  thumbs.serve()
+  await accounts.init()
+
+  registerIpc({
+    window: () => window, store, queue, subscriptions, accounts, sites, engine,
+    clipboard: clipboardWatcher, updateSettings, appVersion: app.getVersion(), logDir,
+    dragIcon: asset('icon.png')
+  })
+
+  window = createMainWindow({
+    userData,
+    preload: join(import.meta.dirname, '../preload/index.cjs'),
+    icon,
+    devUrl: app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL,
+    hideOnClose: () => !quitting && settings().closeToTray
+  })
+  window.on('closed', () => {
+    window = undefined
+    app.quit()
+  })
+
+  updateTray = createTray(icon, {
+    show,
+    navigate,
+    pauseAll: () => void queue.pause(store.state.downloads.map((d) => d.id)),
+    resumeAll: () => queue.resume(store.state.downloads.map((d) => d.id)),
+    quit: () => app.quit()
+  })
+  applyRuntime()
+
+  app.on('second-instance', show)
+  app.on('before-quit', () => {
+    if (quitting) return
+    quitting = true
+    queue.shutdown()
+    subscriptions.stop()
+    clipboardWatcher.set(false)
+    sites.closeAll()
+    killAll()
+    sweep(temp)
+    store.flush()
+  })
+
+  await engine.refresh()
+  queue.pump()
+  void subscriptions.check()
+  if (settings().autoUpdateEngine) void engine.updateIfDue()
+}
+
+if (app.requestSingleInstanceLock()) {
+  void main().catch((e: unknown) => {
+    console.error(e)
+    app.exit(1)
+  })
+} else {
+  app.quit()
+}

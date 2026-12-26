@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" rx="112" fill="#1B2033"/>
+  <!-- Oynat üçgeni: ortadaki kat ve kuyruk çentiği onu kağıt uçağa çevirir. -->
+  <path d="M96 80 L456 256 L176 256 Z" fill="#FFC542"/>
+  <path d="M176 256 L456 256 L96 432 Z" fill="#D99F2B"/>
+</svg>

@@ -1,0 +1,40 @@
+import { Dialog } from '../components/Dialog'
+import { useT } from '../i18n'
+import { useStore } from '../store/store'
+import { CollectionById, CollectionPicker } from './CollectionDialog'
+import { OptionsDialog } from './OptionsDialog'
+
+const close = () => useStore.setState({ dialog: null })
+
+export function DialogHost() {
+  const t = useT()
+  const dialog = useStore((s) => s.dialog)
+  if (!dialog) return null
+  if (dialog.type === 'options') return <OptionsDialog key={dialog.url} request={dialog} />
+  if (dialog.type === 'collection') return <CollectionById key={dialog.id} id={dialog.id} />
+  if (dialog.type === 'collectionPreview') return <CollectionPicker analysis={dialog.analysis} id={null} />
+  return (
+    <Dialog
+      title={dialog.title}
+      size="small"
+      onClose={close}
+      footer={
+        <>
+          <button type="button" className="button" data-autofocus onClick={close}>{t.confirm.cancel}</button>
+          <button
+            type="button"
+            className="button is-danger"
+            onClick={() => {
+              close()
+              dialog.run()
+            }}
+          >
+            {dialog.action}
+          </button>
+        </>
+      }
+    >
+      <p className="dialog-message">{dialog.body}</p>
+    </Dialog>
+  )
+}

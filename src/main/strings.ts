@@ -1,0 +1,19 @@
+const TR = {
+  open: "Videofly'ı aç", downloads: 'İndirmeler', subscriptions: 'Takip', settings: 'Ayarlar',
+  pauseAll: 'Tümünü duraklat', resumeAll: 'Tümünü sürdür', quit: 'Çıkış',
+  finishedOne: 'İndirme bitti', finishedMany: (n: number) => `${n} indirme bitti`,
+  back: 'Geri', forward: 'İleri', reload: 'Yenile', address: 'Adres', go: 'Git',
+  downloadThis: 'Bu sayfadaki videoyu indir',
+  pickFolder: 'İndirme klasörünü seç', pickCookies: 'Çerez dosyasını seç', exportTitle: 'Dışa aktar', importTitle: 'İçe aktar'
+}
+
+const EN: typeof TR = {
+  open: 'Open Videofly', downloads: 'Downloads', subscriptions: 'Subscriptions', settings: 'Settings',
+  pauseAll: 'Pause all', resumeAll: 'Resume all', quit: 'Quit',
+  finishedOne: 'Download finished', finishedMany: (n: number) => `${n} downloads finished`,
+  back: 'Back', forward: 'Forward', reload: 'Reload', address: 'Address', go: 'Go',
+  downloadThis: 'Download this video',
+  pickFolder: 'Choose download folder', pickCookies: 'Choose cookie file', exportTitle: 'Export', importTitle: 'Import'
+}
+
+export const strings = (language: 'tr' | 'en') => (language === 'tr' ? TR : EN)
