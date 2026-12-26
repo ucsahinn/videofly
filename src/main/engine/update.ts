@@ -62,7 +62,7 @@ export class EngineUpdater {
       ])
       this.set({
         ready: true, ytdlp, error: undefined,
-        ffmpeg: /version (\S+)/.exec(ffmpeg)?.[1] ?? ffmpeg,
+        ffmpeg: /version ([^\s-]+)/.exec(ffmpeg)?.[1] ?? ffmpeg,
         deno: /deno (\S+)/.exec(deno)?.[1] ?? deno
       })
     } catch (e) {

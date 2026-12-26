@@ -589,6 +589,12 @@ h2.toolbar-summary {
   filter: drop-shadow(0 1px 4px rgb(0 0 0 / 0.7));
 }
 
+/* Kapak yokken simge açık zeminde kalır; beyaz seçilmez. */
+.thumb-blank ~ .thumb-icon {
+  color: var(--text);
+  filter: none;
+}
+
 .thumb-time,
 .thumb-kind {
   position: absolute;
