@@ -14,5 +14,13 @@ const parts = packages.map((name) => {
 
 const intro = 'Videofly bu açık kaynak paketleri içerir. Motorların lisansları bin klasöründedir.\n'
   + 'Videofly includes these open source packages. Engine licenses are in the bin folder.'
+const { engines } = JSON.parse(readFileSync('scripts/engines.lock.json', 'utf8'))
+const sources = [
+  'Kaynak kodlar / Source code',
+  'Videofly: https://github.com/ucsahinn/videofly',
+  `yt-dlp ${engines.ytdlp.version}: https://github.com/yt-dlp/yt-dlp/tree/${engines.ytdlp.version}`,
+  `FFmpeg ${engines.ffmpeg.version}: https://ffmpeg.org/releases/ffmpeg-${engines.ffmpeg.version}.tar.xz, https://www.gyan.dev/ffmpeg/builds/`,
+  `Deno ${engines.deno.version}: https://github.com/denoland/deno/tree/${engines.deno.version}`
+].join('\n')
 mkdirSync('dist', { recursive: true })
-writeFileSync('dist/THIRD_PARTY_NOTICES.txt', [intro, ...parts].join(`\n\n${'='.repeat(72)}\n\n`) + '\n')
+writeFileSync('dist/THIRD_PARTY_NOTICES.txt', [intro, sources, ...parts].join(`\n\n${'='.repeat(72)}\n\n`) + '\n')

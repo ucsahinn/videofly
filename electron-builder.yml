@@ -16,3 +16,15 @@ win:
   icon: build/icon.ico
   # Resmî electron.exe özetini koru: imzasız yeni özet antivirüste itibar uyarısı doğuruyor.
   signAndEditExecutable: false
+# `npm run installer`: yönetici izni istemeden yalnız o kullanıcıya kurar.
+nsis:
+  oneClick: true
+  perMachine: false
+  artifactName: Videofly-Kurulum-${version}.${ext}
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerLanguages: [tr_TR, en_US]
+  include: build/installer.nsh
+  # Kaldırınca indirilen dosyalar, ayarlar ve liste silinmez.
+  deleteAppDataOnUninstall: false
+publish: null

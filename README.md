@@ -56,6 +56,7 @@ npm run dev
 | `npm run build` | Derleme (`out/`) |
 | `npm start` | Derlenen uygulamayı açar |
 | `npm run pack` | `dist/win-unpacked` altında çalışan uygulama (`Videofly.exe`) |
+| `npm run installer` | `dist` altında tek dosyalık kurulum (`Videofly-Kurulum-1.0.0.exe`) |
 | `npm run dev:ui` | Arayüz, sahte veriyle tarayıcıda |
 
 ## Testler

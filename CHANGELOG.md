@@ -32,6 +32,7 @@
 - Pano izleme, bildirim, tepsi, Windows ile başlatma, indirirken uykuya geçmeme.
 - İsteğe bağlı Başlat menüsü ve masaüstü kısayolu.
 - Klavyeyle kullanım.
+- Yönetici izni istemeyen tek dosyalık kurulum ve Windows ayarlarından kaldırma.
 - Bağlantı dışa aktarma, yedek alma ve içe aktarma.
 - İndirme motorunun (yt-dlp) kendiliğinden güncellenmesi.
 
