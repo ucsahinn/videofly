@@ -78,6 +78,8 @@ export interface Download {
   /** Tek video olarak eklendi ama bağlantı bir listenin de parçası. */
   listUrl?: string
   subscriptionId?: string
+  /** Site zorlandığı için iş bu zamana (ms) kadar bilerek bekletiliyor; arayüz nedenini söyler. */
+  heldUntil?: number
   group?: Group
   /** Gruptaki sıra, 1'den başlar. */
   groupIndex?: number
@@ -207,6 +209,8 @@ export type AppEvent =
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
+  /** Liste ilk geldiğinde adı, süresi ya da kapağı eksik olan girdiler (SoundCloud) sonradan tamamlanır. */
+  | { type: 'collection-entries'; url: string; entries: CollectionEntry[] }
   /** Arayüz dışından (site penceresi, pano) eklenen bağlantı zaten listede. */
   | { type: 'duplicate'; url: string; existingId: string }
   | { type: 'clipboard-link'; url: string; site: string }
