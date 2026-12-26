@@ -15,7 +15,7 @@ describe('bağlantılar', () => {
     expect(normalizeUrl('https://youtu.be/aqz-KE-bpKQ?si=abc').url).toBe('https://www.youtube.com/watch?v=aqz-KE-bpKQ')
   })
   it('kanal kökü videolar sekmesine iner', () => {
-    expect(normalizeUrl('https://www.youtube.com/@NASA').url).toBe('https://www.youtube.com/@NASA/videos')
+    expect(normalizeUrl('https://www.youtube.com/@NASA').url).toBe('https://www.youtube.com/@NASA')
   })
   it('izleme parametreleri atılır', () => {
     expect(normalizeUrl('https://x.com/a/status/1?s=20&t=abc').url).toBe('https://x.com/a/status/1')

@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { app, BrowserWindow, nativeTheme, powerSaveBlocker, protocol, session, shell } from 'electron'
 import type { AppEvent, Settings } from '@shared/types'
-import { Accounts } from './accounts/accounts'
+import { Accounts, PARTITION } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
 import { ClipboardWatcher } from './clipboard'
 import { Engines } from './engine/paths'
@@ -13,6 +13,7 @@ import { chromiumProxy } from './lib/proxy'
 import { sweep } from './lib/sweep'
 import { createLogger } from './log'
 import { createNotifier } from './notify'
+import { Throttle } from './engine/throttle'
 import { Queue } from './queue'
 import { applySettings, defaultSettings } from './settings'
 import { Store } from './store'
@@ -89,8 +90,13 @@ async function main(): Promise<void> {
     callback()
   })
 
+  let pipeline: Queue | undefined
   const thumbs = new Thumbs(join(userData, 'thumbs'))
-  const accounts = new Accounts(temp, settings, (list) => emit({ type: 'accounts', accounts: list }))
+  const accounts = new Accounts(temp, settings, (list) => {
+    emit({ type: 'accounts', accounts: list })
+    // Hesap bağlanınca bot denetimi yavaşlatması kalkar.
+    pipeline?.unthrottle(list.filter((a) => a.connected).map((a) => a.site))
+  })
 
   const activity = () => {
     const { active, progress } = queue.activity()
@@ -103,7 +109,10 @@ async function main(): Promise<void> {
     if (window && !window.isDestroyed()) window.setProgressBar(progress ?? -1)
   }
 
+  const throttle = new Throttle()
+  throttle.setRate(settings().speedLimitKBps)
   const queue: Queue = new Queue({
+    throttle,
     store, engines, emit, thumbs, log,
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
@@ -111,6 +120,7 @@ async function main(): Promise<void> {
     onNotReady: (id, videoId) => subscriptions.forget(id, videoId),
     trash: (file) => shell.trashItem(resolve(file))
   })
+  pipeline = queue
   const subscriptions = new Subscriptions(store, queue, emit, thumbs.prefetch)
   const engine = new EngineUpdater(
     engines,
@@ -119,17 +129,24 @@ async function main(): Promise<void> {
     log,
     () => proxy().auth
   )
+  /** Arayüz dışından ekleme: zaten listede olan bağlantı sessizce yutulmaz. */
+  const addExternal = (url: string): 'added' | 'duplicate' | undefined => {
+    const result = queue.add({ text: url })
+    for (const d of result.duplicates) emit({ type: 'duplicate', url: d.url, existingId: d.existingId })
+    return result.added.length ? 'added' : result.duplicates.length ? 'duplicate' : undefined
+  }
   const clipboardWatcher = new ClipboardWatcher((url, site) => {
     emit({ type: 'clipboard-link', url, site })
-    if (settings().autoDownloadClipboard) queue.add({ text: url })
+    if (settings().autoDownloadClipboard) addExternal(url)
   })
   const sites = new SiteWindows({
     language: () => settings().language,
     dark: () => nativeTheme.shouldUseDarkColors,
     icon,
     onDownload: (url) => {
-      queue.add({ text: url })
+      const outcome = addExternal(url)
       navigate('downloads')
+      return outcome
     }
   })
 
@@ -166,6 +183,8 @@ async function main(): Promise<void> {
     void applyRuntime(previous)
     emit({ type: 'settings', settings: settings() })
     activity()
+    throttle.setRate(settings().speedLimitKBps)
+    queue.applyLimit()
     queue.pump()
     return settings()
   }
@@ -207,6 +226,7 @@ async function main(): Promise<void> {
   window.on('session-end', () => {
     queue.shutdown()
     killAll()
+    throttle.close()
     sweep(temp)
     store.flush()
   })
@@ -224,10 +244,23 @@ async function main(): Promise<void> {
     store.flush()
   })
 
+  // Dış site (ölçülen: Instagram) yüklendikten sonra Chromium'un yerel kapanışı, bütün alt süreçler
+  // bittiği halde ana süreci onlarca saniye açık tutuyor; hiçbir olayla kesilemiyor. Veriler
+  // diske yazdırılıp süreç sonlandırılır.
+  app.on('will-quit', (event) => {
+    if (!sites.used) return
+    event.preventDefault()
+    const stores = [session.defaultSession, session.fromPartition(PARTITION)]
+    for (const s of stores) s.flushStorageData()
+    const written = Promise.all(stores.map((s) => s.cookies.flushStore().catch(() => undefined)))
+    void Promise.race([written, new Promise((done) => setTimeout(done, 1500))]).then(() => process.kill(process.pid))
+  })
+
   // Vekil uygulanmadan ağa çıkılmaz.
   await ready
   await engine.refresh()
   queue.pump()
+  void queue.sweepTemp()
   void subscriptions.check()
   if (settings().autoUpdateEngine) void engine.updateIfDue()
 }

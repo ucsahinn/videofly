@@ -1,4 +1,4 @@
-import type { CollectionAnalysis, CollectionEntry, LangOption, VideoAnalysis, VideoOption } from '@shared/types'
+import type { CollectionAnalysis, CollectionEntry, LangOption, Section, VideoAnalysis, VideoOption } from '@shared/types'
 import { cleanTitle } from '../lib/filenames'
 import { isChannelUrl, isPostUrl, normalizeUrl, remoteAllowed, siteOf } from '../lib/urls'
 
@@ -34,6 +34,8 @@ export interface RawInfo {
   timestamp?: number | null
   release_timestamp?: number | null
   upload_date?: string | null
+  view_count?: number | null
+  playlist_count?: number | null
   formats?: RawFormat[]
   subtitles?: Record<string, { name?: string }[]>
   automatic_captions?: Record<string, { name?: string }[]>
@@ -56,6 +58,8 @@ export interface ParsedInfo {
   pendingIds?: Set<string>
   /** Koleksiyonda tarihi bilinen öğeler (yalnız sıralama için). */
   dates?: Map<string, number>
+  /** Kanalda sorgusu hata veren sekmeler (olmayan sekme sayılmaz). */
+  failed?: Section[]
 }
 
 const isPending = (status: string | null | undefined) => status === 'is_upcoming' || status === 'is_live' || status === 'post_live'
@@ -128,7 +132,9 @@ function audioLanguages(formats: RawFormat[]): { tracks: LangOption[]; original?
     if (!f.language || f.acodec === 'none') continue
     langs.set(f.language, Math.max(langs.get(f.language) ?? -99, f.language_preference ?? -1))
   }
-  const original = [...langs].sort((a, b) => b[1] - a[1])[0]?.[0]
+  // Tercihler eşitse hangisinin özgün olduğu bilinmez: tahmin, istenen dublajı eletirdi.
+  const [first, second] = [...langs].sort((a, b) => b[1] - a[1])
+  const original = first && (!second || first[1] > second[1]) ? first[0] : undefined
   return { tracks: langs.size > 1 ? [...langs.keys()].map((code) => ({ code, name: langName(code) })) : [], original }
 }
 
@@ -151,6 +157,7 @@ function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRe
   const url = raw.webpage_url ?? raw.url
   if (!url || !remoteAllowed(url, referer)) return null
   const thumb = pickThumb(raw)
+  const date = entryDate(raw)
   return {
     id: raw.id ?? String(index + 1),
     url,
@@ -158,6 +165,9 @@ function toEntry(raw: RawInfo, index: number, referer: string, register: ThumbRe
     duration: raw.duration ?? undefined,
     thumb: thumb ? register(thumb, referer) : undefined,
     author: raw.channel ?? raw.uploader,
+    views: raw.view_count ?? undefined,
+    publishedAt: date === undefined ? undefined : date * 1000,
+    count: raw.playlist_count ?? undefined,
     alreadyDownloaded: false
   }
 }

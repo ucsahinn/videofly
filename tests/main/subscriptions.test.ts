@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { CollectionEntry } from '@shared/types'
+import type { CollectionEntry, Section } from '@shared/types'
 import { parseInfo, type RawInfo } from '../../src/main/engine/info'
 import type { Queue } from '../../src/main/queue'
 import { Subscriptions } from '../../src/main/subscriptions'
@@ -65,5 +65,32 @@ describe('takip', () => {
     subs.forget(store.state.subscriptions[0]!.id, 'v1')
     await subs.check()
     expect(added.flat()).toEqual(['v1'])
+  })
+})
+
+describe('kanal takibi', () => {
+  it('eklenen sekmenin var olan videoları indirilmez, sonrakiler indirilir', async () => {
+    const tabs: Record<string, number[]> = { videos: [0], shorts: [10, 11] }
+    const added: string[] = []
+    const { store } = setup()
+    const queue = {
+      lookup: async (url: string, _limit?: number, sections: Section[] = ['videos']) => {
+        const entries = sections.flatMap((section) => tabs[section]!.map((i) => ({ id: `v${i}`, url: `https://www.youtube.com/watch?v=video${i}`, title: 't', alreadyDownloaded: false, section })))
+        return { analysis: { type: 'collection', url, site: 'youtube', title: 'A', kind: 'channel', entries }, upcoming: false, entryCount: entries.length }
+      },
+      addEntries: (entries: CollectionEntry[]) => void added.push(...entries.map((e) => e.id))
+    } as unknown as Queue
+    const subs = new Subscriptions(store, queue, () => undefined, () => undefined)
+    await subs.subscribe({ url: 'https://www.youtube.com/@a/featured', downloadLatest: 0 })
+    const sub = store.state.subscriptions[0]!
+    expect(sub).toMatchObject({ kind: 'channel', sections: ['videos'], url: 'https://www.youtube.com/@a' })
+    subs.update(sub.id, { sections: ['videos', 'shorts'] })
+    await vi.waitFor(() => expect(sub.unprimed).toBeUndefined())
+    await vi.waitFor(() => expect(sub.checking).toBe(false))
+    expect(added).toEqual([])
+    tabs.videos = [1, 0]
+    tabs.shorts = [12, 10, 11]
+    await subs.check()
+    expect(added.sort()).toEqual(['v1', 'v12'])
   })
 })

@@ -74,12 +74,16 @@ export interface SiteWindowOptions {
   language: () => 'tr' | 'en'
   dark: () => boolean
   icon: string
-  onDownload: (url: string) => void
+  /** Düğmede gösterilecek sonuç; geçersiz adreste boş. */
+  onDownload: (url: string) => 'added' | 'duplicate' | undefined
 }
 
 export class SiteWindows {
   private windows = new Map<SiteId, BrowserWindow>()
   private popups = new Map<SiteId, Set<BrowserWindow>>()
+
+  /** Bu oturumda bir site sayfası yüklendi mi; kapanış buna göre yapılır. */
+  used = false
 
   constructor(private readonly options: SiteWindowOptions) {}
 
@@ -92,6 +96,7 @@ export class SiteWindows {
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
     })
     window.setMenu(null)
+    this.used = true
     this.windows.set(site, window)
     const view = new WebContentsView({
       webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false }
@@ -133,7 +138,7 @@ export class SiteWindows {
       if (target.pathname === '/back' && history.canGoBack()) history.goBack()
       else if (target.pathname === '/forward' && history.canGoForward()) history.goForward()
       else if (target.pathname === '/reload') page.reload()
-      else if (target.pathname === '/download') this.options.onDownload(page.getURL())
+      else if (target.pathname === '/download') this.feedback(window, this.options.onDownload(page.getURL()))
       else if (target.pathname === '/go') {
         const typed = (target.searchParams.get('u') ?? '').trim()
         const url = parseHttpUrl(/^[a-z]+:\/\//i.test(typed) ? typed : `https://${typed}`)
@@ -143,6 +148,14 @@ export class SiteWindows {
 
     await window.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(toolbarHtml(this.options.language(), this.options.dark()))}`)
     void page.loadURL(HOMES[site]).catch(() => undefined)
+  }
+
+  /** Sayfanın kendi JS'i yok: sonuç düğme yazısında kısa süre ana süreçten gösterilir. */
+  private feedback(window: BrowserWindow, outcome: 'added' | 'duplicate' | undefined): void {
+    if (!outcome) return
+    const t = strings(this.options.language())
+    const script = `{const b=document.getElementById('download');clearTimeout(window.vfTimer);b.textContent=${JSON.stringify(t[outcome])};b.setAttribute('role','status');window.vfTimer=setTimeout(()=>{b.textContent=${JSON.stringify(t.downloadThis)};b.removeAttribute('role')},2500)}`
+    void window.webContents.executeJavaScript(script).catch(() => undefined)
   }
 
   /** Sitenin penceresi ve açtığı giriş pencereleri; kapanmadan çerezler silinmez. */

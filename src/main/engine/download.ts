@@ -4,7 +4,8 @@ import { basename, dirname, extname, join } from 'node:path'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
 import { freeBaseName, OUTPUT_EXTENSIONS } from '../lib/filenames'
 import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
-import { EngineError, mapError } from './errors'
+import { finishClip } from './clip'
+import { EngineError, mapJobError } from './errors'
 import { probe, toUniversal } from './ffmpeg'
 import type { Engines } from './paths'
 import { ProgressAggregator, type PlannedStream, type ProgressState } from './progress'
@@ -168,6 +169,16 @@ export async function removeWorkDir(folder: string, id: string): Promise<void> {
 }
 
 export async function download(engines: Engines, job: JobRequest): Promise<JobResult> {
+  try {
+    return await downloadInto(engines, job)
+  } catch (e) {
+    // Yarım veri yeniden deneme için kalır; boş klasör kalmaz (rmdir dolu klasörü silmez).
+    await rmdir(workDir(job.folder, job.id)).then(() => rmdir(join(job.folder, TEMP_DIR))).catch(() => undefined)
+    throw e
+  }
+}
+
+async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResult> {
   // Kesitleri FFmpeg indirir ve SOCKS bilmez: uyarıp doğrudan bağlanırdı.
   if (job.clip && /^socks/i.test(job.proxy)) throw new EngineError('unsupported', 'SOCKS vekil ile kesit indirilemez; HTTP vekil kullanın')
   const dir = workDir(job.folder, job.id)
@@ -184,9 +195,9 @@ export async function download(engines: Engines, job: JobRequest): Promise<JobRe
       files = result.files
       break
     }
-    const failure = mapError(result.stderr)
+    const failure = mapJobError(result.stderr, preset.kind)
     const index = pending.findIndex((e) => e.pattern.test(failure.detail))
-    if (index < 0 || failure.code === 'disk_full') throw new EngineError(failure.code, failure.detail)
+    if (index < 0 || failure.code === 'disk_full' || failure.code === 'bot_check') throw new EngineError(failure.code, failure.detail)
     job.log(`ek özellik kapatılıp yeniden deneniyor: ${failure.detail}`)
     const [extra] = pending.splice(index, 1)
     warnings.push(extra!.warning)
@@ -195,6 +206,12 @@ export async function download(engines: Engines, job: JobRequest): Promise<JobRe
   if (!files.length) throw new EngineError('no_video', 'yt-dlp dosya üretmedi')
 
   const paths = engines.paths()
+  if (job.clip) {
+    for (const file of files) {
+      job.onProcessing()
+      await finishClip(paths, file, job.clip, preset, job.signal)
+    }
+  }
   if (preset.kind === 'video' && preset.compat === 'universal') {
     for (const [i, file] of files.entries()) {
       job.onProcessing()

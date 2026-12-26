@@ -1,6 +1,8 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
-import type { CollectionAnalysis, Download, Settings, Subscription } from '@shared/types'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import type { CollectionAnalysis, Download, Section, Settings, Subscription } from '@shared/types'
+import { toSections } from './lib/lists'
+import { channelRoot, isChannelUrl } from './lib/urls'
 import { applySettings, isObject } from './settings'
 
 export const SCHEMA_VERSION = 1
@@ -12,14 +14,35 @@ export interface Internal {
   originalLang?: string
   availableAudio?: string[]
   collectionTitle?: string
-  pending?: CollectionAnalysis
+  /** Albüm ve numaralı ad bilgisi. */
+  naming?: Naming
+  /** Seçilen oynatma listesi: çözülünce satır yerine videoları gelir. */
+  expand?: Expand
+  /** Kullanıcının verdiği temel klasör (site/liste alt klasörleri olmadan). */
+  baseFolder?: string
+  botRetried?: boolean
   thumbSource?: string
   /** Gönderideki bütün dosyalar ve yan dosyalar (silme için). */
   files?: string[]
   attempts?: number
 }
+export interface Naming {
+  prefix?: string
+  album?: { title: string; track: number; total: number; artist?: string }
+}
+export interface Expand { folder: string; numbered?: boolean; asAlbum?: boolean; subscriptionId?: string }
 export type StoredDownload = Download & Internal
-export type StoredSubscription = Subscription & { seen: string[] }
+export type StoredSubscription = Subscription & {
+  seen: string[]
+  /** Yeni eklenen sekmeler: var olan içerikleri indirilmeden görülmüş sayılır. */
+  unprimed?: Section[]
+}
+/** Seçim bekleyen listenin içeriği; durum dosyasına değil kendi dosyasına bir kez yazılır. */
+export interface PendingList {
+  analysis: CollectionAnalysis
+  /** Küçük görsellerin kaynakları (yeniden açılışta kaydedilir). */
+  thumbs: [url: string, referer: string][]
+}
 
 export interface State {
   version: number
@@ -30,11 +53,11 @@ export interface State {
 }
 
 export function toPublic(item: StoredDownload): Download {
-  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, pending: _p, thumbSource: _t, files: _f, attempts: _n, ...rest } = item
+  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, ...rest } = item
   return rest
 }
 
-export function toPublicSub({ seen: _seen, ...rest }: StoredSubscription): Subscription {
+export function toPublicSub({ seen: _seen, unprimed: _unprimed, ...rest }: StoredSubscription): Subscription {
   return rest
 }
 
@@ -52,14 +75,26 @@ function revive(item: StoredDownload): StoredDownload {
   const status = item.status === 'downloading' || item.status === 'processing' ? 'queued'
     : item.status === 'analyzing' ? (item.analyzed ? 'queued' : 'analyzing')
     : item.status
-  return { ...item, status, speed: undefined, eta: undefined, attempts: 0 }
+  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: false }
+}
+
+/** Sekme bilgisi olmayan eski takipler: o gün neyi izliyorsa onu izlemeyi sürdürür. */
+export function migrateSub(sub: StoredSubscription): StoredSubscription {
+  const kind = sub.kind === 'channel' || sub.kind === 'playlist' ? sub.kind : isChannelUrl(sub.url) ? 'channel' : 'playlist'
+  const root = kind === 'channel' ? channelRoot(sub.url) : null
+  const sections = root ? toSections(sub.sections) : []
+  return {
+    ...sub, kind, checking: false, seen: Array.isArray(sub.seen) ? sub.seen : [],
+    sections: root ? (sections.length ? sections : [root.tab ?? 'videos']) : undefined
+  }
 }
 
 export class Store {
   readonly state: State
   private timer: NodeJS.Timeout | undefined
-  /** Diskteki dosya sağlam mı; her yazışta yeniden okuyup ayrıştırmamak için tutulur. */
-  private healthy: boolean
+  /** Durum okunabildi mi (ya da en az bir kez yazıldı mı). */
+  healthy: boolean
+  private readonly lists = new Map<string, PendingList>()
 
   constructor(private readonly file: string, defaults: Settings, private readonly delayMs = 500) {
     const main = readState(file)
@@ -72,8 +107,63 @@ export class Store {
       version: SCHEMA_VERSION,
       settings: applySettings(defaults, data?.settings),
       downloads: list<StoredDownload>(data?.downloads).map(revive),
-      subscriptions: list<StoredSubscription>(data?.subscriptions).map((s) => ({ ...s, checking: false, seen: Array.isArray(s.seen) ? s.seen : [] })),
+      subscriptions: list<StoredSubscription>(data?.subscriptions).map(migrateSub),
       engineCheckedAt: typeof data?.engineCheckedAt === 'number' ? data.engineCheckedAt : 0
+    }
+    this.adoptLists()
+  }
+
+  private listFile(id: string): string {
+    return join(dirname(this.file), 'lists', `${id.replace(/[^\w-]/g, '')}.json`)
+  }
+
+  setList(id: string, value: PendingList): void {
+    this.lists.set(id, value)
+    try {
+      mkdirSync(dirname(this.listFile(id)), { recursive: true })
+      writeFileSync(this.listFile(id), JSON.stringify(value), 'utf8')
+    } catch (e) {
+      console.error('liste yazılamadı', e instanceof Error ? e.message : e)
+    }
+  }
+
+  list(id: string): CollectionAnalysis | undefined {
+    return this.lists.get(id)?.analysis
+  }
+
+  thumbSources(): [url: string, referer: string][] {
+    return [...this.lists.values()].flatMap((l) => l.thumbs)
+  }
+
+  dropList(id: string): void {
+    if (this.lists.delete(id)) rmSync(this.listFile(id), { force: true })
+  }
+
+  /** Listeleri yükler, eski durum dosyasındakileri taşır, sahipsiz dosyaları siler. */
+  private adoptLists(): void {
+    for (const item of this.state.downloads) {
+      const legacy = (item as StoredDownload & { pending?: CollectionAnalysis }).pending
+      delete (item as { pending?: unknown }).pending
+      if (item.status !== 'choose') continue
+      if (legacy && Array.isArray(legacy.entries)) {
+        this.setList(item.id, { analysis: legacy, thumbs: [] })
+        continue
+      }
+      try {
+        const value = JSON.parse(readFileSync(this.listFile(item.id), 'utf8')) as PendingList
+        if (!Array.isArray(value.analysis.entries)) throw new Error('bozuk')
+        this.lists.set(item.id, value)
+      } catch {
+        // İçerik yoksa bağlantı yeniden çözülür.
+        item.status = 'analyzing'
+        item.analyzed = false
+        item.collection = undefined
+      }
+    }
+    const dir = join(dirname(this.file), 'lists')
+    if (!existsSync(dir)) return
+    for (const name of readdirSync(dir)) {
+      if (!this.lists.has(name.replace(/\.json$/, ''))) rmSync(join(dir, name), { force: true })
     }
   }
 

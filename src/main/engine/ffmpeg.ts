@@ -65,7 +65,7 @@ export async function toUniversal(
     // Kapak görseli ikinci görüntü akışı olarak aynen kopyalanır.
     ...(media.cover ? ['-map', '0:v:disp:attached_pic', '-c:v:1', 'copy', '-disposition:v:1', 'attached_pic'] : []),
     ...(need.video ? ['-c:v:0', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt:v:0', 'yuv420p'] : ['-c:v:0', 'copy']),
-    ...(need.audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']),
+    ...(need.audio ? ['-c:a', 'aac', '-b:a', '320k'] : ['-c:a', 'copy']),
     '-c:s', 'mov_text', '-movflags', '+faststart', temp
   ]
   const result = await run(paths.ffmpeg, args, {

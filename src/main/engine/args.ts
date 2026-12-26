@@ -7,6 +7,27 @@ export interface ArgContext {
   originalLang?: string
   /** X ses akışında codec bildirmiyor, yt-dlp de gereksiz yere MKV seçiyor; akışlar hep H.264 + AAC. */
   mp4Only?: boolean
+  /** Albüm olarak indirilen ses listesi. */
+  album?: AlbumTags
+}
+
+export interface AlbumTags { title: string; track: number; total: number; artist?: string }
+
+/** yt-dlp --postprocessor-args değeri POSIX kurallarıyla bölünür. */
+export const shlexQuote = (value: string): string => `'${value.replaceAll("'", `'"'"'`)}'`
+
+/** Albüm etiketleri FFmpeg'e doğrudan yazdırılır (bütün kapsayıcılarda aynı). */
+export function albumArgs(album: AlbumTags, cover: boolean): string[] {
+  const tags: [string, string][] = [['album', album.title], ['track', `${album.track}/${album.total}`]]
+  if (album.artist) tags.push(['album_artist', album.artist])
+  return [
+    '--embed-metadata',
+    // Sanatçı adındaki " - Topic" eki (otomatik müzik kanalları) etikete yazılmaz.
+    '--replace-in-metadata', 'artist,creator,uploader,channel', '\\s+-\\s+Topic$', '',
+    '--postprocessor-args', `Metadata+ffmpeg_o:${tags.map(([k, v]) => `-metadata ${shlexQuote(`${k}=${v}`)}`).join(' ')}`,
+    // Kapak kare kırpılır. JPG kaynak dönüştürülmediği (ve kırpılamadığı) için PNG istenir.
+    ...(cover ? ['--convert-thumbnails', 'png', '--postprocessor-args', `ThumbnailsConvertor+ffmpeg_o:-vf ${shlexQuote("crop='min(iw,ih)':'min(iw,ih)'")}`] : [])
+  ]
 }
 
 const LANG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/
@@ -64,7 +85,8 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
     const patterns = langs.includes('all') ? ['all', '-live_chat'] : langs.flatMap((l) => [l, `${l}-[A-Z]{2}`])
     if (patterns.length) {
       args.push('--write-subs', ...(preset.subtitles.auto ? ['--write-auto-subs'] : []), '--sub-langs', patterns.join(','))
-      args.push(...(preset.subtitles.embed ? ['--embed-subs'] : ['--convert-subs', 'srt']))
+      // Kesitte yt-dlp altyazıyı kesmez: yan dosya olarak alınır, clip.ts keser ve gömer.
+      args.push(...(preset.subtitles.embed && !ctx.clip ? ['--embed-subs'] : ['--convert-subs', 'srt']))
     }
   }
   if (preset.embedMetadata) args.push('--embed-metadata', '--embed-chapters')
@@ -72,11 +94,14 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
   if (preset.embedThumbnail && (video || preset.audioFormat !== 'wav')) args.push('--embed-thumbnail')
   if (preset.saveThumbnail) args.push('--write-thumbnail')
   if (preset.embedThumbnail || preset.saveThumbnail) args.push('--convert-thumbnails', 'jpg')
+  // Sondaki --convert-thumbnails öncekini geçersiz kılar.
+  if (!video && ctx.album) args.push(...albumArgs(ctx.album, preset.embedThumbnail && preset.audioFormat !== 'wav'))
   if (preset.sponsorBlock) args.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction')
   if (ctx.clip) {
     args.push('--download-sections', `*${ctx.clip.start}-${ctx.clip.end}`, '--force-keyframes-at-cuts')
-    // Kesin kesim yeniden kodlama ister; görsel kayıp olmayacak ayarla.
-    if (video) args.push('--downloader-args', 'ffmpeg_o:-c:v libx264 -preset veryfast -crf 17 -c:a copy')
+    // Kesin kesim yeniden kodlama ister; görsel kayıp olmayacak ayarla. Kopyalanan ses
+    // önceki dizin noktasından başlar ve görüntüyle kayar: o da yeniden kodlanır.
+    if (video) args.push('--downloader-args', 'ffmpeg_o:-c:v libx264 -preset veryfast -crf 17 -c:a aac -b:a 320k')
   }
   return args
 }

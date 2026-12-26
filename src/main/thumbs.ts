@@ -21,6 +21,8 @@ export function imageType(data: Buffer): string | null {
 export class Thumbs {
   private sources = new Map<string, { url: string; referer: string }>()
   private loading = new Map<string, Promise<Buffer | null>>()
+  /** İki denemede de görsel vermeyen adresler. */
+  private dead = new Set<string>()
 
   constructor(private readonly dir: string) {}
 
@@ -39,22 +41,26 @@ export class Thumbs {
   register = (url: string, referer: string): string => {
     if (!remoteAllowed(url, referer)) return ''
     const key = createHash('sha1').update(url).digest('hex')
+    if (this.dead.has(key)) return ''
     this.sources.set(key, { url, referer })
     return `${THUMB_SCHEME}://c/${key}`
   }
 
-  prefetch = (thumb: string): void => {
-    const key = thumb.split('/').at(-1)
-    if (key) void this.load(key)
+  /** Görselin yerel kopyasını alır. false: adres ölü, arayüze verilmemeli (ağ hatası ölü saymaz). */
+  prefetch = async (thumb: string): Promise<boolean> => {
+    const key = thumb.split('/').at(-1) ?? ''
+    await this.load(key)
+    return !this.dead.has(key)
   }
 
+  /** null: sunucu yanıt verdi ama görsel yok. Ağ hatası fırlar. */
   private async fetch(url: string, referer: string): Promise<Buffer | null> {
     // Instagram gibi CDN'ler Referer ister.
     const { status, data } = await fetchBuffer(url, {
       session: this.session, referer: new URL(referer).origin + '/', maxBytes: MAX_BYTES, timeoutMs: 20_000, proxyAuth: this.proxyAuth,
       allowRedirect: (next) => remoteAllowed(next, referer)
     })
-    return status === 200 ? data : null
+    return status === 200 && imageType(data) ? data : null
   }
 
   /** Yalnız önbellekteki ya da ana sürecin kaydettiği görseller verilir. */
@@ -67,8 +73,13 @@ export class Thumbs {
       .catch(async () => {
         const source = this.sources.get(key)
         if (!source) return null
-        const data = await this.fetch(source.url, source.referer)
-        if (!data || !imageType(data)) return null
+        // CDN'ler ara sıra 404 verir: bir kez daha denenir.
+        let data = await this.fetch(source.url, source.referer).catch(() => undefined)
+        if (!data) data = await this.fetch(source.url, source.referer)
+        if (!data) {
+          this.dead.add(key)
+          return null
+        }
         await mkdir(this.dir, { recursive: true })
         await writeFile(`${file}.tmp`, data)
         await rename(`${file}.tmp`, file)

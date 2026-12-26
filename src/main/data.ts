@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
-import type { AddResult, AppEvent } from '@shared/types'
+import type { AddResult, AppEvent, Group } from '@shared/types'
+import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
 import { normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, isObject, toClip, toPreset } from './settings'
-import { toPublic, toPublicSub, type Store, type StoredDownload, type StoredSubscription } from './store'
+import { migrateSub, toPublic, toPublicSub, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
 
 const str = (v: unknown, max = 500): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined)
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -23,7 +24,8 @@ export async function exportData(store: Store, kind: 'links' | 'backup', file: s
         videofly: 1,
         settings: { ...settings, cookieFile: '', proxy: withoutCredentials(settings.proxy) },
         subscriptions: subscriptions.map((s) => ({ ...toPublicSub(s), seen: s.seen })),
-        downloads: downloads.map(toPublic)
+        // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
+        downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand }))
       })
   await writeFile(file, content, 'utf8')
 }
@@ -36,6 +38,33 @@ export interface ImportDeps {
 }
 
 const key = (d: Pick<StoredDownload, 'url' | 'preset' | 'clip'>) => `${d.url}|${d.preset.kind}|${d.clip?.start ?? ''}-${d.clip?.end ?? ''}`
+
+type Folder = (v: unknown) => string
+
+function toGroup(v: unknown, folderFrom: Folder): Group | undefined {
+  if (!isObject(v)) return undefined
+  const id = str(v.id, 40)
+  const url = str(v.url, 2000)
+  if (!id || !/^[\w-]+$/.test(id) || !url || !parseHttpUrl(url)) return undefined
+  return {
+    id, url, title: str(v.title) ?? url, kind: v.kind === 'channel' ? 'channel' : 'playlist',
+    folder: folderFrom(v.folder), total: num(v.total) ?? 1
+  }
+}
+
+function toNaming(v: unknown): Naming | undefined {
+  if (!isObject(v)) return undefined
+  const a = isObject(v.album) ? v.album : undefined
+  const prefix = str(v.prefix, 8)
+  const album = a && str(a.title) !== undefined
+    ? { title: str(a.title)!, track: num(a.track) ?? 1, total: num(a.total) ?? 1, artist: str(a.artist) }
+    : undefined
+  return prefix || album ? { prefix: prefix && /^\d+$/.test(prefix) ? prefix : undefined, album } : undefined
+}
+
+function toExpand(v: unknown, folderFrom: Folder): Expand | undefined {
+  return isObject(v) ? { folder: folderFrom(v.folder), numbered: v.numbered === true, asAlbum: v.asAlbum === true } : undefined
+}
 
 /** İçe aktarılan dosya da güvenilmeyen girdidir; her alan yeniden doğrulanır. */
 export async function importData({ store, queue, emit, updateSettings }: ImportDeps, file: string): Promise<AddResult> {
@@ -58,22 +87,25 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
     absolutePath(v) && (!/^[\\/]{2}/.test(v) || resolve(v).startsWith(resolve(state.settings.folder) + sep)) ? v : state.settings.folder
 
   const subscriptionIds = new Map<unknown, string>()
+  const groupIds = new Map<string, string>()
   for (const raw of array(data.subscriptions)) {
     const url = str(raw.url, 2000)
     if (!url || !parseHttpUrl(url)) continue
-    let sub = state.subscriptions.find((s) => s.url === url)
+    let sub: StoredSubscription | undefined = state.subscriptions.find((s) => s.url === url)
     if (!sub) {
-      sub = {
+      sub = migrateSub({
         id: randomBytes(5).toString('hex'), url, site: siteOf(url), title: str(raw.title) ?? url,
         preset: toPreset(raw.preset, state.settings.preset), folder: folderFrom(raw.folder),
         enabled: raw.enabled !== false, checking: false, downloadedCount: num(raw.downloadedCount) ?? 0,
         // Kırpılmaz: unutulan her kimlik sonraki denetimde yeniden indirilir.
-        seen: Array.isArray(raw.seen) ? raw.seen.filter((v): v is string => typeof v === 'string') : []
-      } satisfies StoredSubscription
+        seen: Array.isArray(raw.seen) ? raw.seen.filter((v): v is string => typeof v === 'string') : [],
+        kind: raw.kind as StoredSubscription['kind'], sections: toSections(raw.sections)
+      })
       state.subscriptions.push(sub)
       emit({ type: 'subscription', item: toPublicSub(sub) })
     }
     subscriptionIds.set(raw.id, sub.id)
+    if (typeof raw.id === 'string') groupIds.set(`sub-${raw.id}`, `sub-${sub.id}`)
   }
 
   const result: AddResult = { added: [], duplicates: [], invalid: 0 }
@@ -96,11 +128,16 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
     }
     // Dosya yolu taşınmaz ki silme/açma dışarıdan yönlendirilemesin.
     const done = raw.status === 'done'
+    const group = toGroup(raw.group, folderFrom)
+    // Takip grubu, takibin yeni kimliğini izler.
+    if (group) group.id = groupIds.get(group.id) ?? group.id
     const item: StoredDownload = {
       id: randomBytes(5).toString('hex'), url, site: siteOf(url), title: str(raw.title) ?? url,
       author: str(raw.author), duration: num(raw.duration), status: done ? 'done' : 'paused', preset, clip,
       progress: done ? 1 : null, folder: folderFrom(raw.folder), subscriptionId: subscriptionIds.get(raw.subscriptionId),
-      createdAt: num(raw.createdAt) ?? Date.now(), finishedAt: num(raw.finishedAt)
+      createdAt: num(raw.createdAt) ?? Date.now(), finishedAt: num(raw.finishedAt),
+      group, groupIndex: group ? num(raw.groupIndex) : undefined, naming: toNaming(raw.naming), expand: toExpand(raw.expand, folderFrom),
+      collectionTitle: group?.title
     }
     restored.push(item)
     result.added.push(item.id)

@@ -1,7 +1,7 @@
 // Derlenmiş uygulamayı gerçek ağla uçtan uca sınar. Geçici profil ve klasör kullanır, sonunda siler.
 // Önce: npm run engines && npm run build
 import { execFileSync, spawn } from 'node:child_process'
-import { createReadStream, existsSync } from 'node:fs'
+import { createReadStream, existsSync, rmSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import net from 'node:net'
@@ -14,6 +14,17 @@ import { _electron } from 'playwright'
 const root = resolve(fileURLToPath(import.meta.url), '../..')
 const bin = join(root, 'resources', 'bin')
 const base = await mkdtemp(join(tmpdir(), 'videofly-e2e-'))
+// Disk dolmasın: çalışma nasıl biterse bitsin geçici veri silinir (incelemek için VIDEOFLY_KEEP=1).
+const keep = !!process.env.VIDEOFLY_KEEP
+process.on('exit', () => {
+  if (keep) return
+  try {
+    rmSync(base, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {
+    // Hâlâ açık bir dosya varsa klasör kalır.
+  }
+})
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
 const userData = join(base, 'profil')
 const folder = join(base, 'indirilen')
 await mkdir(userData)
@@ -31,6 +42,31 @@ const LIST = 'https://www.youtube.com/playlist?list=PLbpi6ZahtOH6Blw3RGYpWkSByi_
 const media = join(base, 'medya')
 await mkdir(media)
 execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=160x120:rate=10', '-t', '1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', join(media, '1.mp4')])
+
+// Kesit için: 10 sn aralıklı anahtar kare, iki ses dili ve iki altyazılı yerel HLS.
+const hls = join(media, 'hls')
+await mkdir(hls)
+const segments = ['-f', 'hls', '-hls_time', '10', '-hls_playlist_type', 'vod']
+execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=256x144:rate=25', '-t', '120', '-c:v', 'libx264', '-g', '250', '-keyint_min', '250', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', ...segments, join(hls, 'v.m3u8')])
+const clock = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}.000`
+let master = '#EXTM3U\n'
+for (const [i, lang] of ['en', 'tr'].entries()) {
+  execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${440 * (i + 1)}`, '-t', '120', '-c:a', 'aac', ...segments, join(hls, `a_${lang}.m3u8`)])
+  await writeFile(join(hls, `s_${lang}.vtt`), `WEBVTT\n\n${Array.from({ length: 24 }, (_, n) => `${clock(n * 5)} --> ${clock(n * 5 + 4)}\nsatir ${n * 5}\n\n`).join('')}`)
+  await writeFile(join(hls, `s_${lang}.m3u8`), `#EXTM3U\n#EXT-X-TARGETDURATION:120\n#EXT-X-VERSION:3\n#EXTINF:120,\ns_${lang}.vtt\n#EXT-X-ENDLIST\n`)
+  master += `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="${lang}",LANGUAGE="${lang}",DEFAULT=${i ? 'NO' : 'YES'},URI="a_${lang}.m3u8"\n`
+  master += `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="${lang}",LANGUAGE="${lang}",URI="s_${lang}.m3u8"\n`
+}
+await writeFile(join(hls, 'master.m3u8'), `${master}#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=256x144,CODECS="avc1.42c00c,mp4a.40.2",AUDIO="a",SUBTITLES="s"\nv.m3u8\n`)
+
+// Hız ölçümü için yaklaşık 2 MB'lık HLS ve tek dosya.
+const heavy = join(media, 'hiz')
+await mkdir(heavy)
+execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25,noise=alls=60:allf=t', '-t', '30', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '600k', '-maxrate', '600k', '-bufsize', '600k', '-g', '50', '-pix_fmt', 'yuv420p', '-f', 'hls', '-hls_time', '4', '-hls_playlist_type', 'vod', join(heavy, 'v.m3u8')])
+execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-i', join(heavy, 'v.m3u8'), '-c', 'copy', join(heavy, 'tek.mp4')])
+let firstHeavy = 0
+let slowDelay = 0
+
 let feedItems = 0
 const local = http.createServer((req, res) => {
   const host = `http://${req.headers.host}`
@@ -42,6 +78,16 @@ const local = http.createServer((req, res) => {
   if (req.url === '/sayfa') {
     res.setHeader('content-type', 'text/html')
     return res.end('<html><title>Iki video</title><video src="/a.mp4"></video><video src="/b.mp4"></video></html>')
+  }
+  const part = /^\/hls\/([\w.]+)$/.exec(req.url)?.[1]
+  if (part && existsSync(join(hls, part))) return createReadStream(join(hls, part)).pipe(res)
+  const big = /^\/(hiz|yavas)\/([\w.]+)$/.exec(req.url)
+  if (big && existsSync(join(heavy, big[2]))) {
+    firstHeavy ||= Date.now()
+    res.setHeader('content-type', big[2].endsWith('.mp4') ? 'video/mp4' : big[2].endsWith('.ts') ? 'video/mp2t' : 'application/vnd.apple.mpegurl')
+    if (req.method === 'HEAD') return res.end()
+    const send = () => createReadStream(join(heavy, big[2])).pipe(res)
+    return big[1] === 'yavas' && big[2].endsWith('.ts') ? void setTimeout(send, slowDelay) : send()
   }
   res.setHeader('content-type', 'video/mp4')
   if (req.method === 'HEAD') return res.end()
@@ -80,6 +126,9 @@ const results = []
 async function launch() {
   app = await _electron.launch({ args: [root], env: { ...process.env, VIDEOFLY_USER_DATA: userData } })
   page = await app.firstWindow()
+  // Arayüz süreci çökerse nedeni görünsün.
+  app.process().stdout.on('data', (chunk) => String(chunk).includes('SUREC-COKTU') && process.stdout.write(String(chunk)))
+  await app.evaluate(({ app }) => app.on('render-process-gone', (_e, contents, d) => console.log(`SUREC-COKTU ${contents.getURL().slice(0, 40)} ${d.reason} ${d.exitCode}`)))
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()))
   await page.waitForFunction(() => !!window.videofly)
   await until(async () => (await snapshot()).engine.ready, 60_000, 'motor hazır değil')
@@ -234,11 +283,109 @@ try {
     const collection = await api('collection', id)
     expect(collection.ok && collection.value.entries.length === choose.collection.count, 'liste')
     const shortest = [...collection.value.entries].filter((e) => e.duration).sort((a, b) => a.duration - b.duration)[0]
-    const chosen = await api('chooseEntries', id, [shortest.id])
+    const chosen = await api('chooseEntries', id, { entryIds: [shortest.id] })
     expect(chosen.ok && chosen.value.added.length === 1, JSON.stringify(chosen))
     expect(!(await item(id)), 'choose satırı kalmış')
     const d = await finished(chosen.value.added[0])
     return { count: choose.collection.count, secilen: shortest.duration, ...ffprobe(d.filePath), dosya: d.filePath.slice(folder.length + 1) }
+  })
+
+  const probeTags = (file) => JSON.parse(execFileSync(join(bin, 'ffprobe.exe'),
+    ['-v', 'error', '-show_entries', 'format_tags:stream=codec_type,codec_name,width,height:stream_disposition=attached_pic', '-of', 'json', file], { encoding: 'utf8' }))
+  const choices = async (text, patch, timeout = 600_000) => {
+    const id = await addOne({ text, preset: await preset(patch) })
+    await finished(id, timeout, 'choose')
+    const r = await api('collection', id)
+    expect(r.ok, JSON.stringify(r))
+    return { id, list: r.value }
+  }
+  const rows = async (groupId) => (await snapshot()).downloads.filter((d) => d.group?.id === groupId)
+
+  await test('kanal-video-shorts', async () => {
+    const { id, list } = await choices('https://www.youtube.com/@YouTube', { quality: 360 })
+    expect(list.kind === 'channel' && list.sections.includes('videos') && list.sections.includes('shorts'), JSON.stringify(list.sections))
+    const video = list.entries.filter((e) => e.section === 'videos' && e.duration > 10).sort((a, b) => a.duration - b.duration)[0]
+    const short = list.entries.find((e) => e.section === 'shorts')
+    const r = await api('chooseEntries', id, { entryIds: [video.id, short.id], numbered: true })
+    expect(r.ok && r.value.added.length === 2, JSON.stringify(r))
+    const done = []
+    for (const added of r.value.added) done.push(await finished(added))
+    expect(done[0].group.id === done[1].group.id && done[0].group.total === 2 && done[1].groupIndex === 2, JSON.stringify(done.map((d) => d.group)))
+    const files = done.map((d) => d.filePath.slice(folder.length + 1))
+    expect(done.every((d) => /[\\/]\d{2,} [^\\/]+$/.test(d.filePath)), files.join(' | '))
+    const sizes = done.map((d) => ffprobe(d.filePath))
+    expect(sizes.every((p) => Math.min(p.width, p.height) <= 360), JSON.stringify(sizes))
+    return {
+      sekmeler: list.sections.map((s) => `${s}:${list.entries.filter((e) => e.section === s).length}`),
+      goruntulenme: list.entries.filter((e) => e.views !== undefined).length,
+      tarih: list.entries.filter((e) => e.publishedAt).length,
+      dosyalar: files, boyut: sizes.map((p) => `${p.width}x${p.height}`)
+    }
+  })
+
+  await test('album-mp3', async () => {
+    const { id, list } = await choices(LIST, { kind: 'audio', audioFormat: 'mp3', embedThumbnail: true }, 120_000)
+    const picked = [...list.entries].filter((e) => e.duration).sort((a, b) => a.duration - b.duration).slice(0, 2)
+    const r = await api('chooseEntries', id, { entryIds: picked.map((e) => e.id), numbered: true, asAlbum: true })
+    expect(r.ok && r.value.added.length === 2, JSON.stringify(r))
+    const done = []
+    for (const added of r.value.added) done.push(await finished(added))
+    const report = []
+    for (const d of done) {
+      const info = probeTags(d.filePath)
+      const tags = info.format.tags
+      const cover = info.streams.find((s) => s.disposition?.attached_pic)
+      const audio = info.streams.find((s) => s.codec_type === 'audio')
+      expect(audio.codec_name === 'mp3' && tags.album === list.title.replace(/^Album - /, ''), JSON.stringify(tags))
+      expect(new RegExp(`^\\d+/${list.entries.length}$`).test(tags.track), tags.track)
+      expect(tags.artist && tags.album_artist && !/ - Topic/.test(tags.artist), JSON.stringify(tags))
+      expect(cover && cover.width === cover.height, JSON.stringify(cover))
+      report.push({ dosya: d.filePath.slice(folder.length + 1), track: tags.track, artist: tags.artist, album_artist: tags.album_artist, kapak: `${cover.width}x${cover.height}` })
+    }
+    const files = await readdir(done[0].folder)
+    const name = files.find((f) => f.endsWith('.m3u8'))
+    expect(name, files.join(' | '))
+    const m3u8 = await readFile(join(done[0].folder, name), 'utf8')
+    const paths = m3u8.split('\n').filter((l) => l && !l.startsWith('#'))
+    expect(m3u8.startsWith('#EXTM3U') && m3u8.includes('#EXTINF:') && paths.length === 2 && paths.every((p) => existsSync(join(done[0].folder, p))), m3u8)
+    expect(!files.some((f) => /\.(jpg|png|webp)$/.test(f)), files.join(' | '))
+    return { m3u8: name, parcalar: report }
+  })
+
+  await test('kanal-listesi', async () => {
+    const { id, list } = await choices('https://www.youtube.com/@jawed/playlists', { kind: 'audio' }, 180_000)
+    expect(list.sections.join() === 'playlists' && list.entries.every((e) => e.section === 'playlists'), JSON.stringify(list).slice(0, 300))
+    const r = await api('chooseEntries', id, { entryIds: [list.entries[0].id], numbered: true })
+    expect(r.ok && r.value.added.length === 1, JSON.stringify(r))
+    // Satır çözülünce yerine listenin videoları kendi grubuyla gelir.
+    const group = await until(async () => {
+      const row = await item(r.value.added[0])
+      if (row?.status === 'error') throw new Error(JSON.stringify(row.error))
+      return row ? null : (await snapshot()).downloads.find((d) => d.group?.url === list.entries[0].url)?.group
+    }, 180_000, 'liste açılmadı')
+    const members = await rows(group.id)
+    expect(members.length === group.total && group.title === list.entries[0].title, JSON.stringify(group))
+    await api('remove', members.map((d) => d.id), true)
+    return { liste: group.title, video: group.total, klasor: group.folder.slice(folder.length + 1) }
+  })
+
+  // Yalnız adıyla istenince çalışır: binlerce öğelik gerçek kanal.
+  if (only.includes('buyuk-kanal')) await test('buyuk-kanal', async () => {
+    const memory = () => app.evaluate(() => Math.round(process.memoryUsage().rss / 1048576))
+    const before = await memory()
+    const started = Date.now()
+    const { id, list } = await choices('https://www.youtube.com/@GoogleDevelopers/videos', {}, 900_000)
+    const seconds = Math.round((Date.now() - started) / 1000)
+    await sleep(1500)
+    const state = (await stat(join(userData, 'state.json'))).size
+    const listFile = (await stat(join(userData, 'lists', `${id}.json`))).size
+    const read = Date.now()
+    await api('collection', id)
+    const readMs = Date.now() - read
+    const after = await memory()
+    await api('remove', [id], false)
+    expect(list.entries.length > 1000 && state < 100_000 && !existsSync(join(userData, 'lists', `${id}.json`)), `${list.entries.length} ${state}`)
+    return { oge: list.entries.length, saniye: seconds, stateBayt: state, listeBayt: listFile, okumaMs: readMs, anaSurecMB: [before, after] }
   })
 
   await test('altyazi-gorsel', async () => {
@@ -318,6 +465,99 @@ try {
     expect(!s.error && !s.checking, JSON.stringify(s.error))
     await api('unsubscribe', sub.value.id)
     return { arama: search.value.length, takip: s.title }
+  })
+
+  await test('kesit-yerel', async () => {
+    const clip = { start: 63, end: 83 }
+    const out = {}
+    const run = async (patch) => {
+      const id = await addOne({ text: `${LOCAL}/hls/master.m3u8`, allowDuplicate: true, clip, preset: await preset({ embedThumbnail: false, ...patch }) })
+      return finished(id, 120_000)
+    }
+    // Her akışın ilk ve son paket zamanı: hepsi birlikte başlayıp 20 sn içinde bitmeli.
+    const timeline = (file) => {
+      const list = execFileSync(join(bin, 'ffprobe.exe'), ['-v', 'error', '-show_entries', 'packet=stream_index,pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8' })
+      const streams = new Map()
+      for (const [index, time] of list.trim().split(/\r?\n/).map((l) => l.split(',').map(Number))) {
+        const [a, b] = streams.get(index) ?? [time, time]
+        streams.set(index, [Math.min(a, time), Math.max(b, time)])
+      }
+      const { duration } = ffprobe(file)
+      expect(Math.abs(duration - 20) < 0.3, `süre ${duration} ${file}`)
+      expect([...streams.values()].every(([a, b]) => Math.abs(a) < 0.1 && b < 20.2), `zaman çizgisi ${JSON.stringify([...streams])}`)
+      return { sure: duration, akis: streams.size }
+    }
+    const subtitles = { enabled: true, langs: ['tr', 'en'], auto: false, embed: true }
+
+    const gomulu = await run({ subtitles, audioLangs: ['tr'] })
+    out.gomulu = timeline(gomulu.filePath)
+    expect(out.gomulu.akis === 5, `akış sayısı ${out.gomulu.akis} ${execFileSync(join(bin, "ffprobe.exe"), ["-v", "error", "-show_entries", "stream=codec_type,codec_name:stream_tags=language", "-of", "compact=p=0:nk=1", gomulu.filePath], { encoding: "utf8" })}`)
+    const srt = execFileSync(join(bin, 'ffmpeg.exe'), ['-v', 'error', '-i', gomulu.filePath, '-map', '0:s:0', '-f', 'srt', '-'], { encoding: 'utf8' }).replaceAll('\r', '')
+    expect(/^1\n00:00:00,000 --> 00:00:01,000\nsatir 60/.test(srt), srt.slice(0, 120))
+
+    const yan = await run({ compat: 'universal', subtitles: { ...subtitles, langs: ['tr'], embed: false } })
+    out.evrensel = timeline(yan.filePath)
+    const sidecar = await readFile(yan.filePath.replace(/\.mp4$/, '.tr.srt'), 'utf8')
+    expect(sidecar.includes('satir 80') && !sidecar.includes('satir 55') && !/00:00:(2[1-9]|[3-5])/.test(sidecar), sidecar)
+
+    const tek = await run({ subtitles: { ...subtitles, langs: ['tr'] } })
+    out.tekAltyazi = timeline(tek.filePath)
+
+    const ses = await run({ kind: 'audio' })
+    out.ses = timeline(ses.filePath)
+    const mp3 = await run({ kind: 'audio', audioFormat: 'mp3' })
+    out.mp3 = timeline(mp3.filePath)
+    await api('remove', (await snapshot()).downloads.filter((d) => d.url.endsWith('master.m3u8')).map((d) => d.id), true)
+    return out
+  })
+
+  await test('hiz-siniri', async () => {
+    const LIMIT = 200
+    const plain = await preset({ embedThumbnail: false, embedMetadata: false })
+    const ids = []
+    const add = async (req) => {
+      ids.push(await addOne({ allowDuplicate: true, preset: plain, ...req }))
+      return ids.at(-1)
+    }
+    const rate = (bytes) => Math.round(bytes / 1024 / ((Date.now() - firstHeavy) / 1000))
+    const out = {}
+    await api('updateSettings', { speedLimitKBps: LIMIT, concurrent: 3 })
+    try {
+      // HLS (4 parça iş parçacığı) ve tek dosya aynı anda: toplam sınırda kalmalı.
+      firstHeavy = 0
+      const done = await Promise.all([await add({ text: `${LOCAL}/hiz/v.m3u8` }), await add({ text: `${LOCAL}/hiz/tek.mp4` })].map((id) => finished(id, 90_000)))
+      let bytes = 0
+      for (const d of done) bytes += (await stat(d.filePath)).size
+      out.toplam = rate(bytes)
+      expect(out.toplam <= LIMIT * 1.1 && out.toplam > LIMIT * 0.5, `toplam ${out.toplam} KB/s`)
+
+      firstHeavy = 0
+      const clipped = await finished(await add({ text: `${LOCAL}/hiz/v.m3u8`, clip: { start: 4, end: 24 } }), 90_000)
+      // FFmpeg kesit için yaklaşık 24 sn'lik parçayı okur.
+      const seconds = (Date.now() - firstHeavy) / 1000
+      out.kesitSn = Math.round(seconds)
+      expect(seconds > 6, `kesit sınırsız indi (${seconds} sn)`)
+      expect(Math.abs(ffprobe(clipped.filePath).duration - 20) < 0.3, 'kesit süresi')
+
+      // Sınırsız başlayan indirmeye sınır sonradan uygulanır.
+      await api('updateSettings', { speedLimitKBps: 0 })
+      slowDelay = 2500
+      const late = await add({ text: `${LOCAL}/yavas/v.m3u8` })
+      await until(async () => (await item(late))?.status === 'downloading', 30_000, 'indiriyor')
+      await sleep(1500)
+      slowDelay = 0
+      firstHeavy = 0
+      await api('updateSettings', { speedLimitKBps: LIMIT })
+      const d = await finished(late, 90_000)
+      // Yeniden başlayan iş kalan parçaları sınırla alır.
+      const took = (Date.now() - firstHeavy) / 1000
+      out.sonradanSn = Math.round(took)
+      expect(took > 3 && Math.abs(ffprobe(d.filePath).duration - 30) < 0.5, `sonradan ${took} sn`)
+    } finally {
+      await api('updateSettings', { speedLimitKBps: 0 })
+      await api('remove', ids, true)
+    }
+    return out
   })
 
   await test('bos-liste-yeniden', async () => {
@@ -507,6 +747,24 @@ try {
     expect(accounts.every((a) => !a.connected), 'hesap bağlı görünüyor')
     return { pencereler: open }
   })
+  // En sonda durmalı: uygulamayı kapatır.
+  await test('kapanis-site-sonrasi', async () => {
+    await api('updateSettings', { closeToTray: false })
+    await api('openSite', 'instagram')
+    await sleep(6000)
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('data:')).close())
+    await sleep(1000)
+    const child = app.process()
+    const gone = new Promise((done) => child.once('exit', () => done(true)))
+    const start = Date.now()
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().startsWith('vf-app:')).close()).catch(() => undefined)
+    const closed = await Promise.race([gone, sleep(10_000).then(() => false)])
+    const ms = Date.now() - start
+    if (!closed) child.kill()
+    app = undefined
+    expect(closed && ms < 3000, `kapanış ${closed ? ms : '>10000'} ms`)
+    return { ms }
+  })
 } finally {
   await app?.close().catch(() => undefined)
   local.closeAllConnections()
@@ -519,8 +777,8 @@ try {
   console.log(`${left.length ? 'KALDI' : 'GEÇTİ'}  temizlik (kalan süreç: ${left.length})`)
   console.log(`geçici çerez/PyInstaller dosyaları: ${await readdir(join(userData, 'tmp')).then((l) => l.length, () => 0)}`)
   console.log(`arayüz konsol hataları: ${consoleErrors.length} ${consoleErrors.slice(0, 5).join(' | ')}`)
-  await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
-  console.log(`geçici veri silindi: ${!existsSync(base)}`)
+  if (!keep) await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 })
+  console.log(keep ? `geçici veri saklandı: ${base}` : `geçici veri silindi: ${!existsSync(base)}`)
 }
 
 const failed = results.filter(([, ok]) => !ok)

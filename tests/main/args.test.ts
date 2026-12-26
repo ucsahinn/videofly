@@ -50,7 +50,7 @@ describe('presetArgs', () => {
       { clip: { start: 0, end: 6 } }
     )
     expect(value(args, '--sub-langs')).toBe('tr,tr-[A-Z]{2}')
-    expect(args).toEqual(expect.arrayContaining(['--write-subs', '--write-auto-subs', '--embed-subs', '--sponsorblock-remove', '--force-keyframes-at-cuts']))
+    expect(args).toEqual(expect.arrayContaining(['--write-subs', '--write-auto-subs', '--convert-subs', '--sponsorblock-remove', '--force-keyframes-at-cuts']))
     expect(value(args, '--download-sections')).toBe('*0-6')
   })
 })

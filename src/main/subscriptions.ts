@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import type { AppEvent, CollectionEntry, Result, Subscription } from '@shared/types'
+import type { AppEvent, CollectionEntry, Result, Section, Subscription } from '@shared/types'
 import { EngineError, toFailure } from './engine/errors'
 import type { ParsedInfo } from './engine/info'
-import { isChannelUrl, isNewestFirst, normalizeUrl } from './lib/urls'
+import { SECTIONS, toSections } from './lib/lists'
+import { channelRoot, isChannelUrl, isNewestFirst, normalizeUrl } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, toPreset } from './settings'
 import { toPublicSub, type Store, type StoredSubscription } from './store'
@@ -57,8 +58,16 @@ export class Subscriptions {
   }
 
   // Listelere yeni videolar çoğunlukla sona eklenir; yalnız kanallarda ilk 30 yeterli.
-  private lookup(url: string, wanted = 0): Promise<ParsedInfo> {
-    return this.queue.lookup(url, isChannelUrl(url) ? Math.max(CHECK_LIMIT, wanted) : undefined)
+  private lookup(url: string, sections: Section[] | undefined, wanted = 0): Promise<ParsedInfo> {
+    return this.queue.lookup(url, isChannelUrl(url) ? Math.max(CHECK_LIMIT, wanted) : undefined, sections)
+  }
+
+  /** Yeni girdiler sıraya: takibin tek grubuna; oynatma listeleri çözülmek üzere ayrı satır olur. */
+  private enqueue(sub: StoredSubscription, entries: CollectionEntry[]): void {
+    this.queue.addEntries(entries, {
+      preset: sub.preset, folder: sub.folder, subscriptionId: sub.id, collectionTitle: sub.title,
+      group: { id: `sub-${sub.id}`, title: sub.title, kind: sub.kind, url: sub.url }
+    })
   }
 
   /** Kuyruk videoyu henüz indirilemez bulduysa sonraki denetimde yeniden görülür. */
@@ -69,20 +78,34 @@ export class Subscriptions {
     this.store.save()
   }
 
-  async subscribe(req: { url: string; preset?: unknown; folder?: unknown; downloadLatest: unknown }): Promise<Result<Subscription>> {
+  async subscribe(req: { url: string; preset?: unknown; folder?: unknown; downloadLatest: unknown; sections?: unknown }): Promise<Result<Subscription>> {
     try {
       const { url: plain, listUrl } = normalizeUrl(String(req.url))
-      const url = listUrl ?? plain
-      const existing = this.list.find((s) => s.url === url)
+      const root = listUrl ? null : channelRoot(plain)
+      const url = root?.base ?? listUrl ?? plain
+      const existing = this.list.find((s) => (root ? channelRoot(s.url)?.base === root.base : s.url === url))
       if (existing) return { ok: true, value: toPublicSub(existing) }
       const latest = Math.min(100, Math.max(0, Math.round(Number(req.downloadLatest) || 0)))
-      const { analysis, pendingIds, dates } = await this.lookup(url, latest)
+      const asked = toSections(req.sections)
+      let sections = !root ? undefined : asked.length ? asked : [root.tab ?? 'videos' as const]
+      let parsed = await this.lookup(url, sections, latest)
+      // Videolar sekmesi olmayan kanalda ilk var olan sekme izlenir.
+      if (root && !asked.length && !root.tab && parsed.analysis.type === 'collection' && !parsed.analysis.entries.length) {
+        const all = await this.lookup(url, SECTIONS, latest)
+        const first = all.analysis.type === 'collection' ? all.analysis.sections?.[0] : undefined
+        if (first) {
+          sections = [first]
+          parsed = await this.lookup(url, sections, latest)
+        }
+      }
+      const { analysis, pendingIds, dates, failed } = parsed
       if (analysis.type !== 'collection') throw new EngineError('unsupported', 'Takip için kanal ya da liste bağlantısı gerekir')
 
       const settings = this.store.state.settings
       // Kanal görseli liste cevabında güvenilir değil; en yeni videonunki kullanılır.
       const thumb = analysis.entries[0]?.thumb
       if (thumb) this.prefetch(thumb)
+      const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
       const sub: StoredSubscription = {
         id: randomBytes(5).toString('hex'),
         url,
@@ -92,17 +115,19 @@ export class Subscriptions {
         preset: toPreset(req.preset ?? settings.preset, settings.preset),
         folder: absolutePath(req.folder) ? req.folder : settings.folder,
         enabled: true,
+        kind: analysis.kind,
+        sections,
         lastCheckedAt: Date.now(),
         downloadedCount: 0,
         checking: false,
-        seen: analysis.entries.filter((e) => !pendingIds?.has(e.id)).map((e) => e.id)
+        seen: ready.map((e) => e.id),
+        unprimed: failed?.length ? failed : undefined
       }
       this.list.push(sub)
       this.changed(sub)
-      const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
-      this.queue.addEntries(pickLatest(ready, latest, url, dates), {
-        preset: sub.preset, folder: sub.folder, subscriptionId: sub.id, collectionTitle: sub.title
-      })
+      // "Son N" her sekme için ayrı: Shorts videoların yerini almaz.
+      const groups = [...new Set(ready.map((e) => e.section))].map((s) => ready.filter((e) => e.section === s))
+      this.enqueue(sub, groups.flatMap((entries) => pickLatest(entries, latest, url, dates)))
       return { ok: true, value: toPublicSub(sub) }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -114,17 +139,22 @@ export class Subscriptions {
     sub.checking = true
     this.changed(sub)
     try {
-      const { analysis, pendingIds } = await this.lookup(sub.url)
+      // Yeni sekmenin ilk taraması daha geniş: sonradan kayan eski videolar yeni sayılmasın.
+      // Denetim sürerken sekme eklenebilir: yalnız bu taramanın sekmeleri hesaba katılır.
+      const scanned = sub.sections
+      const priming = sub.unprimed
+      const { analysis, pendingIds, failed } = await this.lookup(sub.url, scanned, priming ? CHECK_LIMIT * 2 : 0)
       if (analysis.type !== 'collection') throw new EngineError('unavailable', 'Liste artık okunamıyor')
       if (!this.list.includes(sub)) return
       const seen = new Set(sub.seen)
       const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
-      const fresh = ready.filter((e) => !seen.has(e.id))
+      const fresh = ready.filter((e) => !seen.has(e.id) && !(e.section && priming?.includes(e.section)))
       sub.seen = remember(ready.map((e) => e.id), sub.seen)
+      // Okunamayan sekme bir sonraki denetimde işaretlenir.
+      const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || failed?.includes(s)) ?? []
+      sub.unprimed = left.length ? left : undefined
       // Eskiden yeniye sıraya girsin.
-      this.queue.addEntries(isNewestFirst(sub.url) ? fresh.reverse() : fresh, {
-        preset: sub.preset, folder: sub.folder, subscriptionId: sub.id, collectionTitle: sub.title
-      })
+      this.enqueue(sub, isNewestFirst(sub.url) ? fresh.reverse() : fresh)
       sub.error = undefined
     } catch (e) {
       sub.error = toFailure(e)
@@ -141,13 +171,23 @@ export class Subscriptions {
     for (const sub of targets) await this.checkOne(sub)
   }
 
-  update(id: string, patch: { enabled?: unknown; preset?: unknown; folder?: unknown }): void {
+  update(id: string, patch: { enabled?: unknown; preset?: unknown; folder?: unknown; sections?: unknown }): void {
     const sub = this.list.find((s) => s.id === id)
     if (!sub) return
     if (typeof patch.enabled === 'boolean') sub.enabled = patch.enabled
     if (patch.preset !== undefined) sub.preset = toPreset(patch.preset, sub.preset)
     if (absolutePath(patch.folder)) sub.folder = patch.folder
+    const sections = toSections(patch.sections)
+    let added: Section[] = []
+    if (sub.sections && sections.length) {
+      added = sections.filter((s) => !sub.sections!.includes(s))
+      const waiting = [...(sub.unprimed ?? []), ...added].filter((s) => sections.includes(s))
+      sub.unprimed = waiting.length ? waiting : undefined
+      sub.sections = sections
+    }
     this.changed(sub)
+    // Var olanlar hemen görülmüş sayılsın.
+    if (added.length) void this.check(sub.id)
   }
 
   remove(id: string): void {

@@ -7,13 +7,15 @@ const RULES: [ErrorCode, RegExp][] = [
   ['drm', /\bDRM\b/i],
   ['not_started', /premieres? in|live event will begin|has not (yet )?started|not yet (been )?(started|available)|is upcoming/i],
   ['rate_limited', /HTTP Error 429|too many requests/i],
+  // "Confirm your age" bu kurala girmez: o giriş ister.
+  ['bot_check', /(confirm|verify) (that )?you(['’]re| are) (not a (ro)?bot|human)|not a (ro)?bot|are you (a )?(human|robot)|unusual traffic|captcha|anti-bot/i],
   ['geo', /(not available|unavailable|blocked).{0,40}(country|region|location)|geo.?restrict|IP address is blocked|in your country/i],
   ['private', /private video|video is private|(account|post|content) is private|protected (tweets|posts)/i],
   ['login_required', /log(ged)?[ -]?in\b|sign[ -]?in\b|login|--cookies|empty media response|age.?restricted|confirm your age|members?[ -]only|join this channel|requires? (authentication|authorization)|NSFW/i],
   ['rate_limited', /rate.?limit/i],
   ['no_video', /no video (could be found|formats? found|in this)|there('s| is) no video|no media found|does not (contain|have) (a |any )?video/i],
   ['unsupported', /unsupported URL|is not a valid URL/i],
-  ['unavailable', /video unavailable|has been (removed|deleted|terminated)|does not exist|no longer (available|exists)|HTTP Error (404|410)|(video|content|post|tweet) is (not available|unavailable)/i],
+  ['unavailable', /video unavailable|access forbidden|has been (removed|deleted|terminated)|does not exist|no longer (available|exists)|HTTP Error (404|410)|(video|content|post|tweet) is (not available|unavailable)/i],
   ['network', /timed? ?out|getaddrinfo|temporary failure|name resolution|connection (reset|refused|aborted|broken)|remote end closed|incompleteread|network is unreachable|SSL|HTTP Error (403|5\d\d)|winerror 100\d\d|unable to download (webpage|api|json|video data)|transport ?error|proxy/i]
 ]
 
@@ -36,8 +38,19 @@ export function errorDetail(stderr: string): string {
 
 export function mapError(stderr: string): { code: ErrorCode; detail: string } {
   const detail = errorDetail(stderr)
+  if (/could not (find|copy) \S+ cookies? database|failed to decrypt with DPAPI/i.test(detail)) {
+    return { code: 'login_required', detail: `Tarayıcı çerezleri okunamadı (tarayıcı kurulu değil ya da hiç açılmamış olabilir). ${detail}`.slice(0, 500) }
+  }
   const code = RULES.find(([, pattern]) => pattern.test(detail))?.[0] ?? 'unknown'
   return { code, detail }
+}
+
+const NO_AUDIO = /unable to obtain file audio codec|requested format is not available|does not contain any stream/i
+
+/** Ses istenen işte bu iletiler kaynakta ses akışı olmadığını söyler ("ba/b" başka türlü boş kalmaz). */
+export function mapJobError(stderr: string, kind: 'video' | 'audio'): { code: ErrorCode; detail: string } {
+  const failure = mapError(stderr)
+  return kind === 'audio' && NO_AUDIO.test(failure.detail) ? { ...failure, code: 'no_video' } : failure
 }
 
 export class EngineError extends Error {

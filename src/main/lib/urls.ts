@@ -1,5 +1,5 @@
 import { BlockList, isIP } from 'node:net'
-import type { SiteId } from '@shared/types'
+import type { Section, SiteId } from '@shared/types'
 
 const SITE_DOMAINS: Record<SiteId, string[]> = {
   youtube: ['youtube.com', 'youtu.be', 'youtube-nocookie.com'],
@@ -101,6 +101,17 @@ const TRACKING = /^(utm_\w+|si|igsh|igshid|fbclid|gclid|feature|pp|ref_src|ref_u
 
 export interface NormalizedUrl { url: string; listUrl?: string }
 
+const CHANNEL = /^(\/(@[^/]+|(?:c|channel|user)\/[^/]+))(?:\/(videos|shorts|streams|playlists|featured))?\/?$/
+
+/** YouTube kanal kökü ya da sekmesi: kök adres ve varsa istenen sekme. */
+export function channelRoot(value: string): { base: string; tab: Section | undefined } | null {
+  const url = parseHttpUrl(value)
+  if (!url || knownSite(url.hostname) !== 'youtube') return null
+  const match = CHANNEL.exec(url.pathname)
+  if (!match) return null
+  return { base: `${url.origin}${match[1]}`, tab: match[3] === 'featured' ? undefined : (match[3] as Section | undefined) }
+}
+
 /** Aynı videonun farklı yazılışlarını tek biçime indirir. */
 export function normalizeUrl(value: string): NormalizedUrl {
   const url = parseHttpUrl(value)
@@ -122,10 +133,9 @@ export function normalizeUrl(value: string): NormalizedUrl {
         : list.startsWith('RD') ? `${watch}&list=${list}` : `https://www.youtube.com/playlist?list=${list}`
       return listUrl ? { url: watch, listUrl } : { url: watch }
     }
-    // Kanal kökü sekme listesi döndürür; videolar sekmesine in.
-    if (/^\/(@[^/]+|(c|channel|user)\/[^/]+)\/?$/.test(url.pathname)) {
-      url.pathname = `${url.pathname.replace(/\/$/, '')}/videos`
-    }
+    // Kanal kökü olduğu gibi kalır (sekmeler ayrı ayrı sorgulanır); /featured aynı şeydir.
+    const channel = CHANNEL.exec(url.pathname)
+    if (channel) url.pathname = channel[3] && channel[3] !== 'featured' ? `${channel[1]}/${channel[3]}` : channel[1]!
   }
   if (site === 'x') {
     url.searchParams.delete('s')

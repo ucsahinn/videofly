@@ -10,6 +10,7 @@ import { toFailure } from './engine/errors'
 import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
 import { MEDIA_EXTENSIONS } from './lib/filenames'
+import { toSections } from './lib/lists'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
 import { isObject, toPreset } from './settings'
@@ -98,8 +99,17 @@ export function registerIpc(deps: IpcDeps): void {
     return queue.add({ ...(gate.strip(r, 'folder') as unknown as AddRequest), text: text(r.text, 2_000_000), allowDuplicate: r.allowDuplicate === true })
   })
   handle('collection', (id) => queue.collection(text(id)))
-  handle('chooseEntries', (id, entryIds, preset) =>
-    queue.chooseEntries(text(id), entryIds === null ? null : ids(entryIds), preset ? toPreset(preset, store.state.settings.preset) : undefined))
+  handle('chooseEntries', (id, choice) => {
+    const c = gate.strip(object(choice), 'folder')
+    return queue.chooseEntries(text(id), {
+      entryIds: c.entryIds === null ? null : ids(c.entryIds),
+      sections: toSections(c.sections),
+      preset: c.preset ? toPreset(c.preset, store.state.settings.preset) : undefined,
+      folder: typeof c.folder === 'string' ? c.folder : undefined,
+      numbered: c.numbered === true,
+      asAlbum: c.asAlbum === true
+    })
+  })
   handle('pause', (list) => queue.pause(ids(list)))
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))
@@ -125,7 +135,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('subscribe', (req) => {
     const r = object(req)
-    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: gate.strip(r, 'folder').folder, downloadLatest: r.downloadLatest })
+    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: gate.strip(r, 'folder').folder, downloadLatest: r.downloadLatest, sections: r.sections })
   })
   handle('updateSubscription', (id, patch) => deps.subscriptions.update(text(id), gate.strip(object(patch), 'folder')))
   handle('unsubscribe', (id) => deps.subscriptions.remove(text(id)))
