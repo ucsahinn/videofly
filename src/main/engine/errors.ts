@@ -36,10 +36,20 @@ export function errorDetail(stderr: string): string {
   return redact(line).slice(0, 500)
 }
 
+const NO_BROWSER = {
+  tr: 'Tarayıcı çerezleri okunamadı (tarayıcı kurulu değil ya da hiç açılmamış olabilir).',
+  en: 'Could not read browser cookies (the browser may not be installed or was never opened).'
+}
+let language: () => keyof typeof NO_BROWSER = () => 'tr'
+/** Kullanıcıya görünen açıklamaların dili. */
+export function setErrorLanguage(current: typeof language): void {
+  language = current
+}
+
 export function mapError(stderr: string): { code: ErrorCode; detail: string } {
   const detail = errorDetail(stderr)
   if (/could not (find|copy) \S+ cookies? database|failed to decrypt with DPAPI/i.test(detail)) {
-    return { code: 'login_required', detail: `Tarayıcı çerezleri okunamadı (tarayıcı kurulu değil ya da hiç açılmamış olabilir). ${detail}`.slice(0, 500) }
+    return { code: 'login_required', detail: `${NO_BROWSER[language()]} ${detail}`.slice(0, 500) }
   }
   const code = RULES.find(([, pattern]) => pattern.test(detail))?.[0] ?? 'unknown'
   return { code, detail }

@@ -51,12 +51,14 @@ function videoArgs(preset: Preset, ctx: ArgContext): string[] {
   const sort = ['lang', res, 'fps', 'hdr:12', 'quality', 'vbr', 'vcodec', 'channels', 'acodec', 'proto', 'br']
   const extra = extraAudioLangs(preset, ctx)
   const dubs = extra.map((l) => `+ba[language^=${l}]`).join('')
+  // Özgün dil bilinmiyorsa (HLS'de diller eşit) ilk ses istenen dublajlardan biri olup iki kez eklenmesin.
+  const first = ctx.originalLang ? '' : extra.map((l) => `[language!^=?${l}]`).join('')
   let format = 'bv*+ba/b'
   if (preset.compat === 'universal') {
     format = `bv*${H264}+ba${AAC}/b${H264}${AAC}/bv*${H264}+ba/b${H264}/bv*+ba/b`
-    if (dubs) format = `bv${H264}+ba${AAC}${extra.map((l) => `+ba[language^=${l}]${AAC}`).join('')}/bv+ba${dubs}/${format}`
+    if (dubs) format = `bv${H264}+ba${AAC}${first}${extra.map((l) => `+ba[language^=${l}]${AAC}`).join('')}/bv+ba${first}${dubs}/${format}`
   } else if (dubs) {
-    format = `bv+ba${dubs}/${format}`
+    format = `bv+ba${first}${dubs}/${format}`
   }
   return [
     '-f', format,
@@ -101,6 +103,8 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
     args.push('--download-sections', `*${ctx.clip.start}-${ctx.clip.end}`, '--force-keyframes-at-cuts')
     // Kesin kesim yeniden kodlama ister; görsel kayıp olmayacak ayarla. Kopyalanan ses
     // önceki dizin noktasından başlar ve görüntüyle kayar: o da yeniden kodlanır.
+    // Yalnız birleşik WebM veren kaynakta H.264/AAC .webm'e yazılamaz: ad seçimden sonra mkv olur.
+    if (video) args.push('--replace-in-metadata', 'video:ext', '^webm$', 'mkv')
     if (video) args.push('--downloader-args', 'ffmpeg_o:-c:v libx264 -preset veryfast -crf 17 -c:a aac -b:a 320k')
   }
   return args

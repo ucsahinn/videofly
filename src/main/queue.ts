@@ -79,10 +79,14 @@ const ITEM_ID = /^[0-9a-f]{10}$/
 
 interface Running { controller: AbortController; done: Promise<void>; site: string }
 
+const PLAYLIST_DELAY = 1000
+
 export class Queue {
   private jobs = new Map<string, Running>()
   private thumbQueue: StoredDownload[] = []
   private thumbWorkers = 0
+  private playlists = new Map<string, { folder: string; title: string; groupId: string }>()
+  private playlistTimer: NodeJS.Timeout | undefined
   /** Hız sınırı yokken başlayan indirmeler: sınır açılınca yeniden başlatılır. */
   private direct = new Set<string>()
   private analyses = new Map<string, Running>()
@@ -311,17 +315,17 @@ export class Queue {
   }
 
   /** Kanal bağlantısında sekmeler ayrı ayrı sorgulanır; her sorgu kendi çerez dosyasıyla. */
-  private inspect(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register, sections?: Section[]): Promise<ParsedInfo> {
+  private inspect(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register, sections?: Section[], tolerate?: boolean): Promise<ParsedInfo> {
     const channel = channelRoot(url)
     if (!channel) return this.querySingle(url, signal, limit, register)
     const wanted = sections ?? (channel.tab ? [channel.tab] : SECTIONS)
-    return listChannel((tab) => this.querySingle(tab, signal, limit, register), channel.base, wanted, url)
+    return listChannel((tab) => this.querySingle(tab, signal, limit, register), channel.base, wanted, url, tolerate)
   }
 
   /** Tek seferlik bilgi sorgusu; sections yalnız kanallarda. */
-  async lookup(rawUrl: string, limit?: number, sections?: Section[]): Promise<ParsedInfo> {
+  async lookup(rawUrl: string, limit?: number, sections?: Section[], tolerate?: boolean): Promise<ParsedInfo> {
     if (!parseHttpUrl(rawUrl)) throw new EngineError('unsupported', 'Geçersiz bağlantı')
-    return this.inspect(normalizeUrl(rawUrl).url, undefined, limit, this.deps.thumbs.register, sections)
+    return this.inspect(normalizeUrl(rawUrl).url, undefined, limit, this.deps.thumbs.register, sections, tolerate)
   }
 
   /** Satırın bağlantısını çözer; liste çıkarsa görsel kaynaklarını da saklar. */
@@ -661,26 +665,49 @@ export class Queue {
   }
 
   /** Albüm grubunun çalma listesini biten parçalarla yeniden yazar. */
+  /** Grup başına tek, gecikmeli yazım: her biten parçada bütün grubu diskte aramak O(n²) olurdu. */
   private writePlaylist(item: StoredDownload): void {
-    const { group } = item
+    const { group, folder } = item
     const album = item.naming?.album
     if (!group || !album) return
-    const tracks = this.items
-      .filter((i) => i.group?.id === group.id && i.folder === item.folder && i.status === 'done' && i.filePath && existsSync(i.filePath))
-      .map((i) => ({ order: i.naming!.album?.track ?? 0, file: i.filePath!, duration: i.duration, title: i.author ? `${stripTopic(i.author)} - ${i.title}` : i.title }))
-    try {
-      if (existsSync(item.folder)) writeM3u8(item.folder, album.title, group.id, tracks)
-    } catch (e) {
-      this.deps.log(`çalma listesi yazılamadı ${item.id}: ${e instanceof Error ? e.message : e}`)
-    }
+    this.playlists.set(`${group.id}|${folder}`, { folder, title: album.title, groupId: group.id })
+    // Kapanırken biten iş beklemez.
+    if (this.closing) this.flushPlaylists()
+    else this.playlistTimer ??= setTimeout(() => this.flushPlaylists(), PLAYLIST_DELAY)
   }
 
-  private async stop(id: string): Promise<void> {
+  private flushPlaylists(): void {
+    clearTimeout(this.playlistTimer)
+    this.playlistTimer = undefined
+    for (const { folder, title, groupId } of this.playlists.values()) {
+      const tracks = this.items
+        .filter((i) => i.group?.id === groupId && i.folder === folder && i.status === 'done' && i.filePath && existsSync(i.filePath))
+        .map((i) => ({ order: i.naming!.album?.track ?? 0, file: i.filePath!, duration: i.duration, title: i.author ? `${stripTopic(i.author)} - ${i.title}` : i.title }))
+      try {
+        if (existsSync(folder)) writeM3u8(folder, title, groupId, tracks)
+      } catch (e) {
+        this.deps.log(`çalma listesi yazılamadı ${groupId}: ${e instanceof Error ? e.message : e}`)
+      }
+    }
+    this.playlists.clear()
+  }
+
+  /** İlk `await`ten önce, eşzamanlı: bekleyen deneme ve süren iş hemen iptal edilir. */
+  private abort(id: string): Running | undefined {
     clearTimeout(this.waiting.get(id))
     this.waiting.delete(id)
     const running = this.jobs.get(id) ?? this.analyses.get(id)
     running?.controller.abort()
-    await running?.done
+    return running
+  }
+
+  private async stop(id: string): Promise<void> {
+    await this.abort(id)?.done
+  }
+
+  /** Süren işlerin son adımları (ölçüm, taşıma) bitince çözülür. */
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.jobs.values(), ...this.analyses.values()].map((r) => r.done))
   }
 
   async pause(ids: string[]): Promise<void> {
@@ -741,7 +768,11 @@ export class Queue {
 
   async remove(ids: string[], deleteFiles: boolean): Promise<void> {
     const targets = this.items.filter((i) => ids.includes(i.id))
-    for (const item of targets) item.status = 'paused'
+    // Hepsi birden iptal edilir: sırasını bekleyen bir liste açılımı "tümünü kaldır"dan sonra video eklemesin.
+    for (const item of targets) {
+      item.status = 'paused'
+      this.abort(item.id)
+    }
     const gone: string[] = []
     for (const item of targets) {
       await this.stop(item.id)
@@ -805,6 +836,7 @@ export class Queue {
   /** Kapanış: durumlar olduğu gibi kalır ki açılışta sıraya dönsün. */
   shutdown(): void {
     this.closing = true
+    this.flushPlaylists()
     clearTimeout(this.wake)
     for (const timer of this.waiting.values()) clearTimeout(timer)
     for (const { controller } of [...this.jobs.values(), ...this.analyses.values()]) controller.abort()

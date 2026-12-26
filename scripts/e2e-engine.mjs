@@ -345,8 +345,11 @@ try {
     const files = await readdir(done[0].folder)
     const name = files.find((f) => f.endsWith('.m3u8'))
     expect(name, files.join(' | '))
+    // Liste gecikmeli yazılır: ikinci parça görünene kadar beklenir.
+    const listed = async () => (await readFile(join(done[0].folder, name), 'utf8')).split('\n').filter((l) => l && !l.startsWith('#'))
+    await until(async () => (await listed()).length === 2, 10_000, 'çalma listesi')
     const m3u8 = await readFile(join(done[0].folder, name), 'utf8')
-    const paths = m3u8.split('\n').filter((l) => l && !l.startsWith('#'))
+    const paths = await listed()
     expect(m3u8.startsWith('#EXTM3U') && m3u8.includes('#EXTINF:') && paths.length === 2 && paths.every((p) => existsSync(join(done[0].folder, p))), m3u8)
     expect(!files.some((f) => /\.(jpg|png|webp)$/.test(f)), files.join(' | '))
     return { m3u8: name, parcalar: report }

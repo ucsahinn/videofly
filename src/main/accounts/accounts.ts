@@ -66,6 +66,14 @@ export class Accounts {
   }
 
   async disconnect(site: SiteId): Promise<void> {
+    await this.signOut(site)
+    // Kapanmadan yola çıkmış bir yanıt çerezi yeniden yazabilir: kısa süre sonra bir kez daha.
+    await new Promise((done) => setTimeout(done, 700))
+    await this.signOut(site)
+    await this.refresh()
+  }
+
+  private async signOut(site: SiteId): Promise<void> {
     const hosts = new Set(authDomains(site).flatMap((d) => [d, `www.${d}`, `m.${d}`, `accounts.${d}`]))
     for (const c of await this.session.cookies.get({})) {
       const host = (c.domain ?? '').replace(/^\./, '')
@@ -75,7 +83,6 @@ export class Accounts {
     }
     for (const host of hosts) await this.session.clearStorageData({ origin: `https://${host}` })
     await this.session.cookies.flushStore()
-    await this.refresh()
   }
 
   private async write(content: string): Promise<CookieLease> {

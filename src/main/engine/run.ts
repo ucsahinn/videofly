@@ -1,10 +1,12 @@
-import { execFile, execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { EngineError } from './errors'
 
 const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe')
-const live = new Set<number>()
+/** Yalnız tutamacı hâlâ bizde olan, çıkmamış çocuklar: PID yeniden kullanılmış olamaz. */
+const live = new Set<ChildProcess>()
+const running = (child: ChildProcess): boolean => !!child.pid && child.exitCode === null && child.signalCode === null
 const idleListeners = new Set<() => void>()
 let busy = 0
 
@@ -41,14 +43,13 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new EngineError('unknown', 'aborted'))
     const child = spawn(file, args, { windowsHide: true, shell: false, env: options.env })
-    const pid = child.pid
-    if (pid) live.add(pid)
+    if (child.pid) live.add(child)
     if (options.holdsEngine) busy++
     const out: Buffer[] = []
     let stderr = ''
     const kill = () => {
       // yt-dlp.exe (PyInstaller) asıl işi alt süreçte yapar: bütün ağaç kapatılmalı.
-      if (pid && live.has(pid)) execFile(taskkill, ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => undefined)
+      if (live.has(child) && running(child)) execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => undefined)
     }
     options.signal?.addEventListener('abort', kill, { once: true })
     const timer = options.timeoutMs ? setTimeout(kill, options.timeoutMs) : undefined
@@ -70,7 +71,7 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
       settled = true
       clearTimeout(timer)
       options.signal?.removeEventListener('abort', kill)
-      if (pid) live.delete(pid)
+      live.delete(child)
       if (options.holdsEngine && --busy === 0) for (const listener of idleListeners) listener()
       if (result instanceof EngineError) reject(result)
       else resolve(result)
@@ -86,9 +87,10 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
 
 /** Çıkışta: yalnız bizim başlattığımız süreç ağaçları, eşzamanlı olarak. */
 export function killAll(): void {
-  for (const pid of live) {
+  for (const child of live) {
+    if (!running(child)) continue
     try {
-      execFileSync(taskkill, ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+      execFileSync(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
     } catch {
       // Süreç zaten kapanmış.
     }

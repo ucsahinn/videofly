@@ -1,4 +1,4 @@
-import type { CollectionAnalysis, CollectionEntry, LangOption, Section, VideoAnalysis, VideoOption } from '@shared/types'
+import type { CollectionAnalysis, CollectionEntry, LangOption, VideoAnalysis, VideoOption } from '@shared/types'
 import { cleanTitle } from '../lib/filenames'
 import { isChannelUrl, isPostUrl, normalizeUrl, remoteAllowed, siteOf } from '../lib/urls'
 
@@ -58,8 +58,6 @@ export interface ParsedInfo {
   pendingIds?: Set<string>
   /** Koleksiyonda tarihi bilinen öğeler (yalnız sıralama için). */
   dates?: Map<string, number>
-  /** Kanalda sorgusu hata veren sekmeler (olmayan sekme sayılmaz). */
-  failed?: Section[]
 }
 
 const isPending = (status: string | null | undefined) => status === 'is_upcoming' || status === 'is_live' || status === 'post_live'

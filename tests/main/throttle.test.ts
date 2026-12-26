@@ -118,3 +118,15 @@ describe('toplam hız sınırı', () => {
     socks.close()
   }, 20_000)
 })
+
+describe('el sıkışmada kopan SOCKS', () => {
+  it('yakalanmamış hata üretmez, istek 502 ile biter', async () => {
+    const reset = net.createServer((socket) => socket.once('data', () => socket.resetAndDestroy()))
+    const socks = await listen(reset)
+    const via = await throttle.route(`socks5://127.0.0.1:${socks}`)
+    await expect(fetchVia(via!, 1, true)).rejects.toThrow()
+    await expect(fetchVia(via!, 1)).rejects.toThrow('502')
+    await new Promise((done) => setTimeout(done, 100))
+    reset.close()
+  })
+})

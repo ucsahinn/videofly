@@ -70,7 +70,7 @@ describe('kanal sekmeleri', () => {
       { id: 'PL9', section: 'playlists', count: 7 }
     ])
     expect(analysis.entries[1]!.author).toBeUndefined()
-    expect(parsed.failed).toEqual(['streams'])
+    expect(analysis.failedSections).toEqual(['streams'])
   })
 
   it('hepsi hata verirse ilk hata döner', async () => {

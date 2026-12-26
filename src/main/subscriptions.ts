@@ -59,7 +59,7 @@ export class Subscriptions {
 
   // Listelere yeni videolar çoğunlukla sona eklenir; yalnız kanallarda ilk 30 yeterli.
   private lookup(url: string, sections: Section[] | undefined, wanted = 0): Promise<ParsedInfo> {
-    return this.queue.lookup(url, isChannelUrl(url) ? Math.max(CHECK_LIMIT, wanted) : undefined, sections)
+    return this.queue.lookup(url, isChannelUrl(url) ? Math.max(CHECK_LIMIT, wanted) : undefined, sections, true)
   }
 
   /** Yeni girdiler sıraya: takibin tek grubuna; oynatma listeleri çözülmek üzere ayrı satır olur. */
@@ -98,7 +98,7 @@ export class Subscriptions {
           parsed = await this.lookup(url, sections, latest)
         }
       }
-      const { analysis, pendingIds, dates, failed } = parsed
+      const { analysis, pendingIds, dates } = parsed
       if (analysis.type !== 'collection') throw new EngineError('unsupported', 'Takip için kanal ya da liste bağlantısı gerekir')
 
       const settings = this.store.state.settings
@@ -121,7 +121,7 @@ export class Subscriptions {
         downloadedCount: 0,
         checking: false,
         seen: ready.map((e) => e.id),
-        unprimed: failed?.length ? failed : undefined
+        unprimed: analysis.failedSections
       }
       this.list.push(sub)
       this.changed(sub)
@@ -143,7 +143,7 @@ export class Subscriptions {
       // Denetim sürerken sekme eklenebilir: yalnız bu taramanın sekmeleri hesaba katılır.
       const scanned = sub.sections
       const priming = sub.unprimed
-      const { analysis, pendingIds, failed } = await this.lookup(sub.url, scanned, priming ? CHECK_LIMIT * 2 : 0)
+      const { analysis, pendingIds } = await this.lookup(sub.url, scanned, priming ? CHECK_LIMIT * 2 : 0)
       if (analysis.type !== 'collection') throw new EngineError('unavailable', 'Liste artık okunamıyor')
       if (!this.list.includes(sub)) return
       const seen = new Set(sub.seen)
@@ -151,7 +151,7 @@ export class Subscriptions {
       const fresh = ready.filter((e) => !seen.has(e.id) && !(e.section && priming?.includes(e.section)))
       sub.seen = remember(ready.map((e) => e.id), sub.seen)
       // Okunamayan sekme bir sonraki denetimde işaretlenir.
-      const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || failed?.includes(s)) ?? []
+      const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || analysis.failedSections?.includes(s)) ?? []
       sub.unprimed = left.length ? left : undefined
       // Eskiden yeniye sıraya girsin.
       this.enqueue(sub, isNewestFirst(sub.url) ? fresh.reverse() : fresh)

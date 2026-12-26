@@ -182,6 +182,8 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   // Kesitleri FFmpeg indirir ve SOCKS bilmez: uyarıp doğrudan bağlanırdı.
   if (job.clip && /^socks/i.test(job.proxy)) throw new EngineError('unsupported', 'SOCKS vekil ile kesit indirilemez; HTTP vekil kullanın')
   const dir = workDir(job.folder, job.id)
+  // Yarım kalan kesit baştan alınır: kalan dosya yeniden kesilirse aynı kesim iki kez uygulanır.
+  if (job.clip) await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   await mkdir(dir, { recursive: true })
 
   let preset = job.preset

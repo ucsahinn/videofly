@@ -159,12 +159,16 @@ export class SiteWindows {
   }
 
   /** Sitenin penceresi ve açtığı giriş pencereleri; kapanmadan çerezler silinmez. */
-  close(site: SiteId): void {
-    for (const popup of [...(this.popups.get(site) ?? [])]) popup.destroy()
-    this.windows.get(site)?.destroy()
+  /** Pencereler ve sayfaları gerçekten kapanınca çözülür (süren yanıt çerez yazamaz). */
+  async close(site: SiteId): Promise<void> {
+    const open = [...(this.popups.get(site) ?? []), this.windows.get(site)].filter((w): w is BrowserWindow => !!w && !w.isDestroyed())
+    const contents = open.flatMap((w) => [w.webContents, ...w.contentView.children.map((v) => (v as WebContentsView).webContents)])
+    const gone = contents.filter((c) => c && !c.isDestroyed()).map((c) => new Promise<void>((done) => c.once('destroyed', () => done())))
+    for (const window of open) window.destroy()
+    await Promise.race([Promise.all(gone), new Promise((done) => setTimeout(done, 2000))])
   }
 
   closeAll(): void {
-    for (const site of new Set([...this.windows.keys(), ...this.popups.keys()])) this.close(site)
+    for (const site of new Set([...this.windows.keys(), ...this.popups.keys()])) void this.close(site)
   }
 }

@@ -142,9 +142,9 @@ export function registerIpc(deps: IpcDeps): void {
   handle('checkSubscriptions', (id) => deps.subscriptions.check(typeof id === 'string' ? id : undefined))
 
   handle('openSite', (id) => deps.sites.open(site(id)))
-  handle('disconnectAccount', (id) => {
+  handle('disconnectAccount', async (id) => {
     const target = site(id)
-    deps.sites.close(target)
+    await deps.sites.close(target)
     return deps.accounts.disconnect(target)
   })
 

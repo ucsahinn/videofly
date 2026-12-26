@@ -68,7 +68,22 @@ export function subtitleLanguage(tag: string): string {
   return ISO3[primary] ?? primary
 }
 
-interface Info { duration: number; chapters: Chapter[]; cover: boolean }
+interface Picture { width: number; height: number; codec: string }
+
+interface Info { duration: number; chapters: Chapter[]; cover?: Picture; tags: Record<string, string> }
+
+/** Ogg kapağı akış değil, FLAC resim bloğu olarak etikette taşınır. */
+export function pictureBlock(data: Buffer, { width, height, codec }: Picture): string {
+  const number = (n: number): Buffer => {
+    const b = Buffer.alloc(4)
+    b.writeUInt32BE(n)
+    return b
+  }
+  const mime = Buffer.from(codec === 'png' ? 'image/png' : 'image/jpeg')
+  return Buffer.concat([
+    number(3), number(mime.length), mime, number(0), number(width), number(height), number(24), number(0), number(data.length), data
+  ]).toString('base64')
+}
 
 async function inspect(paths: EnginePaths, file: string, signal: AbortSignal): Promise<Info> {
   const args = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', file]
@@ -76,12 +91,14 @@ async function inspect(paths: EnginePaths, file: string, signal: AbortSignal): P
   if (result.code !== 0) throw new EngineError('unknown', result.stderr.trim().slice(-300))
   const data = JSON.parse(result.stdout) as {
     format?: { duration?: string }
-    streams?: { disposition?: { attached_pic?: number } }[]
+    streams?: { codec_type?: string; codec_name?: string; width?: number; height?: number; tags?: Record<string, string>; disposition?: { attached_pic?: number } }[]
     chapters?: { start_time?: string; end_time?: string; tags?: { title?: string } }[]
   }
+  const cover = data.streams?.find((s) => s.disposition?.attached_pic)
   return {
+    tags: data.streams?.find((s) => s.codec_type === 'audio')?.tags ?? {},
     duration: Number(data.format?.duration) || 0,
-    cover: !!data.streams?.some((s) => s.disposition?.attached_pic),
+    cover: cover && { width: cover.width ?? 0, height: cover.height ?? 0, codec: cover.codec_name ?? 'mjpeg' },
     chapters: (data.chapters ?? []).map((c) => ({ start: Number(c.start_time), end: Number(c.end_time), title: c.tags?.title ?? '' }))
   }
 }
@@ -129,20 +146,38 @@ export async function finishClip(paths: EnginePaths, file: string, clip: Clip, p
   if (!lead && !chapters && !embed.length) return
 
   const inputs = lead ? ['-ss', lead.toFixed(3), '-i', file] : ['-i', file]
+  // Ogg kapsayıcısı görsel akışı kabul etmez: yalnız ses kopyalanır, kapak etikete geri yazılır.
+  const ogg = /\.(opus|ogg|oga)$/i.test(file)
   let next = 1
   // Kapak görselinin zamanı 0'dır; atlanmayan ikinci bir girdiden alınır.
-  const cover = lead && info.cover ? next++ : undefined
+  const cover = !ogg && lead && info.cover ? next++ : undefined
   if (cover !== undefined) inputs.push('-i', file)
   const chapterInput = chapters ? next++ : undefined
   if (chapterInput !== undefined) inputs.push('-i', chapterFile)
+  const tagFile = join(dir, `${stem}.tags.txt`)
+  let tagInput: number | undefined
+  if (ogg && info.cover) {
+    const image = join(dir, `${stem}.cover${info.cover.codec === 'png' ? '.png' : '.jpg'}`)
+    const taken = await run(paths.ffmpeg, ['-y', '-v', 'error', '-i', file, '-map', '0:v:0', '-c', 'copy', '-frames:v', '1', image], { signal })
+    if (taken.code === 0) {
+      const escape = (s: string): string => s.replace(/[=;#\\\n]/g, (c) => `\\${c}`)
+      const tags = { ...info.tags, METADATA_BLOCK_PICTURE: pictureBlock(await readFile(image), info.cover) }
+      // Komut satırına sığmayacak kadar uzun: etiket dosyasıyla verilir.
+      await writeFile(tagFile, `;FFMETADATA1\n${Object.entries(tags).map(([k, v]) => `${escape(k)}=${escape(v)}`).join('\n')}\n`, 'utf8')
+      tagInput = next++
+      inputs.push('-f', 'ffmetadata', '-i', tagFile)
+      await rm(image, { force: true })
+    }
+  }
   const subInput = next
   for (const sub of embed) inputs.push('-i', sub.path)
 
   await remux(paths, file, [
     ...inputs,
-    ...(cover === undefined ? ['-map', '0'] : ['-map', '0:a', '-map', `${cover}:v?`]),
+    ...(ogg ? ['-map', '0:a'] : cover === undefined ? ['-map', '0'] : ['-map', '0:a', '-map', `${cover}:v?`]),
     ...embed.flatMap((_, i) => ['-map', `${subInput + i}:0`]),
     '-dn', '-ignore_unknown', '-map_metadata', '0',
+    ...(tagInput === undefined ? [] : ['-map_metadata:s:a:0', `${tagInput}:g`]),
     ...(chapterInput === undefined ? [] : ['-map_chapters', String(chapterInput)]),
     '-c', 'copy',
     ...(embed.length ? ['-c:s', /\.(mp4|m4v|mov)$/i.test(file) ? 'mov_text' : 'srt'] : []),
@@ -150,5 +185,6 @@ export async function finishClip(paths: EnginePaths, file: string, clip: Clip, p
   ], signal)
 
   if (chapters) await rm(chapterFile, { force: true })
+  await rm(tagFile, { force: true })
   for (const sub of embed) await rm(sub.path, { force: true })
 }

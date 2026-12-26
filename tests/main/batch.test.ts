@@ -83,6 +83,7 @@ describe('toplu indirme', () => {
     ctx.queue.pump()
     await until(() => ctx.store.state.downloads.every((d) => d.status === 'done'))
     const path = join(ctx.store.state.downloads[0]!.folder, 'Liste.m3u8')
+    await vi.waitFor(() => readFileSync(path), { timeout: 3000 })
     expect(readFileSync(path, 'utf8')).toMatch(/V1\.mp3\n#VFTRACK:2\n#EXTINF:60,Sanatçı - V2\nV2\.mp3/)
   })
 

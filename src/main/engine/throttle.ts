@@ -43,6 +43,8 @@ const hostOf = (url: URL): string => url.hostname.replace(/^\[|\]$/g, '')
 const SUPPORTED = /^(https?|socks5h?):$/
 
 async function connected(socket: net.Socket, event = 'connect'): Promise<net.Socket> {
+  // Kalıcı dinleyici baştan: el sıkışma sırasındaki ECONNRESET ana süreçte yakalanmamış hata olmasın.
+  socket.on('error', () => socket.destroy())
   await once(socket, event)
   return socket
 }
@@ -191,6 +193,7 @@ export class Throttle {
         client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="videofly"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
         return
       }
+      if (!URL.canParse(`http://${request.url}`)) return void client.destroy()
       const target = new URL(`http://${request.url}`)
       tunnel(upstream, hostOf(target), Number(target.port || 80)).then((remote) => {
         this.track(remote)

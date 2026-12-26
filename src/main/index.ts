@@ -6,6 +6,7 @@ import { Accounts, PARTITION } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
 import { ClipboardWatcher } from './clipboard'
 import { Engines } from './engine/paths'
+import { setErrorLanguage } from './engine/errors'
 import { killAll } from './engine/run'
 import { EngineUpdater } from './engine/update'
 import { registerIpc } from './ipc'
@@ -109,6 +110,7 @@ async function main(): Promise<void> {
     if (window && !window.isDestroyed()) window.setProgressBar(progress ?? -1)
   }
 
+  setErrorLanguage(() => settings().language)
   const throttle = new Throttle()
   throttle.setRate(settings().speedLimitKBps)
   const queue: Queue = new Queue({
@@ -252,8 +254,12 @@ async function main(): Promise<void> {
     event.preventDefault()
     const stores = [session.defaultSession, session.fromPartition(PARTITION)]
     for (const s of stores) s.flushStorageData()
-    const written = Promise.all(stores.map((s) => s.cookies.flushStore().catch(() => undefined)))
-    void Promise.race([written, new Promise((done) => setTimeout(done, 1500))]).then(() => process.kill(process.pid))
+    const written = Promise.all([queue.settled(), ...stores.map((s) => s.cookies.flushStore().catch(() => undefined))])
+    void Promise.race([written, new Promise((done) => setTimeout(done, 1500))]).then(() => {
+      // Bu arada biten ölçüm/taşıma durumu değiştirmiş olabilir; gecikmeli yazım kill ile kaybolurdu.
+      store.flush()
+      process.kill(process.pid)
+    })
   })
 
   // Vekil uygulanmadan ağa çıkılmaz.
