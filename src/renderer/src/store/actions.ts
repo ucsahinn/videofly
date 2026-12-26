@@ -105,9 +105,19 @@ export async function checkUpdate(): Promise<void> {
   else failToast(result.error.code)
 }
 
+let installing = false
+
+/** Dosyanın yeniden doğrulanması ve kurulumun açılması saniyeler sürer: tıklama hemen karşılık bulur. */
 export async function installUpdate(): Promise<void> {
+  if (installing) return
+  installing = true
+  const starting = dict().update.installing
+  toast(starting, { sticky: true })
   const result = await api().installAppUpdate()
-  if (!result.ok) toast(dict().update.installFailed)
+  if (result.ok) return
+  installing = false
+  useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== starting) }))
+  toast(dict().update.installFailed)
 }
 
 /** Her sürüm için bir kez, engellemeden haber verir; sonrasını ayarlar düğmesindeki işaret taşır. */

@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 1.1.1
+
+- "Yeniden başlat ve güncelle" basılınca ne olacağını hemen söyler.
+- Kurulum, bilgisayarda yaklaşık 220 MB'lık gereksiz kopya bırakmaz; eskiden kalanı da siler.
+- Tanılama: vekil açıkken YouTube'a ulaşılamazsa vekil ayarını önerir.
+- Açık temada ince işaretler daha belirgin; bildirim listenin sonunu örtmez.
+
 ## 1.1.0
 
 Herkese açık ilk sürüm.

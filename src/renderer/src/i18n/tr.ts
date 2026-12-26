@@ -249,6 +249,7 @@ export const tr = {
     network: 'Güncelleme denetlenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.',
     diskFull: 'Güncelleme için diskte yer yok. Yer açıp yeniden deneyin.',
     other: 'Güncelleme alınamadı. Biraz sonra yeniden deneyin.', retry: 'Yeniden dene',
+    installing: 'Güncelleme başlıyor. Videofly birazdan kapanır ve yarım dakika içinde kendiliğinden açılır.',
     installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
     auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir; kurulum siz tıklayınca başlar.',
     settingsMark: 'Ayarlar, güncelleme hazır'

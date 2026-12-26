@@ -237,6 +237,7 @@ export const en: Dict = {
     network: 'Could not check for updates. Check your internet connection and try again.',
     diskFull: 'There is no room for the update. Free up space and try again.',
     other: 'The update could not be downloaded. Try again a little later.', retry: 'Try again',
+    installing: 'The update is starting. Videofly will close shortly and reopen by itself within half a minute.',
     installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
     auto: 'Update Videofly automatically', autoHint: 'New versions download in the background; installing starts only when you click.',
     settingsMark: 'Settings, update ready'
