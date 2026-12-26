@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+resources/bin/
+.engines-cache/
+test-results/
+*.log
+.env*
+cookies*.txt

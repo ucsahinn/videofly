@@ -1,0 +1,220 @@
+/** Ana süreç ile arayüz arasındaki tek sözleşme. İki taraf da yalnız buradaki tipleri kullanır. */
+
+export type Quality = 'best' | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
+/** max: kaynaktaki en iyi görüntü, codec fark etmez. universal: H.264 + AAC MP4, her cihazda açılır. */
+export type Compat = 'max' | 'universal'
+export type AudioFormat = 'original' | 'mp3' | 'm4a' | 'opus' | 'wav'
+
+export interface Preset {
+  kind: 'video' | 'audio'
+  quality: Quality
+  compat: Compat
+  audioFormat: AudioFormat
+  subtitles: { enabled: boolean; langs: string[]; auto: boolean; embed: boolean }
+  /** Boş dizi: özgün ses. Dolu: seçilen dublaj dilleri de dosyaya eklenir. */
+  audioLangs: string[]
+  embedMetadata: boolean
+  embedThumbnail: boolean
+  saveThumbnail: boolean
+  sponsorBlock: boolean
+}
+
+export type Status =
+  | 'analyzing'
+  | 'choose' // liste ya da kanal bulundu, kullanıcı seçimi bekleniyor
+  | 'queued'
+  | 'downloading'
+  | 'processing'
+  | 'paused'
+  | 'done'
+  | 'error'
+
+export type ErrorCode =
+  | 'login_required' | 'private' | 'geo' | 'unavailable' | 'network' | 'disk_full' | 'no_video'
+  | 'unsupported' | 'rate_limited' | 'drm' | 'not_started' | 'engine_missing' | 'file_access' | 'unknown'
+
+export interface Clip { start: number; end: number }
+
+export interface MediaInfo {
+  width?: number; height?: number; fps?: number; hdr?: boolean
+  vcodec?: string; acodec?: string; container?: string
+}
+
+export interface Download {
+  id: string
+  url: string
+  /** youtube, instagram, x, tiktok, facebook, vimeo, twitch, reddit... Bilinmiyorsa alan adı. */
+  site: string
+  title: string
+  author?: string
+  duration?: number
+  /** Doğrudan <img src> olarak kullanılabilir (vf-thumb:// ya da data:). */
+  thumb?: string
+  status: Status
+  preset: Preset
+  clip?: Clip
+  /** 0-1. Bilinmiyorsa null. */
+  progress: number | null
+  bytesDone?: number
+  bytesTotal?: number
+  speed?: number
+  eta?: number
+  /** İnen dosyanın gerçekte ölçülen özellikleri. */
+  media?: MediaInfo
+  filePath?: string
+  /** Dosya diskten silinmişse true. */
+  missing?: boolean
+  folder: string
+  error?: { code: ErrorCode; detail: string }
+  /** status 'choose' iken dolu. */
+  collection?: { title: string; count: number; kind: 'playlist' | 'channel' }
+  /** Tek video olarak eklendi ama bağlantı bir listenin de parçası. */
+  listUrl?: string
+  subscriptionId?: string
+  createdAt: number
+  finishedAt?: number
+}
+
+export interface VideoOption { height: number; fps: number; hdr: boolean; codec: string; bytes?: number }
+export interface LangOption { code: string; name: string; auto?: boolean }
+
+export interface VideoAnalysis {
+  type: 'video'
+  url: string; site: string; title: string; author?: string; duration?: number; thumb?: string
+  isLive: boolean
+  /** Yükseklik + fps + hdr başına en iyi seçenek, büyükten küçüğe. */
+  videoOptions: VideoOption[]
+  audioBytes?: number
+  subtitles: LangOption[]
+  audioTracks: LangOption[]
+  listUrl?: string
+}
+export interface CollectionEntry { id: string; url: string; title: string; duration?: number; thumb?: string; author?: string; alreadyDownloaded: boolean }
+export interface CollectionAnalysis {
+  type: 'collection'
+  url: string; site: string; title: string; author?: string; kind: 'playlist' | 'channel'
+  entries: CollectionEntry[]
+}
+export type Analysis = VideoAnalysis | CollectionAnalysis
+
+/** Reddedilen API çağrıları atmaz; hata kodunu taşır. */
+export type Result<T> = { ok: true; value: T } | { ok: false; error: { code: ErrorCode; detail: string } }
+
+export interface AddRequest {
+  /** Bir ya da çok bağlantı içeren serbest metin. */
+  text: string
+  preset?: Preset
+  clip?: Clip
+  folder?: string
+  /** true ise daha önce inmiş bağlantı yeniden eklenir. */
+  allowDuplicate?: boolean
+}
+export interface AddResult { added: string[]; duplicates: { url: string; existingId: string }[]; invalid: number }
+
+export interface Subscription {
+  id: string; url: string; site: string; title: string; thumb?: string
+  preset: Preset; folder: string; enabled: boolean
+  lastCheckedAt?: number; downloadedCount: number; checking: boolean
+  error?: { code: ErrorCode; detail: string }
+}
+
+export type SiteId = 'youtube' | 'instagram' | 'x' | 'tiktok' | 'facebook' | 'vimeo' | 'reddit' | 'twitch'
+export interface Account { site: SiteId; connected: boolean }
+
+export interface Settings {
+  language: 'tr' | 'en'
+  theme: 'system' | 'dark' | 'light'
+  folder: string
+  subfolderPerSite: boolean
+  subfolderPerCollection: boolean
+  preset: Preset
+  concurrent: number // 1-8
+  speedLimitKBps: number // 0: sınırsız
+  proxy: string // boş: kapalı
+  watchClipboard: boolean
+  /** Pano izlerken bulunan bağlantı sorulmadan indirilir. */
+  autoDownloadClipboard: boolean
+  notifications: boolean
+  closeToTray: boolean
+  launchAtLogin: boolean
+  preventSleep: boolean
+  subscriptionIntervalMin: number // 15-1440
+  autoUpdateEngine: boolean
+  /** Uygulama içi giriş çalışmazsa oturum buradan okunur. */
+  cookieSource: 'none' | 'firefox' | 'file'
+  cookieFile: string
+}
+
+export interface EngineStatus {
+  ready: boolean
+  ytdlp?: string; ffmpeg?: string; deno?: string
+  updating: boolean
+  error?: string
+}
+
+export interface Snapshot {
+  downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
+  settings: Settings; engine: EngineStatus; appVersion: string
+}
+
+export type AppEvent =
+  | { type: 'download'; item: Download }
+  | { type: 'download-removed'; ids: string[] }
+  | { type: 'subscription'; item: Subscription }
+  | { type: 'subscription-removed'; id: string }
+  | { type: 'accounts'; accounts: Account[] }
+  | { type: 'settings'; settings: Settings }
+  | { type: 'engine'; engine: EngineStatus }
+  | { type: 'clipboard-link'; url: string; site: string }
+  /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
+  | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'settings' }
+
+export interface VideoflyApi {
+  snapshot(): Promise<Snapshot>
+  onEvent(cb: (e: AppEvent) => void): () => void
+
+  analyze(url: string): Promise<Result<Analysis>>
+  /** Bağlantı olmayan metin için YouTube araması. */
+  search(query: string): Promise<Result<CollectionEntry[]>>
+
+  add(req: AddRequest): Promise<AddResult>
+  /** 'choose' durumundaki öğenin içeriği. */
+  collection(id: string): Promise<Result<CollectionAnalysis>>
+  /** entryIds null: tümü. 'choose' satırı kaldırılır, yerine video satırları gelir. */
+  chooseEntries(id: string, entryIds: string[] | null, preset?: Preset): Promise<Result<AddResult>>
+  pause(ids: string[]): Promise<void>
+  resume(ids: string[]): Promise<void>
+  retry(ids: string[]): Promise<void>
+  remove(ids: string[], deleteFiles: boolean): Promise<void>
+  openFile(id: string): Promise<Result<null>>
+  showInFolder(id: string): Promise<Result<null>>
+  /** Sürükle-bırak ile dosyayı başka uygulamaya taşımayı başlatır. */
+  startDrag(id: string): void
+
+  subscribe(req: { url: string; preset?: Preset; folder?: string; downloadLatest: number }): Promise<Result<Subscription>>
+  updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder'>>): Promise<void>
+  unsubscribe(id: string): Promise<void>
+  checkSubscriptions(id?: string): Promise<void>
+
+  /** Siteyi uygulama içi pencerede açar: giriş yapılır, gezilir, açık sayfadaki video indirilebilir. */
+  openSite(site: SiteId): Promise<void>
+  disconnectAccount(site: SiteId): Promise<void>
+
+  updateSettings(patch: Partial<Settings>): Promise<Settings>
+  pickFolder(): Promise<string | null>
+  pickCookieFile(): Promise<string | null>
+  exportData(kind: 'links' | 'backup'): Promise<Result<string | null>>
+  importData(): Promise<Result<AddResult | null>>
+  updateEngine(): Promise<Result<EngineStatus>>
+  openLogs(): Promise<void>
+  openExternal(url: string): Promise<void>
+  readClipboard(): Promise<string>
+  copyText(text: string): Promise<void>
+  window(action: 'minimize' | 'maximize' | 'close'): Promise<void>
+}
+
+export const DEFAULT_PRESET: Preset = {
+  kind: 'video', quality: 'best', compat: 'max', audioFormat: 'original',
+  subtitles: { enabled: false, langs: ['tr', 'en'], auto: false, embed: true },
+  audioLangs: [], embedMetadata: true, embedThumbnail: true, saveThumbnail: false, sponsorBlock: false
+}
