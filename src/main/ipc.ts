@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
-import type { AddRequest, AppEvent, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
+import type { AddRequest, AppEvent, Diagnostic, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
+import type { AppUpdater } from './app-update'
 import type { Accounts } from './accounts/accounts'
 import type { SiteWindows } from './accounts/sitewindow'
 import type { ClipboardWatcher } from './clipboard'
@@ -33,6 +35,12 @@ export interface IpcDeps {
   dragIcon: string
   shortcuts: ShortcutService
   firstRun: boolean
+  /** NSIS kurulumu değilse null. */
+  update: AppUpdater | null
+  diagnose: () => Promise<Diagnostic[]>
+  /** Temizlenmiş rapor metni. */
+  report: () => Promise<{ name: string; text: string }>
+  clearLogs: () => void
 }
 
 const text = (v: unknown, max = 200_000): string => {
@@ -87,7 +95,8 @@ export function registerIpc(deps: IpcDeps): void {
     appVersion: deps.appVersion,
     maximized: deps.window()?.isMaximized() ?? false,
     shortcuts: deps.shortcuts.status(),
-    firstRun: deps.firstRun
+    firstRun: deps.firstRun,
+    update: deps.update?.get() ?? null
   }))
   handle('analyze', (url) => queue.analyze(text(url, 4000)))
   handle('search', (query) => queue.search(text(query, 500)))
@@ -179,6 +188,37 @@ export function registerIpc(deps: IpcDeps): void {
     }
   })
   handle('updateEngine', () => deps.engine.update())
+  const noUpdate = { ok: false, error: { code: 'unsupported', detail: 'bu kopya kendini güncelleyemez' } }
+  handle('checkAppUpdate', () => deps.update?.check(true) ?? noUpdate)
+  handle('installAppUpdate', () => deps.update?.install() ?? noUpdate)
+  handle('diagnose', () => deps.diagnose())
+  handle('saveReport', async () => {
+    const report = await deps.report()
+    const target = await dialog.showSaveDialog(deps.window()!, { defaultPath: report.name, filters: [{ name: 'Text', extensions: ['txt'] }] })
+    if (target.canceled || !target.filePath) return { ok: true, value: null }
+    try {
+      await writeFile(target.filePath, report.text, 'utf8')
+      return { ok: true, value: target.filePath }
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  })
+  handle('copyReport', async () => {
+    try {
+      deps.clipboard.copy((await deps.report()).text)
+      return { ok: true, value: null }
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  })
+  handle('clearLogs', () => {
+    try {
+      deps.clearLogs()
+      return { ok: true, value: null }
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  })
   handle('openLogs', async () => {
     await shell.openPath(deps.logDir)
   })

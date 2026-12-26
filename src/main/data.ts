@@ -14,7 +14,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : [])
 
 /** Yedekten kendiliğinden değişmemesi gereken ayarlar: ağ, dosya konumu, oturum ve Windows başlangıcı. */
-const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine']
+const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp']
 
 export async function exportData(store: Store, kind: 'links' | 'backup', file: string): Promise<void> {
   const { downloads, subscriptions, settings } = store.state

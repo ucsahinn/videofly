@@ -974,7 +974,7 @@ export class Queue {
       try {
         if (existsSync(folder)) writeM3u8(folder, title, groupId, tracks)
       } catch (e) {
-        this.deps.log(`çalma listesi yazılamadı ${groupId}: ${e instanceof Error ? e.message : e}`)
+        this.deps.log(`çalma listesi yazılamadı ${groupId}: ${(e as NodeJS.ErrnoException).code ?? 'hata'}`)
       }
     }
     this.playlists.clear()
@@ -1089,7 +1089,7 @@ export class Queue {
     for (const file of item.files ?? []) {
       if (!existsSync(file)) continue
       await this.deps.trash(file).catch((e: unknown) => {
-        this.deps.log(`silinemedi ${item.id}: ${e instanceof Error ? e.message : e}`)
+        this.deps.log(`silinemedi ${item.id}: ${(e as NodeJS.ErrnoException).code ?? 'hata'}`)
         left.push(file)
       })
     }

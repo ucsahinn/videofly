@@ -64,7 +64,7 @@ export function defaultSettings(folder: string, language: 'tr' | 'en'): Settings
     concurrent: 3, speedLimitKBps: 0, proxy: '',
     watchClipboard: false, autoDownloadClipboard: false,
     notifications: true, closeToTray: false, launchAtLogin: false, preventSleep: true,
-    subscriptionIntervalMin: 60, autoUpdateEngine: true,
+    subscriptionIntervalMin: 60, autoUpdateEngine: true, autoUpdateApp: true,
     cookieSource: 'none', cookieFile: ''
   }
 }
@@ -90,6 +90,7 @@ export function applySettings(current: Settings, patch: unknown): Settings {
     preventSleep: bool(p.preventSleep, current.preventSleep),
     subscriptionIntervalMin: int(p.subscriptionIntervalMin, 15, 1440, current.subscriptionIntervalMin),
     autoUpdateEngine: bool(p.autoUpdateEngine, current.autoUpdateEngine),
+    autoUpdateApp: bool(p.autoUpdateApp, current.autoUpdateApp),
     cookieSource: oneOf(['none', 'firefox', 'file'] as const, p.cookieSource, current.cookieSource),
     cookieFile: p.cookieFile === '' || absolutePath(p.cookieFile) ? (p.cookieFile as string) : current.cookieFile
   }

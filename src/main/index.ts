@@ -1,19 +1,24 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { release } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { app, BrowserWindow, nativeTheme, net, powerSaveBlocker, protocol, session, shell } from 'electron'
-import type { AppEvent, Settings } from '@shared/types'
+import type { AppEvent, Diagnostic, Settings } from '@shared/types'
 import { Accounts, PARTITION } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
+import { AppUpdater, latestRelease } from './app-update'
 import { ClipboardWatcher } from './clipboard'
 import { Engines } from './engine/paths'
 import { setErrorLanguage } from './engine/errors'
-import { killAll } from './engine/run'
+import { killAll, run } from './engine/run'
 import { EngineUpdater } from './engine/update'
+import { createDiagnostics } from './diagnostics'
 import { registerIpc } from './ipc'
+import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
 import { retireTemp, sweep } from './lib/sweep'
-import { createLogger } from './log'
+import { clearLogs, createLogger, readLogs } from './log'
 import { createFailureNotifier, createNotifier } from './notify'
+import { buildReport, LOG_LINES, reportName } from './report'
 import { APP_ID, createShortcuts } from './shortcuts'
 import { Throttle } from './engine/throttle'
 import { Queue } from './queue'
@@ -25,11 +30,12 @@ import { createTray } from './tray'
 import { APP_SCHEME, createMainWindow, serveRenderer } from './window'
 
 const testData = process.env.VIDEOFLY_USER_DATA
+const localData = join(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), 'Videofly')
 if (testData) app.setPath('userData', resolve(testData))
 // Çerezler ve tarayıcı verisi gezici profile (Roaming) yazılmaz; hazır olmadan önce ayarlanmalı.
 const sessionData = testData
   ? join(resolve(testData), 'session')
-  : join(process.env.LOCALAPPDATA ?? join(app.getPath('home'), 'AppData', 'Local'), 'Videofly', 'session')
+  : join(localData, 'session')
 mkdirSync(sessionData, { recursive: true })
 app.setPath('sessionData', sessionData)
 app.setAppUserModelId(APP_ID)
@@ -49,13 +55,24 @@ async function main(): Promise<void> {
   sweep(temp)
   retireTemp(join(userData, 'tmp'), temp)
   const logDir = join(userData, 'logs')
-  const log = createLogger(join(logDir, 'main.log'))
+  const logFile = join(logDir, 'main.log')
+  const log = createLogger(logFile)
+  log(`başladı: Videofly ${app.getVersion()}, Electron ${process.versions.electron}, Windows ${release()}`)
   process.on('unhandledRejection', (e) => log(`işlenmeyen hata: ${e instanceof Error ? e.stack : e}`))
+  // Yalnız kaydeder; Electron'un varsayılan davranışı değişmez.
+  process.on('uncaughtExceptionMonitor', (e) => log(`yakalanmayan hata: ${e.stack ?? e.message}`))
+  app.on('render-process-gone', (_event, _contents, details) => {
+    if (details.reason !== 'clean-exit') log(`arayüz süreci kapandı: ${details.reason} (${details.exitCode})`)
+  })
+  app.on('child-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit') log(`alt süreç kapandı: ${details.type} ${details.name ?? ''} ${details.reason} (${details.exitCode})`)
+  })
 
   const language = app.getLocale().startsWith('tr') ? 'tr' : 'en'
   const stateFile = join(userData, 'state.json')
   const firstRun = app.isPackaged && !existsSync(stateFile) && !existsSync(`${stateFile}.bak`)
-  const store = new Store(stateFile, defaultSettings(join(app.getPath('downloads'), 'Videofly'), language))
+  const defaultFolder = join(app.getPath('downloads'), 'Videofly')
+  const store = new Store(stateFile, defaultSettings(defaultFolder, language))
   const settings = () => store.state.settings
   // İlk açılış bir kez sayılsın: hiçbir şey değişmeden kapatılsa da durum dosyası oluşur.
   if (firstRun) {
@@ -195,6 +212,7 @@ async function main(): Promise<void> {
     clipboardWatcher.set(next.watchClipboard)
     const proxied = previous?.proxy !== next.proxy ? applyProxy().catch((e: unknown) => log(`vekil ayarlanamadı: ${e}`)) : undefined
     if (previous?.subscriptionIntervalMin !== next.subscriptionIntervalMin) subscriptions.schedule()
+    if (previous && !previous.autoUpdateApp && next.autoUpdateApp) void updater?.check(false)
     // Geliştirme ve test çalıştırmaları Windows başlangıcına kayıt yazmaz.
     if (previous && previous.launchAtLogin !== next.launchAtLogin && app.isPackaged && !testData) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
@@ -216,6 +234,57 @@ async function main(): Promise<void> {
     return settings()
   }
 
+  // Kendini yalnız NSIS kurulumu güncelleyebilir: kaldırıcı uygulamanın yanındadır.
+  const installed = app.isPackaged && !testData && existsSync(join(dirname(process.execPath), 'Uninstall Videofly.exe'))
+  const releases = { current: app.getVersion(), proxyAuth: () => proxy().auth }
+  const updater = installed
+    ? new AppUpdater({
+        ...releases,
+        dir: join(localData, 'updates'),
+        auto: () => settings().autoUpdateApp,
+        emit: (update) => emit({ type: 'update', update }),
+        log,
+        flush: () => store.flush(),
+        quit: () => app.quit()
+      })
+    : null
+  const diagnostics = createDiagnostics({
+    engine: () => engine.refresh(),
+    ffprobe: async () => {
+      const result = await run(engines.paths().ffprobe, ['-version'], { capture: true, env: engines.env(), timeoutMs: 8000 })
+      if (result.code !== 0) throw new Error('ffprobe çalışmadı')
+    },
+    folder: () => settings().folder,
+    language: () => settings().language,
+    proxy: () => settings().proxy,
+    head: async (url, timeoutMs) => (await fetchBuffer(url, { method: 'HEAD', maxBytes: 100_000, timeoutMs, proxyAuth: proxy().auth, headers: { 'User-Agent': 'Videofly' } })).status,
+    newer: async (timeoutMs) => (await latestRelease(releases, timeoutMs))?.version,
+    version: app.getVersion(),
+    emit: (result) => emit({ type: 'diagnostic', result })
+  })
+  let lastDiagnostics: Diagnostic[] | undefined
+  let diagnosedAt = 0
+  const diagnose = async () => {
+    lastDiagnostics = await diagnostics()
+    diagnosedAt = Date.now()
+    return lastDiagnostics
+  }
+  const report = async () => ({
+    name: reportName(),
+    text: buildReport({
+      state: store.state,
+      // Bayat sonuç rapora girmesin.
+      diagnostics: lastDiagnostics && Date.now() - diagnosedAt < 300_000 ? lastDiagnostics : await diagnose(),
+      logs: readLogs(logFile, LOG_LINES),
+      appVersion: app.getVersion(),
+      electron: process.versions.electron,
+      windows: release(),
+      engine: engine.get(),
+      accounts: accounts.list().filter((a) => a.connected).length,
+      defaultFolder
+    })
+  })
+
   serveRenderer(join(import.meta.dirname, '../renderer'))
   thumbs.serve()
   await accounts.init()
@@ -223,7 +292,8 @@ async function main(): Promise<void> {
   registerIpc({
     window: () => window, store, queue, subscriptions, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
-    dragIcon: asset('icon.png'), shortcuts, firstRun
+    dragIcon: asset('icon.png'), shortcuts, firstRun,
+    update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
   })
 
   window = createMainWindow({
@@ -252,6 +322,7 @@ async function main(): Promise<void> {
 
   // Windows kapanırken before-quit gelmeyebilir.
   window.on('session-end', () => {
+    updater?.stop()
     queue.shutdown()
     killAll()
     throttle.close()
@@ -263,6 +334,7 @@ async function main(): Promise<void> {
   app.on('before-quit', () => {
     if (quitting) return
     quitting = true
+    updater?.stop()
     queue.shutdown()
     subscriptions.stop()
     clipboardWatcher.set(false)
@@ -295,6 +367,7 @@ async function main(): Promise<void> {
   void queue.sweepTemp()
   void subscriptions.check()
   if (settings().autoUpdateEngine) void engine.updateIfDue()
+  updater?.start()
 }
 
 if (app.requestSingleInstanceLock()) {
