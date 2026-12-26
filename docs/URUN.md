@@ -42,7 +42,7 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 
 **Akılda kalacak tek şey:** ilerleme çubuğu yok. Videonun kendi görseli, indikçe soluktan soldan sağa renklenir. Bittiğinde satır tam renklidir. Geri kalan her şey sessizdir.
 
-- Renk: alacakaranlık göğü. Koyu tema zemin `#1B2033`, yüzey `#252B42`, çizgi `#363E5C`, metin `#EEF1F9`, ikincil `#A4AECB`; vurgu şafak sarısı `#FFC542` (üstünde `#1B2033` metin). Açık tema zemin `#E6ECF6`, yüzey `#FFFFFF`, çizgi `#CBD5E6`, metin `#1B2033`, ikincil `#4F5A79`. Başarı `#58CFA0`/`#0C6B48`, hata `#FF8A80`/`#B3261E`.
+- Renk: siyah, sarı, beyaz (kullanıcı kararı, 27.12.2026). Koyu tema zemin `#0A0A0A`, yüzey `#181818`, çizgi `#2E2E2E`, metin `#F7F7F7`, ikincil `#ABABAB`; vurgu sarı `#FFC542` (üstünde `#0A0A0A` metin). Açık tema zemin `#F3F3F3`, yüzey `#FFFFFF`, çizgi `#D9D9D9`, metin `#0A0A0A`, ikincil `#555555`. Başarı `#58CFA0`/`#0C6B48`, hata `#FF8A80`/`#B3261E`.
 - Yazı: başlık ve öğe adları Bricolage Grotesque, arayüz Onest. Orantılı rakam kullanılır (Onest tabular "1" boşluk açıyor); canlı değerlerin titremesini en az genişlik önler.
 - Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar.
 - Boş ekran bir davettir, servis logosu duvarı değil.

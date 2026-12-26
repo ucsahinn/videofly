@@ -2,8 +2,8 @@
   <!-- Sol kanat V, sağ kanadın iki tüyü F: VideoFly. Bütünü aşağıyı, yani indirmeyi gösterir. -->
   <rect width="512" height="512" rx="116" fill="#FFC542"/>
   <g stroke-width="32" stroke-linejoin="round">
-    <path d="M92 140 L178 140 L233 270 L233 400 Z" fill="#1B2033" stroke="#1B2033"/>
-    <path d="M420 140 L334 140 L303 214 L380 214 Z" fill="#3A4263" stroke="#3A4263"/>
-    <path d="M354 262 L282 262 L279 270 L279 400 Z" fill="#3A4263" stroke="#3A4263"/>
+    <path d="M92 140 L178 140 L233 270 L233 400 Z" fill="#0A0A0A" stroke="#0A0A0A"/>
+    <path d="M420 140 L334 140 L303 214 L380 214 Z" fill="#4A4336" stroke="#4A4336"/>
+    <path d="M354 262 L282 262 L279 270 L279 400 Z" fill="#4A4336" stroke="#4A4336"/>
   </g>
 </svg>

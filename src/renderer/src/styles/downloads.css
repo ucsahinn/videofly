@@ -440,7 +440,7 @@ h2.toolbar-summary {
 }
 
 :root[data-theme='light'] .thumb {
-  background: #d3dbeb;
+  background: #dddddd;
 }
 
 .thumb-blank {
@@ -475,7 +475,7 @@ h2.toolbar-summary {
 }
 
 .thumb[data-state='paused'] .thumb-window::after {
-  background: #eef1f9;
+  background: #f7f7f7;
 }
 
 .thumb[data-state='idle'] .thumb-window,
@@ -601,7 +601,7 @@ h2.toolbar-summary {
   bottom: 5px;
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgb(15 18 30 / 0.82);
+  background: rgb(0 0 0 / 0.82);
   color: #fff;
   font-size: 11.5px;
   font-weight: 600;

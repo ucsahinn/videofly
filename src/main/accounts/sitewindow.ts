@@ -17,7 +17,7 @@ const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)}
 
 function toolbarHtml(language: 'tr' | 'en', dark: boolean): string {
   const t = strings(language)
-  const [bg, surface, line, text] = dark ? ['#1B2033', '#252B42', '#363E5C', '#EEF1F9'] : ['#E6ECF6', '#FFFFFF', '#CBD5E6', '#1B2033']
+  const [bg, surface, line, text] = dark ? ['#0A0A0A', '#181818', '#2E2E2E', '#F7F7F7'] : ['#F3F3F3', '#FFFFFF', '#D9D9D9', '#0A0A0A']
   const button = (action: string, label: string, glyph: string) =>
     `<a class="b" href="${ACTION}${action}" title="${escape(label)}" aria-label="${escape(label)}">${glyph}</a>`
   return `<!doctype html><html lang="${language}"><meta charset="utf-8">
@@ -27,7 +27,7 @@ a{text-decoration:none;color:inherit}a:focus-visible,input:focus-visible{outline
 .b{width:32px;height:32px;display:grid;place-items:center;border-radius:8px;font-size:17px}.b:hover{background:${surface}}
 form{flex:1;display:flex;margin:0}input{flex:1;height:32px;border:1px solid ${line};border-radius:8px;background:${surface};color:${text};padding:0 10px}
 .h{white-space:nowrap;opacity:.8}[hidden]{display:none}
-.d{background:#FFC542;color:#1B2033;border-radius:8px;padding:8px 14px;font-weight:600;white-space:nowrap}</style>
+.d{background:#FFC542;color:#0A0A0A;border-radius:8px;padding:8px 14px;font-weight:600;white-space:nowrap}</style>
 <body>${button('back', t.back, '&#8592;')}${button('forward', t.forward, '&#8594;')}${button('reload', t.reload, '&#8635;')}
 <form action="${ACTION}go"><input name="u" aria-label="${escape(t.address)}" autocomplete="off" spellcheck="false"></form>
 <span class="h" id="hint">${escape(t.signInHint)}</span><a class="d" id="download" hidden href="${ACTION}download">${escape(t.downloadThis)}</a></body></html>`

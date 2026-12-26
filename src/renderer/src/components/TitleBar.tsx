@@ -9,8 +9,8 @@ function Mark() {
     <svg className="mark" viewBox="0 0 512 512" width="20" height="20" aria-hidden>
       <rect width="512" height="512" rx="96" fill="#FFC542" />
       <g strokeWidth="20" strokeLinejoin="round">
-        <path d="M58 98 L168 98 L230 246 L230 430 Z" fill="#1B2033" stroke="#1B2033" />
-        <path d="M454 98 L344 98 L304 194 L404 194 Z M372 256 L286 256 L282 266 L282 430 Z" fill="#3A4263" stroke="#3A4263" />
+        <path d="M58 98 L168 98 L230 246 L230 430 Z" fill="#0A0A0A" stroke="#0A0A0A" />
+        <path d="M454 98 L344 98 L304 194 L404 194 Z M372 256 L286 256 L282 266 L282 430 Z" fill="#4A4336" stroke="#4A4336" />
       </g>
     </svg>
   )

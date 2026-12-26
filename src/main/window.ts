@@ -5,7 +5,7 @@ import { BrowserWindow, nativeTheme, protocol, screen, session, type Rectangle }
 
 export const APP_SCHEME = 'vf-app'
 const APP_URL = `${APP_SCHEME}://app/index.html`
-const background = () => (nativeTheme.shouldUseDarkColors ? '#1B2033' : '#E6ECF6')
+const background = () => (nativeTheme.shouldUseDarkColors ? '#0A0A0A' : '#F3F3F3')
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: vf-thumb:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 const TYPES: Record<string, string> = {

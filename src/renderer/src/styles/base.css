@@ -400,7 +400,7 @@ input[type='radio']:checked::after {
 
 /* Koyu temada üzerine gelince hata rengi 4.5:1 altına düşmesin. */
 :root:not([data-theme='light']) .menu-item.is-danger:focus {
-  background: rgb(238 241 249 / 0.04);
+  background: rgb(255 255 255 / 0.04);
 }
 
 .menu-mark {

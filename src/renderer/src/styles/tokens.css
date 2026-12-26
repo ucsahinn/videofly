@@ -1,47 +1,47 @@
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1b2033;
-  --surface: #252b42;
-  --raised: #2d3450;
-  --line: #363e5c;
-  --edge: #747ea6;
-  --text: #eef1f9;
-  --muted: #a4aecb;
+  --bg: #0a0a0a;
+  --surface: #181818;
+  --raised: #222222;
+  --line: #2e2e2e;
+  --edge: #7d7d7d;
+  --text: #f7f7f7;
+  --muted: #ababab;
   --accent: #ffc542;
   --accent-strong: #ffd166;
-  --on-accent: #1b2033;
+  --on-accent: #0a0a0a;
   --mark: #ffc542;
   --focus: #ffc542;
   --ok: #58cfa0;
   --error: #ff8a80;
   --warn: #ffb570;
-  --hover: rgb(238 241 249 / 0.07);
-  --selected: #2d3450;
-  --shadow: 0 16px 40px rgb(8 10 20 / 0.55);
+  --hover: rgb(255 255 255 / 0.08);
+  --selected: #262626;
+  --shadow: 0 16px 40px rgb(0 0 0 / 0.7);
 }
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #e6ecf6;
+  --bg: #f3f3f3;
   --surface: #ffffff;
   --raised: #ffffff;
-  --line: #cbd5e6;
-  --edge: #7a86a8;
-  --text: #1b2033;
-  --muted: #4f5a79;
+  --line: #d9d9d9;
+  --edge: #7d7d7d;
+  --text: #0a0a0a;
+  --muted: #555555;
   --accent: #ffc542;
   --accent-strong: #f5b51f;
-  --on-accent: #1b2033;
+  --on-accent: #0a0a0a;
   /* Açık zeminde ince çizgi ve işaret: sarı seçilmez, koyusu kullanılır. */
   --mark: #946200;
   --focus: #7a5200;
   --ok: #0c6b48;
   --error: #b3261e;
   --warn: #8a4600;
-  --hover: rgb(27 32 51 / 0.07);
+  --hover: rgb(0 0 0 / 0.07);
   --selected: #fff;
-  --shadow: 0 16px 40px rgb(40 52 90 / 0.22);
+  --shadow: 0 16px 40px rgb(0 0 0 / 0.2);
 }
 
 :root {

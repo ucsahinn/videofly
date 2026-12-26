@@ -5,7 +5,7 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  background: rgb(10 13 24 / 0.6);
+  background: rgb(0 0 0 / 0.65);
 }
 
 .dialog {
@@ -739,7 +739,7 @@
   width: 20px;
   height: 20px;
   border-color: #fff;
-  background: rgb(15 18 30 / 0.6);
+  background: rgb(0 0 0 / 0.6);
 }
 
 .short[aria-selected='true'] .short-still {

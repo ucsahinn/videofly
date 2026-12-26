@@ -2,6 +2,7 @@
 
 ## 1.1.1
 
+- Yeni görünüm: siyah, sarı ve beyaz; logo da buna uydu.
 - "Conversion failed!" hatası: bozuk kapak, altyazı ya da bilgi yüzünden video artık başarısız olmaz; o ek bırakılır ve satırda söylenir.
 - MP4'e birleştirilemeyen video MKV olarak kaydedilir; dönüştürme için disk yetmezse neden olarak bu gösterilir.
 - "Dosya hazırlanıyor" aşaması zamanında görünür.
