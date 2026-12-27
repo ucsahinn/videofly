@@ -41,12 +41,13 @@ export function TitleBar() {
       <div className="titlebar-end">
         <button
           type="button"
-          className="icon-button"
+          className="icon-button settings-toggle"
           aria-label={ready ? t.update.settingsMark : t.nav.settings}
           aria-current={view === 'settings' ? 'page' : undefined}
           onClick={toggleSettings}
         >
           <Settings size={17} />
+          {t.nav.settings}
           {ready && <span className="update-dot" aria-hidden />}
         </button>
         <div className="caption-buttons">

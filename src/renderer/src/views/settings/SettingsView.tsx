@@ -1,3 +1,4 @@
+import { ArrowDownToLine, CircleUserRound, FolderArchive, Monitor, RefreshCw, SlidersHorizontal, Stethoscope, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Preset, Result, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -8,57 +9,58 @@ import { createShortcut, pickDefaultFolder, reportAdd, toast, updatePreset, upda
 import { useStore } from '../../store/store'
 import { SUBTITLE_LANGS } from '../downloads/PresetSentence'
 import { Diagnose } from './DiagnoseSection'
-import { Row, Section, Toggle, type SectionId } from './parts'
+import { Advanced, Row, Section, Toggle, type SectionId } from './parts'
 import { Updates } from './UpdateSection'
 
-const SECTIONS: SectionId[] = ['download', 'quality', 'accounts', 'app', 'network', 'update', 'diagnose', 'data']
+const SECTIONS: SectionId[] = ['download', 'quality', 'update', 'app', 'accounts', 'network', 'diagnose', 'data']
+
+const PANELS = {
+  download: Downloading, quality: Quality, update: Updates, app: Application,
+  accounts: Accounts, network: Connection, diagnose: Diagnose, data: Data
+}
+const ICONS = {
+  download: ArrowDownToLine, quality: SlidersHorizontal, update: RefreshCw, app: Monitor,
+  accounts: CircleUserRound, network: Wifi, diagnose: Stethoscope, data: FolderArchive
+}
 
 export function SettingsView() {
   const t = useT()
   const [current, setCurrent] = useState<SectionId>('download')
   const target = useStore((s) => s.settingsSection)
-
-  const jump = (id: SectionId) => {
-    setCurrent(id)
-    document.getElementById(`set-${id}`)?.scrollIntoView()
-    document.getElementById(`set-${id}-title`)?.focus({ preventScroll: true })
-  }
+  const Panel = PANELS[current]
 
   useEffect(() => {
     if (!target) return
-    jump(target as SectionId)
+    const next = SECTIONS.find((id) => id === target)
+    if (next) setCurrent(next)
     useStore.setState({ settingsSection: null })
   }, [target])
 
+  useEffect(() => {
+    const heading = document.getElementById('set-' + current + '-title')
+    heading?.closest('.scroller')?.scrollTo(0, 0)
+    heading?.focus({ preventScroll: true })
+  }, [current])
+
   return (
     <main className="view">
-      <div
-        className="scroller"
-        onScroll={(event) => {
-          const top = event.currentTarget.getBoundingClientRect().top
-          const passed = SECTIONS.filter((id) => (document.getElementById(`set-${id}`)?.getBoundingClientRect().top ?? Infinity) - top < 80)
-          setCurrent(passed.at(-1) ?? 'download')
-        }}
-      >
+      <div className="scroller">
         <div className="column settings">
           <nav className="settings-nav" aria-label={t.settings.sections}>
             <h1>{t.settings.title}</h1>
-            {SECTIONS.map((id) => (
-              <button key={id} type="button" aria-current={current === id || undefined} onClick={() => jump(id)}>
-                {t.settings[id]}
-              </button>
-            ))}
+            <div className="settings-nav-links">
+              {SECTIONS.map((id) => {
+                const Icon = ICONS[id]
+                return (
+                  <button key={id} type="button" aria-current={current === id ? 'page' : undefined} onClick={() => setCurrent(id)}>
+                    <Icon size={16} aria-hidden />
+                    {t.settings[id]}
+                  </button>
+                )
+              })}
+            </div>
           </nav>
-          <div className="settings-body">
-            <Downloading />
-            <Quality />
-            <Accounts />
-            <Application />
-            <Connection />
-            <Updates />
-            <Diagnose />
-            <Data />
-          </div>
+          <div className="settings-body"><Panel /></div>
         </div>
       </div>
     </main>
@@ -75,14 +77,16 @@ function Downloading() {
       <Row name={t.settings.folder} hint={<bdi>{s.folder}</bdi>}>
         <button type="button" className="button is-small" onClick={() => void pickDefaultFolder()}>{t.settings.change}</button>
       </Row>
-      <Toggle name={t.settings.perSite} hint={t.settings.perSiteHint} checked={s.subfolderPerSite} onChange={(subfolderPerSite) => void updateSettings({ subfolderPerSite })} />
-      <Toggle name={t.settings.perList} hint={t.settings.perListHint} checked={s.subfolderPerCollection} onChange={(subfolderPerCollection) => void updateSettings({ subfolderPerCollection })} />
       <Row name={t.settings.concurrent} hint={t.settings.concurrentHint}>
         <Select label={t.settings.concurrent} value={s.concurrent} options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={(concurrent) => void updateSettings({ concurrent })} />
       </Row>
-      <Row name={t.settings.interval} hint={t.settings.intervalHint}>
-        <Select label={t.settings.interval} value={interval} options={intervals.map((n) => ({ value: n, label: t.settings.minutes(n) }))} onChange={(subscriptionIntervalMin) => void updateSettings({ subscriptionIntervalMin })} />
-      </Row>
+      <Advanced>
+        <Toggle name={t.settings.perSite} hint={t.settings.perSiteHint} checked={s.subfolderPerSite} onChange={(subfolderPerSite) => void updateSettings({ subfolderPerSite })} />
+        <Toggle name={t.settings.perList} hint={t.settings.perListHint} checked={s.subfolderPerCollection} onChange={(subfolderPerCollection) => void updateSettings({ subfolderPerCollection })} />
+        <Row name={t.settings.interval} hint={t.settings.intervalHint}>
+          <Select label={t.settings.interval} value={interval} options={intervals.map((n) => ({ value: n, label: t.settings.minutes(n) }))} onChange={(subscriptionIntervalMin) => void updateSettings({ subscriptionIntervalMin })} />
+        </Row>
+      </Advanced>
     </Section>
   )
 }
@@ -105,38 +109,47 @@ function Quality() {
       <Row name={t.settings.kind} hint={t.settings.kindHint}>
         <Select label={t.settings.kind} value={preset.kind} options={[{ value: 'video', label: t.preset.video }, { value: 'audio', label: t.preset.audio }]} onChange={(kind) => updatePreset({ kind })} />
       </Row>
-      <Row name={t.settings.resolution} hint={t.settings.resolutionHint}>
-        <Select label={t.settings.resolution} value={preset.quality} options={qualityChoices(preset.quality).map((q) => ({ value: q, label: qualityLabel(q, lang) }))} onChange={(quality) => updatePreset({ quality })} />
-      </Row>
-      <Row name={t.settings.compat} hint={t.settings.compatHint}>
-        <Select label={t.settings.compat} value={preset.compat} options={[{ value: 'max', label: t.preset.compatMax }, { value: 'universal', label: t.preset.compatUniversal }]} onChange={(compat) => updatePreset({ compat })} />
-      </Row>
-      <Row name={t.settings.audioFormat} hint={t.settings.audioHint}>
-        <Select label={t.settings.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => updatePreset({ audioFormat })} />
-      </Row>
-      <Toggle name={t.settings.subs} hint={t.settings.subsHint} checked={subs.enabled} onChange={(enabled) => setSubs({ enabled })} />
-      {subs.enabled && (
-        <>
-        <fieldset className="chips setting-chips is-child">
-          <legend>{t.settings.subLangs}</legend>
-          {SUBTITLE_LANGS.map((code) => (
-            <label key={code} className="chip">
-              <input
-                type="checkbox"
-                checked={subs.langs.includes(code)}
-                onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
-              />
-              <span>{languageName(code, lang)}</span>
-            </label>
-          ))}
-        </fieldset>
-        <Toggle child name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
-        <Toggle child name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
-        </>
+      {preset.kind === 'video' ? (
+        <Row name={t.settings.resolution} hint={t.settings.resolutionHint}>
+          <Select label={t.settings.resolution} value={preset.quality} options={qualityChoices(preset.quality).map((q) => ({ value: q, label: qualityLabel(q, lang) }))} onChange={(quality) => updatePreset({ quality })} />
+        </Row>
+      ) : (
+        <Row name={t.settings.audioFormat} hint={t.settings.audioHint}>
+          <Select label={t.settings.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => updatePreset({ audioFormat })} />
+        </Row>
       )}
-      {flags.map(([key, name, hint]) => (
-        <Toggle key={key} name={name} hint={hint} checked={preset[key]} onChange={(value) => updatePreset({ [key]: value })} />
-      ))}
+      <Advanced>
+        {preset.kind === 'video' && (
+          <Row name={t.settings.compat} hint={t.settings.compatHint}>
+            <Select label={t.settings.compat} value={preset.compat} options={[{ value: 'max', label: t.preset.compatMax }, { value: 'universal', label: t.preset.compatUniversal }]} onChange={(compat) => updatePreset({ compat })} />
+          </Row>
+        )}
+        {preset.kind === 'video' && (
+          <Toggle name={t.settings.subs} hint={t.settings.subsHint} checked={subs.enabled} onChange={(enabled) => setSubs({ enabled })} />
+        )}
+        {preset.kind === 'video' && subs.enabled && (
+          <>
+            <fieldset className="chips setting-chips is-child">
+              <legend>{t.settings.subLangs}</legend>
+              {SUBTITLE_LANGS.map((code) => (
+                <label key={code} className="chip">
+                  <input
+                    type="checkbox"
+                    checked={subs.langs.includes(code)}
+                    onChange={(event) => setSubs({ langs: event.target.checked ? [...subs.langs, code] : subs.langs.filter((c) => c !== code) })}
+                  />
+                  <span>{languageName(code, lang)}</span>
+                </label>
+              ))}
+            </fieldset>
+            <Toggle child name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
+            <Toggle child name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
+          </>
+        )}
+        {flags.map(([key, name, hint]) => (
+          <Toggle key={key} name={name} hint={hint} checked={preset[key]} onChange={(value) => updatePreset({ [key]: value })} />
+        ))}
+      </Advanced>
     </Section>
   )
 }
@@ -155,15 +168,15 @@ function Accounts() {
         <div key={site} className="setting is-account">
           <p className="setting-name">{siteName(site)}</p>
           <div className="setting-control">
-          {connected && <span data-tone="ok">{t.settings.connected}</span>}
-          {connected && (
-            <button type="button" className="text-button" aria-label={`${siteName(site)}: ${t.settings.disconnect}`} onClick={() => disconnect(site)}>
-              {t.settings.disconnect}
+            {connected && <span data-tone="ok">{t.settings.connected}</span>}
+            {connected && (
+              <button type="button" className="text-button" aria-label={`${siteName(site)}: ${t.settings.disconnect}`} onClick={() => disconnect(site)}>
+                {t.settings.disconnect}
+              </button>
+            )}
+            <button type="button" className="button is-small" aria-label={`${siteName(site)}: ${connected ? t.settings.browse : t.settings.connect}`} onClick={() => void api().openSite(site)}>
+              {connected ? t.settings.browse : t.settings.connect}
             </button>
-          )}
-          <button type="button" className="button is-small" aria-label={`${siteName(site)}: ${connected ? t.settings.browse : t.settings.connect}`} onClick={() => void api().openSite(site)}>
-            {connected ? t.settings.browse : t.settings.connect}
-          </button>
           </div>
         </div>
       ))}
@@ -188,12 +201,14 @@ function Application() {
       <Row name={t.settings.theme} hint={t.settings.themeHint}>
         <Select label={t.settings.theme} value={s.theme} options={(['system', 'dark', 'light'] as const).map((v) => ({ value: v, label: t.settings.themes[v] }))} onChange={(theme) => void updateSettings({ theme })} />
       </Row>
-      <Toggle name={t.settings.clipboard} hint={t.settings.clipboardHint} checked={s.watchClipboard} onChange={(watchClipboard) => void updateSettings({ watchClipboard })} />
-      <Toggle child off={!s.watchClipboard} name={t.settings.autoClipboard} hint={t.settings.autoClipboardHint} checked={s.autoDownloadClipboard} onChange={(autoDownloadClipboard) => void updateSettings({ autoDownloadClipboard })} />
-      {flags.map(([key, name, hint]) => (
-        <Toggle key={key} name={name} hint={hint} checked={s[key]} onChange={(value) => void updateSettings({ [key]: value })} />
-      ))}
-      <ShortcutRows />
+      <Advanced>
+        <Toggle name={t.settings.clipboard} hint={t.settings.clipboardHint} checked={s.watchClipboard} onChange={(watchClipboard) => void updateSettings({ watchClipboard })} />
+        <Toggle child off={!s.watchClipboard} name={t.settings.autoClipboard} hint={t.settings.autoClipboardHint} checked={s.autoDownloadClipboard} onChange={(autoDownloadClipboard) => void updateSettings({ autoDownloadClipboard })} />
+        {flags.map(([key, name, hint]) => (
+          <Toggle key={key} name={name} hint={hint} checked={s[key]} onChange={(value) => void updateSettings({ [key]: value })} />
+        ))}
+        <ShortcutRows />
+      </Advanced>
     </Section>
   )
 }

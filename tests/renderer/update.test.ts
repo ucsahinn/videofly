@@ -4,7 +4,9 @@ import { dictionaries } from '../../src/renderer/src/i18n'
 import { explain } from '../../src/renderer/src/lib/diagnose'
 import { updateStatus } from '../../src/renderer/src/lib/update'
 import { makeDownload } from '../../src/renderer/src/mock/data'
-import { offerUpdate } from '../../src/renderer/src/store/actions'
+import { add, installUpdate, offerUpdate, offerList, reportAdd } from '../../src/renderer/src/store/actions'
+import { setApi } from '../../src/renderer/src/api'
+import type { VideoflyApi } from '@shared/types'
 import { applyEvent, useStore } from '../../src/renderer/src/store/store'
 
 const t = dictionaries.tr
@@ -30,6 +32,32 @@ describe('güncelleme hazır bildirimi', () => {
     const store = new Map<string, string>()
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) })
     useStore.setState({ downloads: {}, toasts: [] })
+  })
+  it('ekleme iletişimi kesilince başarı göstermez', async () => {
+    setApi({ add: vi.fn().mockRejectedValue(new Error('IPC')) } as unknown as VideoflyApi)
+    expect((await add({ text: 'https://vimeo.com/123' })).added).toEqual([])
+    expect(useStore.getState().toasts.map((item) => item.text)).toEqual([t.link.addFailed])
+  })
+  it('kurulum iletişimi kesilince tekrar denemeyi engellemez', async () => {
+    const installAppUpdate = vi.fn().mockRejectedValueOnce(new Error('IPC')).mockResolvedValue({ ok: false })
+    setApi({ installAppUpdate } as unknown as VideoflyApi)
+    await installUpdate()
+    await installUpdate()
+    expect(installAppUpdate).toHaveBeenCalledTimes(2)
+    expect(useStore.getState().toasts.map((item) => item.text)).toEqual([t.update.installFailed])
+  })
+  it('liste önerisi yalnız ilk kayıtta ve en fazla bir kez sunulur', () => {
+    const item = { ...makeDownload(0), id: 'video', listUrl: undefined, group: undefined }
+    reportAdd({ added: [item.id, 'list'], duplicates: [], invalid: 0 }, { text: item.url })
+    offerList(item)
+    const linked = { ...item, listUrl: 'https://www.youtube.com/playlist?list=PL1' }
+    offerList(linked)
+    expect(useStore.getState().toasts).toHaveLength(0)
+    offerList({ ...linked, id: 'list' })
+    expect(useStore.getState().toasts[0]?.text).toBe(t.options.partOfList)
+    useStore.setState({ toasts: [] })
+    offerList({ ...linked, id: 'list' })
+    expect(useStore.getState().toasts).toHaveLength(0)
   })
   it('her sürüm için bir kez gösterilir', () => {
     offerUpdate('1.2.0')

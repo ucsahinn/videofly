@@ -43,7 +43,11 @@ export function Select<T extends string | number>({ value, options, onChange, la
 export function CommitInput({ value, onCommit, label, type = 'text', placeholder }: { value: string; onCommit: (value: string) => void; label: string; type?: 'text' | 'number'; placeholder?: string }) {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
-  const commit = () => draft !== value && onCommit(draft.trim())
+  const commit = () => {
+    const next = draft.trim()
+    setDraft(value)
+    if (next !== value) onCommit(next)
+  }
   return (
     <input
       className="input"
@@ -56,7 +60,13 @@ export function CommitInput({ value, onCommit, label, type = 'text', placeholder
       autoComplete="off"
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
-      onKeyDown={(event) => event.key === 'Enter' && commit()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+        else if (event.key === 'Escape' && draft !== value) {
+          event.preventDefault()
+          setDraft(value)
+        }
+      }}
     />
   )
 }

@@ -94,7 +94,7 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
     ...presetArgs(preset, { ...job.context, clip: job.clip }),
     '-N', '4', '--retries', '5', '--fragment-retries', '10', '--abort-on-unavailable-fragments',
     '--windows-filenames', '--no-mtime', '--continue',
-    '--no-simulate', '--newline', '--progress', ...TEMPLATES,
+    '--no-simulate', '--newline', '--progress', '--progress-delta', '0.15', ...TEMPLATES,
     // Gömülen başlıkta gönderi bağlantıları kalmasın.
     '--replace-in-metadata', 'title', 'https?://\\S+', '',
     '-P', `home:${dir}`, '-o', '%(playlist_index|0)s.%(ext)s',

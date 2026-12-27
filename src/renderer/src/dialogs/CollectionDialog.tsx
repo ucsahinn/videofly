@@ -19,19 +19,27 @@ import { AnalysisFailure } from './AnalysisFailure'
 const close = () => useStore.setState({ dialog: null })
 
 async function download(analysis: CollectionAnalysis, id: string | null, chosen: CollectionEntry[], choice: CollectionChoice): Promise<void> {
-  let rowId = id
-  if (!rowId) {
-    // Liste klasörü kuralı işlesin diye önce liste satırı açılır, seçim onun üzerinden yapılır.
-    const added = await api().add({ text: analysis.url, allowDuplicate: true })
-    rowId = added.added[0] ?? null
-    if (!rowId || !(await whenChoosable(rowId))) {
-      await add({ text: chosen.map((e) => e.url).join('\n'), preset: choice.preset, allowDuplicate: true })
-      return
+  try {
+    let rowId = id
+    if (!rowId) {
+      // Liste klasörü kuralı işlesin diye önce liste satırı açılır, seçim onun üzerinden yapılır.
+      const added = await api().add({ text: analysis.url, allowDuplicate: true })
+      rowId = added.added[0] ?? null
+      if (!rowId || !(await whenChoosable(rowId))) {
+        await add({ text: chosen.map((e) => e.url).join('\n'), preset: choice.preset, allowDuplicate: true })
+        return
+      }
     }
+    const result = await api().chooseEntries(rowId, choice)
+    if (result.ok) reportAdd(result.value, { text: analysis.url })
+    else {
+      const failure = errorText(dict(), result.error.code, analysis.site)
+      toast(`${failure.what} ${failure.next}`)
+    }
+  } catch {
+    const failure = errorText(dict(), 'unknown', analysis.site)
+    toast(`${failure.what} ${failure.next}`)
   }
-  const result = await api().chooseEntries(rowId, choice)
-  if (result.ok) reportAdd(result.value, { text: analysis.url })
-  else toast(`${errorText(dict(), result.error.code, analysis.site).what} ${errorText(dict(), result.error.code, analysis.site).next}`)
 }
 
 export function CollectionById({ id }: { id: string }) {
@@ -51,6 +59,9 @@ export function CollectionById({ id }: { id: string }) {
         if (!alive) return
         if (result.ok) setAnalysis(result.value)
         else setError(result.error)
+      })
+      .catch(() => {
+        if (alive) setError({ code: 'unknown', detail: '' })
       })
     return () => {
       alive = false
@@ -138,10 +149,18 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
 
   const retryTabs = async () => {
     setRetrying(true)
-    const result = id ? await api().collection(id, true) : await api().analyze(initial.url)
-    setRetrying(false)
-    if (result.ok && result.value.type === 'collection') setFresh(result.value)
-    else if (!result.ok) toast(errorText(dict(), result.error.code, initial.site).what)
+    try {
+      const result = id ? await api().collection(id, true) : await api().analyze(initial.url)
+      if (result.ok && result.value.type === 'collection') setFresh(result.value)
+      else {
+        const failure = result.ok || result.error.code === 'unknown' ? t.analysis.unknown : errorText(dict(), result.error.code, initial.site)
+        toast(`${failure.what} ${failure.next}`)
+      }
+    } catch {
+      toast(`${t.analysis.unknown.what} ${t.analysis.unknown.next}`)
+    } finally {
+      setRetrying(false)
+    }
   }
 
   const submit = () => {

@@ -1,8 +1,8 @@
 import { FolderOpen, MoreHorizontal, RefreshCw, UserMinus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { ErrorCode, Preset, Section, SiteId, Subscription } from '@shared/types'
 import { api } from '../../api'
-import { IconButton, Select, Switch } from '../../components/controls'
+import { Select, Switch } from '../../components/controls'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { errorText, siteName, useLang, useT } from '../../i18n'
@@ -13,6 +13,7 @@ import { canConnect } from '../../lib/sites'
 import { updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { followSections } from '../../lib/collection'
+import './subscriptions.css'
 
 const WATCHABLE: Section[] = ['videos', 'shorts', 'streams']
 const isChannel = (url: string) => /youtube\.com\/(@|channel\/|c\/|user\/)/.test(url)
@@ -30,22 +31,53 @@ export function SubscriptionsView() {
   const [picked, setPicked] = useState<Section[] | null>(null)
   const { shown: sections } = followSections(url, picked)
   const [adding, setAdding] = useState(false)
-  const [error, setError] = useState<ErrorCode | 'invalid' | null>(null)
+  const [error, setError] = useState<ErrorCode | 'invalid' | 'failed' | null>(null)
+  const [checkingAll, setCheckingAll] = useState(false)
+  const [checkError, setCheckError] = useState(false)
+  const checkAllPending = useRef(false)
+  const submitPending = useRef(false)
+
+  async function checkAll() {
+    if (checkAllPending.current) return
+    checkAllPending.current = true
+    setCheckingAll(true)
+    setCheckError(false)
+    try {
+      await api().checkSubscriptions()
+    } catch {
+      setCheckError(true)
+    } finally {
+      checkAllPending.current = false
+      setCheckingAll(false)
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (submitPending.current) return
     const [link] = extractLinks(url)
     if (!link) return setError('invalid')
+    submitPending.current = true
     setAdding(true)
     setError(null)
-    const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? followSections(link, picked).send : undefined })
-    setAdding(false)
-    if (result.ok) setUrl('')
-    else setError(result.error.code)
+    try {
+      const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? followSections(link, picked).send : undefined })
+      if (result.ok) {
+        setUrl('')
+        setPicked(null)
+      } else {
+        setError(result.error.code)
+      }
+    } catch {
+      setError('failed')
+    } finally {
+      submitPending.current = false
+      setAdding(false)
+    }
   }
 
   return (
-    <main className="view">
+    <main className="view subscriptions-view">
       <div className="scroller">
         <div className="column page">
           <header className="page-head">
@@ -53,9 +85,9 @@ export function SubscriptionsView() {
               <h1>{t.subs.title}</h1>
               <p>{t.subs.intro}</p>
             </div>
-            {items.length > 1 && (
-              <button type="button" className="text-button" onClick={() => void api().checkSubscriptions()}>
-                <RefreshCw size={15} aria-hidden /> {t.subs.checkAll}
+            {items.length > 0 && (
+              <button type="button" className="text-button" onClick={() => void checkAll()} disabled={checkingAll}>
+                <span className={checkingAll ? 'spin' : undefined} aria-hidden><RefreshCw size={15} /></span> {checkingAll ? t.subs.checking : t.subs.checkAll}
               </button>
             )}
           </header>
@@ -65,6 +97,7 @@ export function SubscriptionsView() {
           <form className="follow-form" onSubmit={(event) => void submit(event)}>
             <input
               id="follow-field"
+              readOnly={adding}
               className="input"
               value={url}
               aria-label={t.subs.link}
@@ -102,7 +135,12 @@ export function SubscriptionsView() {
           )}
           {error && (
             <p id="follow-error" className="form-error" role="alert">
-              {error === 'invalid' ? t.subs.invalid : `${t.errors[error].what} ${t.errors[error].next}`}
+              {error === 'invalid' ? t.subs.invalid : error === 'failed' ? t.subs.operationFailed : `${t.errors[error].what} ${t.errors[error].next}`}
+            </p>
+          )}
+          {checkError && (
+            <p className="form-error" role="alert">
+              {t.subs.operationFailed}
             </p>
           )}
 
@@ -130,15 +168,35 @@ function OpenOnly() {
   const tray = useStore((s) => s.settings.closeToTray)
   // Açınca anahtar kaybolmasın: odak ve geri alma yolu kalır.
   const [offered] = useState(!tray)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const savePending = useRef(false)
+
+  async function changeTray(closeToTray: boolean) {
+    if (savePending.current) return
+    savePending.current = true
+    setSaving(true)
+    setSaveError(false)
+    try {
+      await updateSettings({ closeToTray })
+    } catch {
+      setSaveError(true)
+    } finally {
+      savePending.current = false
+      setSaving(false)
+    }
+  }
+
   return (
     <div className="follow-note">
       <p>{tray ? t.subs.openTray : t.subs.openOnly}</p>
       {(offered || !tray) && (
         <span>
           <span aria-hidden>{t.settings.tray}</span>
-          <Switch checked={tray} label={t.settings.tray} onChange={(closeToTray) => void updateSettings({ closeToTray })} />
+          <Switch checked={tray} label={t.settings.tray} disabled={saving} onChange={(closeToTray) => void changeTray(closeToTray)} />
         </span>
       )}
+      {saveError && <p className="form-error" role="alert">{t.subs.operationFailed}</p>}
     </div>
   )
 }
@@ -149,14 +207,33 @@ function Row({ item }: { item: Subscription }) {
   const defaultFolder = useStore((s) => s.settings.folder)
   const connectable = canConnect(item.error?.code, item.site)
   const watched = item.sections?.length ? item.sections : (['videos'] as Section[])
-  const setPreset = (patch: Partial<Preset>) => void api().updateSubscription(item.id, { preset: { ...item.preset, ...patch } })
-  const changeFolder = async () => {
+  const [pending, setPending] = useState(false)
+  const [actionError, setActionError] = useState(false)
+  const actionPending = useRef(false)
+
+  async function runAction(action: () => Promise<unknown>) {
+    if (actionPending.current) return
+    actionPending.current = true
+    setPending(true)
+    setActionError(false)
+    try {
+      await action()
+    } catch {
+      setActionError(true)
+    } finally {
+      actionPending.current = false
+      setPending(false)
+    }
+  }
+
+  const setPreset = (patch: Partial<Preset>) => runAction(() => api().updateSubscription(item.id, { preset: { ...item.preset, ...patch } }))
+  const changeFolder = () => runAction(async () => {
     const folder = await api().pickFolder()
     if (folder) await api().updateSubscription(item.id, { folder })
-  }
+  })
   const unfollow = () =>
     useStore.setState({
-      dialog: { type: 'confirm', title: t.confirm.unfollowTitle, body: t.confirm.unfollowBody(item.title), action: t.confirm.unfollowOk, run: () => void api().unsubscribe(item.id) }
+      dialog: { type: 'confirm', title: t.confirm.unfollowTitle, body: t.confirm.unfollowBody(item.title), action: t.confirm.unfollowOk, run: () => void runAction(() => api().unsubscribe(item.id)) }
     })
 
   const choices: MenuEntry[] =
@@ -170,7 +247,7 @@ function Row({ item }: { item: Subscription }) {
           { type: 'heading', label: t.subs.watch },
           ...WATCHABLE.map((section): MenuEntry => ({
             type: 'item', role: 'checkbox', keepOpen: true, label: t.collection.sections[section], checked: watched.includes(section),
-            onSelect: () => void api().updateSubscription(item.id, { sections: toggled(watched, section) })
+            onSelect: () => void runAction(() => api().updateSubscription(item.id, { sections: toggled(watched, section) }))
           })),
           { type: 'separator' }
         ]
@@ -189,7 +266,7 @@ function Row({ item }: { item: Subscription }) {
   ]
 
   return (
-    <li className="sub" data-off={!item.enabled || undefined}>
+    <li className="sub" data-off={!item.enabled || undefined} aria-busy={pending || undefined}>
       <Thumb src={item.thumb} state="done" audio={item.preset.kind === 'audio'} />
       <div className="sub-body">
         <h3 dir="auto">{item.title}</h3>
@@ -218,19 +295,18 @@ function Row({ item }: { item: Subscription }) {
             <span>{t.subs.downloaded(item.downloadedCount)}</span>
           </p>
         )}
+        {actionError && <p className="row-meta" data-tone="error" role="alert">{t.subs.operationFailed}</p>}
       </div>
       <div className="sub-actions">
         {connectable && (
-          <button type="button" className="button is-small is-outline" onClick={() => void api().openSite(item.site as SiteId)}>
+          <button type="button" className="button is-small is-outline" disabled={pending} onClick={() => void runAction(() => api().openSite(item.site as SiteId))}>
             {t.row.connectShort(siteName(item.site))}
           </button>
         )}
-        <Switch checked={item.enabled} label={t.subs.enabled(item.title)} onChange={(enabled) => void api().updateSubscription(item.id, { enabled })} />
-        <span className={item.checking ? 'spin' : undefined}>
-          <IconButton label={t.subs.check} onClick={() => void api().checkSubscriptions(item.id)}>
-            <RefreshCw size={17} />
-          </IconButton>
-        </span>
+        <Switch checked={item.enabled} label={t.subs.enabled(item.title)} disabled={pending} onChange={(enabled) => void runAction(() => api().updateSubscription(item.id, { enabled }))} />
+        <button type="button" className={`icon-button${item.checking ? ' spin' : ''}`} aria-label={t.subs.check} data-tip={t.subs.check} disabled={item.checking || pending} onClick={() => void runAction(() => api().checkSubscriptions(item.id))}>
+          <RefreshCw size={17} aria-hidden />
+        </button>
         <Menu className="icon-button" label={t.subs.options(item.title)} entries={entries}>
           <MoreHorizontal size={18} />
         </Menu>

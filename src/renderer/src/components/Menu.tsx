@@ -71,7 +71,7 @@ export function Menu({ entries, children, className, label, tip, tabIndex }: Pro
     else if (event.key === 'Home') go(0)
     else if (event.key === 'End') go(list.length - 1)
     else if (event.key === 'Escape') close()
-    else if (event.key === 'Tab') close()
+    else if (event.key === 'Tab') return close()
     else return
     event.preventDefault()
   }

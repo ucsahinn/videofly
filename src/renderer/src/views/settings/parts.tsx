@@ -14,6 +14,16 @@ export function Section({ id, children }: { id: SectionId; children: ReactNode }
   )
 }
 
+export function Advanced({ children }: { children: ReactNode }) {
+  const t = useT()
+  return (
+    <details className="settings-advanced">
+      <summary>{t.settings.advanced}</summary>
+      {children}
+    </details>
+  )
+}
+
 export interface RowProps {
   name: string
   hint?: ReactNode

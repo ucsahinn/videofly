@@ -36,6 +36,8 @@ export const en: Dict = {
   nav: { downloads: 'Downloads', subscriptions: 'Following', settings: 'Settings', main: 'Main navigation' },
   window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   link: {
+    addFailed: 'Could not add the link. Try again.',
+    clipboardFailed: 'Could not read the clipboard. Paste the link into the field and try again.',
     label: 'Video link or search',
     placeholder: 'Paste a link or search YouTube',
     pasteAndGet: 'Paste and download',
@@ -169,6 +171,7 @@ export const en: Dict = {
     partOfList: 'This video is part of a list.', showList: 'Show the list'
   },
   subs: {
+    operationFailed: 'The action could not be completed. Please try again.',
     title: 'Following', intro: 'Add a channel or playlist and new videos download by themselves.',
     link: 'Channel or playlist link', placeholder: 'Channel or playlist link', add: 'Follow', adding: 'Adding…',
     latest: 'Right now', latestNone: 'Skip older videos', latestN: (n) => `Get the last ${n}`,
@@ -185,6 +188,7 @@ export const en: Dict = {
     changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
   },
   settings: {
+    advanced: 'Advanced settings',
     title: 'Settings', sections: 'Settings sections',
     download: 'Downloading', quality: 'Format and quality', accounts: 'Accounts', app: 'Application', network: 'Network', update: 'Updates', diagnose: 'Diagnostics', data: 'Data',
     folder: 'Download folder', change: 'Change',

@@ -24,7 +24,8 @@ const unannounced = new Set<string>()
 
 export function offerList(item: Download | undefined): void {
   const listUrl = item?.listUrl
-  if (!item || !listUrl || item.group || !unannounced.delete(item.id)) return
+  // listUrl ilk satırla gelir. Listeye ait olmayan kimlikleri de burada bırak.
+  if (!item || !unannounced.delete(item.id) || !listUrl || item.group) return
   const t = dict()
   toast(t.options.partOfList, { actions: [{ label: t.toast.getList, run: () => void add({ text: listUrl }) }] })
 }
@@ -113,8 +114,11 @@ export async function installUpdate(): Promise<void> {
   installing = true
   const starting = dict().update.installing
   toast(starting, { sticky: true })
-  const result = await api().installAppUpdate()
-  if (result.ok) return
+  try {
+    if ((await api().installAppUpdate()).ok) return
+  } catch {
+    // IPC bağlantısı kesilirse de düğme yeniden kullanılabilsin.
+  }
   installing = false
   useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== starting) }))
   toast(dict().update.installFailed)
@@ -174,9 +178,10 @@ export function clearLogs(): void {
 
 export function reportAdd(result: AddResult, request: AddRequest): void {
   const t = dict()
+  const { downloads } = useStore.getState()
   for (const id of result.added) {
     unannounced.add(id)
-    offerList(useStore.getState().downloads[id])
+    offerList(downloads[id])
   }
   offerDuplicates(result.duplicates, request)
   if (result.invalid) toast(t.link.invalid(result.invalid))
@@ -186,7 +191,13 @@ export function reportAdd(result: AddResult, request: AddRequest): void {
 }
 
 export async function add(request: AddRequest): Promise<AddResult> {
-  const result = await api().add(request)
+  let result: AddResult
+  try {
+    result = await api().add(request)
+  } catch {
+    toast(dict().link.addFailed)
+    return { added: [], duplicates: [], invalid: 0 }
+  }
   reportAdd(result, request)
   return result
 }

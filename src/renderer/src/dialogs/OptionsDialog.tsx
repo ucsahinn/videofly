@@ -9,7 +9,7 @@ import { formatBytes, formatDuration } from '../lib/format'
 import { originalLanguages } from '../lib/languages'
 import { AUDIO_FORMATS, audioLabel, codecLabel } from '../lib/preset'
 import { siteOfUrl } from '../lib/sites'
-import { add } from '../store/actions'
+import { add, toast } from '../store/actions'
 import { useStore, type Dialog as DialogState } from '../store/store'
 import { AnalysisFailure } from './AnalysisFailure'
 import { ClipRange } from './ClipRange'
@@ -34,6 +34,9 @@ export function OptionsDialog({ request }: { request: Request }) {
         if (!result.ok) setError(result.error)
         else if (result.value.type === 'video') setAnalysis(result.value)
         else useStore.setState({ dialog: { type: 'collectionPreview', analysis: result.value } })
+      })
+      .catch(() => {
+        if (alive) setError({ code: 'unknown', detail: '' })
       })
     return () => {
       alive = false
@@ -97,13 +100,24 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   }
   const toggleDub = (code: string, on: boolean) => set({ audioLangs: on ? [...preset.audioLangs, code] : preset.audioLangs.filter((c) => c !== code) })
 
-  const submit = () => {
-    close()
-    void add({ text: analysis.url, preset, clip: clip ?? undefined, folder, allowDuplicate: request.again })
+  const [submitting, setSubmitting] = useState(false)
+  const submit = async () => {
+    if (submitting) return
+    setSubmitting(true)
+    try {
+      const result = await add({ text: analysis.url, preset, clip: clip ?? undefined, folder, allowDuplicate: request.again })
+      if ((result.added.length || result.duplicates.length) && useStore.getState().dialog === request) close()
+    } finally {
+      setSubmitting(false)
+    }
   }
   const changeFolder = async () => {
-    const next = await api().pickFolder()
-    if (next) setFolder(next)
+    try {
+      const next = await api().pickFolder()
+      if (next) setFolder(next)
+    } catch {
+      toast(t.subs.operationFailed)
+    }
   }
 
   return (
@@ -115,7 +129,7 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
         <>
           <p className="dialog-note" aria-live="polite">{summary}</p>
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          <button type="button" className="button is-primary" onClick={submit}>{t.options.download}</button>
+          <button type="button" className="button is-primary" disabled={submitting} onClick={() => void submit()}>{t.options.download}</button>
         </>
       }
     >

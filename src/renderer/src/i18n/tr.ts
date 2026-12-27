@@ -51,6 +51,8 @@ export const tr = {
   nav: { downloads: 'İndirilenler', subscriptions: 'Takip', settings: 'Ayarlar', main: 'Ana gezinme' },
   window: { minimize: 'Küçült', maximize: 'Ekranı kapla', restore: 'Önceki boyut', close: 'Kapat' },
   link: {
+    addFailed: 'Bağlantı eklenemedi. Yeniden deneyin.',
+    clipboardFailed: 'Pano okunamadı. Bağlantıyı alana yapıştırıp yeniden deneyin.',
     label: 'Video bağlantısı ya da arama',
     placeholder: 'Bağlantıyı yapıştırın ya da YouTube’da arayın',
     pasteAndGet: 'Yapıştır ve indir',
@@ -181,6 +183,7 @@ export const tr = {
     partOfList: 'Bu video bir listenin parçası.', showList: 'Listeyi göster'
   },
   subs: {
+    operationFailed: 'İşlem tamamlanamadı. Lütfen yeniden deneyin.',
     title: 'Takip', intro: 'Kanal ya da oynatma listesi ekleyin; yeni videolar kendiliğinden insin.',
     link: 'Kanal ya da liste bağlantısı', placeholder: 'Kanal ya da oynatma listesi bağlantısı', add: 'Takip et', adding: 'Ekleniyor…',
     latest: 'Şimdi ayrıca', latestNone: 'Eski video indirme', latestN: (n: number) => `Son ${n} videoyu indir`,
@@ -197,6 +200,7 @@ export const tr = {
     changeFolder: 'Klasörü değiştir', remove: 'Takipten çık', invalid: 'Geçerli bir bağlantı yazın.'
   },
   settings: {
+    advanced: 'Gelişmiş ayarlar',
     title: 'Ayarlar', sections: 'Ayar bölümleri',
     download: 'İndirme', quality: 'Biçim ve kalite', accounts: 'Hesaplar', app: 'Uygulama', network: 'Ağ', update: 'Güncelleme', diagnose: 'Tanılama', data: 'Veri',
     folder: 'İndirme klasörü', change: 'Değiştir',

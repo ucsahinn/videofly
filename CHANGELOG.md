@@ -1,5 +1,14 @@
 # Sürüm notları
 
+## 1.2.0
+
+- Ayarlar tek seferde bir bölüm gösterir. Video kalitesi ve ses biçimi seçilen indirme türüne göre görünür.
+- Arama değişince önceki sorgu durur. Aynı arama hata sonrasında yeniden denenebilir.
+- Önizlemeden hemen sonra indirmeye geçerken uygun video ve listeler ikinci kez çözümlenmez.
+- Çok sayıda bağlantı eklerken yinelenen kayıtlar tek taramada bulunur. İlerleme mesajlarının işlem yükü azaltıldı.
+- Duraklatmanın hemen ardından devam etme, silinmiş dosyayı yeniden indirme ve takip işlemleri düzeltildi.
+- Güncelleme denetimi silinmiş kurucuyu yeniden indirir. Denetim sürüyorsa kurulum sonucu bekler.
+
 ## 1.1.1
 
 - Yeni görünüm: siyah, sarı ve beyaz; logo da buna uydu.

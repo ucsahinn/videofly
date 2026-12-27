@@ -38,6 +38,23 @@ export function AnalysisFailure({ title, error, site, onRetry }: Props) {
     before.current = connected
   }, [connected, connectable, onRetry])
 
+  const copyDetail = async () => {
+    try {
+      await api().copyText(error.detail)
+      toast(t.row.copied)
+    } catch {
+      toast(t.subs.operationFailed)
+    }
+  }
+
+  const openAccount = async () => {
+    try {
+      await api().openSite(site as SiteId)
+    } catch {
+      toast(t.subs.operationFailed)
+    }
+  }
+
   return (
     <Dialog
       title={title}
@@ -45,14 +62,14 @@ export function AnalysisFailure({ title, error, site, onRetry }: Props) {
       footer={
         <>
           {error.code === 'unknown' && error.detail && (
-            <button type="button" className="text-button" onClick={() => void api().copyText(error.detail).then(() => toast(t.row.copied))}>{t.analysis.copyDetail}</button>
+            <button type="button" className="text-button" onClick={() => void copyDetail()}>{t.analysis.copyDetail}</button>
           )}
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
           {error.code !== 'drm' && (
             <button type="button" className={connectable ? 'button' : 'button is-primary'} onClick={onRetry}>{t.row.retry}</button>
           )}
           {connectable && (
-            <button type="button" className="button is-primary" data-autofocus onClick={() => void api().openSite(site as SiteId)}>
+            <button type="button" className="button is-primary" data-autofocus onClick={() => void openAccount()}>
               {t.row.connectShort(siteName(site))}
             </button>
           )}

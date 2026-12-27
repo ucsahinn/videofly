@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { closeSync, createReadStream, openSync, renameSync, writeSync } from 'node:fs'
-import { mkdir, readdir, rm } from 'node:fs/promises'
+import { closeSync, openSync, renameSync, writeSync } from 'node:fs'
+import { mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { hashFile } from './lib/hash-file'
 import { join } from 'node:path'
 import type { AppUpdate, ErrorCode, Result } from '@shared/types'
 import { EngineError, toFailure } from './engine/errors'
@@ -93,12 +94,6 @@ export async function latestRelease(source: ReleaseSource, timeoutMs = 30_000, s
   return { version, url: download, sha256: digest.toLowerCase(), size, notes: plain(release.body) }
 }
 
-async function hashFile(file: string): Promise<string> {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(file)) hash.update(chunk as Buffer)
-  return hash.digest('hex')
-}
-
 /** Kurulum programını uygulamadan bağımsız başlatır; başlayamazsa reddeder. */
 export function launchDetached(file: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -182,8 +177,9 @@ export class AppUpdater {
         // Geri çekilen sürüm indirilmiş olsa da kurulmaz.
         this.ready = undefined
         this.set({ state: 'idle', checkedAt })
-      } else if (this.ready?.version === release.version && this.ready.sha256 === release.sha256) {
-        this.set({ ...before, checkedAt })
+      } else if (this.ready?.version === release.version && this.ready.sha256 === release.sha256 &&
+        (await stat(this.ready.file).catch(() => undefined))?.size === release.size) {
+        this.set({ state: 'ready', version: release.version, notes: release.notes, checkedAt })
       } else {
         const info = { version: release.version, notes: release.notes, checkedAt }
         this.ready = undefined
@@ -260,6 +256,8 @@ export class AppUpdater {
 
   /** Yalnız 'ready' iken. Dosya kullanıcının yazabildiği bir klasörde durduğundan özet yeniden denetlenir. */
   async install(): Promise<Result<null>> {
+    // Denetim henüz bitmeden geri çekilmiş veya değişmiş paketi çalıştırma.
+    if (this.checking) await this.checking
     const ready = this.ready
     if (!ready || this.state.state !== 'ready' || this.installing || this.stopped.signal.aborted) {
       return { ok: false, error: { code: 'unavailable', detail: 'kurulacak güncelleme yok' } }
@@ -273,6 +271,7 @@ export class AppUpdater {
         await rm(ready.file, { force: true })
         throw new EngineError('unknown', 'kurulum dosyası indirildikten sonra değişmiş ya da silinmiş')
       }
+      if (this.stopped.signal.aborted) throw new EngineError('unavailable', 'uygulama kapanıyor')
       this.deps.flush()
       await (this.deps.launch ?? launchDetached)(ready.file, INSTALL_ARGS)
     } catch (e) {

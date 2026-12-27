@@ -17,7 +17,7 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 
 ## Desteklenen siteler
 
-YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)'nin desteklediği diğer siteler. Her site ayrı ayrı denenmiş değildir; siteler değiştikçe bir site geçici olarak çalışmayabilir. Çoğu zaman indirme motorunu güncellemek yeter (Ayarlar, Motor; varsayılan olarak kendiliğinden güncellenir).
+YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https://github.com/yt-dlp/yt-dlp)'nin desteklediği diğer siteler. Siteler değiştikçe indirmeler geçici olarak aksayabilir. İndirme motoru varsayılan olarak otomatik güncellenir. Elle güncellemek için **Ayarlar → Güncelleme** bölümünü açın.
 
 - Bazı videolar giriş ister. YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit ve Twitch için giriş, uygulamanın açtığı site penceresinde yapılır ve oturum bu bilgisayarda saklanır. Bu çalışmazsa Ayarlar'dan Firefox ya da çerez dosyası seçilebilir.
 - YouTube bazen "bot değilsin, doğrula" diye karşılık verir. Videofly bir kez bekleyip yeniden dener; sürerse biraz beklemek ya da hesap bağlamak gerekir.
@@ -42,7 +42,8 @@ Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağla
 
 ## Dosyalar nereye gider
 
-- İndirilenler: varsayılan olarak İndirilenler klasörünün altındaki `Videofly`. Ayarlardan ya da cümledeki klasör adından değiştirilir.
+- Dosyalar varsayılan olarak İndirilenler klasörünün altındaki `Videofly` klasörüne kaydedilir. **Ayarlar → İndirme** bölümünden veya ana ekrandaki klasör adına tıklayarak değiştirebilirsiniz.
+- **Ayarlar → Biçim ve kalite** bölümünde video için görüntü kalitesini, ses için dosya biçimini seçin. Altyazı seçenekleri video modunda **Gelişmiş ayarlar** altındadır.
 - Listeler ve kanallar kendi alt klasörüne iner; her site için ayrı klasör isteğe bağlıdır.
 - Var olan dosyanın üzerine yazılmaz; ad çakışırsa yeni bir ad verilir.
 - "Dosyayı sil" dosyayı Geri Dönüşüm Kutusu'na taşır.
@@ -76,6 +77,7 @@ npm run dev
 | `npm run typecheck` | Tip denetimi |
 | `npm test` | Birim testleri (Vitest) |
 | `npm run check` | Tip denetimi, testler ve derleme |
+| `node scripts/smoke-desktop.mjs` | Derlemeden sonra ayrı bir Electron profilinde ayarları, temaları ve klavyeyi sınar. Ekran görüntülerini `dist/desktop-check-*/` altına yazar. |
 | `node scripts/e2e-engine.mjs` | Derlenmiş uygulamayı gerçek ağla uçtan uca sınar |
 | `node scripts/e2e-ui.mjs [bağlantı]` | Arayüzden tek bir indirmeyi sınar |
 

@@ -123,8 +123,8 @@
 /* Ayarlar */
 .settings {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 40px;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 32px;
 }
 
 .settings-nav {
@@ -141,7 +141,17 @@
   margin-bottom: 14px;
 }
 
+.settings-nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
   margin-left: -10px;
   padding: 7px 10px;
   border-radius: 8px;
@@ -158,10 +168,12 @@
 .settings-nav button[aria-current] {
   color: var(--text);
   background: var(--surface);
+  box-shadow: inset 3px 0 var(--focus);
 }
 
 .settings-body {
-  padding: 22px 0 50vh;
+  min-width: 0;
+  padding: 22px 0 32px;
 }
 
 .settings-section {
@@ -170,13 +182,35 @@
 }
 
 .settings-section h2 {
-  margin-bottom: 4px;
-  font-size: 20px;
+  margin-bottom: 14px;
+  font-size: 23px;
+}
+
+.settings-nav button[aria-current] svg {
+  color: var(--mark);
 }
 
 .settings-intro {
   padding: 4px 0 8px;
   color: var(--muted);
+}
+
+.settings-advanced {
+  padding-top: 4px;
+}
+
+.settings-advanced > summary {
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 0;
+  color: var(--muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.settings-advanced > summary:hover,
+.settings-advanced[open] > summary {
+  color: var(--text);
 }
 
 .setting {
@@ -325,12 +359,116 @@
 
 @media (max-width: 860px) {
   .settings {
-    grid-template-columns: 140px minmax(0, 1fr);
-    gap: 20px;
+    grid-template-columns: 152px minmax(0, 1fr);
+    gap: 16px;
   }
 
   .setting-control input[type='text'] {
-    width: 190px;
+    width: min(190px, 38vw);
+  }
+}
+
+@media (max-width: 700px) {
+  .settings {
+    display: block;
+  }
+
+  .settings-nav {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    gap: 6px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 8px var(--gutter) 6px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .settings-nav h1 {
+    margin: 0;
+    font-size: 23px;
+  }
+
+  .settings-nav-links {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter) 2px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  .settings-nav button {
+    flex: 0 0 auto;
+    min-height: 36px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .settings-nav button[aria-current] {
+    box-shadow: inset 0 -3px var(--focus);
+  }
+
+  .settings-body {
+    padding-top: 16px;
+  }
+
+  .settings-section {
+    scroll-margin-top: 112px;
+  }
+
+  .setting-control {
+    min-width: 0;
+  }
+
+  .setting-control .select,
+  .setting-control input[type='number'] {
+    min-width: min(150px, 38vw);
+    max-width: 100%;
+  }
+
+  .setting-control input[type='text'] {
+    width: min(190px, 42vw);
+  }
+}
+
+@media (max-width: 480px) {
+  .setting {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .setting-control {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .setting-control .select,
+  .setting-control input[type='number'],
+  .setting-control input[type='text'] {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  #set-diagnose .setting {
+    align-items: stretch;
+  }
+
+  #set-diagnose .setting-control {
+    justify-content: flex-start;
+  }
+
+  .setting.is-account {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+
+  .setting.is-account .setting-control {
+    justify-content: flex-start;
   }
 }
 

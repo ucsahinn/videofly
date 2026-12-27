@@ -606,6 +606,39 @@
   }
 }
 
+@media (max-width: 520px) {
+  .dialog {
+    max-width: calc(100vw - 24px);
+  }
+
+  .dialog-head {
+    padding-inline: 16px 8px;
+  }
+
+  .dialog-body {
+    padding-inline: 16px;
+  }
+
+  .dialog-foot {
+    flex-wrap: wrap;
+    padding-inline: 16px;
+  }
+
+  .dialog-foot > .dialog-note {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+
+  .picker-tools {
+    flex-wrap: wrap;
+  }
+
+  .picker-tools .toolbar-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
+
 /* Açık tema: beyaz diyalog; seçili kalite zemin yerine çerçeveyle ayrılır. */
 :root[data-theme='light'] .dialog,
 :root[data-theme='light'] .options-hero {

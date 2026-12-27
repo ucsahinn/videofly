@@ -23,7 +23,9 @@ vi.mock('electron', () => ({
     static isSupported = () => true
     private click = () => undefined
     constructor(private options: { title: string }) {}
-    on(_: string, click: () => undefined) { this.click = click }
+    on(event: string, listener: () => undefined) {
+      if (event === 'click') this.click = listener
+    }
     show() { shown.push({ title: this.options.title, click: this.click }) }
   }
 }))

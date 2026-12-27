@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { existsSync, renameSync } from 'node:fs'
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { constants, existsSync, renameSync } from 'node:fs'
+import { access, mkdir, rm, writeFile } from 'node:fs/promises'
+import { hashFile } from '../lib/hash-file'
 import { join } from 'node:path'
 import type { EngineStatus, Result } from '@shared/types'
 import { fetchBuffer } from '../lib/http'
@@ -105,13 +106,13 @@ export class EngineUpdater {
     try {
       // Eksik ya da karantinaya alınmış dosya okunamaz; o zaman yeniden indirilir.
       const current = this.engines.ytdlp()
-      const installed = current ? await readFile(current).catch(() => undefined) : undefined
-      const base = await this.source(manual, !!installed)
+      const installed = current ? await access(current, constants.R_OK).then(() => true, () => false) : false
+      const base = await this.source(manual, installed)
       if (base) {
         const sums = (await fetchOk(`${base}/SHA2-256SUMS`, this.proxyAuth())).toString('utf8')
         const expected = /^([a-f0-9]{64}) [ *]yt-dlp\.exe$/im.exec(sums)?.[1]?.toLowerCase()
         if (!expected) throw new EngineError('unknown', 'SHA2-256SUMS içinde yt-dlp.exe yok')
-        if (!installed || sha256(installed) !== expected) {
+        if (!current || !installed || (await hashFile(current).catch(() => undefined)) !== expected) {
           const data = await fetchOk(`${base}/yt-dlp.exe`, this.proxyAuth())
           if (sha256(data) !== expected) throw new EngineError('unknown', 'yt-dlp SHA-256 uyuşmuyor')
           await mkdir(dir, { recursive: true })

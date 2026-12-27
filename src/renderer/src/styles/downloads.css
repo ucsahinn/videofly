@@ -41,6 +41,11 @@
   height: 44px;
 }
 
+.linkbar-go svg,
+.linkbar-options svg {
+  flex: none;
+}
+
 .linkbar-options {
   height: 44px;
   padding: 0 12px;
@@ -153,6 +158,21 @@ h2.toolbar-summary {
 
   .toolbar-search {
     width: 160px;
+  }
+
+  .linkbar-options {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+  }
+
+  .linkbar-options-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -634,7 +654,7 @@ h2.toolbar-summary {
   flex: 1;
   align-items: center;
   gap: 40px;
-  padding: 24px 0 96px;
+  padding: 24px 0 48px;
 }
 
 .empty .thumb {
@@ -889,4 +909,92 @@ h2.toolbar-summary {
 /* Kapaksız hatalı satırda iki simge üst üste binmesin: uyarı kalır. */
 .thumb[data-state='error'] .thumb-blank svg {
   display: none;
+}
+
+@media (max-width: 680px) {
+  :root {
+    --gutter: 12px;
+    --thumb-w: 112px;
+  }
+
+  .linkbar {
+    height: 56px;
+    gap: 6px;
+    padding-inline: 10px;
+    border-radius: 12px;
+  }
+
+  .linkbar input {
+    margin-left: 0;
+    font-size: 15px;
+  }
+
+  .linkbar-go {
+    height: 40px;
+    padding-inline: 12px;
+  }
+
+  .empty {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 24px 0 32px;
+  }
+
+  .empty .thumb {
+    width: min(100%, 320px);
+  }
+
+  .empty > div {
+    width: min(100%, 46ch);
+  }
+
+  .toolbar {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .toolbar-summary {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+
+  .toolbar-search {
+    width: min(160px, 40vw);
+  }
+
+  .row {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 500px) {
+  .linkbar-go {
+    width: 40px;
+    padding: 0;
+  }
+
+  .linkbar-go-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .empty h1 {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .empty.is-developing .thumb-window,
+  .empty.is-developing .thumb-window img {
+    animation: none;
+  }
 }

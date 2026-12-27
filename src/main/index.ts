@@ -242,6 +242,8 @@ async function main(): Promise<void> {
   const updateSettings = (patch: unknown): Settings => {
     const previous = settings()
     store.state.settings = applySettings(previous, patch)
+    if (previous.proxy !== settings().proxy || previous.cookieSource !== settings().cookieSource ||
+      previous.cookieFile !== settings().cookieFile) queue.invalidatePreview()
     store.save()
     void applyRuntime(previous)
     emit({ type: 'settings', settings: settings() })

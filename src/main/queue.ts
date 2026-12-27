@@ -117,6 +117,10 @@ export class Queue {
   private filling?: { controller: AbortController; owner?: string }
   /** Adres -> çözümlemede görülen başlık ve görsel. */
   private seen = new Map<string, Seen>()
+  /** Yalnız son seçenekler önizlemesi. Ham motor yanıtı veya çerez saklanmaz. */
+  private preview?: { parsed: ParsedInfo; thumbs: [string, string][]; expires: number; timer: NodeJS.Timeout }
+  private previewRequest = 0
+  private searchController?: AbortController
   /** Bot denetimi uyarısı veren siteler. */
   private bots = new Map<string, { strikes: number; until: number }>()
   /** Tempo anahtarı -> sıradaki işin en erken başlayacağı an. */
@@ -277,6 +281,18 @@ export class Queue {
     this.pump()
   }
 
+  private byUrl(kind: Preset['kind']): Map<string, StoredDownload[]> {
+    const known = new Map<string, StoredDownload[]>()
+    for (const item of this.items) {
+      if (item.status === 'error' || item.preset.kind !== kind) continue
+      const key = normalizeUrl(item.url).url
+      const rows = known.get(key)
+      if (rows) rows.push(item)
+      else known.set(key, [item])
+    }
+    return known
+  }
+
   add(req: AddRequest): AddResult {
     const { urls, invalid } = extractUrls(String(req.text ?? ''))
     const result: AddResult = { added: [], duplicates: [], invalid }
@@ -285,10 +301,11 @@ export class Queue {
     const base = absolutePath(req.folder) ? req.folder : this.settings.folder
     // Sınırı aşanlar geçersiz sayısına yazılır ki sessizce kaybolmasın.
     result.invalid += Math.max(0, urls.length - MAX_ADD)
+    const byUrl = this.byUrl(preset.kind)
     for (const raw of urls.slice(0, MAX_ADD)) {
       const { url, listUrl } = normalizeUrl(raw)
       // Eski kayıtlar başka yazılışta olabilir.
-      const same = this.items.filter((i) => i.status !== 'error' && i.preset.kind === preset.kind && normalizeUrl(i.url).url === url)
+      const same = byUrl.get(url) ?? []
       const stale = same.filter((i) => this.stale(i))
       const duplicate = same.find((i) => !stale.includes(i))
       if (duplicate && !req.allowDuplicate && !clip) {
@@ -303,6 +320,7 @@ export class Queue {
       })
       const profile = isProfileUrl(url)
       if (profile) Object.assign(item, { status: 'error', error: { code: 'profile', detail: PROFILE } })
+      else byUrl.set(url, [duplicate ?? item])
       this.insert(item)
       if (item.thumb) this.keepThumb(item)
       if (profile) this.deps.onFailed?.(toPublic(item))
@@ -316,14 +334,7 @@ export class Queue {
   addEntries(entries: CollectionEntry[], options: EntryOptions): AddResult {
     const result: AddResult = { added: [], duplicates: [], invalid: 0 }
     // Binlerce öğede her biri için bütün listeyi taramamak için.
-    const known = new Map<string, StoredDownload[]>()
-    for (const i of this.items) {
-      if (i.status === 'error' || i.preset.kind !== options.preset.kind) continue
-      const key = normalizeUrl(i.url).url
-      const same = known.get(key)
-      if (same) same.push(i)
-      else known.set(key, [i])
-    }
+    const known = this.byUrl(options.preset.kind)
     const replaced: StoredDownload[] = []
     const members = options.group ? this.items.filter((i) => i.group?.id === options.group!.id) : []
     const videos: StoredDownload[] = []
@@ -522,13 +533,22 @@ export class Queue {
   }
 
   /** Tek seferlik bilgi sorgusu; sections yalnız kanallarda. */
-  async lookup(rawUrl: string, limit?: number, sections?: Section[], tolerate?: boolean): Promise<ParsedInfo> {
+  async lookup(rawUrl: string, limit?: number, sections?: Section[], tolerate?: boolean, register = this.deps.thumbs.register): Promise<ParsedInfo> {
     if (!parseHttpUrl(rawUrl)) throw new EngineError('unsupported', 'Geçersiz bağlantı')
-    return this.inspect(normalizeUrl(rawUrl).url, undefined, limit, this.deps.thumbs.register, sections, tolerate)
+    return this.inspect(normalizeUrl(rawUrl).url, undefined, limit, register, sections, tolerate)
   }
 
   /** Satırın bağlantısını çözer; liste çıkarsa görsel kaynaklarını da saklar. */
   private async resolve(item: StoredDownload, signal: AbortSignal): Promise<ParsedInfo | null> {
+    const preview = this.preview
+    if (preview && preview.parsed.analysis.url === item.url && !item.subscriptionId && !item.expand) {
+      this.invalidatePreview()
+      if (signal.aborted) return null
+      if (Date.now() < preview.expires) {
+        if (preview.parsed.analysis.type === 'collection') this.collected.set(item.id, preview.thumbs)
+        return preview.parsed
+      }
+    }
     const thumbs: [string, string][] = []
     const parsed = await this.inspect(item.url, signal, undefined, (source, referer) => {
       thumbs.push([source, referer])
@@ -540,8 +560,22 @@ export class Queue {
   }
 
   async analyze(rawUrl: string): Promise<Result<Analysis>> {
+    this.invalidatePreview()
+    const request = this.previewRequest
     try {
-      const { analysis } = await this.lookup(rawUrl)
+      const thumbs: [string, string][] = []
+      const parsed = await this.lookup(rawUrl, undefined, undefined, undefined, (source, referer) => {
+        thumbs.push([source, referer])
+        return this.deps.thumbs.register(source, referer)
+      })
+      const { analysis } = parsed
+      if (request === this.previewRequest && !parsed.live && !parsed.upcoming &&
+        (analysis.type === 'video' || (analysis.entries.length && !analysis.failedSections?.length))) {
+        const ttl = 90_000
+        const timer = setTimeout(() => this.invalidatePreview(), ttl)
+        timer.unref?.()
+        this.preview = { parsed, thumbs, expires: Date.now() + ttl, timer }
+      }
       if (analysis.type === 'collection') {
         const value = this.markDownloaded(analysis)
         this.fill(analysis.url, value.entries)
@@ -556,15 +590,22 @@ export class Queue {
   }
 
   async search(text: string): Promise<Result<CollectionEntry[]>> {
+    this.searchController?.abort()
     const term = text.trim().slice(0, 200)
     if (!term) return { ok: true, value: [] }
+    const controller = new AbortController()
+    this.searchController = controller
+    const signal = AbortSignal.any([controller.signal, this.quit.signal])
     try {
-      const info = await query(this.deps.engines, { target: `ytsearch20:${term}`, proxy: this.settings.proxy, cookieArgs: [] })
+      const info = await query(this.deps.engines, { target: `ytsearch20:${term}`, proxy: this.settings.proxy, cookieArgs: [], signal })
+      if (signal.aborted) return { ok: true, value: [] }
       const { analysis } = parseInfo(info, 'https://www.youtube.com/results', this.deps.thumbs.register)
       if (analysis.type !== 'collection') return { ok: true, value: [] }
       return { ok: true, value: this.markDownloaded(analysis).entries }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
+    } finally {
+      if (this.searchController === controller) this.searchController = undefined
     }
   }
 
@@ -674,7 +715,14 @@ export class Queue {
     }
   }
 
+  invalidatePreview(): void {
+    clearTimeout(this.preview?.timer)
+    this.preview = undefined
+    this.previewRequest++
+  }
+
   unthrottle(sites: string[]): void {
+    this.invalidatePreview()
     // Açılışta (vekil uygulanmadan) kuyruğu yürütmesin: yalnız yavaşlatılan site varsa.
     if (!sites.some((s) => this.bots.has(s))) return
     this.unthrottleNow(sites)
@@ -1004,8 +1052,8 @@ export class Queue {
     for (const item of targets) item.status = 'paused'
     await Promise.all(targets.map(async (item) => {
       await this.stop(item.id)
-      if (item.status === 'done') return
-      item.status = 'paused'
+      // stop() sürerken devam etme istenmiş olabilir; son durumu koru.
+      if (this.find(item.id) !== item || item.status !== 'paused') return
       item.speed = item.eta = undefined
       this.changed(item)
     }))
@@ -1037,6 +1085,9 @@ export class Queue {
       } else if (item.status === 'done' && item.filePath && !present) {
         item.status = 'queued'
         item.progress = null
+        item.attempts = 0
+        item.botRetried = false
+        item.netRetried = false
         item.filePath = item.files = item.media = item.warnings = item.bytesDone = item.bytesTotal = item.missing = undefined
         this.changed(item)
       }
@@ -1126,6 +1177,7 @@ export class Queue {
   /** Kapanış: durumlar olduğu gibi kalır ki açılışta sıraya dönsün. */
   shutdown(): void {
     this.closing = true
+    this.invalidatePreview()
     this.quit.abort()
     clearInterval(this.netTimer)
     this.filling?.controller.abort()

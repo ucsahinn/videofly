@@ -81,6 +81,29 @@ async function setup(options: Options = {}) {
 const files = (dir: string) => (existsSync(dir) ? readdirSync(dir) : [])
 
 describe('uygulama güncellemesi', () => {
+  it('hazır dosya silinince yeniden denetim kurulum denemeden kurtarır', async () => {
+    const { updater, dir, seen } = await setup()
+    await updater.check()
+    await updater.settled()
+    rmSync(join(dir, 'Videofly-Kurulum-1.1.0.exe'))
+    await updater.check()
+    await updater.settled()
+    expect(seen.filter((s) => s.url === '/file')).toHaveLength(2)
+    expect(updater.get().state).toBe('ready')
+  })
+
+  it('denetim sürerken geri çekilen sürüm kurulum yarışını kazanamaz', async () => {
+    const options: Options = {}
+    const { updater, calls } = await setup(options)
+    await updater.check()
+    await updater.settled()
+    options.status = 404
+    const checking = updater.check()
+    expect(await updater.install()).toMatchObject({ ok: false })
+    await checking
+    expect(calls).toEqual([])
+  })
+
   it('indirilen dosya silindiyse hazırda takılmaz, yeniden indirilebilir', async () => {
     const { updater, dir, calls } = await setup()
     await updater.check()

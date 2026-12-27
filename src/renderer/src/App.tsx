@@ -33,20 +33,24 @@ function onKeyDown(event: KeyboardEvent): void {
   const typing = isTextTarget(event.target)
 
   if (ctrl && key === ',') useStore.setState({ view: 'settings' })
-  else if (ctrl && key === 'f') useStore.setState({ view: 'downloads', search: null, listSearchOpen: true })
+  else if (ctrl && key === 'f') {
+    const hasItems = Object.keys(state.downloads).length > 0
+    useStore.setState({ view: 'downloads', search: null, listSearchOpen: hasItems, ...(hasItems && state.search && { field: '' }) })
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(hasItems ? '.toolbar-search input' : '#link-field')?.focus())
+  }
   else if (ctrl && key === 'a' && !typing) {
     // Yalnız ekranda listelenenler seçilir; arama sonuçlarında ve diğer görünümlerde hiçbir şey olmaz.
     if (listShown()) useStore.setState({ selection: selectAll(shownIds()) })
   } else if (event.key === 'Delete' && !typing && listShown() && state.selection.ids.size) {
     removeItems(shownIds().filter((id) => state.selection.ids.has(id)))
   } else if (event.key === 'Escape') {
-    if (state.search) closeSearch()
-    else if (state.selection.ids.size) useStore.setState({ selection: EMPTY_SELECTION })
-    else if (state.view !== 'downloads') {
+    if (state.view !== 'downloads') {
       useStore.setState({ view: 'downloads' })
       // Kapanan görünümdeki odak yitmesin.
       requestAnimationFrame(() => document.querySelector<HTMLElement>('.titlebar .tab')?.focus())
     }
+    else if (state.search) closeSearch()
+    else if (state.selection.ids.size) useStore.setState({ selection: EMPTY_SELECTION })
     else return
   } else return
   event.preventDefault()

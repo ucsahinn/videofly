@@ -1,28 +1,45 @@
-import { ArrowDownToLine, ClipboardPaste, Link2, Search, X } from 'lucide-react'
-import { useEffect, type FormEvent } from 'react'
+import { ArrowDownToLine, ClipboardPaste, Link2, Search, Settings2, X } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api } from '../../api'
 import { useT } from '../../i18n'
 import { extractLinks } from '../../lib/links'
 import { add, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 
+let searchRequest = 0
+
 async function runSearch(query: string): Promise<void> {
-  if (useStore.getState().search?.query === query) return
+  const current = useStore.getState().search
+  if (current?.query === query && (current.loading || !current.error)) return
+  const request = ++searchRequest
   useStore.setState({ search: { query, loading: true, results: [], added: [] } })
-  const result = await api().search(query)
-  useStore.setState((s) =>
-    s.search?.query !== query
-      ? {}
-      : { search: { ...s.search, loading: false, results: result.ok ? result.value : [], error: result.ok ? undefined : result.error.code } }
-  )
+  try {
+    const result = await api().search(query)
+    useStore.setState((s) =>
+      request !== searchRequest || s.search?.query !== query
+        ? {}
+        : { search: { ...s.search, loading: false, results: result.ok ? result.value : [], error: result.ok ? undefined : result.error.code } }
+    )
+  } catch {
+    useStore.setState((s) =>
+      request !== searchRequest || s.search?.query !== query
+        ? {}
+        : { search: { ...s.search, loading: false, results: [], error: 'unknown' } }
+    )
+  }
 }
 
 export function LinkBar() {
   const t = useT()
   const value = useStore((s) => s.field)
+  const [busy, setBusy] = useState(false)
   const links = extractLinks(value)
   const query = links.length ? '' : value.trim()
-  const setValue = (field: string) => useStore.setState(field.trim() && !extractLinks(field).length ? { field } : { field, search: null })
+  const setValue = (field: string) => {
+    const query = field.trim()
+    const hasLinks = extractLinks(field).length > 0
+    useStore.setState((s) => ({ field, search: hasLinks || (s.search && s.search.query !== query) ? null : s.search }))
+  }
 
   useEffect(() => {
     if (query.length < 3) return
@@ -31,23 +48,45 @@ export function LinkBar() {
   }, [query])
 
   async function clipboardLinks(): Promise<string[]> {
-    const found = extractLinks(await api().readClipboard())
-    if (!found.length) toast(t.link.clipboardEmpty)
-    return found
+    try {
+      const found = extractLinks(await api().readClipboard())
+      if (!found.length) toast(t.link.clipboardEmpty)
+      return found
+    } catch {
+      toast(t.link.clipboardFailed)
+      return []
+    }
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (query) return runSearch(query)
-    const found = links.length ? links : await clipboardLinks()
-    if (!found.length) return
-    useStore.setState({ field: '' })
-    await add({ text: found.join('\n') })
+    if (busy) return
+    setBusy(true)
+    try {
+      const found = links.length ? links : await clipboardLinks()
+      if (!found.length) return
+      const result = await add({ text: found.join('\n') })
+      if ((result.added.length || result.duplicates.length) && useStore.getState().field === value) {
+        useStore.setState({ field: '' })
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function openOptions() {
-    const [url] = links.length ? links : await clipboardLinks()
-    if (url) useStore.setState({ dialog: { type: 'options', url }, field: '' })
+    if (busy) return
+    setBusy(true)
+    try {
+      const [url] = links.length ? links : await clipboardLinks()
+      const state = useStore.getState()
+      if (url && state.view === 'downloads' && state.field === value && !state.dialog) {
+        useStore.setState({ dialog: { type: 'options', url }, field: links.slice(1).join(' ') })
+      }
+    } finally {
+      setBusy(false)
+    }
   }
 
   const Lead = query ? Search : Link2
@@ -77,13 +116,19 @@ export function LinkBar() {
         </button>
       )}
       {!query && (
-        <button type="button" className="text-button linkbar-options" onClick={() => void openOptions()}>
-          {t.link.options}
+        <button type="button" disabled={busy} className="text-button linkbar-options" aria-label={t.link.options} onClick={() => void openOptions()}>
+          <Settings2 size={16} aria-hidden />
+          <span className="linkbar-options-label">{t.link.options}</span>
         </button>
       )}
-      <button type="submit" className="button is-primary linkbar-go">
+      <button
+        type="submit"
+        disabled={busy}
+        className="button is-primary linkbar-go"
+        aria-label={query ? t.link.search : links.length ? t.link.get : t.link.pasteAndGet}
+      >
         <Main size={18} aria-hidden />
-        {query ? t.link.search : links.length ? t.link.get : t.link.pasteAndGet}
+        <span className="linkbar-go-label">{query ? t.link.search : links.length ? t.link.get : t.link.pasteAndGet}</span>
       </button>
     </form>
   )
