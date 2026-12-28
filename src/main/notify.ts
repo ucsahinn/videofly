@@ -62,7 +62,7 @@ export function createFailureNotifier(settings: () => Settings, icon: string, fo
 export function createUpdateNotifier(settings: () => Settings, icon: string, focused: () => boolean, show: () => void): (update: AppUpdate) => void {
   let told: string | undefined
   return ({ state, version }) => {
-    if (!version || version === told || (state !== 'downloading' && state !== 'ready')) return
+    if (!version || version === told || (state !== 'available' && state !== 'downloading' && state !== 'ready')) return
     told = version
     const { notifications, language } = settings()
     if (focused() || !notifications || !Notification.isSupported()) return

@@ -875,8 +875,16 @@
 
 /* Kısa pencere: listeye yer açılır. */
 @media (max-height: 700px) {
+  .dialog-foot {
+    padding-block: 10px;
+  }
+
+  .picker-foot {
+    gap: 6px;
+  }
+
   .picker {
-    height: calc(100vh - 292px);
+    height: calc(100vh - 280px);
     min-height: 160px;
   }
 

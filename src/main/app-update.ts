@@ -130,12 +130,10 @@ export class AppUpdater {
     this.deps.emit(next)
   }
 
-  /** Açılıştan az sonra ve her gün; ayar kapalıysa hiçbir istek yapılmaz. */
+  /** Açılıştan az sonra ve her gün; ayar kapalıysa yalnız sorulur, onaysız indirilmez. */
   start(delay = START_DELAY): void {
     void this.sweep()
-    const tick = () => {
-      if (this.deps.auto()) void this.check(false)
-    }
+    const tick = () => void this.check(false)
     this.timers = [setTimeout(tick, delay), setInterval(tick, DAY)]
     for (const timer of this.timers) timer.unref?.()
   }
@@ -179,6 +177,8 @@ export class AppUpdater {
         if ((await hashFile(file).catch(() => '')) === release.sha256) {
           this.ready = { file, sha256: release.sha256, version: release.version }
           this.set({ state: 'ready', ...info })
+        } else if (!manual && !this.deps.auto()) {
+          this.set({ state: 'available', ...info })
         } else {
           this.set({ state: 'downloading', progress: 0, ...info })
           this.downloading = this.download(release, file, info, manual).finally(() => (this.downloading = undefined))

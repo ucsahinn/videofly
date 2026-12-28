@@ -166,6 +166,11 @@
   animation: rise 200ms var(--ease);
 }
 
+/* Bekleyen öneri pencerenin düğmelerini örtmesin; pencere kapanınca geri gelir. */
+.app:has(.dialog-layer) .toast.is-sticky {
+  display: none;
+}
+
 .toast p {
   margin-right: 8px;
 }

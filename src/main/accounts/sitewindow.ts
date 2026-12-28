@@ -33,7 +33,7 @@ form{flex:1;display:flex;margin:0}input{flex:1;height:32px;border:1px solid ${li
 <span class="h" id="hint">${escape(t.signInHint)}</span><a class="d" id="download" hidden href="${ACTION}download">${escape(t.downloadThis)}</a></body></html>`
 }
 
-function guard(contents: WebContents, opened: (child: BrowserWindow) => void): void {
+function guard(contents: WebContents, icon: string, opened: (child: BrowserWindow) => void): void {
   const block = (event: { preventDefault: () => void; url: string }) => {
     if (!parseHttpUrl(event.url) && event.url !== 'about:blank') event.preventDefault()
   }
@@ -47,7 +47,7 @@ function guard(contents: WebContents, opened: (child: BrowserWindow) => void): v
       ? {
           action: 'allow',
           overrideBrowserWindowOptions: {
-            autoHideMenuBar: true,
+            autoHideMenuBar: true, icon,
             webPreferences: { partition: PARTITION, sandbox: true, contextIsolation: true, nodeIntegration: false, preload: undefined }
           }
         }
@@ -67,7 +67,7 @@ function guard(contents: WebContents, opened: (child: BrowserWindow) => void): v
     child.webContents.on('did-navigate', title)
     title()
     opened(child)
-    guard(child.webContents, opened)
+    guard(child.webContents, icon, opened)
   })
 }
 
@@ -115,7 +115,7 @@ export class SiteWindows {
     })
 
     const page = view.webContents
-    guard(page, (child) => {
+    guard(page, this.options.icon, (child) => {
       const set = this.popups.get(site) ?? new Set()
       this.popups.set(site, set.add(child))
       child.on('closed', () => set.delete(child))

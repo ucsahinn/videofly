@@ -93,7 +93,8 @@
   gap: 4px;
 }
 
-.sub-actions .switch {
+.sub-actions .switch,
+.sub-actions .button {
   margin-right: 8px;
 }
 
@@ -184,6 +185,11 @@
 .settings-section h2 {
   margin-bottom: 14px;
   font-size: 23px;
+}
+
+/* Odak yalnız ekran okuyucu için taşınır; başlık denetim değildir. */
+.settings-section h2:focus {
+  outline: none;
 }
 
 .settings-nav button[aria-current] svg {
@@ -370,8 +376,13 @@
 }
 
 @media (max-width: 860px) {
+  .report-actions {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+  }
+
   .settings {
-    grid-template-columns: 152px minmax(0, 1fr);
+    grid-template-columns: 176px minmax(0, 1fr);
     gap: 16px;
   }
 
@@ -527,6 +538,10 @@
   margin-bottom: 14px;
   color: var(--muted);
   font-size: 13.5px;
+}
+
+.follow-note > p {
+  flex: 1 1 320px;
 }
 
 .follow-note > span {

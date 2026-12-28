@@ -118,6 +118,7 @@ export function Toolbar() {
         <button
           type="button"
           className="text-button"
+          title={t.list.clearDone}
           onClick={() => removeRecords(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id))}
         >
           <Eraser size={15} aria-hidden /> <span className="toolbar-wide">{t.list.clearDone}</span>

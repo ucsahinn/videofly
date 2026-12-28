@@ -36,7 +36,7 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 
 1. [Son sürümden](https://github.com/ucsahinn/videofly/releases/latest) `Videofly-Kurulum-<sürüm>.exe` dosyasını indirin ve çift tıklayın. Yönetici izni gerekmez.
 2. Uygulama imzasız olduğu için Windows "bilgisayarınızı korudu" diyebilir: Ek bilgi, sonra Yine de çalıştır.
-3. Yeni sürümler uygulamanın içinden gelir: Ayarlar, Güncelleme.
+3. Yeni sürüm çıkınca Videofly açılışta sorar; "Şimdi yükle" derseniz kendini günceller. Elle bakmak için: Ayarlar, Güncelleme.
 
 Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağlantı, başlık, hesap bilgisi ve kullanıcı adı yer almaz.
 

@@ -47,7 +47,6 @@ export const en: Dict = {
     clear: 'Clear the field',
     drop: 'Drop it to start downloading',
     clipboardEmpty: 'There is no link on the clipboard. Copy the video link and try again.',
-    noLink: 'No link found in that text.',
     invalid: (n) => `${n} ${n === 1 ? 'link was' : 'links were'} not recognised.`,
     added: (n) => (n === 1 ? 'Added to downloads' : `${n} videos added`)
   },
@@ -102,14 +101,13 @@ export const en: Dict = {
     },
     errors: (n) => `${n} failed`,
     expand: (title) => `Show the items in ${title}`, collapse: (title) => `Hide the items in ${title}`,
-    pause: 'Pause the group', resume: 'Resume', retry: 'Retry failed', folder: 'Open folder', remove: 'Remove from list'
+    pause: 'Pause the group', resume: 'Resume', folder: 'Open folder', remove: 'Remove from list'
   },
   botCheck: { youtube: 'YouTube is asking for verification right now.', connect: 'Connecting your account makes this rarer.' },
   row: {
     pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
     copyLink: 'Copy link', openInBrowser: 'Open in browser', again: 'Download again with options',
     wholeList: 'Download the whole list', diagnose: 'Check this problem', remove: 'Remove from list', deleteFile: 'Delete file', copyError: 'Copy error details',
-    connect: (site) => `Connect ${site} account`,
     connectShort: (site) => `Connect ${site}`,
     copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteProfile: (site) => `${site} profile`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
   },
@@ -162,7 +160,7 @@ export const en: Dict = {
   },
   options: {
     title: 'Download options', loading: 'Reading the link…', close: 'Close', kind: 'Type', video: 'Video', audio: 'Audio only',
-    quality: 'Quality', best: 'best', universal: 'Play on any device (MP4, H.264)', universalNote: 'H.264 usually stops at 1080p. You get the best H.264 up to the quality you pick, so a higher pick may still arrive as 1080p. Converting happens only when there is no H.264 at all.',audioFormat: 'Audio format',
+    quality: 'Quality', universal: 'Play on any device (MP4, H.264)', universalNote: 'H.264 usually stops at 1080p. You get the best H.264 up to the quality you pick, so a higher pick may still arrive as 1080p. Converting happens only when there is no H.264 at all.',audioFormat: 'Audio format',
     about: (size) => `about ${size}`,
     clip: 'Download only a part', start: 'Start', end: 'End', clipLength: (d) => `Selected part ${d}`,
     subtitles: 'Subtitles', auto: 'automatic', dubs: 'Extra audio languages', dubsHint: 'The original audio always stays in the file.',
@@ -184,7 +182,7 @@ export const en: Dict = {
     emptyBody: 'Paste a channel or playlist link above. Videofly checks it regularly and downloads new videos.',
     checkAll: 'Check all', check: 'Check now', checking: 'Checking…', never: 'Not checked yet',
     checked: (ago) => `Checked ${ago}`, downloaded: (n) => `${n} ${n === 1 ? 'video' : 'videos'} downloaded`,
-    enabled: (title) => `Following ${title}`, off: 'Off', options: (title) => `${title} settings`,
+    enabled: (title) => `Following ${title}`, options: (title) => `${title} settings`,
     changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
   },
   settings: {
@@ -232,7 +230,7 @@ export const en: Dict = {
     exported: 'File saved', imported: (n) => `${n} ${n === 1 ? 'link' : 'links'} added`
   },
   update: {
-    never: 'Not checked yet.', current: 'Up to date.', checked: (ago) => `Up to date. Checked ${ago}.`,
+    never: 'Not checked yet.', checked: (ago) => `Up to date. Checked ${ago}.`,
     checking: 'Checking…', check: 'Check for updates',
     available: (v) => `${v} is out and not downloaded yet.`, get: 'Download',
     downloading: (v) => `Downloading ${v}…`, progress: 'Update download progress',
@@ -247,7 +245,7 @@ export const en: Dict = {
     waiting: 'The new version is downloading. Videofly will then close and reopen by itself.',
     installing: 'The update is starting. Videofly will close shortly and reopen by itself within half a minute.',
     installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
-    auto: 'Update Videofly automatically', autoHint: 'New versions download in the background; you are asked before anything is installed.',
+    auto: 'Update Videofly automatically', autoHint: 'New versions download in the background and you are asked before installing. When off, you are asked before downloading too.',
     settingsMark: 'Settings, update ready'
   },
   diagnose: {

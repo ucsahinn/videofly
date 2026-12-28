@@ -62,7 +62,6 @@ export const tr = {
     clear: 'Alanı temizle',
     drop: 'Bırakın, indirmeye başlasın',
     clipboardEmpty: 'Panoda bağlantı yok. Videonun bağlantısını kopyalayıp yeniden deneyin.',
-    noLink: 'Metinde bağlantı bulunamadı.',
     invalid: (n: number) => `${n} bağlantı tanınmadı.`,
     added: (n: number) => (n === 1 ? 'İndirmeye eklendi' : `${n} video eklendi`)
   },
@@ -114,14 +113,13 @@ export const tr = {
       !done && state === 'running' && running < total ? `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(running)} iniyor` : !done ? `${total} ${audio ? 'parça' : 'video'}${state === 'running' ? ' iniyor' : state === 'queued' ? ' sırada' : ''}` : done === total ? `${total} ${audio ? 'parçanın' : 'videonun'} tamamı indi` : `${total} ${audio ? 'parçadan' : 'videodan'} ${ofThem(done)} indi`,
     errors: (n: number) => `${n} hata`,
     expand: (title: string) => `${title} içindekileri göster`, collapse: (title: string) => `${title} içindekileri gizle`,
-    pause: 'Grubu duraklat', resume: 'Sürdür', retry: 'Hatalıları yeniden dene', folder: 'Klasörü aç', remove: 'Listeden kaldır'
+    pause: 'Grubu duraklat', resume: 'Sürdür', folder: 'Klasörü aç', remove: 'Listeden kaldır'
   },
   botCheck: { youtube: 'YouTube şu an doğrulama istiyor.', connect: 'Hesabınızı bağlamak bunu azaltır.' },
   row: {
     pause: 'Duraklat', resume: 'Sürdür', retry: 'Yeniden dene', open: 'Aç', folder: 'Klasörde göster', more: 'Diğer işlemler',
     copyLink: 'Bağlantıyı kopyala', openInBrowser: 'Tarayıcıda aç', again: 'Seçeneklerle yeniden indir',
     wholeList: 'Listenin tamamını indir', diagnose: 'Sorunu denetle', remove: 'Listeden kaldır', deleteFile: 'Dosyayı sil', copyError: 'Hata ayrıntısını kopyala',
-    connect: (site: string) => `${site} hesabını bağla`,
     connectShort: (site: string) => (TO[site] ? `${TO[site]} bağlan` : 'Hesabınızı bağlayın'),
     copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteProfile: (site: string) => `${site} profili`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
@@ -174,7 +172,7 @@ export const tr = {
   },
   options: {
     title: 'İndirme seçenekleri', loading: 'Bağlantı inceleniyor…', close: 'Kapat', kind: 'Tür', video: 'Video', audio: 'Yalnız ses',
-    quality: 'Kalite', best: 'en iyisi', universal: 'Her cihazda açılsın (MP4, H.264)', universalNote: 'H.264 çoğunlukla en fazla 1080p sunulur. Seçtiğiniz kaliteye kadar en iyi H.264 iner; daha yüksek bir seçimde görüntü 1080p kalabilir. Dönüştürme yalnız hiç H.264 yoksa yapılır.',audioFormat: 'Ses biçimi',
+    quality: 'Kalite', universal: 'Her cihazda açılsın (MP4, H.264)', universalNote: 'H.264 çoğunlukla en fazla 1080p sunulur. Seçtiğiniz kaliteye kadar en iyi H.264 iner; daha yüksek bir seçimde görüntü 1080p kalabilir. Dönüştürme yalnız hiç H.264 yoksa yapılır.',audioFormat: 'Ses biçimi',
     about: (size: string) => `yaklaşık ${size}`,
     clip: 'Yalnız bir bölümünü indir', start: 'Başlangıç', end: 'Bitiş', clipLength: (d: string) => `Seçilen bölüm ${d}`,
     subtitles: 'Altyazılar', auto: 'otomatik', dubs: 'Ek ses dilleri', dubsHint: 'Özgün ses her zaman dosyada kalır.',
@@ -196,7 +194,7 @@ export const tr = {
     emptyBody: 'Bir kanalın ya da listenin bağlantısını yukarıya yapıştırın. Videofly belirli aralıklarla bakar ve yeni videoları indirir.',
     checkAll: 'Tümünü denetle', check: 'Şimdi denetle', checking: 'Denetleniyor…', never: 'Henüz denetlenmedi',
     checked: (ago: string) => `Son denetim ${ago}`, downloaded: (n: number) => `${n} video indirildi`,
-    enabled: (title: string) => `${title} takibi açık`, off: 'Kapalı', options: (title: string) => `${title} ayarları`,
+    enabled: (title: string) => `${title} takibi açık`, options: (title: string) => `${title} ayarları`,
     changeFolder: 'Klasörü değiştir', remove: 'Takipten çık', invalid: 'Geçerli bir bağlantı yazın.'
   },
   settings: {
@@ -244,7 +242,7 @@ export const tr = {
     exported: 'Dosya kaydedildi', imported: (n: number) => `${n} bağlantı eklendi`
   },
   update: {
-    never: 'Henüz denetlenmedi.', current: 'Güncel.', checked: (ago: string) => `Güncel. Son denetim ${ago}.`,
+    never: 'Henüz denetlenmedi.', checked: (ago: string) => `Güncel. Son denetim ${ago}.`,
     checking: 'Denetleniyor…', check: 'Güncellemeleri denetle',
     available: (v: string) => `${v} yayınlandı, henüz indirilmedi.`, get: 'İndir',
     downloading: (v: string) => `${v} indiriliyor…`, progress: 'Güncelleme indirme ilerlemesi',
@@ -259,7 +257,7 @@ export const tr = {
     waiting: 'Yeni sürüm iniyor. Bitince Videofly kapanıp kendiliğinden açılır.',
     installing: 'Güncelleme başlıyor. Videofly birazdan kapanır ve yarım dakika içinde kendiliğinden açılır.',
     installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
-    auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir; kurulmadan önce size sorulur.',
+    auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir, kurulmadan önce size sorulur. Kapalıyken indirmeden önce de sorulur.',
     settingsMark: 'Ayarlar, güncelleme hazır'
   },
   diagnose: {

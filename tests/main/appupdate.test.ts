@@ -222,13 +222,18 @@ describe('uygulama güncellemesi', () => {
     expect(calls).toEqual([])
   })
 
-  it('ayar kapalıyken kendiliğinden istek yapılmaz; açıkken açılıştan sonra denetler', async () => {
+  it('ayar kapalıyken yalnız haber verir, onaysız indirmez; açıkken açılıştan sonra indirir', async () => {
     const off = await setup({ auto: false })
     off.updater.start(5)
     const on = await setup()
     on.updater.start(5)
     await vi.waitFor(() => expect(on.updater.get().state).toBe('ready'))
-    expect(off.seen).toHaveLength(0)
+    await vi.waitFor(() => expect(off.updater.get().state).toBe('available'))
+    expect(files(off.dir)).toEqual([])
+    // Kullanıcı isteyince iner.
+    await off.updater.check()
+    await off.updater.settled()
+    expect(off.updater.get().state).toBe('ready')
   })
 
   it('kapanışta indirme kesilir, yeni denetim yapılmaz', async () => {

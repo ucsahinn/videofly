@@ -2,12 +2,13 @@
 
 ## 1.2.1
 
-- Yeni sürüm çıkınca Videofly açılışta "Yüklensin mi?" diye sorar. "Sonra" derseniz bir sonraki açılışta yeniden sorar; pencere önde değilse Windows bildirimi de gelir.
+- Yeni sürüm çıkınca Videofly açılışta "Yüklensin mi?" diye sorar. "Sonra" derseniz bir sonraki açılışta yeniden sorar; pencere önde değilse Windows bildirimi de gelir. Kendiliğinden güncelleme kapalıysa indirmeden önce sorar.
 - "Motoru güncelle" ve kendiliğinden motor güncellemesi GitHub yönlendirmesi yüzünden hiç tamamlanamıyordu; düzeldi. Tepside günlerce açık kalan uygulama da motoru denetler.
 - Uygulama kapanırken incelenen takip videosu, açılınca canlı ya da yayınlanmamışsa artık hatalı satır olarak kalmaz.
 - Aynı kanal art arda istenince iki kez takip edilmez. Seçilen videolar listede bulunamazsa liste sessizce silinmez.
 - Arama kutusu temizlenince süren arama durur.
 - Düğmeye klavyeyle basınca odak kaybolmaz; ekran okuyucu her satırın düğmesini ayrı adla okur.
+- Küçük pencerede bekleyen öneri, açık pencerenin düğmelerini örtmez; ayar başlıklarında gereksiz çerçeve çıkmaz, satırlar hizalı durur.
 - Sorun raporunda çözülemeyen sunucu adları da gizlenir.
 
 ## 1.2.0

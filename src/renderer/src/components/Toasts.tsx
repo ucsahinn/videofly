@@ -16,7 +16,7 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
-      className="toast"
+      className={toast.sticky ? 'toast is-sticky' : 'toast'}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
