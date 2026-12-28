@@ -23,7 +23,7 @@ describe('kuyruk yarış regresyonları', () => {
       filePath: 'C:\\yok\\yeniden-indir.mp4',
       finishedAt: 5,
       attempts: 3,
-      botRetried: true,
+      botRetried: 1,
       netRetried: true
     })
     store.state.downloads.push(item)
@@ -34,7 +34,7 @@ describe('kuyruk yarış regresyonları', () => {
       status: 'queued',
       progress: null,
       attempts: 0,
-      botRetried: false,
+      botRetried: 0,
       netRetried: false
     })
     expect(item.filePath).toBeUndefined()

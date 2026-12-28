@@ -122,6 +122,39 @@ describe('toplu indirme', () => {
     await until(() => jobs.seen.length === 4)
   })
 
+  it('listedeki iş bot denetiminden sonra üç kez, artan arayla denenir', async () => {
+    const ctx = setup({ pacing: fast })
+    info.by = () => ({ id: 'video01', title: 'V', formats: [] })
+    const times: number[] = []
+    jobs.run = async () => {
+      times.push(Date.now())
+      throw new EngineError('bot_check', 'not a bot')
+    }
+    ctx.store.state.settings.concurrent = 0
+    ctx.queue.add({ text: 'https://www.youtube.com/watch?v=video01' })
+    const item = ctx.store.state.downloads[0]!
+    item.group = { id: 'g', title: 'L' } as typeof item.group
+    ctx.store.state.settings.concurrent = 1
+    ctx.queue.pump()
+    await until(() => item.status === 'error')
+    expect(times).toHaveLength(4)
+    expect(times[2]! - times[1]!).toBeGreaterThanOrEqual(95)
+    expect(times[3]! - times[2]!).toBeGreaterThanOrEqual(295)
+  })
+
+  it('hesap bağlanınca bot beklemesindeki iş hemen sürer', async () => {
+    const ctx = setup({ pacing: { ...fast, botRetryMs: 600_000 } })
+    info.by = () => ({ id: 'video01', title: 'V', formats: [] })
+    jobs.run = async () => {
+      if (jobs.seen.length === 1) throw new EngineError('bot_check', 'x')
+      return new Promise(() => undefined)
+    }
+    ctx.queue.add({ text: 'https://www.youtube.com/watch?v=video01' })
+    await until(() => ctx.store.state.downloads[0]!.botRetried === 1)
+    ctx.queue.unthrottle(['youtube'])
+    await until(() => jobs.seen.length === 2)
+  })
+
   it('bot denetimi sırasında sitede aynı anda tek iş yürür', async () => {
     const ctx = setup({ pacing: { ...fast, botRetryMs: 10_000 } })
     ctx.store.state.settings.concurrent = 3

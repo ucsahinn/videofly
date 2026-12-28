@@ -55,6 +55,8 @@ export interface Pacing {
 const PACING: Pacing = { batchMs: [500, 2_000], botRetryMs: 60_000, botDelayMs: 5_000, netPollMs: 5_000 }
 /** Bekletme arayüzde açıklanabilir kalsın: en çok bir dakika. */
 const BOT_DELAY_MAX = 60_000
+/** Listede yeniden deneme araları (botRetryMs katı): site birkaç dakika sonra çoğunlukla yeniden açılır. Tek video bir kez denenir. */
+const BOT_RETRIES = [1, 5, 15]
 /** Uyarı kesilince bu süre sonra normal hıza dönülür. */
 const BOT_WINDOW = 10 * 60_000
 
@@ -643,10 +645,12 @@ export class Queue {
     item.speed = item.eta = undefined
     const attempts = item.attempts ?? 0
     if (failure.code === 'bot_check') this.strike(item.site)
-    if (failure.code === 'bot_check' && !item.botRetried) {
-      item.botRetried = true
-      this.later(item, this.pacing.botRetryMs)
-      item.heldUntil = Date.now() + this.pacing.botRetryMs
+    const tried = item.botRetried ?? 0
+    if (failure.code === 'bot_check' && tried < (item.group || item.expand ? BOT_RETRIES.length : 1)) {
+      const wait = this.pacing.botRetryMs * BOT_RETRIES[tried]!
+      item.botRetried = tried + 1
+      this.later(item, wait)
+      item.heldUntil = Date.now() + wait
     } else if (failure.code === 'network' && attempts < MAX_RETRIES) {
       item.attempts = attempts + 1
       this.later(item, RETRY_DELAYS[attempts]!)
@@ -710,6 +714,8 @@ export class Queue {
       this.next.delete(`bot:${site}`)
     }
     for (const item of this.items.filter((i) => i.heldUntil && sites.includes(i.site))) {
+      clearTimeout(this.waiting.get(item.id))
+      this.waiting.delete(item.id)
       delete item.heldUntil
       this.changed(item)
     }
@@ -886,7 +892,7 @@ export class Queue {
       const redownload = !!item.finishedAt
       item.finishedAt = Date.now()
       this.bots.delete(item.site)
-      item.botRetried = false
+      item.botRetried = 0
       this.writePlaylist(item)
       const subscription = this.deps.store.state.subscriptions.find((s) => s.id === item.subscriptionId)
       if (subscription && !redownload) {
@@ -1067,7 +1073,7 @@ export class Queue {
       item.status = 'queued'
       item.error = undefined
       item.attempts = 0
-      item.botRetried = false
+      item.botRetried = 0
       item.netRetried = false
       this.changed(item)
     }
@@ -1088,7 +1094,7 @@ export class Queue {
         item.status = 'queued'
         item.progress = null
         item.attempts = 0
-        item.botRetried = false
+        item.botRetried = 0
         item.netRetried = false
         item.filePath = item.files = item.media = item.warnings = item.bytesDone = item.bytesTotal = item.missing = undefined
         this.changed(item)

@@ -20,7 +20,8 @@ export interface Internal {
   expand?: Expand
   /** Kullanıcının verdiği temel klasör (site/liste alt klasörleri olmadan). */
   baseFolder?: string
-  botRetried?: boolean
+  /** Bot denetiminden sonra kendiliğinden kaç kez yeniden denendi. */
+  botRetried?: number
   thumbSource?: string
   /** Gönderideki bütün dosyalar ve yan dosyalar (silme için). */
   files?: string[]
@@ -80,7 +81,7 @@ function revive(item: StoredDownload): StoredDownload {
     // Takip videosu indirme yolundan geçer: canlı ve yayınlanmamış denetimi yalnız orada.
     : item.status === 'analyzing' ? (item.analyzed || (item.subscriptionId && !item.expand) ? 'queued' : 'analyzing')
     : item.status
-  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: false, heldUntil: undefined }
+  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: 0, heldUntil: undefined }
 }
 
 /** Sekme bilgisi olmayan eski takipler: o gün neyi izliyorsa onu izlemeyi sürdürür. */
