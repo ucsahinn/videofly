@@ -25,6 +25,13 @@ describe('saklama', () => {
     store.flush()
     expect(JSON.parse(readFileSync(file, 'utf8')).version).toBe(1)
     expect(new Store(file, defaults).state.downloads.map((d) => d.status)).toEqual(['queued', 'paused', 'queued', 'analyzing'])
+    store.state.downloads.push({ ...item('5', 'analyzing'), subscriptionId: 's' })
+    store.flush()
+    expect(new Store(file, defaults).state.downloads.at(-1)!.status).toBe('queued')
+    // Klasör adı olan kimlik biçimi denetlenir.
+    store.state.downloads.push(item('..', 'queued'))
+    store.flush()
+    expect(new Store(file, defaults).state.downloads.map((d) => d.id)).not.toContain('..')
     expect(existsSync(`${file}.tmp`)).toBe(false)
   })
   it('bozuk dosyada yedekten döner ve bozuk kopyayı saklar', () => {

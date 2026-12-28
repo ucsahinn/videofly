@@ -4,7 +4,7 @@ import { dictionaries } from '../../src/renderer/src/i18n'
 import { explain } from '../../src/renderer/src/lib/diagnose'
 import { updateStatus } from '../../src/renderer/src/lib/update'
 import { makeDownload } from '../../src/renderer/src/mock/data'
-import { add, installUpdate, offerUpdate, offerList, reportAdd } from '../../src/renderer/src/store/actions'
+import { acceptUpdate, add, followUpdate, installUpdate, offerList, reportAdd } from '../../src/renderer/src/store/actions'
 import { setApi } from '../../src/renderer/src/api'
 import type { VideoflyApi } from '@shared/types'
 import { applyEvent, useStore } from '../../src/renderer/src/store/store'
@@ -46,6 +46,13 @@ describe('güncelleme hazır bildirimi', () => {
     expect(installAppUpdate).toHaveBeenCalledTimes(2)
     expect(useStore.getState().toasts.map((item) => item.text)).toEqual([t.update.installFailed])
   })
+  it('kurulum yerine daha yeni sürüm iniyorsa hata demez', async () => {
+    useStore.setState({ update: { state: 'downloading', version: '9.9.9' } })
+    setApi({ installAppUpdate: vi.fn().mockResolvedValue({ ok: false }) } as unknown as VideoflyApi)
+    await installUpdate()
+    expect(useStore.getState().toasts.map((item) => item.text)).toEqual([t.update.downloading('9.9.9')])
+    useStore.setState({ update: undefined })
+  })
   it('liste önerisi yalnız ilk kayıtta ve en fazla bir kez sunulur', () => {
     const item = { ...makeDownload(0), id: 'video', listUrl: undefined, group: undefined }
     reportAdd({ added: [item.id, 'list'], duplicates: [], invalid: 0 }, { text: item.url })
@@ -59,18 +66,33 @@ describe('güncelleme hazır bildirimi', () => {
     offerList({ ...linked, id: 'list' })
     expect(useStore.getState().toasts).toHaveLength(0)
   })
-  it('her sürüm için bir kez gösterilir', () => {
-    offerUpdate('1.2.0')
-    useStore.setState({ toasts: [] })
-    offerUpdate('1.2.0')
-    expect(useStore.getState().toasts).toEqual([])
-    offerUpdate('1.3.0')
-    expect(useStore.getState().toasts.map((x) => x.text)).toEqual(['Videofly 1.3.0 hazır'])
+  it('açılışta bir kez sorar, açık pencereyi bekler', () => {
+    const update = { state: 'downloading', version: '2.0.0' } as const
+    useStore.setState({ update, dialog: { type: 'options', url: 'x' } })
+    followUpdate()
+    expect(useStore.getState().dialog?.type).toBe('options')
+    useStore.setState({ dialog: null })
+    followUpdate()
+    expect(useStore.getState().dialog?.type).toBe('update')
+    // "Sonra": aynı açılışta yeniden sorulmaz.
+    useStore.setState({ dialog: null, update: { ...update, state: 'ready' } })
+    followUpdate()
+    expect(useStore.getState().dialog).toBeNull()
   })
-  it('süren indirme varsa devam edeceğini söyler', () => {
-    useStore.setState({ downloads: { a: { ...makeDownload(0), id: 'a', status: 'downloading' } } })
-    offerUpdate('1.2.0')
-    expect(useStore.getState().toasts[0]?.text).toContain('devam eder')
+  it('inerken onaylanan sürüm inince kurulur, inemezse söylenir', () => {
+    const installAppUpdate = vi.fn().mockReturnValue(new Promise(() => undefined))
+    setApi({ installAppUpdate } as unknown as VideoflyApi)
+    useStore.setState({ update: { state: 'downloading', version: '3.0.0' } })
+    acceptUpdate()
+    useStore.setState({ update: { state: 'error', error: 'network' } })
+    followUpdate()
+    expect(useStore.getState().toasts.at(-1)?.text).toBe(t.update.other)
+    expect(installAppUpdate).not.toHaveBeenCalled()
+    useStore.setState({ update: { state: 'downloading', version: '3.0.0' } })
+    acceptUpdate()
+    useStore.setState({ update: { state: 'ready', version: '3.0.0' } })
+    followUpdate()
+    expect(installAppUpdate).toHaveBeenCalledTimes(1)
   })
 })
 

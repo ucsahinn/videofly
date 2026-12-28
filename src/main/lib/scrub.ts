@@ -59,6 +59,7 @@ export function scrub(line: string, known: readonly RegExp[] = []): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '[e-posta]')
     .replace(/(?<![\p{L}\p{N}\]])@[\p{L}\p{N}_.-]{2,}/gu, '[hesap]')
     .replace(/\bhost=(['"])[^'"]*\1/gi, 'host=[adres]')
+    .replace(/\bfailed to resolve (['"])[^'"]*\1/gi, 'Failed to resolve [adres]')
     .replace(/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT) (?!\[)[\w-]+\.[\w.:-]+/g, '$1 [adres]')
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, '[adres]')
     .replace(/\b(?:[0-9a-f]{1,4}:){4,}[0-9a-f:]*/gi, '[adres]')

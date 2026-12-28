@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Download } from '@shared/types'
 import { fileActions } from '../../src/main/files'
 import { isProfileUrl } from '../../src/main/lib/urls'
-import { createFailureNotifier } from '../../src/main/notify'
+import { createFailureNotifier, createUpdateNotifier } from '../../src/main/notify'
 import { createShortcuts, dropElectronLink } from '../../src/main/shortcuts'
 import { Store } from '../../src/main/store'
 import { Subscriptions } from '../../src/main/subscriptions'
@@ -274,6 +274,25 @@ describe('kısayollar', () => {
   })
 })
 
+
+describe('güncelleme bildirimi', () => {
+  it('pencereye bakılmıyorsa sürüm başına bir kez; tıklayınca pencere', () => {
+    shown.splice(0)
+    let focused = false
+    const show = vi.fn()
+    const tell = createUpdateNotifier(() => defaultSettings('C:\\v', 'tr'), 'i.png', () => focused, show)
+    tell({ state: 'checking' })
+    tell({ state: 'downloading', version: '2.0.0', progress: 0 })
+    tell({ state: 'downloading', version: '2.0.0', progress: 0.5 })
+    tell({ state: 'ready', version: '2.0.0' })
+    expect(shown.map((n) => n.title)).toEqual(['Videofly 2.0.0 çıktı'])
+    shown[0]!.click()
+    expect(show).toHaveBeenCalledOnce()
+    focused = true
+    tell({ state: 'downloading', version: '3.0.0' })
+    expect(shown).toHaveLength(1)
+  })
+})
 
 describe('Electron kısayolu', () => {
   it('yalnız bizim kimliğimizi taşıyorsa silinir', () => {

@@ -139,7 +139,7 @@
 .app:has(.toast) .scroller:not(.is-empty)::after {
   content: '';
   display: block;
-  height: 88px;
+  height: 104px;
 }
 
 .toasts {

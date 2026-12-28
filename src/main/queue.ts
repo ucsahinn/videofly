@@ -959,6 +959,8 @@ export class Queue {
     const analysis = this.deps.store.list(id)
     if (!item || !analysis || item.status !== 'choose') return { ok: false, error: { code: 'unavailable', detail: 'Liste bulunamadı' } }
     const chosen = selectEntries(analysis, choice)
+    // Satır yerinde kalır: seçim sessizce kaybolmasın.
+    if (!chosen.length) return { ok: false, error: { code: 'unavailable', detail: 'Seçilenler listede yok' } }
     const preset = choice.preset ? toPreset(choice.preset, item.preset) : item.preset
     const folder = absolutePath(choice.folder) ? choice.folder : item.baseFolder ?? this.settings.folder
     this.drop([item.id])
@@ -1128,6 +1130,8 @@ export class Queue {
       item.error = { code: 'file_access', detail: `Dosya silinemedi: ${basename(left[0]!)}` }
       this.changed(item)
     }
+    // Silme sürerken "tümünü sürdür" gelmiş olabilir.
+    for (const id of gone) this.abort(id)
     if (gone.length) this.drop(gone)
     // Silinen parçalar çalma listesinden de çıkar.
     if (deleteFiles) for (const item of targets) this.writePlaylist(item)

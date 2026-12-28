@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { Notification, shell } from 'electron'
-import type { Download, Settings } from '@shared/types'
+import type { AppUpdate, Download, Settings } from '@shared/types'
 import { strings } from './strings'
 
 /** Bildirim gösterilince ya da Windows reddedince (error) çağrılır. */
@@ -8,6 +8,14 @@ let shown: (error?: string) => void = () => undefined
 export const onNotificationShown = (listener: typeof shown): void => void (shown = listener)
 
 const GROUP_MS = 2000
+
+function notify(content: { title: string; body: string; click: () => void }, icon: string): void {
+  const notification = new Notification({ title: content.title, body: content.body, icon })
+  notification.on('click', content.click)
+  notification.on('failed', (_event, error) => shown(error))
+  notification.show()
+  shown()
+}
 
 /** Art arda gelenleri tek bildirimde toplar. */
 function grouped(settings: () => Settings, icon: string, present: (items: Download[], t: ReturnType<typeof strings>) => { title: string; body: string; click: () => void } | null) {
@@ -23,11 +31,7 @@ function grouped(settings: () => Settings, icon: string, present: (items: Downlo
       if (!notifications || !Notification.isSupported()) return
       const content = present(items, strings(language))
       if (!content) return
-      const notification = new Notification({ title: content.title, body: content.body, icon })
-      notification.on('click', content.click)
-      notification.on('failed', (_event, error) => shown(error))
-      notification.show()
-      shown()
+      notify(content, icon)
     }, GROUP_MS)
   }
 }
@@ -52,4 +56,17 @@ export function createFailureNotifier(settings: () => Settings, icon: string, fo
     body: items.at(-1)!.title,
     click: show
   }))
+}
+
+/** Yeni sürüm: pencereye bakılmıyorsa sürüm başına bir bildirim; soru pencerede bekler. */
+export function createUpdateNotifier(settings: () => Settings, icon: string, focused: () => boolean, show: () => void): (update: AppUpdate) => void {
+  let told: string | undefined
+  return ({ state, version }) => {
+    if (!version || version === told || (state !== 'downloading' && state !== 'ready')) return
+    told = version
+    const { notifications, language } = settings()
+    if (focused() || !notifications || !Notification.isSupported()) return
+    const t = strings(language)
+    notify({ title: t.updateTitle(version), body: t.updateBody, click: show }, icon)
+  }
 }

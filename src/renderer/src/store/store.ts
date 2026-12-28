@@ -12,6 +12,7 @@ export type Dialog =
   | { type: 'options'; url: string; preset?: Preset; again?: boolean }
   | { type: 'collection'; id: string }
   | { type: 'collectionPreview'; analysis: CollectionAnalysis }
+  | { type: 'update' }
   | { type: 'confirm'; title: string; body: string; action: string; run: () => void }
 
 export interface Toast {

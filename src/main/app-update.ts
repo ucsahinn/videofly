@@ -6,27 +6,18 @@ import { hashFile } from './lib/hash-file'
 import { join } from 'node:path'
 import type { AppUpdate, ErrorCode, Result } from '@shared/types'
 import { EngineError, toFailure } from './engine/errors'
+import { githubUrl } from './lib/github'
 import { fetchBuffer } from './lib/http'
 import type { ProxyAuth } from './lib/proxy'
 
 /** Deponun değişmez numarası (ucsahinn/videofly): hesap adı el değiştirse de başkasının deposuna gidilmez. */
 export const LATEST_RELEASE = 'https://api.github.com/repositories/1511998602/releases/latest'
-const HOSTS = new Set(['api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com'])
 const MAX_SIZE = 600 * 1024 * 1024
 const DAY = 86_400_000
-const START_DELAY = 15_000
+const START_DELAY = 4_000
 /** NSIS: güncelleme kipi (kullanıcı verisi ve kısayollar korunur), sessiz kurulum, bitince uygulamayı aç. */
 export const INSTALL_ARGS = ['--updated', '/S', '--force-run']
 const OWN_FILE = /^Videofly-Kurulum-(\d+\.\d+\.\d+)\.exe(\.part)?$/
-
-export function githubUrl(value: string): boolean {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' && HOSTS.has(url.hostname) && !url.port && !url.username && !url.password
-  } catch {
-    return false
-  }
-}
 
 const parts = (version: string): number[] | undefined => /^v?(\d{1,9})\.(\d{1,9})\.(\d{1,9})$/.exec(version)?.slice(1).map(Number)
 

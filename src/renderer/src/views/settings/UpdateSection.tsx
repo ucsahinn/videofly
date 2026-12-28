@@ -19,12 +19,12 @@ export function Updates() {
         name={t.settings.engineName}
         hint={
           <>
-            {engine.ready ? t.settings.engineReady : (engine.error ?? t.settings.engineBroken)}
+            {engine.ready ? t.settings.engineReady : t.settings.engineBroken}
             {versions && <span className="engine-versions">{versions}</span>}
           </>
         }
       >
-        <button type="button" className="button is-small" disabled={engine.updating} onClick={() => void updateEngine()}>
+        <button type="button" className="button is-small" aria-disabled={engine.updating || undefined} onClick={() => !engine.updating && void updateEngine()}>
           {engine.updating ? t.settings.updating : t.settings.updateEngine}
         </button>
       </Row>

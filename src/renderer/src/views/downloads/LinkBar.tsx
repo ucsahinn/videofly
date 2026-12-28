@@ -38,7 +38,11 @@ export function LinkBar() {
   const setValue = (field: string) => {
     const query = field.trim()
     const hasLinks = extractLinks(field).length > 0
-    useStore.setState((s) => ({ field, search: hasLinks || (s.search && s.search.query !== query) ? null : s.search }))
+    const { search } = useStore.getState()
+    const drop = !!search && (hasLinks || search.query !== query)
+    // Boş arama ana süreçteki süren sorguyu durdurur.
+    if (drop && search.loading) void api().search('').catch(() => undefined)
+    useStore.setState({ field, search: drop ? null : search })
   }
 
   useEffect(() => {
@@ -116,14 +120,14 @@ export function LinkBar() {
         </button>
       )}
       {!query && (
-        <button type="button" disabled={busy} className="text-button linkbar-options" aria-label={t.link.options} onClick={() => void openOptions()}>
+        <button type="button" aria-disabled={busy || undefined} className="text-button linkbar-options" aria-label={t.link.options} onClick={() => void openOptions()}>
           <Settings2 size={16} aria-hidden />
           <span className="linkbar-options-label">{t.link.options}</span>
         </button>
       )}
       <button
         type="submit"
-        disabled={busy}
+        aria-disabled={busy || undefined}
         className="button is-primary linkbar-go"
         aria-label={query ? t.link.search : links.length ? t.link.get : t.link.pasteAndGet}
       >

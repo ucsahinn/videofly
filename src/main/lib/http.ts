@@ -7,7 +7,7 @@ export interface FetchOptions {
   maxBytes: number
   timeoutMs: number
   proxyAuth?: ProxyAuth
-  /** Verilirse her yönlendirme buradan geçer. */
+  /** Her yönlendirme buradan geçer; verilmezse yönlendirme reddedilir (GitHub indirmeleri gibi yönlenen isteklerde verilmeli). */
   allowRedirect?: (url: string) => boolean
   method?: 'GET' | 'HEAD'
   headers?: Record<string, string>

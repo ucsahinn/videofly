@@ -253,9 +253,13 @@ export const tr = {
     network: 'Güncelleme denetlenemedi. İnternet bağlantınızı kontrol edip yeniden deneyin.',
     diskFull: 'Güncelleme için diskte yer yok. Yer açıp yeniden deneyin.',
     other: 'Güncelleme alınamadı. Biraz sonra yeniden deneyin.', retry: 'Yeniden dene',
+    ask: (v: string) => `Videofly ${v} çıktı. Yüklensin mi?`, accept: 'Şimdi yükle',
+    askReady: 'Videofly kapanır ve yarım dakika içinde yeni sürümle açılır.',
+    askDownloading: 'Yeni sürüm iner, ardından Videofly kapanıp kendiliğinden açılır. İnerken kullanmayı sürdürebilirsiniz.',
+    waiting: 'Yeni sürüm iniyor. Bitince Videofly kapanıp kendiliğinden açılır.',
     installing: 'Güncelleme başlıyor. Videofly birazdan kapanır ve yarım dakika içinde kendiliğinden açılır.',
     installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
-    auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir; kurulum siz tıklayınca başlar.',
+    auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir; kurulmadan önce size sorulur.',
     settingsMark: 'Ayarlar, güncelleme hazır'
   },
   diagnose: {

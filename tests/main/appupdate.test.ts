@@ -8,7 +8,8 @@ import type { AppUpdate } from '@shared/types'
 import { tempDir } from './helpers'
 
 vi.mock('electron', async () => ({ net: { request: (await import('./fakenet')).fakeNetRequest } }))
-const { AppUpdater, githubUrl, INSTALL_ARGS, latestRelease, newerThan } = await import('../../src/main/app-update')
+const { AppUpdater, INSTALL_ARGS, latestRelease, newerThan } = await import('../../src/main/app-update')
+const { githubUrl } = await import('../../src/main/lib/github')
 
 const installer = randomBytes(300_000)
 const digest = (data: Buffer) => `sha256:${createHash('sha256').update(data).digest('hex')}`

@@ -9,8 +9,13 @@ const asked: string[] = []
 const binary = Buffer.from('yeni')
 const release = (tag: string, days: number) => ({ tag_name: tag, published_at: new Date(Date.now() - days * 86_400_000).toISOString() })
 vi.mock('../../src/main/lib/http', () => ({
-  fetchBuffer: async (url: string) => {
+  fetchBuffer: async (url: string, options: { allowRedirect?: (next: string) => boolean }) => {
     asked.push(url)
+    // GitHub sürüm dosyaları başka sunucuya yönlenir; izin verilmezse gerçek fetchBuffer isteği keser.
+    if (url.includes('/download/') || url.endsWith('/latest/download')) {
+      if (!options.allowRedirect?.('https://release-assets.githubusercontent.com/github-production-release-asset/1')) throw new Error('redirect refused')
+      if (options.allowRedirect('https://kotu.example/yt-dlp.exe')) throw new Error('yabancı sunucuya izin verildi')
+    }
     const body = url.startsWith('https://api.github.com/')
       ? JSON.stringify([release('2026.12.25', 0), release('2026.12.12', 14)])
       : url.endsWith('SHA2-256SUMS')

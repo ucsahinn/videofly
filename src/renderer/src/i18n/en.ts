@@ -241,9 +241,13 @@ export const en: Dict = {
     network: 'Could not check for updates. Check your internet connection and try again.',
     diskFull: 'There is no room for the update. Free up space and try again.',
     other: 'The update could not be downloaded. Try again a little later.', retry: 'Try again',
+    ask: (v) => `Videofly ${v} is out. Install it?`, accept: 'Install now',
+    askReady: 'Videofly closes and reopens with the new version within half a minute.',
+    askDownloading: 'The new version downloads first, then Videofly closes and reopens by itself. You can keep using it meanwhile.',
+    waiting: 'The new version is downloading. Videofly will then close and reopen by itself.',
     installing: 'The update is starting. Videofly will close shortly and reopen by itself within half a minute.',
     installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
-    auto: 'Update Videofly automatically', autoHint: 'New versions download in the background; installing starts only when you click.',
+    auto: 'Update Videofly automatically', autoHint: 'New versions download in the background; you are asked before anything is installed.',
     settingsMark: 'Settings, update ready'
   },
   diagnose: {

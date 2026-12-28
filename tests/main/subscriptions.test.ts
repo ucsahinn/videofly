@@ -30,6 +30,12 @@ describe('takip', () => {
     expect(added.flat()).toEqual([])
   })
 
+  it('sorgu sürerken ikinci kez istenen takip tek kayıt olur', async () => {
+    const { subs, store } = make(videos(3))
+    await Promise.all([subs.subscribe({ url: LIST, downloadLatest: 0 }), subs.subscribe({ url: LIST, downloadLatest: 0 })])
+    expect(store.state.subscriptions).toHaveLength(1)
+  })
+
   it('oynatma listesinde "son N" listenin sonudur, 0 hiçbiri', async () => {
     const none = make(videos(5))
     await none.subs.subscribe({ url: LIST, downloadLatest: 0 })

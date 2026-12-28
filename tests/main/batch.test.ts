@@ -49,6 +49,8 @@ describe('toplu indirme', () => {
     info.by = () => list([video(1), video(2), video(3)])
     const id = await chooseRow(ctx)
     const preset = { ...ctx.store.state.settings.preset, kind: 'audio' as const, audioFormat: 'mp3' as const }
+    expect(ctx.queue.chooseEntries(id, { entryIds: ['artık yok'] }).ok).toBe(false)
+    expect(ctx.store.state.downloads.find((d) => d.id === id)?.status).toBe('choose')
     const result = ctx.queue.chooseEntries(id, { entryIds: ['video02', 'video03'], preset, numbered: true, asAlbum: true })
     expect(result.ok && result.value.added).toHaveLength(2)
     const items = ctx.store.state.downloads

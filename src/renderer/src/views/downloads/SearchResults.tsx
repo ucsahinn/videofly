@@ -72,14 +72,14 @@ export function SearchResults({ search }: { search: SearchState }) {
                     </Thumb>
                   </div>
                   <div className="row-body">
-                    <h3 dir="auto">{entry.title}</h3>
+                    <h3 id={`result-${entry.id}`} dir="auto">{entry.title}</h3>
                     <p className="row-meta">
                       {entry.author && <span>{entry.author}</span>}
                       {entry.alreadyDownloaded && <span data-tone="ok">{t.collection.downloaded}</span>}
                     </p>
                   </div>
                   <div className="row-actions">
-                    <button type="button" className="button is-small" disabled={added || isAdding} aria-busy={isAdding} onClick={() => void get(entry)}>
+                    <button type="button" className="button is-small" aria-disabled={added || isAdding || undefined} aria-busy={isAdding} aria-describedby={`result-${entry.id}`} onClick={() => !added && !isAdding && void get(entry)}>
                       {added ? (<><Check size={15} aria-hidden /> {t.search.added}</>) : entry.alreadyDownloaded ? t.search.again : t.search.get}
                     </button>
                   </div>

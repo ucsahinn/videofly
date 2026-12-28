@@ -83,7 +83,8 @@ export class Subscriptions {
       const { url: plain, listUrl } = normalizeUrl(String(req.url))
       const root = listUrl ? null : channelRoot(plain)
       const url = root?.base ?? listUrl ?? plain
-      const existing = this.list.find((s) => (root ? channelRoot(s.url)?.base === root.base : s.url === url))
+      const find = () => this.list.find((s) => (root ? channelRoot(s.url)?.base === root.base : s.url === url))
+      const existing = find()
       if (existing) return { ok: true, value: toPublicSub(existing) }
       const latest = Math.min(100, Math.max(0, Math.round(Number(req.downloadLatest) || 0)))
       const asked = toSections(req.sections)
@@ -123,6 +124,9 @@ export class Subscriptions {
         seen: ready.map((e) => e.id),
         unprimed: analysis.failedSections
       }
+      // Sorgu sürerken aynı takip ikinci kez istenmiş olabilir.
+      const meanwhile = find()
+      if (meanwhile) return { ok: true, value: toPublicSub(meanwhile) }
       this.list.push(sub)
       this.changed(sub)
       // "Son N" her sekme için ayrı: Shorts videoların yerini almaz.

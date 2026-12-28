@@ -121,23 +121,45 @@ export async function installUpdate(): Promise<void> {
   }
   installing = false
   useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== starting) }))
-  toast(dict().update.installFailed)
+  // Kurulumdan önceki denetim daha yeni sürüm bulduysa o iner; hata değildir.
+  const { update } = useStore.getState()
+  toast(update?.state === 'downloading' ? dict().update.downloading(update.version ?? '') : dict().update.installFailed)
 }
 
-/** Her sürüm için bir kez, engellemeden haber verir; sonrasını ayarlar düğmesindeki işaret taşır. */
-export function offerUpdate(version: string): void {
-  const key = 'vf-update-hinted'
-  if (localStorage.getItem(key) === version) return
-  localStorage.setItem(key, version)
-  const t = dict()
-  const running = Object.values(useStore.getState().downloads).some((d) => ACTIVE.includes(d.status) && d.status !== 'paused' && d.status !== 'choose')
-  toast(running ? `${t.update.ready(version)}. ${t.update.resumes}` : t.update.ready(version), {
-    sticky: true,
-    actions: [
-      { label: t.update.install, run: () => void installUpdate() },
-      { label: t.update.later, run: () => undefined }
-    ]
-  })
+/** Bu açılışta sorulan sürüm: "Sonra" denirse bir sonraki açılışta yeniden sorulur. */
+let asked: string | undefined
+/** Kullanıcının "yükle" dediği, inmesi beklenen sürüm. */
+let accepted: string | undefined
+
+/** Güncelleme durumu ya da açık pencere değişince çağrılır: yeni sürümü sorar, onaylanmışsa inince kurar. */
+export function followUpdate(): void {
+  const { update, dialog } = useStore.getState()
+  if (!update) return
+  const { state, version } = update
+  if (accepted) {
+    if (state === 'ready') {
+      accepted = undefined
+      void installUpdate()
+    } else if (state === 'error' || state === 'idle') {
+      accepted = undefined
+      toast(dict().update.other)
+    }
+    return
+  }
+  const offered = state === 'available' || state === 'downloading' || state === 'ready'
+  // Açık pencerenin üstüne çıkmaz; kapanınca sorulur.
+  if (!offered || !version || version === asked || dialog) return
+  asked = version
+  useStore.setState({ dialog: { type: 'update' } })
+}
+
+export function acceptUpdate(): void {
+  useStore.setState({ dialog: null })
+  const { update } = useStore.getState()
+  if (update?.state === 'ready') return void installUpdate()
+  accepted = update?.version
+  toast(dict().update.waiting)
+  if (update?.state === 'available') void checkUpdate()
 }
 
 export async function runDiagnosis(): Promise<void> {

@@ -3,6 +3,7 @@ import { useT } from '../i18n'
 import { useStore } from '../store/store'
 import { CollectionById, CollectionPicker } from './CollectionDialog'
 import { OptionsDialog } from './OptionsDialog'
+import { UpdateDialog } from './UpdateDialog'
 
 const close = () => useStore.setState({ dialog: null })
 
@@ -13,6 +14,7 @@ export function DialogHost() {
   if (dialog.type === 'options') return <OptionsDialog key={dialog.url} request={dialog} />
   if (dialog.type === 'collection') return <CollectionById key={dialog.id} id={dialog.id} />
   if (dialog.type === 'collectionPreview') return <CollectionPicker analysis={dialog.analysis} id={null} />
+  if (dialog.type === 'update') return <UpdateDialog onClose={close} />
   return (
     <Dialog
       title={dialog.title}

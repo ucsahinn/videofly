@@ -77,7 +77,8 @@ function readState(file: string): Record<string, unknown> | null {
 /** Kapanışta yarım kalan işler yeniden sıraya girer. */
 function revive(item: StoredDownload): StoredDownload {
   const status = item.status === 'downloading' || item.status === 'processing' ? 'queued'
-    : item.status === 'analyzing' ? (item.analyzed ? 'queued' : 'analyzing')
+    // Takip videosu indirme yolundan geçer: canlı ve yayınlanmamış denetimi yalnız orada.
+    : item.status === 'analyzing' ? (item.analyzed || (item.subscriptionId && !item.expand) ? 'queued' : 'analyzing')
     : item.status
   return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: false, heldUntil: undefined }
 }
@@ -93,6 +94,9 @@ export function migrateSub(sub: StoredSubscription): StoredSubscription {
   }
 }
 
+/** Kimlik klasör ve dosya adı olur: ".." gibi bir değer çalışma klasörünün dışını sildirebilirdi. */
+const SAFE_ID = /^[\w-]+$/
+
 export class Store {
   readonly state: State
   private timer: NodeJS.Timeout | undefined
@@ -106,7 +110,7 @@ export class Store {
     this.healthy = !!main
     // Bozuk dosyayı incelenebilsin diye sakla.
     if (!main && existsSync(file)) copyFileSync(file, `${file}.corrupt`)
-    const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => isObject(x) && typeof x.id === 'string' && typeof x.url === 'string') as T[]) : [])
+    const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => isObject(x) && typeof x.id === 'string' && SAFE_ID.test(x.id) && typeof x.url === 'string') as T[]) : [])
     this.state = {
       version: SCHEMA_VERSION,
       settings: applySettings(defaults, data?.settings),

@@ -81,13 +81,14 @@ const HOSTILE = [
   'WARNING: skipping cookie file entry: .x.com\\tTRUE\\t/\\tTRUE\\t0\\tauth_token\\tkisacerez',
   'açılamadı \\\\Şirket\\ortakdizin\\a.mp4',
   'ERROR: [generic] kimlik:parca99: olmadı',
-  'https://ayse.ornekblog.com/a reddedildi'
+  'https://ayse.ornekblog.com/a reddedildi',
+  "HTTPSConnection: Failed to resolve 'eski.vekilim.net' ([Errno 11001] getaddrinfo failed)"
 ]
 const LEAKS = [
   'Ayşe', 'Yılmaz', 'Gizli Başlık', 'Videosu', 'Arşiv', 'dQw4w9WgXcQ', 'PL123', 'gizlikisi', 'AbC123', '1234567890',
   'proxyuser', 'w0rd', 'proxy.sirket', '10.20.30.40', 'abcdef123', 'qwerty987', 'eyJhbGci', 'Zm9vYmFy', 'supersecretvalue',
   'AYSE-PC', 'ayse@', 'gizlikanal', 'paylasim', 'Ay%C5%9Fe',
-  'gizli-ad', 'kisacerez', 'ortakdizin', 'parca99', 'ornekblog'
+  'gizli-ad', 'kisacerez', 'ortakdizin', 'parca99', 'ornekblog', 'vekilim'
 ]
 
 describe('rapor temizliği', () => {

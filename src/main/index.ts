@@ -17,7 +17,7 @@ import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
 import { retireTemp, sweep } from './lib/sweep'
 import { clearLogs, createLogger, readLogs } from './log'
-import { createFailureNotifier, createNotifier, onNotificationShown } from './notify'
+import { createFailureNotifier, createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
 import { APP_ID, createShortcuts, dropElectronLink, TOAST_CLSID } from './shortcuts'
 import { Throttle } from './engine/throttle'
@@ -129,6 +129,7 @@ async function main(): Promise<void> {
     window.show()
     window.focus()
   }
+  const focused = () => !!window && !window.isDestroyed() && window.isFocused()
   const navigate = (view: 'downloads' | 'subscriptions' | 'settings') => {
     show()
     emit({ type: 'navigate', view })
@@ -176,7 +177,7 @@ async function main(): Promise<void> {
     store, engines, emit, thumbs, log,
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
-    onFailed: createFailureNotifier(settings, asset('icon.png'), () => !!window && !window.isDestroyed() && window.isFocused(), () => navigate('downloads')),
+    onFailed: createFailureNotifier(settings, asset('icon.png'), focused, () => navigate('downloads')),
     online: () => net.isOnline(),
     onActivity: activity,
     onNotReady: (id, videoId) => subscriptions.forget(id, videoId),
@@ -257,12 +258,16 @@ async function main(): Promise<void> {
   // Kendini yalnız NSIS kurulumu güncelleyebilir: kaldırıcı uygulamanın yanındadır.
   const installed = app.isPackaged && !testData && existsSync(join(dirname(process.execPath), 'Uninstall Videofly.exe'))
   const releases = { current: app.getVersion(), proxyAuth: () => proxy().auth }
+  const notifyUpdate = createUpdateNotifier(settings, asset('icon.png'), focused, show)
   const updater = installed
     ? new AppUpdater({
         ...releases,
         dir: join(localData, 'updates'),
         auto: () => settings().autoUpdateApp,
-        emit: (update) => emit({ type: 'update', update }),
+        emit: (update) => {
+          emit({ type: 'update', update })
+          notifyUpdate(update)
+        },
         log,
         flush: () => store.flush(),
         quit: () => app.quit()
@@ -386,7 +391,12 @@ async function main(): Promise<void> {
   queue.pump()
   void queue.sweepTemp()
   void subscriptions.check()
-  if (settings().autoUpdateEngine) void engine.updateIfDue()
+  // Tepside günlerce açık kalan uygulama da denetler; updateIfDue günde bire sınırlar.
+  const checkEngine = () => {
+    if (settings().autoUpdateEngine) void engine.updateIfDue()
+  }
+  checkEngine()
+  setInterval(checkEngine, 6 * 3_600_000).unref()
   updater?.start()
 }
 

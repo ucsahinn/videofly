@@ -6,12 +6,12 @@
   min-width: 0;
 }
 
-.subscriptions-view .page-head .text-button:disabled {
+.subscriptions-view .page-head .text-button[aria-disabled='true'] {
   cursor: progress;
   opacity: 0.7;
 }
 
-.subscriptions-view .sub-actions .icon-button:disabled {
+.subscriptions-view .sub-actions .icon-button[aria-disabled='true'] {
   cursor: progress;
   opacity: 0.55;
 }

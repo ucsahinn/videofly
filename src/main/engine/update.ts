@@ -4,6 +4,7 @@ import { access, mkdir, rm, writeFile } from 'node:fs/promises'
 import { hashFile } from '../lib/hash-file'
 import { join } from 'node:path'
 import type { EngineStatus, Result } from '@shared/types'
+import { githubUrl } from '../lib/github'
 import { fetchBuffer } from '../lib/http'
 import type { ProxyAuth } from '../lib/proxy'
 import { EngineError, toFailure } from './errors'
@@ -18,7 +19,7 @@ const DAY = 86_400_000
 const sha256 = (data: Buffer) => createHash('sha256').update(data).digest('hex')
 
 async function fetchOk(url: string, proxyAuth?: ProxyAuth): Promise<Buffer> {
-  const { status, data } = await fetchBuffer(url, { maxBytes: 100_000_000, timeoutMs: 300_000, proxyAuth })
+  const { status, data } = await fetchBuffer(url, { maxBytes: 100_000_000, timeoutMs: 300_000, proxyAuth, allowRedirect: githubUrl })
   if (status !== 200) throw new EngineError('network', `HTTP Error ${status}: ${url}`)
   return data
 }
@@ -125,7 +126,8 @@ export class EngineUpdater {
           await this.swap()
         }
       }
-      this.checkedAt.set(Date.now())
+      // İndirme sürdüğü için ertelenen değişim yapılmış sayılmaz.
+      if (!this.pending) this.checkedAt.set(Date.now())
       this.set({ updating: false })
       return { ok: true, value: this.status }
     } catch (e) {
@@ -143,6 +145,7 @@ export class EngineUpdater {
     try {
       renameSync(this.pending, join(this.engines.dirs.user, 'yt-dlp.exe'))
       this.pending = undefined
+      this.checkedAt.set(Date.now())
       await this.refresh()
     } catch (e) {
       this.log(`yt-dlp değiştirilemedi: ${e instanceof Error ? e.message : e}`)

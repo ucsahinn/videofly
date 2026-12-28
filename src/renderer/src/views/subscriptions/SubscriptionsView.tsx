@@ -86,7 +86,7 @@ export function SubscriptionsView() {
               <p>{t.subs.intro}</p>
             </div>
             {items.length > 0 && (
-              <button type="button" className="text-button" onClick={() => void checkAll()} disabled={checkingAll}>
+              <button type="button" className="text-button" onClick={() => !checkingAll && void checkAll()} aria-disabled={checkingAll || undefined}>
                 <span className={checkingAll ? 'spin' : undefined} aria-hidden><RefreshCw size={15} /></span> {checkingAll ? t.subs.checking : t.subs.checkAll}
               </button>
             )}
@@ -118,7 +118,7 @@ export function SubscriptionsView() {
               onChange={setLatest}
               options={[0, 1, 3, 5, 10].map((n) => ({ value: n, label: n ? t.subs.latestN(n) : t.subs.latestNone }))}
             />
-            <button type="submit" className="button is-primary" disabled={adding}>
+            <button type="submit" className="button is-primary" aria-disabled={adding || undefined}>
               {adding ? t.subs.adding : t.subs.add}
             </button>
           </form>
@@ -299,12 +299,12 @@ function Row({ item }: { item: Subscription }) {
       </div>
       <div className="sub-actions">
         {connectable && (
-          <button type="button" className="button is-small is-outline" disabled={pending} onClick={() => void runAction(() => api().openSite(item.site as SiteId))}>
+          <button type="button" className="button is-small is-outline" aria-disabled={pending || undefined} onClick={() => !pending && void runAction(() => api().openSite(item.site as SiteId))}>
             {t.row.connectShort(siteName(item.site))}
           </button>
         )}
         <Switch checked={item.enabled} label={t.subs.enabled(item.title)} disabled={pending} onChange={(enabled) => void runAction(() => api().updateSubscription(item.id, { enabled }))} />
-        <button type="button" className={`icon-button${item.checking ? ' spin' : ''}`} aria-label={t.subs.check} data-tip={t.subs.check} disabled={item.checking || pending} onClick={() => void runAction(() => api().checkSubscriptions(item.id))}>
+        <button type="button" className={`icon-button${item.checking ? ' spin' : ''}`} aria-label={`${t.subs.check}: ${item.title}`} data-tip={t.subs.check} aria-disabled={item.checking || pending || undefined} onClick={() => !item.checking && !pending && void runAction(() => api().checkSubscriptions(item.id))}>
           <RefreshCw size={17} aria-hidden />
         </button>
         <Menu className="icon-button" label={t.subs.options(item.title)} entries={entries}>
