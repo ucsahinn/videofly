@@ -1,9 +1,11 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { EngineError } from './errors'
 
-const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe')
+const system32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32')
+const taskkill = join(system32, 'taskkill.exe')
+const powershell = join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe')
 /** Yalnız tutamacı hâlâ bizde olan, çıkmamış çocuklar: PID yeniden kullanılmış olamaz. */
 const live = new Set<ChildProcess>()
 const running = (child: ChildProcess): boolean => !!child.pid && child.exitCode === null && child.signalCode === null
@@ -34,6 +36,21 @@ function lineReader(onLine: (line: string) => void) {
   }
 }
 
+/**
+ * Üst süreç, alt süreci tam doğururken öldürülürse alt süreç ağaçta görünmez ve işini sürdürür.
+ * Yalnız bizim sürecimizin çocuğu, aynı adlı ve bizden sonra başlamış olan kapatılır (PID yeniden kullanılmış olabilir).
+ */
+function killOrphans(parent: number, file: string, since: number): void {
+  const name = basename(file).replace(/'/g, "''")
+  const command = `Get-CimInstance Win32_Process -Filter 'ParentProcessId=${parent}' | Where-Object { $_.Name -eq '${name}' -and $_.CreationDate -ge [DateTimeOffset]::FromUnixTimeMilliseconds(${since}).LocalDateTime } | ForEach-Object { $_.ProcessId }`
+  execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', command], { windowsHide: true, timeout: 15_000 }, (_error, stdout) => {
+    for (const pid of String(stdout ?? '').match(/\d+/g) ?? []) execFile(taskkill, ['/PID', pid, '/T', '/F'], { windowsHide: true }, () => undefined)
+  })
+}
+
+const ORPHAN_WAIT = 400
+const ORPHAN_TRIES = 3
+
 export const engineBusy = (): boolean => busy > 0
 export function onEngineIdle(listener: () => void): void {
   idleListeners.add(listener)
@@ -42,12 +59,28 @@ export function onEngineIdle(listener: () => void): void {
 export function run(file: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new EngineError('unknown', 'aborted'))
+    const since = Date.now() - 1000
     const child = spawn(file, args, { windowsHide: true, shell: false, env: options.env })
     if (child.pid) live.add(child)
     if (options.holdsEngine) busy++
     const out: Buffer[] = []
     let stderr = ''
+    let settled = false
+    let stopping = false
+    let orphans: ReturnType<typeof setTimeout> | undefined
+    // Süreç çıktığı halde boruları açık tutan bir alt süreç varsa 'close' gelmez.
+    const reap = (tries = ORPHAN_TRIES) => {
+      clearTimeout(orphans)
+      if (!tries) return
+      orphans = setTimeout(() => {
+        if (settled) return
+        killOrphans(child.pid!, file, since)
+        reap(tries - 1)
+      }, tries === ORPHAN_TRIES ? ORPHAN_WAIT : 4000)
+    }
     const kill = () => {
+      stopping = true
+      if (child.pid && !running(child)) return reap()
       // yt-dlp.exe (PyInstaller) asıl işi alt süreçte yapar: bütün ağaç kapatılmalı.
       if (live.has(child) && running(child)) execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => undefined)
     }
@@ -65,11 +98,11 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
     })
     child.stderr.on('data', stderrLines)
 
-    let settled = false
     const finish = (result: RunResult | EngineError) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      clearTimeout(orphans)
       options.signal?.removeEventListener('abort', kill)
       live.delete(child)
       if (options.holdsEngine && --busy === 0) for (const listener of idleListeners) listener()
@@ -77,6 +110,7 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
       else resolve(result)
     }
     child.on('error', (e) => finish(new EngineError('engine_missing', e.message)))
+    child.on('exit', () => stopping && reap())
     child.on('close', (code) => {
       stderrLines(Buffer.from('\n'))
       stdoutLines?.(Buffer.from('\n'))

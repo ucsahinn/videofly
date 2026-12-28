@@ -23,6 +23,7 @@ export interface RawInfo {
   url?: string
   webpage_url?: string
   title?: string
+  extractor?: string
   description?: string
   uploader?: string
   channel?: string
@@ -230,7 +231,8 @@ export function parseInfo(info: RawInfo, url: string, register: ThumbRegistrar):
   return {
     analysis: {
       type: 'video', url, site,
-      title: cleanTitle(site, main),
+      // yt-dlp sayfadaki tek videoya da "(1)" ekler.
+      title: cleanTitle(site, main.extractor === 'html5' ? { ...main, title: main.title?.replace(/ \(1\)$/, '') } : main),
       author: main.channel ?? main.uploader,
       duration: main.duration ?? undefined,
       thumb: thumb ? register(thumb, url) : undefined,

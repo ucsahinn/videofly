@@ -32,6 +32,8 @@ export function knownSite(host: string): SiteId | undefined {
 export function siteOf(value: string): string {
   const url = parseHttpUrl(value)
   if (!url) return ''
+  // SoundCloud adı gelmemiş parçayı API adresiyle verir (api-v2.soundcloud.com): albüm iki klasöre bölünmesin.
+  if (onDomain(url.hostname, 'soundcloud.com')) return 'soundcloud.com'
   return knownSite(url.hostname) ?? url.hostname.replace(/^www\./, '')
 }
 
