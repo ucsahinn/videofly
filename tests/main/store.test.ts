@@ -2,7 +2,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { defaultSettings } from '../../src/main/settings'
+import type { Settings } from '@shared/types'
+import { applySettings, defaultSettings } from '../../src/main/settings'
 import { Store, type StoredDownload } from '../../src/main/store'
 
 const dirs: string[] = []
@@ -33,6 +34,27 @@ describe('saklama', () => {
     store.flush()
     expect(new Store(file, defaults).state.downloads.map((d) => d.id)).not.toContain('..')
     expect(existsSync(`${file}.tmp`)).toBe(false)
+  })
+  it('her ayar kaydedilir ve yeniden açılınca aynı döner', () => {
+    const changed: Settings = {
+      language: 'en', theme: 'light', folder: 'D:\\Videolarım', subfolderPerSite: true, subfolderPerCollection: false,
+      preset: {
+        kind: 'audio', quality: 720, compat: 'universal', audioFormat: 'opus',
+        subtitles: { enabled: true, langs: ['de'], auto: true, embed: false }, audioLangs: ['en'],
+        embedMetadata: false, embedThumbnail: false, saveThumbnail: true, sponsorBlock: true
+      },
+      concurrent: 5, speedLimitKBps: 750, proxy: 'http://127.0.0.1:8080', watchClipboard: true, autoDownloadClipboard: true,
+      notifications: false, closeToTray: true, launchAtLogin: true, preventSleep: false, subscriptionIntervalMin: 120,
+      autoUpdateEngine: false, autoUpdateApp: false, cookieSource: 'firefox', cookieFile: 'D:\\cerez.txt'
+    }
+    // Yeni eklenen bir ayar bu testte unutulmasın.
+    expect(Object.keys(changed).sort()).toEqual(Object.keys(defaults).sort())
+    for (const key of Object.keys(changed) as (keyof Settings)[]) expect(changed[key], key).not.toEqual(defaults[key])
+    const file = fresh()
+    const store = new Store(file, defaults)
+    store.state.settings = applySettings(defaults, changed)
+    store.flush()
+    expect(new Store(file, defaults).state.settings).toEqual(changed)
   })
   it('bozuk dosyada yedekten döner ve bozuk kopyayı saklar', () => {
     const file = fresh()
