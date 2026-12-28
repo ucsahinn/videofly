@@ -4,6 +4,8 @@
 
 - Yeni sürüm çıkınca Videofly açılışta "Yüklensin mi?" diye sorar. "Sonra" derseniz bir sonraki açılışta yeniden sorar; pencere önde değilse Windows bildirimi de gelir. Kendiliğinden güncelleme kapalıysa indirmeden önce sorar.
 - "Motoru güncelle" ve kendiliğinden motor güncellemesi GitHub yönlendirmesi yüzünden hiç tamamlanamıyordu; düzeldi. Tepside günlerce açık kalan uygulama da motoru denetler.
+- Sürdür'ün hemen ardından Duraklat'a basınca indirme arkada sürmez, gerçekten durur.
+- SoundCloud albümü tek klasöre iner; bazı sitelerde dosya adına eklenen gereksiz " (1)" kalktı.
 - Uygulama kapanırken incelenen takip videosu, açılınca canlı ya da yayınlanmamışsa artık hatalı satır olarak kalmaz.
 - Aynı kanal art arda istenince iki kez takip edilmez. Seçilen videolar listede bulunamazsa liste sessizce silinmez.
 - Arama kutusu temizlenince süren arama durur.
