@@ -22,6 +22,7 @@ Hedef zincir: patlayan videoyu bul → nedenini anla → en çok izlenen anı ke
 
 1. Araştır ekranı: kanal, video, sözcük, izlenen kanallar (hız, başlık değişikliği, patlama bildirimi), döküm, yorum, CSV.
 2. Düzenle: klip, 9:16, altyazı işleme, sessizlik silme, ses düzeyi, MP3, GIF.
-3. İkinci tur: patlayanlar, Dikey kes, kaydedilenler, karşılaştırma, sonuç süzgeçleri, hızlanma işareti, yerel model (Ollama, LM Studio), takip süzgeci, bölümlere ayırma, altyazı araması.
-4. Sonra: kapak değişikliği geçmişi, video başına izlenme çizgisi, aynı yaştaki son 10 videoyla sıralama (örnek birikince). Ayrı onayla: whisper.cpp dökümü (yaklaşık 584 MB).
+3. İkinci tur: patlayanlar, Dikey kes, kaydedilenler, karşılaştırma, sonuç süzgeçleri, hızlanma işareti, takip süzgeci, bölümlere ayırma, altyazı araması.
+4. Sonra: kapak değişikliği geçmişi, video başına izlenme çizgisi, aynı yaştaki son 10 videoyla sıralama (örnek birikince).
+   Karar (01.01.2027): Videofly bütün özelliklerini kendi içinde taşır. Dış programa bağlanan (Ollama, LM Studio) ya da sonradan inen parça yoktur; whisper.cpp FFmpeg gibi kurulumla gelir.
 5. İndirme isteklerinden (rakiplerin GitHub oylarına göre): dosya adı şablonu, liste sırasını çevirme, saklama süresi, zamanlanmış indirme, canlı yayını baştan kaydetme.

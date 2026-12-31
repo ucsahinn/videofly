@@ -11,7 +11,7 @@
 - **Dikey kes**: en çok izlenen anı tek tıkla indirir; bitince 9:16 yapar, altyazı varsa görüntüye işler, ses düzeyini eşitler. "Hepsini indir" bütün anları sıraya koyar.
 - **Kaydedilenler**: araştırmada beğendiğiniz videoyu notunuzla saklayın, CSV olarak alın. Yedeğe de girer.
 - Araştırma listeleri kata, yaşa ve süreye göre süzülür. İzlenen kanallar tabloda karşılaştırılır. Döküm metin ya da SRT olarak kaydedilir.
-- Bilgisayarınızda Ollama ya da LM Studio çalışıyorsa video raporunda özet, başlık önerisi ve "Neden izlendi?" sorulur. Videofly metni yalnız bu bilgisayardaki programa gönderir.
+- **Konuşmadan altyazı**: altyazısı olmayan videonun konuşması bilgisayarınızda yazıya çevrilir; görüntüye işlenir ya da SRT dosyası olarak kaydedilir. İsterseniz konuşulan sözcük vurgulanır. Gereken her şey Videofly'la birlikte gelir, ses dışarı gitmez.
 - Yedekten gelen takipler kapalı eklenir; başlatılıp başlatılmayacağı sorulur. Başkasından aldığınız bir yedek kendiliğinden indirme başlatamaz.
 - **Takip süzgeci**: yeni videolar başlıktaki sözcüğe ve süreye göre seçilir; atlananların sayısı yazar.
 - **Bölümlere ayır**: Düzenle penceresinde her bölüm ayrı MP4 ya da MP3 olur.

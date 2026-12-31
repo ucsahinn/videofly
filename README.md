@@ -13,7 +13,7 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 - Oynatma listesi ve kanal indirir; kanal ya da listeyi takibe alıp yeni videoları kendiliğinden indirir.
 - Altyazı, ek dublaj sesi, yalnız bir bölümü (klip) indirme ve YouTube'da sponsorlu bölümleri çıkarma (SponsorBlock).
 - **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler, patlayan videoyu haber verir. "Dikey kes" en çok izlenen anı tek tıkla dikey ve altyazılı dosya yapar.
-- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3 ya da GIF üretir; bölümleri ayrı dosyalara ayırır. Özgün dosya değişmez.
+- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3 ya da GIF üretir; altyazı yoksa konuşmadan çıkarır; bölümleri ayrı dosyalara ayırır. Özgün dosya değişmez.
 - Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse haber verir.
 - Duraklatma ve sürdürme, aynı anda indirme sayısı, hız sınırı, vekil sunucu, bildirim, tepsi, içe ve dışa aktarma.
 
