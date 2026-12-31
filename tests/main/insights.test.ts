@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import type { ResearchVideo } from '@shared/types'
+import {
+  averagePerHour, engagement, keywordFacts, lengthPatterns, measuredPerHour, median, peaks, recentUploads, titlePatterns, withMultiples
+} from '@shared/insights'
+
+const HOUR = 3_600_000
+const video = (patch: Partial<ResearchVideo> = {}): ResearchVideo => ({ id: 'a', url: 'https://www.youtube.com/watch?v=aaaaaaa', title: 't', ...patch })
+
+describe('ortanca ve kat', () => {
+  it('ortanca tek ve çift sayıda doğru, boşta yok', () => {
+    expect(median([3, 1, 2])).toBe(2)
+    expect(median([4, 1, 2, 3])).toBe(2.5)
+    expect(median([])).toBeUndefined()
+  })
+  it('patlayan video kendi ölçüsünü kaydırmaz', () => {
+    const list = withMultiples([100, 100, 1000, 100, 100, 100, 100].map((views) => ({ views })))
+    expect(list[2]!.multiple).toBe(10)
+    expect(list[0]!.multiple).toBe(1)
+  })
+  it('komşu yetmezse, izlenme yoksa ya da ortanca sıfırsa kat üretmez', () => {
+    expect(withMultiples([1, 2, 3, 4, 5].map((views) => ({ views })))[0]!.multiple).toBeUndefined()
+    expect(withMultiples([{ views: undefined }, ...[1, 1, 1, 1, 1, 1].map((views) => ({ views }))])[0]!.multiple).toBeUndefined()
+    expect(withMultiples([5, 0, 0, 0, 0, 0, 0].map((views) => ({ views })))[0]!.multiple).toBeUndefined()
+  })
+  it('uzaktaki eski videolar değil yakın komşular ölçü olur', () => {
+    const views = [...Array(12).fill(10), ...Array(30).fill(1000)]
+    expect(withMultiples(views.map((v) => ({ views: v })))[0]!.multiple).toBe(1)
+  })
+})
+
+describe('hız', () => {
+  it('azalan izlenme hız sayılmaz', () => {
+    expect(measuredPerHour([[0, 500], [5 * HOUR, 400]])).toBeUndefined()
+    expect(measuredPerHour([[0, 500], [5 * HOUR, 1000]])).toBe(100)
+  })
+  it('bir saatten kısa ya da tek kayıt sayı vermez; pencere 48 saat', () => {
+    expect(measuredPerHour([])).toBeUndefined()
+    expect(measuredPerHour([[0, 10]])).toBeUndefined()
+    expect(measuredPerHour([[0, 10], [HOUR / 2, 500]])).toBeUndefined()
+    expect(measuredPerHour([[0, 0], [100 * HOUR, 500], [110 * HOUR, 700]])).toBe(20)
+  })
+  it('yayından bugüne ortalama', () => {
+    expect(averagePerHour(100, 0, 10 * HOUR)).toBe(10)
+    expect(averagePerHour(100, 10, 5)).toBeUndefined()
+  })
+  it('etkileşim', () => {
+    expect(engagement({ views: 100, likes: 4, comments: 1 })).toBe(0.05)
+    expect(engagement({ views: 100 })).toBeUndefined()
+    expect(engagement({ views: 0, likes: 1 })).toBeUndefined()
+  })
+})
+
+describe('örüntüler', () => {
+  it('en az üç videoda geçen güçlü sözcük; bağlaç ve her başlıkta geçen ad elenir', () => {
+    const list = ['Kanal ve Ev İNŞA', 'Kanal ev turu', 'Kanal ve EV', 'Kanal araba', 'Kanal deniz', 'Kanal kedi']
+      .map((title, i) => video({ title, multiple: i < 3 ? 3 : 0.5 }))
+    expect(titlePatterns(list)).toEqual([{ key: 'ev', count: 3, multiple: 3 }])
+  })
+  it('süre aralıkları sırayla', () => {
+    const list = [100, 100, 100, 1300, 1300, 1300, 500].map((duration) => video({ duration, multiple: duration / 100 }))
+    expect(lengthPatterns(list)).toEqual([{ key: 'short', count: 3, multiple: 1 }, { key: 'extra', count: 3, multiple: 13 }])
+  })
+  it('sözcük olguları', () => {
+    const now = 1000 * 24 * HOUR
+    const list = Array.from({ length: 10 }, (_, i) =>
+      video({ title: i < 7 ? 'Minecraft EV yapımı' : 'başka', views: i, author: i % 2 ? 'a' : 'b', publishedAt: i < 4 ? now - HOUR : 0 }))
+    expect(keywordFacts('minecraft ev', list, now)).toEqual({ medianViews: 4.5, channels: 2, fresh: 4, exact: 7, total: 10, competition: 'high' })
+    expect(keywordFacts('x', list.slice(0, 3), now).competition).toBeUndefined()
+  })
+  it('son 30 gün', () => {
+    expect(recentUploads([{ publishedAt: 0 }, { publishedAt: 40 * 24 * HOUR }, {}], 41 * 24 * HOUR)).toBe(1)
+  })
+})
+
+describe('tepeler', () => {
+  const curve = (values: number[]) => values.map((value, i) => ({ start: i * 10, end: (i + 1) * 10, value }))
+  it('açılış sayılmaz, tepeler çakışmaz ve zaman sırasındadır', () => {
+    const values = Array(40).fill(0.1)
+    values[0] = 1
+    values[30] = 0.9
+    values[31] = 0.85
+    values[10] = 0.8
+    const found = peaks(curve(values), 2)
+    expect(found.map((p) => p.value)).toEqual([0.8, 0.9])
+    expect(found[1]!.start).toBeGreaterThanOrEqual(found[0]!.end)
+  })
+  it('düz ya da boş eğride tepe yok', () => {
+    expect(peaks([])).toEqual([])
+    expect(peaks(curve(Array(20).fill(0.5)))).toEqual([])
+  })
+})

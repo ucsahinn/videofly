@@ -1,0 +1,155 @@
+import type { ResearchVideo } from './types'
+
+/**
+ * Araştırma hesapları. Hepsi Videofly'ın kendi tahminidir; YouTube'un ya da başka bir aracın puanı değildir.
+ * Dayanağı olmayan sayı üretilmez: veri yetmiyorsa undefined döner.
+ */
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** Karşılaştırmada her iki yandan alınan komşu ve gereken en az komşu sayısı. */
+const NEIGHBOURS = 10
+const MIN_PEERS = 5
+
+export function median(values: number[]): number | undefined {
+  if (!values.length) return undefined
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = sorted.length >> 1
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1]! + sorted[middle]!) / 2
+}
+
+export const medianViews = (videos: Pick<ResearchVideo, 'views'>[]): number | undefined =>
+  median(videos.flatMap((v) => v.views ?? []))
+
+/**
+ * Her videonun, listede kendisine en yakın (dolayısıyla yakın tarihli) komşularının ortancasının kaç katı izlendiği.
+ * Ortanca kullanılır: tek bir patlayan video ölçüyü kaydırmaz. Yakın komşu, eski videoların birikmiş izlenmesini dengeler.
+ */
+export function withMultiples<T extends Pick<ResearchVideo, 'views'>>(videos: T[]): (T & { multiple?: number })[] {
+  return videos.map((video, i) => {
+    if (video.views === undefined) return { ...video, multiple: undefined }
+    const known = (list: T[]) => list.flatMap((v) => v.views ?? [])
+    const peers = [...known(videos.slice(0, i)).slice(-NEIGHBOURS), ...known(videos.slice(i + 1)).slice(0, NEIGHBOURS)]
+    const base = peers.length >= MIN_PEERS ? median(peers) : undefined
+    return { ...video, multiple: base ? video.views / base : undefined }
+  })
+}
+
+/** İzlenme başına beğeni ve yorum oranı (0-1). */
+export function engagement(video: { views?: number; likes?: number; comments?: number }): number | undefined {
+  if (!video.views || video.likes === undefined) return undefined
+  return (video.likes + (video.comments ?? 0)) / video.views
+}
+
+/** Yayından bugüne ortalama saatlik izlenme. Yalnız kesin yayın tarihiyle anlamlıdır. */
+export function averagePerHour(views: number | undefined, publishedAt: number | undefined, now: number): number | undefined {
+  if (views === undefined || publishedAt === undefined || now <= publishedAt) return undefined
+  return views / Math.max(1, (now - publishedAt) / HOUR)
+}
+
+export type Sample = [at: number, views: number]
+
+const WINDOW = 48 * HOUR
+
+/** Son 48 saatteki kesin kayıtlardan saatlik izlenme; bir saatten kısa arada sayı verilmez. */
+export function measuredPerHour(samples: Sample[]): number | undefined {
+  const last = samples.at(-1)
+  if (!last) return undefined
+  const first = samples.find(([at]) => last[0] - at <= WINDOW)!
+  const hours = (last[0] - first[0]) / HOUR
+  // YouTube geçersiz izlenmeleri geri alabilir: azalan sayı hız değildir.
+  return hours < 1 || last[1] < first[1] ? undefined : (last[1] - first[1]) / hours
+}
+
+export const recentUploads = (videos: Pick<ResearchVideo, 'publishedAt'>[], now: number, days = 30): number =>
+  videos.filter((v) => v.publishedAt !== undefined && now - v.publishedAt <= days * DAY).length
+
+export interface Pattern<K extends string = string> { key: K; count: number; multiple: number }
+export type Length = 'short' | 'medium' | 'long' | 'extra'
+const lengthOf = (seconds: number): Length => (seconds < 240 ? 'short' : seconds < 600 ? 'medium' : seconds < 1200 ? 'long' : 'extra')
+
+function patterns<K extends string>(groups: Map<K, number[]>, least: number): Pattern<K>[] {
+  return [...groups].filter(([, m]) => m.length >= least).map(([key, m]) => ({ key, count: m.length, multiple: median(m)! }))
+}
+
+/** Süre aralığına göre ortanca kat (4, 10 ve 20 dakika sınırları); aralık başına en az 3 video. */
+export function lengthPatterns(videos: ResearchVideo[]): Pattern<Length>[] {
+  const groups = new Map<Length, number[]>()
+  for (const v of videos) {
+    if (v.multiple === undefined || !v.duration) continue
+    const key = lengthOf(v.duration)
+    groups.set(key, [...(groups.get(key) ?? []), v.multiple])
+  }
+  const order: Length[] = ['short', 'medium', 'long', 'extra']
+  return patterns(groups, 3).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+}
+
+const STOP = new Set(('ve ile bir bu şu o da de ki mi mı mu mü için gibi en çok ne nasıl neden ama ya her daha var yok ben sen biz ' +
+  'the a an and or of to in on for with is are was i you my your this that it at by from how what why we vs').split(' '))
+
+export const words = (text: string): string[] =>
+  text.toLocaleLowerCase('tr').normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? []
+
+/** Başlığında geçtiği en az 3 videoda ortanca kat 1,2'yi aşan sözcükler, güçlüden zayıfa. Nedensellik değil, birliktelik. */
+export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
+  const groups = new Map<string, number[]>()
+  const measured = videos.filter((v) => v.multiple !== undefined)
+  for (const v of measured) {
+    for (const word of new Set(words(v.title))) {
+      if (word.length < 2 || STOP.has(word)) continue
+      groups.set(word, [...(groups.get(word) ?? []), v.multiple!])
+    }
+  }
+  return patterns(groups, 3)
+    // Her başlıkta geçen sözcük (kanal adı gibi) ayırt edici değildir.
+    .filter((p) => p.multiple >= 1.2 && p.count <= measured.length * 0.8)
+    .sort((a, b) => b.multiple - a.multiple || b.count - a.count)
+    .slice(0, limit)
+}
+
+export type Competition = 'low' | 'medium' | 'high'
+export interface KeywordFacts {
+  medianViews?: number
+  channels: number
+  /** Son bir yılda yayınlananlar. */
+  fresh: number
+  /** Başlığında bütün sözcükler geçen sonuçlar. */
+  exact: number
+  total: number
+  /** Başlık eşleşmesine dayalı kaba tahmin; 8 sonuçtan azında yok. */
+  competition?: Competition
+}
+
+export function keywordFacts(term: string, videos: ResearchVideo[], now: number): KeywordFacts {
+  const wanted = words(term)
+  const exact = videos.filter((v) => {
+    const title = new Set(words(v.title))
+    return wanted.length > 0 && wanted.every((w) => title.has(w))
+  }).length
+  const share = videos.length ? exact / videos.length : 0
+  return {
+    medianViews: medianViews(videos),
+    channels: new Set(videos.flatMap((v) => v.channelUrl ?? v.author ?? [])).size,
+    fresh: recentUploads(videos, now, 366),
+    exact, total: videos.length,
+    competition: videos.length < 8 ? undefined : share >= 0.6 ? 'high' : share >= 0.25 ? 'medium' : 'low'
+  }
+}
+
+/** En çok tekrar izlenen anlar: eğrinin tepeleri, birbirine binmeden; açılış anı (ilk %5) sayılmaz. */
+export function peaks(heatmap: { start: number; end: number; value: number }[], limit = 3): { start: number; end: number; value: number }[] {
+  const total = heatmap.at(-1)?.end ?? 0
+  const average = heatmap.length ? heatmap.reduce((sum, h) => sum + h.value, 0) / heatmap.length : 0
+  const half = Math.min(30, Math.max(10, total * 0.04))
+  const found: { start: number; end: number; value: number }[] = []
+  for (const h of [...heatmap].sort((a, b) => b.value - a.value)) {
+    if (found.length >= limit || h.value <= average) break
+    if (h.start < total * 0.05) continue
+    const middle = (h.start + h.end) / 2
+    const start = Math.floor(Math.max(0, middle - half))
+    const end = Math.ceil(Math.min(total, middle + half))
+    if (end > start && found.every((f) => end <= f.start || start >= f.end)) found.push({ start, end, value: h.value })
+  }
+  return found.sort((a, b) => a.start - b.start)
+}

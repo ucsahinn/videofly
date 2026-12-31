@@ -146,6 +146,31 @@ export interface CollectionChoice {
 export interface Group { id: string; title: string; kind: 'playlist' | 'channel'; url: string; folder: string; total: number }
 export type Analysis = VideoAnalysis | CollectionAnalysis
 
+/** İnmiş dosyadan yeni bir dosya üretir; özgün dosyaya dokunulmaz. */
+export interface EditRequest {
+  /** Biten indirmenin kimliği. */
+  id: string
+  clip?: Clip
+  /** 9:16 (1080x1920). blur: tam görüntü, arkada bulanık dolgu. crop: ortadan (position 0-1, soldan sağa) kırpma. */
+  vertical?: { mode: 'blur' | 'crop'; position: number }
+  /** Dosyanın içindeki ya da yanındaki altyazıyı görüntüye işler. */
+  burnSubtitles?: boolean
+  /** Uzun sessizlikleri atar. */
+  cutSilence?: boolean
+  /** Ses düzeyini -14 LUFS'a getirir. */
+  loudness?: boolean
+  /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
+  output: 'mp4' | 'mp3' | 'gif'
+}
+export interface EditJob {
+  id: string; downloadId: string; title: string
+  status: 'running' | 'done' | 'error' | 'cancelled'
+  /** 0-1; bilinmiyorsa null. */
+  progress: number | null
+  filePath?: string
+  error?: { code: ErrorCode; detail: string }
+}
+
 /** Reddedilen API çağrıları atmaz; hata kodunu taşır. */
 export type Result<T> = { ok: true; value: T } | { ok: false; error: { code: ErrorCode; detail: string } }
 
@@ -225,8 +250,70 @@ export type DiagnosticId = 'engine' | 'folder' | 'disk' | 'internet' | 'youtube'
 /** detail: kullanıcıya gösterilecek kısa ölçüm ("212 GB boş", "2026.12.12"); cümleyi arayüz kurar. */
 export interface Diagnostic { id: DiagnosticId; status: 'ok' | 'warn' | 'fail'; detail?: string; code?: ErrorCode }
 
+/** Araştırma: listedeki video ve kanalının ortancasına göre durumu. */
+export interface ResearchVideo {
+  id: string; url: string; title: string; thumb?: string; duration?: number; author?: string; channelUrl?: string
+  short?: boolean
+  views?: number
+  publishedAt?: number
+  /** İzlenme ve tarih kanal akışından (RSS), kesin. Yoksa liste cevabından: izlenme yuvarlanmış, tarih "2 ay önce" kadar kaba. */
+  exact?: boolean
+  /** Yakın tarihli komşularının ortancasının kaç katı izlendiği; yeterli komşu yoksa yok. */
+  multiple?: number
+  /** Yalnız izlenen kanallarda: son 48 saatin kayıtlarından ölçülen saatlik izlenme. */
+  perHour?: number
+  /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra görülen başlık değişiklikleri, eskiden yeniye. */
+  renames?: { at: number; from: string }[]
+}
+export interface ChannelResearch {
+  type: 'channel'
+  url: string; title: string
+  /** En yeni önce, en çok 60 video. */
+  videos: ResearchVideo[]
+  /** Kanal akışındaki en yeni Shorts (en çok 15); YouTube Shorts sekmesinde izlenme vermiyor. */
+  shorts: ResearchVideo[]
+  medianViews?: number
+}
+export interface TranscriptLine { start: number; text: string }
+export interface Transcript { lang: string; auto: boolean; lines: TranscriptLine[] }
+export interface ResearchComment { text: string; likes: number; author?: string; byOwner: boolean }
+export interface VideoResearch {
+  type: 'video'
+  url: string; title: string; author?: string; channelUrl?: string; thumb?: string
+  /** Kapağın kaynaktaki tam boy adresi. */
+  thumbUrl?: string
+  duration?: number; publishedAt?: number
+  views?: number; likes?: number; comments?: number; followers?: number
+  tags: string[]; description: string
+  chapters: { start: number; title: string }[]
+  /** "En çok tekrar izlenen" eğrisi, 0-1; YouTube vermiyorsa boş. */
+  heatmap: { start: number; end: number; value: number }[]
+  /** Kanalının son videolarına göre; kanal okunamadıysa yok. */
+  multiple?: number
+  channelMedian?: number
+}
+export interface KeywordResearch {
+  type: 'keyword'
+  term: string
+  videos: ResearchVideo[]
+  /** YouTube arama kutusunun önerileri; alınamazsa boş. */
+  suggestions: string[]
+}
+export type Research = ChannelResearch | VideoResearch | KeywordResearch
+
+/** İndirmeden izlenen kanal. */
+export interface WatchedChannel {
+  id: string; url: string; title: string; thumb?: string
+  addedAt: number; checkedAt?: number; checking: boolean
+  medianViews?: number
+  /** Son denetimdeki en yeni videolar ve Shorts (en çok 15). */
+  videos: ResearchVideo[]
+  error?: { code: ErrorCode; detail: string }
+}
+
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
+  watched: WatchedChannel[]
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
   shortcuts: Shortcuts | null
   update: AppUpdate | null
@@ -239,6 +326,9 @@ export type AppEvent =
   | { type: 'download-removed'; ids: string[] }
   | { type: 'subscription'; item: Subscription }
   | { type: 'subscription-removed'; id: string }
+  | { type: 'watched'; item: WatchedChannel }
+  | { type: 'watched-removed'; id: string }
+  | { type: 'edit'; job: EditJob }
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
@@ -252,7 +342,7 @@ export type AppEvent =
   | { type: 'clipboard-link'; url: string; site: string }
   /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
   | { type: 'window'; maximized: boolean }
-  | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'settings' }
+  | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'research' | 'settings' }
 
 export interface VideoflyApi {
   snapshot(): Promise<Snapshot>
@@ -275,6 +365,12 @@ export interface VideoflyApi {
   createShortcut(where: keyof Shortcuts): Promise<Result<null>>
   openFile(id: string): Promise<Result<null>>
   showInFolder(id: string): Promise<Result<null>>
+  /** Dosyada işlenebilecek altyazı var mı, süresi ve bölümleri. */
+  editInfo(id: string): Promise<Result<{ duration: number; hasAudio: boolean; hasSubtitles: boolean; chapters: { start: number; end: number; title: string }[] }>>
+  /** İşi başlatır (aynı anda bir iş, fazlası sırada); ilerleme 'edit' olayıyla gelir. */
+  edit(req: EditRequest): Promise<Result<EditJob>>
+  cancelEdit(jobId: string): Promise<void>
+  showEdit(jobId: string): Promise<Result<null>>
   /** Sürükle-bırak ile dosyayı başka uygulamaya taşımayı başlatır. */
   startDrag(id: string): void
 
@@ -282,6 +378,22 @@ export interface VideoflyApi {
   updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder' | 'sections'>>): Promise<void>
   unsubscribe(id: string): Promise<void>
   checkSubscriptions(id?: string): Promise<void>
+
+  /**
+   * YouTube kanalı, videosu ya da sözcük. Yeni istek öncekini durdurur; boş metin yalnız durdurur
+   * (durdurulan istek 'unknown' / 'aborted' ile döner).
+   */
+  research(text: string): Promise<Result<Research>>
+  /** Videonun özgün dildeki dökümü; elle yazılmış altyazı otomatiğe yeğlenir. Altyazı yoksa null. */
+  researchTranscript(url: string): Promise<Result<Transcript | null>>
+  /** En beğenilen yorumlar, en çok 100. */
+  researchComments(url: string): Promise<Result<ResearchComment[]>>
+  /** Kaydetme penceresi açar; vazgeçilirse null. */
+  saveText(name: string, text: string): Promise<Result<string | null>>
+  watchChannel(url: string): Promise<Result<WatchedChannel>>
+  unwatchChannel(id: string): Promise<void>
+  /** id verilmezse izlenen kanalların tümü. */
+  checkWatched(id?: string): Promise<void>
 
   /** Siteyi uygulama içi pencerede açar: giriş yapılır, gezilir, açık sayfadaki video indirilebilir. */
   openSite(site: SiteId): Promise<void>
