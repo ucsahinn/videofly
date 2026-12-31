@@ -17,6 +17,7 @@ export interface RunOptions {
   onStdout?: (line: string) => void
   onStderr?: (line: string) => void
   env?: NodeJS.ProcessEnv
+  cwd?: string
   /** Uzun JSON çıktısı için stdout'u biriktir. */
   capture?: boolean
   timeoutMs?: number
@@ -60,7 +61,7 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new EngineError('unknown', 'aborted'))
     const since = Date.now() - 1000
-    const child = spawn(file, args, { windowsHide: true, shell: false, env: options.env })
+    const child = spawn(file, args, { windowsHide: true, shell: false, env: options.env, cwd: options.cwd })
     if (child.pid) live.add(child)
     if (options.holdsEngine) busy++
     const out: Buffer[] = []

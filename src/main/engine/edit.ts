@@ -1,0 +1,349 @@
+/** İnen dosyadan yeni dosya üretmenin FFmpeg tarafı: inceleme, altyazı seçimi, süzgeç ve argüman kurucular. */
+import { readdirSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
+import type { EditRequest } from '@shared/types'
+import { FORMAT_GUARD, type EnginePaths } from './args'
+import type { Chapter } from './clip'
+import { EngineError, errorDetail, mapError } from './errors'
+import { parseProbe } from './ffmpeg'
+import { run, type RunOptions } from './run'
+
+export const GIF_SECONDS = 15
+const GIF_WIDTH = 480
+const GIF_FPS = 12
+export const SILENCE_DB = -35
+export const SILENCE_MIN = 0.6
+export const SILENCE_PAD = 0.15
+/** Sessizlik kesiminde sesin dilim boyu (örnek, 48 kHz): kesim sınırı en çok 10 ms kayar. */
+const CHUNK = 480
+
+/** Görüntüye işlenebilen (metin) altyazılar; PGS/VobSub gibi resim altyazıları dışarıda. */
+const TEXT_SUBS = new Set(['subrip', 'srt', 'ass', 'ssa', 'mov_text', 'webvtt', 'text'])
+const SIDECARS = ['.srt', '.ass', '.vtt']
+
+export interface SourceInfo {
+  duration: number
+  hasAudio: boolean
+  /** Kapak görseli sayılmaz. */
+  video?: {
+    /** Döndürme ve piksel oranı uygulanmış görünen boyut. */
+    width: number; height: number
+    /** "30000/1001" biçiminde. */
+    rate: string; fps: number
+    hdr?: 'smpte2084' | 'arib-std-b67'
+  }
+  /** Metin altyazı akışları; index altyazılar arasındaki sıradır (0:s:index). */
+  subtitles: { index: number; lang?: string }[]
+  chapters: Chapter[]
+}
+
+interface Stream {
+  codec_type?: string
+  codec_name?: string
+  width?: number
+  height?: number
+  avg_frame_rate?: string
+  sample_aspect_ratio?: string
+  color_transfer?: string
+  tags?: { language?: string; rotate?: string }
+  side_data_list?: { rotation?: number }[]
+  disposition?: { attached_pic?: number }
+}
+
+export function parseSource(json: string, file: string): SourceInfo {
+  const data = JSON.parse(json) as { streams?: Stream[]; chapters?: { start_time?: string; end_time?: string; tags?: { title?: string } }[] }
+  const streams = data.streams ?? []
+  const media = parseProbe(json, file)
+  const stream = streams.find((s) => s.codec_type === 'video' && !s.disposition?.attached_pic)
+  let video: SourceInfo['video']
+  if (stream?.width && stream.height) {
+    const [sn = 1, sd = 1] = (stream.sample_aspect_ratio ?? '').split(':').map(Number)
+    let width = sn > 0 && sd > 0 ? Math.round((stream.width * sn) / sd) : stream.width
+    let height = stream.height
+    const rotation = Number(stream.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? stream.tags?.rotate ?? 0)
+    if (Math.abs(Math.round(rotation / 90)) % 2 === 1) [width, height] = [height, width]
+    const usable = !!media.fps && media.fps <= 60
+    video = {
+      width, height,
+      rate: usable ? stream.avg_frame_rate! : (media.fps ?? 0) > 60 ? '60' : '30',
+      fps: usable ? media.fps! : (media.fps ?? 0) > 60 ? 60 : 30,
+      hdr: stream.color_transfer === 'smpte2084' || stream.color_transfer === 'arib-std-b67' ? stream.color_transfer : undefined
+    }
+  }
+  return {
+    duration: media.duration ?? 0,
+    hasAudio: streams.some((s) => s.codec_type === 'audio'),
+    video,
+    subtitles: streams
+      .filter((s) => s.codec_type === 'subtitle')
+      .map((s, index) => ({ index, lang: s.tags?.language, codec: s.codec_name ?? '' }))
+      .filter((s) => TEXT_SUBS.has(s.codec))
+      .map(({ index, lang }) => ({ index, lang })),
+    chapters: (data.chapters ?? [])
+      .map((c) => ({ start: Number(c.start_time), end: Number(c.end_time), title: c.tags?.title ?? '' }))
+      .filter((c) => c.end > c.start)
+  }
+}
+
+export async function probeSource(paths: EnginePaths, file: string, options: RunOptions = {}): Promise<SourceInfo> {
+  const args = ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', '-show_chapters', ...FORMAT_GUARD, file]
+  const result = await run(paths.ffprobe, args, { ...options, capture: true, timeoutMs: 60_000 })
+  if (result.code !== 0) throw editError(result.stderr)
+  return parseSource(result.stdout, file)
+}
+
+// ---- altyazı ----
+
+const LANG_TAG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/
+const speaks = (tag: string | undefined, language: 'tr' | 'en'): boolean => {
+  const primary = tag?.split('-')[0]!.toLowerCase()
+  return primary === language || primary === (language === 'tr' ? 'tur' : 'eng')
+}
+
+export interface Sidecar { path: string; lang?: string }
+
+/** Dosyanın yanındaki aynı adlı altyazılar; arayüz dilindeki başta, sonra dilsiz olan. */
+export function findSidecars(file: string, language: 'tr' | 'en', list: (dir: string) => string[] = readdirSync): Sidecar[] {
+  const dir = dirname(file)
+  const stem = basename(file, extname(file)).toLowerCase()
+  let names: string[]
+  try {
+    names = list(dir)
+  } catch {
+    return []
+  }
+  const found: (Sidecar & { rank: number })[] = []
+  for (const name of [...names].sort()) {
+    const ext = extname(name).toLowerCase()
+    const base = name.slice(0, -ext.length || undefined)
+    if (!SIDECARS.includes(ext)) continue
+    let lang: string | undefined
+    if (base.toLowerCase() !== stem) {
+      if (!base.toLowerCase().startsWith(`${stem}.`)) continue
+      lang = base.slice(stem.length + 1)
+      if (!LANG_TAG.test(lang)) continue
+    }
+    const rank = (speaks(lang, language) ? 0 : lang === undefined ? 1 : 2) * 10 + SIDECARS.indexOf(ext)
+    found.push({ path: join(dir, name), lang, rank })
+  }
+  return found.sort((a, b) => a.rank - b.rank).map(({ path, lang }) => ({ path, lang }))
+}
+
+export type SubtitleSource = { file: string } | { stream: number }
+
+/** Yan dosya ile gömülü akış arasından seçim: önce arayüz dilindeki, eşitlikte yan dosya. */
+export function pickSubtitle(sidecars: Sidecar[], embedded: SourceInfo['subtitles'], language: 'tr' | 'en'): SubtitleSource | undefined {
+  const side = sidecars.find((s) => speaks(s.lang, language))
+  if (side) return { file: side.path }
+  const inner = embedded.find((s) => speaks(s.lang, language))
+  if (inner) return { stream: inner.index }
+  if (sidecars[0]) return { file: sidecars[0].path }
+  return embedded[0] && { stream: embedded[0].index }
+}
+
+/** Eski Türkçe altyazılar çoğu kez Windows-1254'tür; libass UTF-8 ister. */
+export function decodeText(data: Uint8Array, language: 'tr' | 'en'): string {
+  if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data)
+  if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder('utf-16be').decode(data)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder(language === 'tr' ? 'windows-1254' : 'windows-1252').decode(data)
+  }
+}
+
+/** Kaynağın yazı tipi, boy ve konum etiketleri atılır: görünümü biz belirleriz. */
+export const plainSrt = (text: string): string => text.replace(/<\/?[a-zA-Z][^<>\n]{0,200}>|\{[^{}\n]{0,200}\}/g, '')
+
+// ---- sessizlik ----
+
+export interface Range { start: number; end: number }
+
+export function parseSilences(stderr: string, duration: number): Range[] {
+  const ranges: Range[] = []
+  let start: number | undefined
+  for (const match of stderr.matchAll(/silence_(start|end):\s*(-?\d+(?:\.\d+)?(?:e-?\d+)?)/g)) {
+    const value = Math.max(0, Number(match[2]))
+    if (match[1] === 'start') start = value
+    else if (start !== undefined) {
+      ranges.push({ start, end: value })
+      start = undefined
+    }
+  }
+  if (start !== undefined && duration > start) ranges.push({ start, end: duration })
+  return ranges
+}
+
+/** Sessizliklerin dışında kalan aralıklar; konuşmanın iki yanında `pad` kadar pay bırakılır. */
+export function keepRanges(silences: Range[], duration: number, pad = SILENCE_PAD): Range[] {
+  const keep: Range[] = []
+  let from = 0
+  for (const { start, end } of silences) {
+    // Baştaki ve sondaki sessizliğin dış yanında korunacak ses yok.
+    const a = start <= 0.05 ? 0 : start + pad
+    const b = end >= duration - 0.05 ? duration : end - pad
+    if (b <= a) continue
+    if (a - from > 0.05) keep.push({ start: from, end: a })
+    from = Math.max(from, b)
+  }
+  if (duration - from > 0.05) keep.push({ start: from, end: duration })
+  return keep
+}
+
+/** Sınırlar kare sınırına oturtulur: görüntü ile ses aynı yerden kesilir. */
+export function snapRanges(ranges: Range[], fps: number): Range[] {
+  const snap = (t: number): number => Math.round(t * fps) / fps
+  const out: Range[] = []
+  for (const r of ranges) {
+    const start = snap(r.start)
+    const end = snap(r.end)
+    const last = out.at(-1)
+    if (end <= start) continue
+    if (last && start <= last.end) last.end = end
+    else out.push({ start, end })
+  }
+  return out
+}
+
+export const totalLength = (ranges: Range[]): number => ranges.reduce((sum, r) => sum + r.end - r.start, 0)
+
+/**
+ * select/aselect ifadesi. İkili arama ağacı: binlerce aralıkta da ifade derinliği ve
+ * kare başına iş küçük kalır (FFmpeg uzun toplam zincirini kabul etmez).
+ */
+export function selectExpr(ranges: Range[], slack: number): string {
+  if (ranges.length === 1) {
+    const { start, end } = ranges[0]!
+    return `gte(t,${(start - slack).toFixed(4)})*lt(t,${(end - slack).toFixed(4)})`
+  }
+  const mid = Math.ceil(ranges.length / 2)
+  return `if(lt(t,${(ranges[mid]!.start - slack).toFixed(4)}),${selectExpr(ranges.slice(0, mid), slack)},${selectExpr(ranges.slice(mid), slack)})`
+}
+
+export function silenceArgs(input: string, clip?: Range): string[] {
+  return [
+    '-hide_banner', '-nostats', ...inputArgs(input, clip), '-map', '0:a:0', '-vn', '-sn', '-dn',
+    '-af', `${SYNC},silencedetect=noise=${SILENCE_DB}dB:d=${SILENCE_MIN}`, '-f', 'null', '-'
+  ]
+}
+
+// ---- süzgeçler ----
+
+/** Akış 0'dan geç başlıyorsa boşluk sessizlikle doldurulur: tespit ve kesim aynı zaman eksenini görür. */
+const SYNC = 'aresample=48000:async=1:first_pts=0'
+
+/** HDR kaynak SDR'ye indirilir; giriş renk bilgisi açıkça verilir (eksik etiket zscale'i düşürmesin). */
+export function toneFilter(hdr: string): string {
+  return `zscale=tin=${hdr}:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p`
+}
+
+/** Dikey yerleşim; giriş ve çıkış tek görüntü akışı. */
+export function verticalFilter(vertical: NonNullable<EditRequest['vertical']>): string {
+  if (vertical.mode === 'crop') {
+    const x = Math.min(1, Math.max(0, vertical.position)).toFixed(4)
+    return `crop=w='min(iw,ih*9/16)':h='min(ih,iw*16/9)':x='(iw-ow)*${x}':y='(ih-oh)/2',scale=1080:1920,setsar=1`
+  }
+  // Bulanıklık küçük görüntüde yapılır: aynı sonuç, çok daha hızlı.
+  return 'split[back][front];' +
+    '[back]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=8,scale=1080:1920[blurred];' +
+    '[front]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[whole];' +
+    '[blurred][whole]overlay=(W-w)/2:(H-h)/2,setsar=1'
+}
+
+/** Ölçüler libass'ın 384x288 betik alanına göredir. */
+export function subtitleFilter(name: string, portrait: boolean, offset: number): string {
+  // Dikeyde alt kısım uygulama düğmeleriyle kapanır: yazı yukarıda durur.
+  const style = portrait
+    ? 'FontName=Segoe UI,FontSize=11,Bold=1,Outline=1,Shadow=0,MarginL=20,MarginR=20,MarginV=60'
+    : 'FontName=Segoe UI,FontSize=18,Outline=1,Shadow=0,MarginV=18'
+  const burn = `subtitles=f=${name}:charenc=UTF-8:force_style='${style}'`
+  // Kesitte kareler 0'dan başlar; altyazı kaynak zamanında işlenip geri kaydırılır.
+  return offset > 0 ? `setpts=PTS+${offset.toFixed(3)}/TB,${burn},setpts=PTS-${offset.toFixed(3)}/TB` : burn
+}
+
+export interface Plan {
+  input: string
+  output: string
+  format: EditRequest['output']
+  source: SourceInfo
+  clip?: Range
+  vertical?: EditRequest['vertical']
+  /** İş klasöründeki (ffmpeg'in çalışma klasörü) yalın ASCII adlı altyazı. */
+  subtitle?: string
+  /** Sessizlik kesiminde korunacak aralıklar (kesit zamanında). */
+  keep?: Range[]
+  loudness?: boolean
+}
+
+export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
+  const { source, format, keep } = plan
+  const chains: string[] = []
+  const maps: string[] = []
+
+  if (format !== 'mp3' && source.video) {
+    const video = source.video
+    const steps: string[] = []
+    // Kesimde kareler sabit aralıklı olmalı; gif zaten seyreltilir.
+    if (keep) steps.push(`fps=${video.rate}:start_time=0`)
+    if (video.hdr) steps.push(toneFilter(video.hdr))
+    steps.push("scale='trunc(iw*sar/2)*2':'trunc(ih/2)*2',setsar=1")
+    if (plan.vertical) steps.push(verticalFilter(plan.vertical))
+    if (plan.subtitle) steps.push(subtitleFilter(plan.subtitle, !!plan.vertical || video.height > video.width, plan.clip?.start ?? 0))
+    if (keep) steps.push(`select='${selectExpr(keep, 0.25 / video.fps)}',setpts=N/FRAME_RATE/TB`)
+    if (format === 'gif') {
+      steps.push(
+        `trim=duration=${GIF_SECONDS},fps=${GIF_FPS},scale='min(${GIF_WIDTH},iw)':-2:flags=lanczos`,
+        'split[sample][draw];[sample]palettegen=stats_mode=diff[palette];[draw][palette]paletteuse=dither=bayer:bayer_scale=3'
+      )
+    } else steps.push('format=yuv420p')
+    chains.push(`[0:V:0]${steps.join(',')}[v]`)
+    maps.push('-map', '[v]')
+  }
+
+  if (format !== 'gif' && source.hasAudio) {
+    const steps = [SYNC]
+    if (keep) steps.push(`asetnsamples=n=${CHUNK}:p=0,aselect='${selectExpr(keep, CHUNK / 96_000)}',asetpts=N/SR/TB`)
+    // loudnorm 192 kHz verir: geri indirilir.
+    if (plan.loudness) steps.push('loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000')
+    chains.push(`[0:a:0]${steps.join(',')}[a]`)
+    maps.push('-map', '[a]')
+  }
+  return { graph: chains.join(';'), maps }
+}
+
+function inputArgs(input: string, clip?: Range): string[] {
+  return [
+    ...(clip ? ['-ss', clip.start.toFixed(3), '-t', (clip.end - clip.start).toFixed(3)] : []),
+    ...FORMAT_GUARD, '-i', input
+  ]
+}
+
+/** graphFile: süzgeç dosyadan okunur (çok aralıklı kesim komut satırına sığmaz). */
+export function encodeArgs(plan: Plan, graphFile: string, maps: string[]): string[] {
+  const codec = plan.format === 'mp3'
+    ? ['-c:a', 'libmp3lame', '-q:a', '2']
+    : plan.format === 'gif'
+      ? ['-loop', '0']
+      : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
+          ...(plan.source.video?.hdr ? ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'] : []),
+          '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+  return [
+    '-n', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...inputArgs(plan.input, plan.clip),
+    '-/filter_complex', graphFile, ...maps, '-map_metadata', '0', '-map_chapters', '-1', ...codec, plan.output
+  ]
+}
+
+/** -progress satırından 0-1 ilerleme; ilgisiz satırda ya da süre bilinmiyorsa undefined. */
+export function outFraction(line: string, duration: number): number | undefined {
+  const us = /^out_time_us=(\d+)/.exec(line)?.[1]
+  return us && duration > 0 ? Math.min(1, Number(us) / 1e6 / duration) : undefined
+}
+
+/** FFmpeg asıl nedeni son satıra yazmaz: disk ve erişim hataları bütün çıktıda aranır. */
+export function editError(stderr: string): EngineError {
+  for (const line of stderr.split(/\r?\n/)) {
+    const failure = mapError(line)
+    if (failure.code === 'disk_full' || failure.code === 'file_access') return new EngineError(failure.code, failure.detail)
+  }
+  return new EngineError('unknown', errorDetail(stderr))
+}
