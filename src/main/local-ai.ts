@@ -8,10 +8,12 @@ import { isObject } from './settings'
 
 export const PROMPT_LIMIT = 100_000
 const PROBE_MS = 1_500
-const ANSWER_MS = 5 * 60_000
+const ANSWER_MS = 10 * 60_000
+/** Düşünmesi kapatılamayan model sonsuza dek düşünmesin; yanıtlarımız kısadır. */
+const ANSWER_TOKENS = 4096
 const MAX_BYTES = 4_000_000
 /** Türkçede birim başına yaklaşık 2,5 karakter; yanıta da yer kalır. */
-const contextFor = (prompt: string): number => Math.ceil(prompt.length / 2.5) + 2048
+const contextFor = (prompt: string): number => Math.ceil(prompt.length / 2.5) + ANSWER_TOKENS
 
 export interface LocalAiOptions {
   /** Testler sahte sunucu verir. */
@@ -154,12 +156,12 @@ export class LocalAi {
       const data = await this.json(`${this.bases[model.server]}${path}`, AbortSignal.any([controller.signal, timeout]), {
         model: model.name, messages: [{ role: 'user', content: prompt }], stream: false,
         // Ollama'nın varsayılanı çoğu bilgisayarda 4096'dır.
-        ...(model.server === 'ollama' ? { truncate: false, options: { num_ctx: need } } : {})
+        ...(model.server === 'ollama' ? { truncate: false, think: false, options: { num_ctx: need, num_predict: ANSWER_TOKENS } } : { max_tokens: ANSWER_TOKENS })
       })
       if (controller.signal.aborted) return fail('unknown', 'aborted')
       const message = !isObject(data) ? undefined : model.server === 'ollama' ? data.message : rows(data.choices)[0]?.message
       const answer = isObject(message) && typeof message.content === 'string' ? stripThinking(message.content) : ''
-      return answer ? { ok: true, value: answer } : fail('unknown', 'Model boş yanıt verdi')
+      return answer ? { ok: true, value: answer } : fail('unavailable', 'Model yanıtı bitiremedi')
     } catch (e) {
       if (controller.signal.aborted) return fail('unknown', 'aborted')
       if (timeout.aborted) return fail('network', 'Model zamanında yanıt vermedi')

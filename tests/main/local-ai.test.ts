@@ -43,7 +43,7 @@ describe('yerel model', () => {
     const listed = await ai.models()
     expect(listed.ok && listed.value.map((m) => m.id)).toEqual(['ollama:qwen3:8b', 'lmstudio:llama-3'])
     expect(await ai.ask('ollama:qwen3:8b', 'soru')).toEqual({ ok: true, value: 'Merhaba' })
-    expect(JSON.parse(seen.at(-1)!.body)).toEqual({ model: 'qwen3:8b', messages: [{ role: 'user', content: 'soru' }], stream: false, truncate: false, options: { num_ctx: 2050 } })
+    expect(JSON.parse(seen.at(-1)!.body)).toEqual({ model: 'qwen3:8b', messages: [{ role: 'user', content: 'soru' }], stream: false, truncate: false, think: false, options: { num_ctx: 4098, num_predict: 4096 } })
     expect(await ai.ask('lmstudio:llama-3', 'soru')).toEqual({ ok: true, value: 'Selam' })
     expect(await ai.ask('ollama:kimi:cloud', 'soru')).toMatchObject({ ok: false, error: { code: 'unavailable' } })
     expect(await ai.ask('lmstudio:llama-3', 'a'.repeat(100_001))).toMatchObject({ ok: false, error: { code: 'unsupported' } })
@@ -83,12 +83,12 @@ describe('yerel model', () => {
     const asked: (string | undefined)[] = []
     const ollama = await serve((req, res) => {
       asked.push(req.url)
-      json(res, req.url === '/api/tags' ? { models: [{ name: 'm' }] } : { model_info: { 'llama.context_length': 4096 }, message: { content: 'tamam' } })
+      json(res, req.url === '/api/tags' ? { models: [{ name: 'm' }] } : { model_info: { 'llama.context_length': 6000 }, message: { content: 'tamam' } })
     })
     const lmstudio = await serve((req, res) => {
       asked.push(req.url)
       json(res, req.url === '/v1/models' ? { data: [{ id: 'k' }] }
-        : req.url === '/api/v1/models' ? { models: [{ key: 'k', loaded_instances: [{ id: 'k', config: { context_length: 4096 } }] }] }
+        : req.url === '/api/v1/models' ? { models: [{ key: 'k', loaded_instances: [{ id: 'k', config: { context_length: 6000 } }] }] }
           : { choices: [{ message: { content: 'tamam' } }] })
     })
     const ai = new LocalAi({ ollama, lmstudio })
