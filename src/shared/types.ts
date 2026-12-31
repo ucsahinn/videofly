@@ -290,6 +290,8 @@ export interface ResearchVideo {
   speeding?: boolean
   /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra görülen başlık değişiklikleri, eskiden yeniye. */
   renames?: { at: number; from: string }[]
+  /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra kapağın değiştiği anlar. */
+  coverChanges?: number[]
 }
 export interface ChannelResearch {
   type: 'channel'
@@ -329,6 +331,24 @@ export interface KeywordResearch {
   /** YouTube arama kutusunun önerileri; alınamazsa boş. */
   suggestions: string[]
 }
+/** Bir konunun dallarından toplanan kanallar; yalnız bu aramalarda görülen videolara dayanır. */
+export interface NicheChannel {
+  url: string; title: string
+  followers?: number
+  /** Aramalarda görülen videoları, çok izlenenden aza. */
+  videos: ResearchVideo[]
+  medianViews: number
+}
+export interface NicheResearch {
+  term: string
+  /** Aranan dallar; medianViews ilk sonuçların ortancası, recent son 30 günde yüklenenlerin sayısı (tarihi bilinenlerden). */
+  branches: { term: string; medianViews?: number; recent?: number; results: number }[]
+  channels: NicheChannel[]
+  /** İstenen dalların bir kısmı okunamadı. */
+  partial: boolean
+}
+/** Google Trends'in YouTube araması için göreli ilgisi: 100 dönemin en yüksek noktasıdır, arama sayısı değildir. */
+export interface KeywordInterest { geo: string; points: { at: number; value: number }[]; related: string[] }
 export type Research = ChannelResearch | VideoResearch | KeywordResearch
 
 /** İndirmeden izlenen kanal. */
@@ -441,6 +461,20 @@ export interface VideoflyApi {
   /** Google Trends'in ülkedeki günlük yükselen aramaları (tr: TR, en: US). */
   trends(): Promise<Result<Trend[]>>
   /** Videonun özgün dildeki dökümü; elle yazılmış altyazı otomatiğe yeğlenir. Altyazı yoksa null. */
+  /** Konuyu arama önerileriyle dallandırıp arar; yeni istek öncekini iptal eder. */
+  researchNiche(term: string): Promise<Result<NicheResearch>>
+  /** geo: iki harfli ülke ya da boş (dünya). Google vermezse null. */
+  keywordInterest(term: string, geo: string): Promise<Result<KeywordInterest | null>>
+  /** Videonun her sözcükte ilk 50 sonuçtaki sırası; yoksa null. En çok 5 sözcük. */
+  searchRank(url: string, terms: string[]): Promise<Result<{ term: string; position: number | null }[]>>
+  /** YouTube oturumsuz izleyiciye bu videoda reklam gösteriyor mu; anlaşılamazsa null. Kanalın kazandığını kanıtlamaz. */
+  showsAds(url: string): Promise<Result<boolean | null>>
+  /** İzlenen kanaldaki videonun kayıtlı izlenmeleri, eskiden yeniye. */
+  viewHistory(videoId: string): Promise<Result<{ at: number; views: number }[]>>
+  /** Bitmiş indirmeden tek kare; en çok 1920 piksel, data:image/jpeg. */
+  videoFrame(id: string, at: number): Promise<Result<string>>
+  /** Uygulamada çizilen kapağı kaydeder: yalnız data:image/png ya da jpeg, en çok 20 MB. */
+  saveImage(name: string, dataUrl: string): Promise<Result<string | null>>
   researchTranscript(url: string): Promise<Result<Transcript | null>>
   /** En beğenilen yorumlar, en çok 100. */
   researchComments(url: string): Promise<Result<ResearchComment[]>>
