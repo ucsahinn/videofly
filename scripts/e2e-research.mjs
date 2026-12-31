@@ -44,6 +44,11 @@ try {
   await page.getByText('Bugün yükselen aramalar').waitFor()
   step('trendler')
 
+  await search('minecraft hayatta kalma')
+  await page.getByText(/Tahmini rekabet/).waitFor()
+  step('sözcük raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
+  await shot('8-sozcuk')
+
   await search(channel)
   await page.locator('.videos .video').first().waitFor()
   step('kanal raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
@@ -109,10 +114,6 @@ try {
   if (process.env.SHOTS) execFileSync(join(root, 'resources/bin/ffmpeg.exe'), ['-y', '-v', 'error', '-ss', '5', '-i', join(folder, made), '-frames:v', '1', join(process.env.SHOTS, '7-kare.png')])
 
   await button('Araştır').first().click()
-  await search('minecraft hayatta kalma')
-  await page.getByText(/Tahmini rekabet/).waitFor()
-  step('sözcük raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
-  await shot('8-sozcuk')
   await button('Araştırmayı temizle').click()
   await page.getByText('İzlenen kanallar').waitFor()
   await shot('9-izlenen')
