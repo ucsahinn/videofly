@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import type { AddResult, AppEvent, Group, Idea } from '@shared/types'
+import { toSteps } from './edits'
 import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
@@ -29,7 +30,7 @@ export async function exportData(store: Store, kind: 'links' | 'backup', file: s
         // Görsel adresi kimlikten yeniden kurulur.
         ideas: ideas.map(({ thumb: _thumb, ...idea }) => idea),
         // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
-        downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand }))
+        downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand, then: d.status === 'done' ? undefined : d.then }))
       })
   await writeFile(file, content, 'utf8')
 }
@@ -159,7 +160,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
       progress: done ? 1 : null, folder: folderFrom(raw.folder), subscriptionId: subscriptionIds.get(raw.subscriptionId),
       createdAt: num(raw.createdAt) ?? Date.now(), finishedAt: num(raw.finishedAt),
       group, groupIndex: group ? num(raw.groupIndex) : undefined, naming: toNaming(raw.naming), expand: toExpand(raw.expand, folderFrom),
-      collectionTitle: group?.title
+      then: done ? undefined : toSteps(raw.then), collectionTitle: group?.title
     }
     restored.push(item)
     result.added.push(item.id)

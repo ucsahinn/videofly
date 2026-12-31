@@ -157,6 +157,8 @@ export class Edits {
     return new Promise((resolve) => {
       void this.edit(req, resolve).then((result) => {
         if (result.ok || this.closed) return
+        // Bu arada listeden kaldırıldıysa söylenecek bir şey yok.
+        if (!this.deps.item(id)) return resolve()
         this.deps.log(`indirme sonrası düzenleme başlamadı: ${result.error.code} ${result.error.detail}`)
         this.emit({ id: randomUUID(), downloadId: id, title: this.deps.item(id)?.title ?? '', status: 'error', progress: null, error: result.error })
         resolve()
@@ -217,6 +219,15 @@ export class Edits {
     const [task] = this.waiting.splice(index, 1)
     this.emit({ ...task!.job, status: 'cancelled' })
     task!.settled?.()
+  }
+
+  /** Listeden kaldırılan indirmelerin işleri: hepsi iptal edilir, süren işin dosyayı bırakması beklenir. */
+  async drop(ids: string[]): Promise<void> {
+    for (const { job } of this.waiting.filter((t) => ids.includes(t.job.downloadId))) this.cancel(job.id)
+    const task = this.current
+    if (!task || !ids.includes(task.job.downloadId)) return
+    task.abort.abort()
+    for (let tries = 0; tries < 200 && this.current === task; tries++) await new Promise((done) => setTimeout(done, 50))
   }
 
   showResult(jobId: unknown): Result<null> {

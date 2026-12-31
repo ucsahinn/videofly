@@ -12,8 +12,8 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 - "Her cihazda açılır" seçeneği MP4 (H.264) ister. H.264 çoğunlukla en fazla 1080p sunulur.
 - Oynatma listesi ve kanal indirir; kanal ya da listeyi takibe alıp yeni videoları kendiliğinden indirir.
 - Altyazı, ek dublaj sesi, yalnız bir bölümü (klip) indirme ve YouTube'da sponsorlu bölümleri çıkarma (SponsorBlock).
-- **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler.
-- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3 ya da GIF üretir. Özgün dosya değişmez.
+- **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler, patlayan videoyu haber verir. "Dikey kes" en çok izlenen anı tek tıkla dikey ve altyazılı dosya yapar.
+- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3 ya da GIF üretir; bölümleri ayrı dosyalara ayırır. Özgün dosya değişmez.
 - Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse haber verir.
 - Duraklatma ve sürdürme, aynı anda indirme sayısı, hız sınırı, vekil sunucu, bildirim, tepsi, içe ve dışa aktarma.
 
@@ -81,7 +81,7 @@ npm run dev
 | `npm run typecheck` | Tip denetimi |
 | `npm test` | Birim testleri (Vitest) |
 | `npm run check` | Tip denetimi, testler ve derleme |
-| `node scripts/smoke-desktop.mjs` | Derlemeden sonra ayrı bir Electron profilinde ayarları, temaları, klavyeyi ve Düzenle akışını sınar. Ekran görüntülerini `dist/desktop-check-*/` altına yazar. |
+| `node scripts/smoke-desktop.mjs` | Derlemeden sonra ayrı bir Electron profilinde ayarları, temaları, klavyeyi Düzenle ve "Dikey kes" akışlarını sınar. Ekran görüntülerini `dist/desktop-check-*/` altına yazar. |
 | `node scripts/e2e-engine.mjs` | Derlenmiş uygulamayı gerçek ağla uçtan uca sınar |
 | `node scripts/e2e-ui.mjs [bağlantı]` | Arayüzden tek bir indirmeyi sınar |
 | `node scripts/e2e-research.mjs [kanal]` | Araştırmadan dikey dosyaya bütün zinciri gerçek YouTube verisiyle sınar |

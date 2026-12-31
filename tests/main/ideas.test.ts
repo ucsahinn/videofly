@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AppEvent } from '@shared/types'
@@ -29,6 +29,18 @@ describe('fikirler', () => {
     ideas.remove('abcdefghijk')
     expect(events.at(-1)).toEqual({ type: 'idea-removed', id: 'abcdefghijk' })
     expect(make(dir).ideas.list()).toEqual([])
+  })
+
+  it('yazılamayan not ve silme hata verir, eski hâl kalır', () => {
+    const { ideas, file } = make()
+    ideas.save(video())
+    ideas.note('abcdefghijk', 'eski')
+    // Geçici dosyanın yerinde klasör varken yazılamaz.
+    mkdirSync(`${file}.tmp`)
+    expect(() => ideas.note('abcdefghijk', 'yeni')).toThrow()
+    expect(() => ideas.remove('abcdefghijk')).toThrow()
+    expect(ideas.save(video('zzzzzzzzzzz')).ok).toBe(false)
+    expect(ideas.list().map((i) => [i.id, i.note])).toEqual([['abcdefghijk', 'eski']])
   })
 
   it('en çok 500; bozuk dosya saklanır', () => {

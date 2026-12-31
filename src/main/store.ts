@@ -92,7 +92,7 @@ export function toPublic(item: StoredDownload): Download {
   const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, then, thenDone, ...rest } = item
   // Yalnız sırada beklerken anlamlı.
   if (rest.status !== 'queued') delete rest.heldUntil
-  return then && !thenDone ? { ...rest, editPending: true } : rest
+  return then && !thenDone && !rest.missing ? { ...rest, editPending: true } : rest
 }
 
 export function toPublicSub({ seen: _seen, unprimed: _unprimed, ...rest }: StoredSubscription): Subscription {

@@ -33,6 +33,8 @@ export interface QueueDeps {
   onFinished: (item: Download) => void
   /** İndirme sonrası düzenleme; iş sonuçlanınca çözülür (kapanışta çözülmez). */
   after?: (id: string, steps: EditSteps) => Promise<void>
+  /** Kaldırılan satırların düzenlemelerini durdurur; dosyalar serbest kalınca çözülür. */
+  dropEdits?: (ids: string[]) => Promise<void>
   /** İndirme kendiliğinden düzelmeyecek biçimde başarısız oldu. */
   onFailed?: (item: Download) => void
   /** Ağ var mı; ağ hatası alan işler bağlantı geri gelince bir kez yeniden denenir. */
@@ -329,7 +331,8 @@ export class Queue {
     for (const raw of urls.slice(0, MAX_ADD)) {
       const { url, listUrl } = normalizeUrl(raw)
       // Eski kayıtlar başka yazılışta olabilir.
-      const same = byUrl.get(url) ?? []
+      // Aynı videonun kesiti, bütününün kopyası değildir.
+      const same = (byUrl.get(url) ?? []).filter((i) => !i.clip)
       const stale = same.filter((i) => this.stale(i))
       const live = same.filter((i) => !stale.includes(i))
       const duplicate = twin(live, then)
@@ -371,7 +374,7 @@ export class Queue {
       }
       const { url } = normalizeUrl(entry.url)
       const list = entry.section === 'playlists'
-      const same = list ? [] : known.get(url) ?? []
+      const same = list ? [] : (known.get(url) ?? []).filter((i) => !i.clip)
       const stale = same.filter((i) => this.stale(i))
       const live = same.filter((i) => !stale.includes(i))
       const duplicate = twin(live, options.then)
@@ -1170,6 +1173,7 @@ export class Queue {
       item.status = 'paused'
       this.abort(item.id)
     }
+    await this.deps.dropEdits?.(targets.map((i) => i.id))
     const gone: string[] = []
     for (const item of targets) {
       await this.stop(item.id)

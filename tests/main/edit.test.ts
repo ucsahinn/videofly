@@ -173,6 +173,18 @@ describe('düzenleme sırası', () => {
     await vi.waitFor(() => expect(last(third)).toMatchObject({ status: 'error', error: { code: 'disk_full' } }), WAIT)
   })
 
+  it('kaldırılan satırın süren ve bekleyen işleri durur', async () => {
+    const [first, second] = [await start(), await start()]
+    await encodes(1)
+    await edits.drop(['başka'])
+    expect(last(first)!.status).toBe('running')
+    const dropped = edits.drop(['a'])
+    fake.encodes[0]!.finish(1)
+    await dropped
+    expect([last(first)!.status, last(second)!.status]).toEqual(['cancelled', 'cancelled'])
+    expect(fake.encodes).toHaveLength(1)
+  })
+
   it('çalışan iptal edilince sıradaki başlar; kapanışta yenisi başlamaz', async () => {
     const [first, second] = [await start(), await start()]
     await encodes(1)

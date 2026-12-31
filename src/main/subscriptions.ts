@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { fold } from '@shared/insights'
 import type { AppEvent, CollectionEntry, Result, Section, Subscription, SubscriptionFilter } from '@shared/types'
 import { EngineError, toFailure } from './engine/errors'
-import type { ParsedInfo } from './engine/info'
+import { slugTitle, type ParsedInfo } from './engine/info'
 import { SECTIONS, toSections } from './lib/lists'
 import { channelRoot, isChannelUrl, isNewestFirst, normalizeUrl } from './lib/urls'
 import type { Queue } from './queue'
@@ -30,10 +30,13 @@ function pickLatest(entries: CollectionEntry[], count: number, url: string, date
 }
 
 /** Süzgeçten geçen video. Büyük/küçük harf ve Türkçe i ayrımı yapılmaz; süresi bilinmeyen süre sınırına takılmaz. */
-export function passes(entry: Pick<CollectionEntry, 'title' | 'duration'>, filter: SubscriptionFilter | undefined): boolean {
+export function passes(entry: Pick<CollectionEntry, 'title' | 'duration' | 'url'>, filter: SubscriptionFilter | undefined): boolean {
   if (!filter) return true
-  const title = fold(entry.title)
-  const words = (list = '') => fold(list).split(',').map((w) => w.trim()).filter(Boolean)
+  // Liste başlık vermediyse adresten türetilmiştir: orada Türkçe harf olmaz, sözcükler de öyle karşılaştırılır.
+  const bare = entry.title === slugTitle(entry.url)
+  const plain = (text: string) => (bare ? fold(text).normalize('NFD').replace(/\p{M}/gu, '') : fold(text))
+  const title = plain(entry.title)
+  const words = (list = '') => plain(list).split(',').map((w) => w.trim()).filter(Boolean)
   const include = words(filter.include)
   if (include.length && !include.some((w) => title.includes(w))) return false
   if (words(filter.exclude).some((w) => title.includes(w))) return false
@@ -99,7 +102,12 @@ export class Subscriptions {
       const url = root?.base ?? listUrl ?? plain
       const find = () => this.list.find((s) => (root ? channelRoot(s.url)?.base === root.base : s.url === url))
       const existing = find()
-      if (existing) return { ok: true, value: toPublicSub(existing) }
+      if (existing) {
+        // Formda yazılan süzgeç boşa gitmez.
+        const wanted = toFilter(req.filter)
+        if (wanted) this.update(existing.id, { filter: wanted })
+        return { ok: true, value: toPublicSub(existing) }
+      }
       const latest = Math.min(100, Math.max(0, Math.round(Number(req.downloadLatest) || 0)))
       const asked = toSections(req.sections)
       let sections = !root ? undefined : asked.length ? asked : [root.tab ?? 'videos' as const]

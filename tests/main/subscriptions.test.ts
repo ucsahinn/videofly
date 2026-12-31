@@ -107,12 +107,14 @@ describe('takip süzgeci', () => {
   const titled = (i: number, title: string, duration?: number) => video(i, { title, duration })
 
   it('harf ve Türkçe i ayrımı yapmaz; bilinmeyen süre elenmez', () => {
-    expect(passes({ title: 'İSTANBUL Gezisi' }, { include: 'istanbul' })).toBe(true)
-    expect(passes({ title: 'Interview' }, { include: 'ankara, ıNTER' })).toBe(true)
-    expect(passes({ title: 'Kısa #SHORTS' }, { exclude: 'shorts' })).toBe(false)
-    expect(passes({ title: 'x', duration: 30 }, { minSeconds: 60 })).toBe(false)
-    expect(passes({ title: 'x', duration: 90 }, { maxSeconds: 60 })).toBe(false)
-    expect(passes({ title: 'x' }, { minSeconds: 60, maxSeconds: 90 })).toBe(true)
+    expect(passes({ url: 'https://a.example/v', title: 'İSTANBUL Gezisi' }, { include: 'istanbul' })).toBe(true)
+    expect(passes({ url: 'https://a.example/v', title: 'Interview' }, { include: 'ankara, ıNTER' })).toBe(true)
+    expect(passes({ url: 'https://soundcloud.com/a/guzel-sarki', title: 'guzel sarki' }, { include: 'şarkı' })).toBe(true)
+    expect(passes({ url: 'https://a.example/v', title: 'guzel sarki' }, { include: 'şarkı' })).toBe(false)
+    expect(passes({ url: 'https://a.example/v', title: 'Kısa #SHORTS' }, { exclude: 'shorts' })).toBe(false)
+    expect(passes({ url: 'https://a.example/v', title: 'x', duration: 30 }, { minSeconds: 60 })).toBe(false)
+    expect(passes({ url: 'https://a.example/v', title: 'x', duration: 90 }, { maxSeconds: 60 })).toBe(false)
+    expect(passes({ url: 'https://a.example/v', title: 'x' }, { minSeconds: 60, maxSeconds: 90 })).toBe(true)
   })
 
   it('son N süzgeçten geçenlerden alınır; atlananlar sayılır ve görülmüş olur', async () => {

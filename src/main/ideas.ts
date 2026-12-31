@@ -115,21 +115,34 @@ export class Ideas {
     // Not ve kayıt anı korunur; sayılar yenilenir.
     const idea: Stored = old ? { ...old, ...next, note: old.note, savedAt: old.savedAt } : { ...next, note: '', savedAt: Date.now() }
     this.items.set(idea.id, idea)
-    if (!this.persist()) return { ok: false, error: { code: 'file_access', detail: 'Fikir kaydedilemedi' } }
+    if (!this.persist()) {
+      if (old) this.items.set(old.id, old)
+      else this.items.delete(idea.id)
+      return { ok: false, error: { code: 'file_access', detail: 'Fikir kaydedilemedi' } }
+    }
     return { ok: true, value: this.changed(idea) }
   }
 
   note(id: string, note: string): void {
     const idea = this.items.get(id)
     if (!idea) return
+    const before = idea.note
     idea.note = note.slice(0, NOTE_LIMIT)
-    this.persist()
+    // Yazılamayan not kaydedilmiş sayılmaz: arayüz taslağı elinde tutar.
+    if (!this.persist()) {
+      idea.note = before
+      throw new Error('not kaydedilemedi')
+    }
     this.changed(idea)
   }
 
   remove(id: string): void {
+    const before = new Map(this.items)
     if (!this.items.delete(id)) return
-    this.persist()
+    if (!this.persist()) {
+      this.items = before
+      throw new Error('kayıt silinemedi')
+    }
     this.deps.emit({ type: 'idea-removed', id })
   }
 

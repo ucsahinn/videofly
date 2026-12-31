@@ -12,8 +12,8 @@ Hedef zincir: patlayan videoyu bul → nedenini anla → en çok izlenen anı ke
 
 ## Kararlar
 
-- Kat = izlenme / yakın 20 komşunun ortancası. Shorts ve videolar ayrı ölçülür. Tanım arayüzde yazılır.
-- Arama hacmi, "SEO puanı", virallik puanı yok: veri yok, uydurulmaz.
+- Kat = izlenme / yakın 20 komşunun ortancası. Shorts ve videolar ayrı ölçülür; 3 günden yeni video başkasının ölçüsüne girmez. Tanım arayüzde yazılır.
+- Arama hacmi, "SEO puanı", virallik puanı yok: veri yok, uydurulmaz. Rekabet etiketi de kaldırıldı: başlık eşleşmesi rekabeti ölçmez. YouTube, yayın saatinin uzun vadede etkisinin bilinmediğini ve tercih edilen bir süre olmadığını söylüyor ([kaynak](https://support.google.com/youtube/answer/141805)); "en iyi saat" ve "en iyi süre" gösterilmez.
 - Yapay zekâ anahtarı yok; bunun yerine döküm ve sayılar kopyalanmaya hazır metin olur.
 - Bot denetiminde araştırma durur; indirmeyi riske atmaz. İzleme yalnız RSS kullanır.
 - Özgün dosyaya dokunulmaz; düzenleme yeni dosya üretir.
@@ -22,5 +22,6 @@ Hedef zincir: patlayan videoyu bul → nedenini anla → en çok izlenen anı ke
 
 1. Araştır ekranı: kanal, video, sözcük, izlenen kanallar (hız, başlık değişikliği, patlama bildirimi), döküm, yorum, CSV.
 2. Düzenle: klip, 9:16, altyazı işleme, sessizlik silme, ses düzeyi, MP3, GIF.
-3. Sonra, ayrı onayla: isteğe bağlı whisper.cpp dökümü, inen dosyaların altyazısında arama, Ollama ile başlık ve özet.
-4. İndirme isteklerinden (rakiplerin GitHub oylarına göre): takip süzgeci (başlık, süre, tarih), dosya adı şablonu, bölümlere ayırma, liste sırasını çevirme, saklama süresi, zamanlanmış indirme, canlı yayını baştan kaydetme.
+3. İkinci tur: patlayanlar, Dikey kes, kaydedilenler, karşılaştırma, sonuç süzgeçleri, hızlanma işareti, yerel model (Ollama, LM Studio), takip süzgeci, bölümlere ayırma, altyazı araması.
+4. Sonra: kapak değişikliği geçmişi, video başına izlenme çizgisi, aynı yaştaki son 10 videoyla sıralama (örnek birikince). Ayrı onayla: whisper.cpp dökümü (yaklaşık 584 MB).
+5. İndirme isteklerinden (rakiplerin GitHub oylarına göre): dosya adı şablonu, liste sırasını çevirme, saklama süresi, zamanlanmış indirme, canlı yayını baştan kaydetme.

@@ -185,6 +185,7 @@ async function main(): Promise<void> {
     onFinished: createNotifier(settings, asset('icon.png')),
     onFailed: createFailureNotifier(settings, asset('icon.png'), focused, () => navigate('downloads')),
     after: (id, steps) => edits.after(id, steps),
+    dropEdits: (ids) => edits.drop(ids),
     online: () => net.isOnline(),
     onActivity: activity,
     onNotReady: (id, videoId) => subscriptions.forget(id, videoId),

@@ -1,7 +1,9 @@
 // npm run build sonrasında, gerçek kullanıcı profiline girmeden pencere akışlarını denetle.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { createReadStream, readdirSync, statSync } from 'node:fs'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron } from 'playwright'
@@ -17,7 +19,9 @@ const bin = (name) => join(root, 'resources/bin', `${name}.exe`)
 const downloads = join(dir, 'downloads')
 await mkdir(downloads)
 const source = join(downloads, 'Örnek ğşı.mp4')
-execFileSync(bin('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source])
+const chapters = join(dir, 'chapters.txt')
+await writeFile(chapters, ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=3\ntitle=Giriş\n[CHAPTER]\nTIMEBASE=1/1\nSTART=3\nEND=6\ntitle=Son: bölüm?\n')
+execFileSync(bin('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-i', chapters, '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source])
 await writeFile(join(downloads, 'Örnek ğşı.tr.srt'), '1\n00:00:00,000 --> 00:00:06,000\nÇığlık, şöför, İğde\n')
 const preset = { kind: 'video', quality: '1080', compat: 'auto', audioFormat: 'mp3', subtitles: { enabled: false, langs: [], auto: false, embed: false }, audioLangs: [], embedMetadata: true, embedThumbnail: false, saveThumbnail: false, sponsorBlock: false }
 await writeFile(join(profile, 'state.json'), JSON.stringify({
@@ -28,6 +32,19 @@ await writeFile(join(profile, 'state.json'), JSON.stringify({
     autoUpdateEngine: false, autoUpdateApp: false, notifications: false, closeToTray: false
   }
 }))
+// "Dikey kes" zinciri gerçek indirme motoruyla, bu bilgisayardaki sunucudan sınanır.
+const server = createServer((req, res) => {
+  const { size } = statSync(source)
+  const [, from = '0', to = ''] = /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') ?? []
+  const start = Number(from), end = to ? Math.min(Number(to), size - 1) : size - 1
+  res.writeHead(req.headers.range ? 206 : 200, {
+    'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1,
+    ...(req.headers.range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {})
+  })
+  if (req.method === 'HEAD') res.end()
+  else createReadStream(source, { start, end }).on('error', () => res.destroy()).pipe(res)
+})
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
 const app = await _electron.launch({ args: [root], env: { ...process.env, VIDEOFLY_USER_DATA: profile }, timeout: 35000 })
 try {
   const page = await app.firstWindow({ timeout: 15000 })
@@ -59,6 +76,40 @@ try {
   const made = join(downloads, 'Örnek ğşı (dikey).mp4')
   assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', made], { encoding: 'utf8' }), /1080,1920/)
   execFileSync(bin('ffmpeg'), ['-v', 'error', '-ss', '3', '-i', made, '-frames:v', '1', '-vf', 'scale=360:-1', join(dir, 'kare.png')])
+
+  // Yeni çağrılar gerçek ana süreçle.
+  const call = (name, ...args) => page.evaluate(([n, a]) => window.videofly[n](...a), [name, args])
+  const until = async (probe, what) => {
+    for (let i = 0; i < 240; i++) {
+      const value = await probe()
+      if (value) return value
+      await page.waitForTimeout(250)
+    }
+    assert.fail(what)
+  }
+  const files = () => readdirSync(downloads, { recursive: true }).map(String)
+  const hits = await call('searchSubtitles', 'IĞDE')
+  assert.deepEqual(hits.value.map((h) => h.text), ['Çığlık, şöför, İğde'])
+  assert.ok((await call('splitChapters', 'ornek', 'mp4')).ok)
+  await until(() => files().some((f) => /bölümler.02 Son/.test(f)), 'bölümler oluşmadı')
+  assert.ok((await call('saveIdea', { id: 'dQw4w9WgXcQ', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', title: 'Örnek fikir' })).ok)
+  await call('noteIdea', 'dQw4w9WgXcQ', 'Kısa giriş')
+  assert.equal((await call('snapshot')).ideas[0].note, 'Kısa giriş')
+  await call('add', {
+    text: `http://127.0.0.1:${server.address().port}/klip.mp4`, clip: { start: 1, end: 4 },
+    then: { output: 'mp4', vertical: { mode: 'blur', position: 0.5 }, burnSubtitles: true, loudness: true }
+  })
+  const clip = await until(async () => (await call('snapshot')).downloads.find((d) => d.id !== 'ornek' && ['done', 'error'].includes(d.status) && !d.editPending), 'Dikey kes bitmedi')
+  assert.equal(clip.status, 'done', JSON.stringify(clip.error))
+  const vertical = files().find((f) => f.includes('klip') && f.includes('dikey'))
+  assert.ok(vertical, files().join(', '))
+  assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', join(downloads, vertical)], { encoding: 'utf8' }), /1080,1920/)
+  await button('Araştır').click()
+  await page.getByText('Örnek fikir').first().waitFor()
+  await shot('research')
+  await button('İndirilenler').click()
+  await shot('list')
+  await call('remove', [clip.id], false)
   await button('Listeden kaldır').click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 560))
   await button('Ayarlar').click()
@@ -93,4 +144,5 @@ try {
   console.log('Desktop smoke OK', dir)
 } finally {
   await app.close()
+  server.close()
 }

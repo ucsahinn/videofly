@@ -2,7 +2,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EditSteps, Preset } from '@shared/types'
-import { exportData } from '../../src/main/data'
+import { exportData, importData } from '../../src/main/data'
 import { Edits } from '../../src/main/edits'
 import type { RunOptions, RunResult } from '../../src/main/engine/run'
 import { defaultSettings } from '../../src/main/settings'
@@ -108,6 +108,20 @@ describe('indirme sonrası düzenleme', () => {
     release[1]!()
     await all
     expect(store.state.downloads.every((d) => d.thenDone)).toBe(true)
+  })
+
+  it('kesit bütünün kopyası sayılmaz; yarım işin düzenlemesi yedekte kalır', async () => {
+    const { queue, store, dir } = setup()
+    store.state.settings.concurrent = 0
+    queue.add({ text: URL, clip: { start: 1, end: 4 }, then: steps })
+    expect(queue.add({ text: URL }).added).toHaveLength(1)
+    expect(queue.add({ text: URL }).duplicates).toHaveLength(1)
+    const backup = join(dir, 'yedek2.json')
+    await exportData(store, 'backup', backup)
+    const other = setup()
+    other.store.state.settings.concurrent = 0
+    await importData({ store: other.store, queue: other.queue, emit: () => undefined, updateSettings: () => undefined }, backup)
+    expect(other.store.state.downloads.map((d) => d.then).filter(Boolean)).toEqual([steps])
   })
 
   it('farklı düzenlemeyle istenen bağlantı kopya sayılmaz; aynısı ve düzenlemesizi sayılır', () => {

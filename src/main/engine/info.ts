@@ -153,7 +153,7 @@ function sharesPage(info: RawInfo, entries: RawInfo[], url: string): boolean {
 }
 
 /** Başlıksız girdide, ayrıntısı gelene kadar adresin okunur son parçası. */
-function slugTitle(url: string): string | undefined {
+export function slugTitle(url: string): string | undefined {
   const last = parseHttpUrl(url)?.pathname.split('/').filter(Boolean).at(-1) ?? ''
   return /^[a-z0-9]+([-_][a-z0-9]+)+$/i.test(last) ? last.replace(/[-_]+/g, ' ') : undefined
 }
