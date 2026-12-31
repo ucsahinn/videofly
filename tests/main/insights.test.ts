@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ResearchVideo } from '@shared/types'
 import {
-  averagePerHour, engagement, keywordFacts, lengthPatterns, measuredPerHour, median, peaks, recentUploads, titlePatterns, withMultiples
+  averagePerHour, engagement, keywordFacts, lengthPatterns, measuredPerHour, median, peaks, recentUploads, speedingUp, titlePatterns, toSrt, withMultiples
 } from '@shared/insights'
 
 const HOUR = 3_600_000
@@ -103,5 +103,19 @@ describe('tepeler', () => {
   it('düz ya da boş eğride tepe yok', () => {
     expect(peaks([])).toEqual([])
     expect(peaks(curve(Array(20).fill(0.5)))).toEqual([])
+  })
+})
+
+describe('hızlanma ve SRT', () => {
+  it('yalnız belirgin ve gürültüden büyük artış hızlanmadır', () => {
+    expect(speedingUp([[0, 0], [4 * HOUR, 400], [8 * HOUR, 1400]])).toBe(true)
+    expect(speedingUp([[0, 0], [4 * HOUR, 400], [8 * HOUR, 900]])).toBe(false)
+    expect(speedingUp([[0, 0], [4 * HOUR, 10], [8 * HOUR, 100]])).toBe(false)
+    expect(speedingUp([[0, 0], [HOUR, 400], [2 * HOUR, 2000]])).toBe(false)
+    expect(speedingUp([])).toBe(false)
+  })
+  it('SRT satırları üst üste binmez', () => {
+    expect(toSrt([{ start: 1.5, text: 'ğ' }, { start: 3, text: 'b' }])).toBe(
+      '1\r\n00:00:01,500 --> 00:00:03,000\r\nğ\r\n\r\n2\r\n00:00:03,000 --> 00:00:08,000\r\nb\r\n')
   })
 })

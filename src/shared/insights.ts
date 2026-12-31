@@ -65,6 +65,29 @@ export function measuredPerHour(samples: Sample[]): number | undefined {
   return hours < 1 || last[1] < first[1] ? undefined : (last[1] - first[1]) / hours
 }
 
+/** Son yarı pencerenin hızı öncekinin 1,5 katını aşıyor ve kazanç sayım gürültüsünden büyük (en az 250 izlenme). */
+export function speedingUp(samples: Sample[]): boolean {
+  const last = samples.at(-1)
+  if (!last) return false
+  const recent = samples.filter(([at]) => last[0] - at <= WINDOW)
+  const middle = recent.findLast(([at]) => last[0] - at >= (last[0] - recent[0]![0]) / 2)!
+  const speed = (from: Sample, to: Sample) => (to[0] - from[0] < 2 * HOUR ? undefined : (to[1] - from[1]) / (to[0] - from[0]))
+  const before = speed(recent[0]!, middle)
+  const now = speed(middle, last)
+  return before !== undefined && now !== undefined && before > 0 && now >= before * 1.5 && last[1] - middle[1] >= 250
+}
+
+const srtTime = (seconds: number): string => new Date(Math.max(0, Math.round(seconds * 1000))).toISOString().slice(11, 23).replace('.', ',')
+
+/** Dökümden SRT. Satırın bitişi bilinmez: sonraki satıra kadar, en çok 5 saniye. */
+export function toSrt(lines: { start: number; text: string }[]): string {
+  return lines.map((line, i) => {
+    const next = lines[i + 1]?.start ?? Infinity
+    const end = Math.max(line.start + 0.5, Math.min(next, line.start + 5))
+    return `${i + 1}\r\n${srtTime(line.start)} --> ${srtTime(end)}\r\n${line.text}\r\n`
+  }).join('\r\n')
+}
+
 export const recentUploads = (videos: Pick<ResearchVideo, 'publishedAt'>[], now: number, days = 30): number =>
   videos.filter((v) => v.publishedAt !== undefined && now - v.publishedAt <= days * DAY).length
 

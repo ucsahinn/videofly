@@ -278,6 +278,8 @@ export interface ResearchVideo {
   multiple?: number
   /** Yalnız izlenen kanallarda: son 48 saatin kayıtlarından ölçülen saatlik izlenme. */
   perHour?: number
+  /** Yalnız izlenen kanallarda: son saatlerdeki hızı bir öncekinin en az 1,5 katı. */
+  speeding?: boolean
   /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra görülen başlık değişiklikleri, eskiden yeniye. */
   renames?: { at: number; from: string }[]
 }
