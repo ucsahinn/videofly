@@ -284,6 +284,12 @@ describe('izlenen kanal: geçmiş ve kapak', () => {
     world.now += HOUR
     await research.checkWatched(CHANNEL)
     expect(changes(new Research(deps))).toEqual([[id(2), [world.now - HOUR]]])
+    // Kapak denemesi: eski kapağa dönüş yeni değişiklik sayılmaz.
+    status = 200
+    tags.set(heads[1]!, '"1"')
+    world.now += HOUR
+    await research.checkWatched(CHANNEL)
+    expect(changes(research)).toEqual([[id(2), [world.now - 2 * HOUR]]])
 
     const saved = JSON.parse(readFileSync(join(dir, 'research.json'), 'utf8'))
     saved.channels[CHANNEL].covers[id(2)] = 5

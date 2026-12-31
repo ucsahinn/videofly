@@ -205,6 +205,8 @@ export class Edits {
       const req = parseEditRequest(raw)
       const { file, title } = this.source(req.id)
       const source = await this.probe(file)
+      // Dosya okunurken indirme listeden kaldırılmış olabilir.
+      this.source(req.id)
       this.check(req, file, source)
       return this.enqueue(req, file, title, extra)
     } catch (e) {
@@ -442,21 +444,26 @@ export class Edits {
     // Ad etiketi ve işlenen altyazı gerçekte yapılanı anlatır.
     let burned = visual && !!req.burnSubtitles
     if (burned) {
-      if (this.subtitleOf(file, source)) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
-      else {
-        spent = SPEECH_SHARE
-        // Kesim yoksa gif yalnız ilk saniyeleri gösterir: gerisi boşuna okunmaz.
-        const start = clip?.start ?? 0
-        const range = req.output === 'gif' && !req.cutSilence
-          ? { start, end: start + Math.min(length || GIF_SECONDS, GIF_SECONDS) }
-          : clip
-        const { words } = await this.listen(task, file, range, range ? range.end - range.start : length, work, spent)
-        const portrait = !!plan.vertical || (!!source.video && source.video.height > source.video.width)
-        plan.subtitle = await this.writeCaptions(words, req.captionStyle, portrait, work)
-        if (!plan.subtitle) {
-          if (!task.lenient) throw new EngineError('unavailable', 'Konuşma bulunamadı')
-          burned = false
+      try {
+        if (this.subtitleOf(file, source)) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
+        else {
+          spent = SPEECH_SHARE
+          // Kesim yoksa gif yalnız ilk saniyeleri gösterir: gerisi boşuna okunmaz.
+          const start = clip?.start ?? 0
+          const range = req.output === 'gif' && !req.cutSilence
+            ? { start, end: start + Math.min(length || GIF_SECONDS, GIF_SECONDS) }
+            : clip
+          const { words } = await this.listen(task, file, range, range ? range.end - range.start : length, work, spent)
+          const portrait = !!plan.vertical || (!!source.video && source.video.height > source.video.width)
+          plan.subtitle = await this.writeCaptions(words, req.captionStyle, portrait, work)
+          if (!plan.subtitle) throw new EngineError('unavailable', 'Konuşma bulunamadı')
         }
+      } catch (e) {
+        // İndirme sonrası düzenlemede altyazı ek bilgidir: çıkarılamazsa video yine üretilir.
+        if (!task.lenient || signal.aborted) throw e
+        this.deps.log(`altyazı işlenemedi, onsuz sürüyor: ${toFailure(e).code}`)
+        plan.subtitle = undefined
+        burned = false
       }
     }
     if (req.cutSilence && source.hasAudio && length > 0) {

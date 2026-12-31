@@ -44,6 +44,8 @@ export type StoredSubscription = Subscription & {
   seen: string[]
   /** Yeni eklenen sekmeler: var olan içerikleri indirilmeden görülmüş sayılır. */
   unprimed?: Section[]
+  /** Yedekten geldi ve görülenler listesi boş: ilk denetim var olanları indirmeden işaretler. */
+  primeAll?: boolean
 }
 /** İzlenen kanalın durum dosyasındaki kaydı; videolar ve örnekler research.json'da. */
 export type StoredWatch = Pick<WatchedChannel, 'id' | 'url' | 'title' | 'addedAt' | 'checkedAt' | 'error'>
@@ -95,7 +97,7 @@ export function toPublic(item: StoredDownload): Download {
   return then && !thenDone && !rest.missing ? { ...rest, editPending: true } : rest
 }
 
-export function toPublicSub({ seen: _seen, unprimed: _unprimed, ...rest }: StoredSubscription): Subscription {
+export function toPublicSub({ seen: _seen, unprimed: _unprimed, primeAll: _primeAll, ...rest }: StoredSubscription): Subscription {
   return rest
 }
 

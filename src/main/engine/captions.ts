@@ -1,5 +1,7 @@
 /** Konuşmadan altyazı: whisper çıktısını okuma, uydurma ayıklama, SRT ve sözcük vurgulu ASS. */
 
+import { EngineError } from './errors'
+
 /** Zamanlar saniye. */
 export interface Word { start: number; end: number; text: string }
 
@@ -19,7 +21,13 @@ const GROUP = 4
  * offsets baştaki sessizliği ilk sözcüğe katar (ölçüldü: 2,8 sn erken); -dtw zamanı varsa o kullanılır.
  */
 export function parseWhisper(json: string, offset = 0): { language: string; words: Word[] } {
-  const data = JSON.parse(json) as { result?: { language?: unknown }; transcription?: { offsets?: { from?: number; to?: number }; text?: unknown; tokens?: { text?: string; t_dtw?: number }[] }[] }
+  let data: { result?: { language?: unknown }; transcription?: { offsets?: { from?: number; to?: number }; text?: unknown; tokens?: { text?: string; t_dtw?: number }[] }[] }
+  try {
+    data = JSON.parse(json) as typeof data
+  } catch {
+    // Ayrıştırma hatasının iletisi dökümden parça taşır; günlüğe geçmesin.
+    throw new EngineError('unknown', 'döküm okunamadı')
+  }
   const language = data.result?.language
   const words: Word[] = []
   for (const part of data.transcription ?? []) {

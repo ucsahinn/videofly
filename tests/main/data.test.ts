@@ -14,6 +14,19 @@ function target() {
 }
 
 describe('yedek', () => {
+  it('Videofly yedeği olmayan ya da bozuk JSON indirme başlatmaz; .txt bağlantı listesidir', async () => {
+    const to = target()
+    for (const text of ['{"url":"https://example.com/a"}', '{"videofly":1, https://example.com/b']) {
+      const file = join(to.dir, 'gelen.json')
+      writeFileSync(file, text)
+      await expect(to.run(file)).rejects.toMatchObject({ code: 'unsupported' })
+    }
+    expect(to.store.state.downloads).toHaveLength(0)
+    const list = join(to.dir, 'liste.txt')
+    writeFileSync(list, 'https://example.com/a')
+    expect((await to.run(list)).added).toHaveLength(1)
+  })
+
   it('600 yarım kayıt klasör, ön ayar ve kesitle duraklatılmış döner; hiçbiri düşmez', async () => {
     const source = setup()
     for (let i = 0; i < 600; i++) {

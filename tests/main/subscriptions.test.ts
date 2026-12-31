@@ -137,6 +137,19 @@ describe('takip süzgeci', () => {
     expect(sub.filter).toBeUndefined()
   })
 
+  it('yedekten görülenleri boş gelen takip ilk denetimde listeyi indirmez, sonrakileri indirir', async () => {
+    const { subs, store, listing, added } = make([titled(0, 'a'), titled(1, 'b')])
+    await subs.subscribe({ url: LIST, downloadLatest: 0 })
+    const sub = store.state.subscriptions[0]!
+    sub.seen = []
+    sub.primeAll = true
+    await subs.check()
+    expect(added.flat()).toEqual([])
+    listing.entries = [...listing.entries, titled(2, 'c')]
+    await subs.check()
+    expect(added.flat()).toEqual(['v2'])
+  })
+
   it('durum dosyasında ve yedekte kalır', async () => {
     const source = setup()
     const { subs, store } = make([titled(0, 'a')])

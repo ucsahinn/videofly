@@ -123,7 +123,9 @@ export function findSidecars(file: string, language: 'tr' | 'en', list: (dir: st
       lang = base.slice(stem.length + 1)
       if (!LANG_TAG.test(lang)) continue
     }
-    const rank = (speaks(lang, language) ? 0 : lang === undefined ? 1 : 2) * 10 + SIDECARS.indexOf(ext)
+    // `ad.tr-2.srt` bizim sonradan yazdığımız kopyadır: özgün altyazının önüne geçmez.
+    const copy = lang && /-\d$/.test(lang) ? 5 : 0
+    const rank = (speaks(lang, language) ? 0 : lang === undefined ? 1 : 2) * 10 + copy + SIDECARS.indexOf(ext)
     found.push({ path: join(dir, name), lang, rank })
   }
   return found.sort((a, b) => a.rank - b.rank).map(({ path, lang }) => ({ path, lang }))

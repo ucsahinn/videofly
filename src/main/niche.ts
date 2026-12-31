@@ -1,5 +1,5 @@
 import type { NicheChannel, NicheResearch, ResearchVideo } from '@shared/types'
-import { medianViews } from '@shared/insights'
+import { fold, medianViews } from '@shared/insights'
 
 const BRANCH_MAX = 6
 const RECENT = 30 * 24 * 3_600_000
@@ -12,7 +12,7 @@ export function branchTerms(term: string, suggestions: string[]): string[] {
   const seen = new Map<string, string>()
   for (const s of [term, ...suggestions]) {
     const value = s.trim().slice(0, 200)
-    const key = value.toLocaleLowerCase('tr').replace(/\s+/g, ' ')
+    const key = fold(value).replace(/\s+/g, ' ')
     if (value && !seen.has(key)) seen.set(key, value)
   }
   return [...seen.values()].slice(0, BRANCH_MAX + 1)

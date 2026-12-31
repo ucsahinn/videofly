@@ -17,7 +17,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build",
-    "pack": "npm run build && node scripts/notices.mjs && electron-builder --win dir",
+    "pack": "node scripts/fetch-engines.mjs --check && npm run build && node scripts/notices.mjs && electron-builder --win dir",
     "installer": "npm run pack && electron-builder --win nsis --prepackaged dist/win-unpacked"
   },
   "devDependencies": {

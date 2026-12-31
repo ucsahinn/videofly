@@ -12,6 +12,8 @@ import { run } from './engine/run'
 export const LEVEL = 'dynaudnorm=f=200:g=15:m=100:p=0.9'
 /** Ses çıkarma ilerlemenin küçük bölümüdür. */
 const EXTRACT = 0.1
+/** whisper sesi bütünüyle belleğe alır (saatte yaklaşık 230 MB); zaman damgası bozuk dosya da diski doldurmasın. */
+export const SPEECH_LIMIT = 4 * 3600
 /** Windows: gereken bir DLL yok. */
 const MISSING_DLL = 0xc0000135
 
@@ -51,6 +53,7 @@ async function modelName(work: string, model: string): Promise<string> {
 
 export async function transcribe(engines: Engines, options: TranscribeOptions): Promise<{ language: string; words: Word[] }> {
   const { input, clip, work, signal } = options
+  if (options.length > SPEECH_LIMIT) throw new EngineError('unsupported', 'Yazıya çevirmek için çok uzun (en çok 4 saat)')
   const whisper = engines.whisper()
   const stopped = (): void => {
     if (signal.aborted) throw new EngineError('unknown', 'aborted')
@@ -62,7 +65,7 @@ export async function transcribe(engines: Engines, options: TranscribeOptions): 
     '-y', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...inputArgs(input, clip), '-map', '0:a:0', '-vn', '-sn', '-dn',
     // Geç başlayan ses başta sessizlikle doldurulur: sözcük zamanları görüntüyle aynı eksende kalır.
     '-af', `aresample=16000:async=1:first_pts=0,aformat=channel_layouts=mono,${LEVEL}`,
-    '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', 'audio.wav'
+    '-t', String(Math.ceil(options.length > 0 ? options.length + 1 : SPEECH_LIMIT)), '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', 'audio.wav'
   ], {
     env: engines.env(), signal, cwd: work,
     onStdout: (line) => {

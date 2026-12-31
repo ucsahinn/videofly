@@ -710,7 +710,7 @@ export class Research {
         samples: record<Sample>(raw.samples, (s) => Array.isArray(s) && num(s[0]) !== undefined && num(s[1]) !== undefined),
         renames: record<Rename>(raw.renames, (r) => isObject(r) && num(r.at) !== undefined && typeof r.from === 'string'),
         covers: Object.fromEntries(Object.entries(isObject(raw.covers) ? raw.covers : {})
-          .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length <= 200)),
+          .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length <= 400)),
         coverChanges: record<number>(raw.coverChanges, (at) => num(at) !== undefined),
         broke: Array.isArray(raw.broke) ? raw.broke.filter((v): v is string => typeof v === 'string') : [],
         primed: isObject(raw.primed) ? { videos: raw.primed.videos === true, shorts: raw.primed.shorts === true } : {}
@@ -942,10 +942,12 @@ export class Research {
         const modified = header('last-modified')
         const tag = etag ? `e:${etag}` : modified ? `m:${modified}` : undefined
         if (!tag) continue
-        const before = data.covers[id]
-        // Farklı türden etiketler karşılaştırılamaz.
-        if (before && before !== tag && before[0] === tag[0]) data.coverChanges[id] = [...(data.coverChanges[id] ?? []), at].slice(-20)
-        data.covers[id] = tag
+        const [before, older] = data.covers[id]?.split('\n') ?? []
+        // Farklı türden etiketler karşılaştırılamaz; bir kez eksik gelen başlık eski kaydı silmez.
+        if (before === tag || (before && before[0] !== tag[0])) continue
+        // Kapak denemesinde iki kapak dönüşümlü gelir: az önce görülene dönüş yeni değişiklik sayılmaz.
+        if (before && older !== tag) data.coverChanges[id] = [...(data.coverChanges[id] ?? []), at].slice(-20)
+        data.covers[id] = before ? `${tag}\n${before}` : tag
       } catch {
         // Kapak denetimi kanal denetimini düşürmez.
       }

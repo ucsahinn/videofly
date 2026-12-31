@@ -128,6 +128,8 @@ async function redistDirs() {
 }
 
 async function place(from, name) {
+  const sum = await sha256(from)
+  if (!updating && sum !== lock.files[name]) throw new Error(`${name} kilit dosyasındaki özetle uyuşmuyor`)
   await mkdir(dirname(join(bin, name)), { recursive: true })
   const tmp = join(bin, `${name}.tmp`)
   await copyFile(from, tmp)
@@ -135,8 +137,7 @@ async function place(from, name) {
   // Antivirüs karantinaya aldıysa dosya birkaç saniye içinde kaybolur.
   await new Promise((r) => setTimeout(r, 2000))
   if (!existsSync(join(bin, name))) throw new Error(`${name} kayboldu (antivirüs karantinası?). Durduruldu.`)
-  manifest[name] = await sha256(from)
-  if (!updating && manifest[name] !== lock.files[name]) throw new Error(`${name} kilit dosyasındaki özetle uyuşmuyor`)
+  manifest[name] = sum
   lock.files[name] = manifest[name]
   if ((await sha256(join(bin, name))) !== manifest[name]) throw new Error(`${name} kopyası kaynağıyla uyuşmuyor`)
   await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
@@ -213,11 +214,14 @@ async function whisper() {
   const model = join(bin, 'whisper', 'model.bin')
   const sum = MODELS[WHISPER_MODEL]
   if (!sum) throw new Error(`Bilinmeyen model: ${WHISPER_MODEL}`)
+  // Model yukarıdaki sabitle seçilir: kilit de onunla değişir.
+  const moved = lock.files['whisper/model.bin'] !== sum
   lock.files['whisper/model.bin'] = sum
   if (!existsSync(model) || (await sha256(model)) !== sum) {
     const source = `https://huggingface.co/ggerganov/whisper.cpp/resolve/${MODEL_REVISION}/ggml-${WHISPER_MODEL}.bin`
     await place(await download(source, `whisper-${WHISPER_MODEL}.bin`, sum), 'whisper/model.bin')
   }
+  if (moved) await writeFile(lockFile, `${JSON.stringify(lock, null, 2)}\n`)
 
   // whisper-cli'nin `-dtw` adı: 'large-v3-turbo-q5_0' -> 'large.v3.turbo'.
   await writeFile(join(bin, 'whisper', 'model.preset'), `${WHISPER_MODEL.replace(/-q\d.*$/, '').replaceAll('-', '.')}\n`)
@@ -227,6 +231,25 @@ async function whisper() {
     // Model, OpenAI Whisper ağırlıklarının ggml biçimidir (v20250625).
     await writeFile(join(bin, 'whisper-model.LICENSE.txt'), await text('https://raw.githubusercontent.com/openai/whisper/31243bad24cc746f07d4c8bfdd2d974872cb1803/LICENSE'))
   }
+}
+
+/** Paketlemeden önce: her ikili dosya kilitteki özetle aynı olmalı, kilitte olmayan ikili bulunmamalı. */
+async function check() {
+  const pinned = JSON.parse(await readFile(lockFile, 'utf8')).files
+  if (pinned['whisper/model.bin'] !== MODELS[WHISPER_MODEL]) throw new Error('Kilitteki model seçilen modelle aynı değil')
+  for (const [name, sum] of Object.entries(pinned)) {
+    if (!existsSync(join(bin, name)) || (await sha256(join(bin, name))) !== sum) throw new Error(`${name} eksik ya da kilitle uyuşmuyor; "npm run engines" çalıştırın`)
+  }
+  for (const entry of await readdir(bin, { recursive: true })) {
+    const name = entry.replaceAll('\\', '/')
+    if (/\.(exe|dll|bin|tmp)$/i.test(name) && !pinned[name]) throw new Error(`${name} kilit dosyasında yok`)
+  }
+  console.log('motorlar kilitle aynı')
+}
+
+if (process.argv.includes('--check')) {
+  await check()
+  process.exit(0)
 }
 
 await mkdir(bin, { recursive: true })

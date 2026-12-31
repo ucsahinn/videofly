@@ -4,9 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEvent, EditJob, EditRequest } from '@shared/types'
 import { Edits } from '../../src/main/edits'
 import { clean, parseWhisper, sentences, toAss, toSrt, type Word } from '../../src/main/engine/captions'
+import { findSidecars } from '../../src/main/engine/edit'
 import { EngineError } from '../../src/main/engine/errors'
 import { Engines } from '../../src/main/engine/paths'
 import type { RunOptions, RunResult } from '../../src/main/engine/run'
+import { SPEECH_LIMIT, transcribe } from '../../src/main/speech'
 import { tempDir } from './helpers'
 
 interface Call { file: string; args: string[]; options: RunOptions; captions?: string; graph?: string }
@@ -205,6 +207,27 @@ describe('konuşmadan altyazı', () => {
     expect(calls().map((c) => c.file)).toEqual(['ffmpeg'])
   })
 
+  it('after(): konuşma çevrilemezse dikey video altyazısız yine üretilir; doğrudan istek hata verir', async () => {
+    fake.exit = 1
+    const failing = world()
+    await failing.edits.after('a', { output: 'mp4', burnSubtitles: true, vertical: { mode: 'blur', position: 0.5 } })
+    const job = [...failing.jobs.values()][0]!
+    expect(job.status).toBe('done')
+    expect(job.filePath).not.toMatch(/altyazı/i)
+    expect((await world().run(burn)).status).toBe('error')
+  })
+
+  it('özgün altyazı, sonradan çıkarılan numaralı kopyadan önce gelir', () => {
+    const names = ['Şarkı.tr-2.srt', 'Şarkı.tr.srt', 'Şarkı.en.srt']
+    expect(findSidecars('C:\\v\\Şarkı.mp4', 'tr', () => names).map((s) => s.lang)).toEqual(['tr', 'tr-2', 'en'])
+  })
+
+  it('bozuk döküm hatası metinden parça taşımaz; çok uzun ses reddedilir', async () => {
+    expect(() => parseWhisper('{"text": gizli söz')).toThrow(/^(?!.*gizli).*$/)
+    const options = { input: 'a.mp4', length: SPEECH_LIMIT + 1, work: tempDir(), signal: new AbortController().signal }
+    await expect(transcribe({ whisper: () => ({}) } as unknown as Engines, options)).rejects.toMatchObject({ code: 'unsupported' })
+  })
+
   it('SRT dosyayı medyanın yanına yazar, üstüne yazmaz', async () => {
     const { srt, dir } = world()
     const first = await srt()
@@ -222,8 +245,8 @@ describe('konuşmadan altyazı', () => {
     if (!started.ok) throw new Error('başlamadı')
     await vi.waitFor(() => expect(calls().some((c) => c.file === 'whisper')).toBe(true), { interval: 5 })
     edits.cancel(started.value.id)
-    await vi.waitFor(() => expect(readdirSync(temp)).toEqual([]), { interval: 5 })
-    expect(jobs.get(started.value.id)!.status).toBe('cancelled')
+    await vi.waitFor(() => expect(jobs.get(started.value.id)!.status).toBe('cancelled'), { interval: 5 })
+    expect(readdirSync(temp)).toEqual([])
     expect(readdirSync(dir).filter((n) => n.endsWith('.srt'))).toEqual([])
   })
 
@@ -243,7 +266,7 @@ describe('whisper dosyaları', () => {
     expect(() => engines.whisper()).toThrow('whisper')
     const dir = join(bundled, 'whisper')
     mkdirSync(dir)
-    for (const name of ['whisper-cli.exe', 'whisper.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-cpu-x64.dll', 'model.bin', 'model.preset']) writeFileSync(join(dir, name), 'small\n')
+    for (const name of ['whisper-cli.exe', 'whisper.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-cpu-x64.dll', 'model.bin', 'model.preset', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vcomp140.dll']) writeFileSync(join(dir, name), 'small\n')
     expect(engines.whisper()).toEqual({ cli: join(dir, 'whisper-cli.exe'), model: join(dir, 'model.bin'), preset: 'small' })
   })
 })

@@ -180,8 +180,9 @@ export class Subscriptions {
       if (!this.list.includes(sub)) return
       const seen = new Set(sub.seen)
       const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
-      const fresh = ready.filter((e) => !seen.has(e.id) && !(e.section && priming?.includes(e.section)))
+      const fresh = sub.primeAll ? [] : ready.filter((e) => !seen.has(e.id) && !(e.section && priming?.includes(e.section)))
       sub.seen = remember(ready.map((e) => e.id), sub.seen)
+      sub.primeAll = undefined
       // Okunamayan sekme bir sonraki denetimde işaretlenir.
       const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || analysis.failedSections?.includes(s)) ?? []
       sub.unprimed = left.length ? left : undefined

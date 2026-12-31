@@ -100,7 +100,7 @@ export async function fetchInterest(
       if (response.status >= 500) throw new EngineError('network', `HTTP Error ${response.status}`)
       return response.status === 200 ? response.body : null
     } catch (e) {
-      if (e instanceof Error && e.message.includes('size limit')) return null
+      if (e instanceof Error && /size limit|redirect refused/.test(e.message)) return null
       throw e
     }
   }

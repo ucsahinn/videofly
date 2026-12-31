@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 import type { ImportResult, AppEvent, Group, Idea } from '@shared/types'
 import { toSteps } from './edits'
+import { EngineError } from './engine/errors'
 import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
@@ -88,7 +89,10 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
   } catch {
     data = null
   }
-  if (!isObject(data) || data.videofly !== 1) return { ...(await queue.add({ text })), pausedSubscriptions: [] }
+  const backup = isObject(data) && data.videofly === 1
+  // Bozuk ya da yabancı bir "yedek" bağlantı listesi sayılıp indirme başlatmasın.
+  if (!backup && extname(file).toLowerCase() !== '.txt') throw new EngineError('unsupported', 'Videofly yedeği değil')
+  if (!isObject(data) || !backup) return { ...(await queue.add({ text })), pausedSubscriptions: [] }
 
   if (isObject(data.settings)) {
     updateSettings(Object.fromEntries(Object.entries(data.settings).filter(([name]) => !PROTECTED.includes(name))))
@@ -116,6 +120,8 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
         kind: raw.kind as StoredSubscription['kind'], sections: toSections(raw.sections),
         filter: toFilter(raw.filter), skippedCount: toCount(raw.skippedCount)
       })
+      // Görülenler listesi boşsa bütün liste yeni sanılıp iner: ilk denetim yalnız işaretler.
+      if (!sub.seen.length) sub.primeAll = true
       state.subscriptions.push(sub)
       if (raw.enabled !== false) pausedSubscriptions.push(sub.id)
       emit({ type: 'subscription', item: toPublicSub(sub) })
