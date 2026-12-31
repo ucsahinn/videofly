@@ -5,7 +5,7 @@ import type { AppEvent, EditJob } from '@shared/types'
 import { Edits, parseEditRequest } from '../../src/main/edits'
 import {
   decodeText, editError, encodeArgs, filterGraph, findSidecars, isSilenceLine, keepRanges, outFraction, parseSilences, parseSource, pickSubtitle,
-  plainSrt, selectExpr, snapRanges, subtitleFilter, verticalFilter, type Plan, type SourceInfo
+  plainSrt, uniqueSrt, selectExpr, snapRanges, subtitleFilter, verticalFilter, type Plan, type SourceInfo
 } from '../../src/main/engine/edit'
 import type { RunOptions, RunResult } from '../../src/main/engine/run'
 import { tempDir } from './helpers'
@@ -106,6 +106,9 @@ describe('düzenleme kurucuları', () => {
     expect(pickSubtitle([{ path: 'x.en.srt', lang: 'en' }], [{ index: 0, lang: 'tur' }], 'tr')).toEqual({ stream: 0 })
     expect(pickSubtitle([], [], 'tr')).toBeUndefined()
     expect(decodeText(Uint8Array.from([0xf0, 0xfe, 0xfd, 0xdd]), 'tr')).toBe('ğşıİ')
+    const cue = (n: number, at: string, body: string) => `${n}\n00:00:0${at} --> 00:00:09,000\n${body}`
+    expect(uniqueSrt([cue(1, '1,000', 'a\u200b b'), cue(2, '1,100', 'a b'), cue(3, '5,000', 'a b'), cue(4, '6,000', '\u200b')].join('\n\n')))
+      .toBe(`${cue(1, '1,000', 'a b')}\n\n${cue(3, '5,000', 'a b')}\n`)
     expect(plainSrt('<font size="90"><i>a</i></font> {\\an8}b 1 < 2')).toBe('a b 1 < 2')
   })
 

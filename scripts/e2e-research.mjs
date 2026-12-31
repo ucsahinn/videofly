@@ -45,7 +45,7 @@ try {
   step('trendler')
 
   await search('minecraft hayatta kalma')
-  await page.getByText(/Tahmini rekabet/).waitFor()
+  await page.getByText(/aradığınız bütün sözcükler geçiyor/).waitFor()
   step('sözcük raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
   await shot('8-sozcuk')
 
@@ -76,46 +76,35 @@ try {
   await button('Yorumları getir').click()
   await page.locator('.lines li').first().waitFor()
   await page.locator('.comments li').first().waitFor()
+  const lines = await page.locator('.lines li').allInnerTexts()
+  assert.deepEqual(lines.filter((l, i) => l === lines[i - 1]), [], 'döküm satırı yineleniyor')
   step('döküm ve yorumlar', `${await page.locator('.lines li').count()} satır, ${await page.locator('.comments li').count()} yorum`)
   await page.locator('.lines').scrollIntoViewIfNeeded()
   await shot('3-dokum')
 
-  await page.getByRole('button', { name: /^Bu anı kes/ }).first().click()
-  const dialog = page.getByRole('dialog')
-  await dialog.locator('.button.is-primary').waitFor()
-  await sleep(500)
-  await shot('4-kesit')
-  await dialog.locator('.button.is-primary').click()
+  // Tek tık: anı indirir, bitince altyazılı dikey dosyayı kendisi yapar.
+  await page.getByRole('button', { name: /^Dikey kes/ }).first().click()
   let item
   for (const end = Date.now() + 240_000; Date.now() < end; await sleep(500)) {
     item = JSON.parse(await readFile(join(profile, 'state.json'), 'utf8').catch(() => '{}')).downloads?.[0]
-    if (item?.status === 'done' || item?.status === 'error') break
+    if (item?.thenDone || item?.status === 'error') break
   }
   assert.equal(item?.status, 'done', JSON.stringify(item))
-  step('kesit indi', JSON.stringify(item.media))
-
+  assert.ok(item.thenDone, 'düzenleme sonuçlanmadı')
+  step('kesit indi ve düzenlendi', JSON.stringify(item.media))
   await button('İndirilenler').first().click()
-  await button('Diğer işlemler').first().click()
-  await page.getByRole('menuitem', { name: 'Düzenle' }).click()
-  await dialog.getByLabel('Bulanık dolgu').check()
-  const burn = dialog.getByLabel('Altyazıyı görüntüye işle')
-  const subtitled = await burn.isEnabled()
-  if (subtitled) await burn.check()
-  await dialog.getByLabel('Ses düzeyini eşitle').check()
-  await shot('5-duzenle')
-  await button('Dosyayı oluştur').click()
-  await page.getByText('Dosya hazır', { exact: true }).waitFor({ timeout: 180_000 })
+  await page.getByText('Dosya hazır', { exact: true }).waitFor()
   await shot('6-bitti')
   const made = (await readdir(folder, { recursive: true })).find((n) => n.endsWith('(dikey).mp4'))
   assert.ok(made, 'dikey dosya yok')
   const probe = execFileSync(join(root, 'resources/bin/ffprobe.exe'), ['-v', 'error', '-show_entries', 'stream=codec_name,width,height:format=duration', '-of', 'compact', join(folder, made)], { encoding: 'utf8' })
   assert.match(probe, /width=1080\|height=1920/)
-  step('dikey dosya', `altyazı ${subtitled ? 'işlendi' : 'YOK'} ${probe.replace(/\s+/g, ' ')}`)
+  step('dikey dosya', `${item.warnings?.length ? `uyarı ${JSON.stringify(item.warnings)} ` : ''}${probe.replace(/\s+/g, ' ')}`)
   if (process.env.SHOTS) execFileSync(join(root, 'resources/bin/ffmpeg.exe'), ['-y', '-v', 'error', '-ss', '5', '-i', join(folder, made), '-frames:v', '1', join(process.env.SHOTS, '7-kare.png')])
 
   await button('Araştır').first().click()
   await button('Araştırmayı temizle').click()
-  await page.getByText('İzlenen kanallar').waitFor()
+  await page.getByRole('heading', { name: 'İzlenen kanallar' }).waitFor()
   await shot('9-izlenen')
   assert.deepEqual(errors, [])
   console.log('GEÇTİ')

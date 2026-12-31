@@ -155,6 +155,25 @@ export function decodeText(data: Uint8Array, language: 'tr' | 'en'): string {
 /** Kaynağın yazı tipi, boy ve konum etiketleri atılır: görünümü biz belirleriz. */
 export const plainSrt = (text: string): string => text.replace(/<\/?[a-zA-Z][^<>\n]{0,200}>|\{[^{}\n]{0,200}\}/g, '')
 
+/** Genişliği olmayan boşluklar; emoji ve Farsça birleştiricileri dışında. */
+export const INVISIBLE = /[\u200B\u2060\uFEFF]/g
+
+/** Biçimli altyazı aynı satırı gölge için aynı anda birkaç kez yazabilir: işlenince üst üste binerdi. */
+export function uniqueSrt(text: string): string {
+  let last: { start: number; body: string } | undefined
+  const kept: string[] = []
+  for (const block of text.replace(INVISIBLE, '').split(/\r?\n(?:[ \t]*\r?\n)+/)) {
+    const at = /(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->[^\n]*\n([\s\S]*)/.exec(block)
+    if (!at) continue
+    const start = Number(at[1]) * 3600 + Number(at[2]) * 60 + Number(at[3]) + Number(at[4]) / 1000
+    const body = at[5]!.replace(/\s+/g, ' ').trim()
+    if (!body || (last?.body === body && start - last.start < 0.3)) continue
+    last = { start, body }
+    kept.push(block.trim())
+  }
+  return kept.length ? `${kept.join('\n\n')}\n` : ''
+}
+
 // ---- sessizlik ----
 
 export interface Range { start: number; end: number }

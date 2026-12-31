@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import { measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
 import { baseArgs, networkArgs } from './engine/args'
+import { INVISIBLE } from './engine/edit'
 import { EngineError, mapError, toFailure } from './engine/errors'
 import { entryDate, type RawInfo } from './engine/info'
 import type { Engines } from './engine/paths'
@@ -140,10 +141,16 @@ export function pickCaption({ language, manual, auto }: Captions, ui: string): {
 
 export function parseJson3(text: string): TranscriptLine[] {
   const data: unknown = JSON.parse(text)
-  return list(isObject(data) ? data.events : undefined).flatMap((event) => {
-    const line = list(event.segs).map((s) => (typeof s.utf8 === 'string' ? s.utf8 : '')).join('').replace(/\s+/g, ' ').trim()
-    return line ? [{ start: (num(event.tStartMs) ?? 0) / 1000, text: line }] : []
-  })
+  const lines: TranscriptLine[] = []
+  for (const event of list(isObject(data) ? data.events : undefined)) {
+    // Biçimli altyazılar araya görünmez boşluk koyar.
+    const text = list(event.segs).map((s) => (typeof s.utf8 === 'string' ? s.utf8 : '')).join('').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
+    const start = (num(event.tStartMs) ?? 0) / 1000
+    const last = lines.at(-1)
+    // Gölge ya da çerçeve için aynı satır aynı anda birkaç kez yazılmış olabilir.
+    if (text && !(last?.text === text && start - last.start < 0.3)) lines.push({ start, text })
+  }
+  return lines
 }
 
 export class Research {

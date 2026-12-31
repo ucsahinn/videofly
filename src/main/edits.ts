@@ -7,7 +7,7 @@ import type { AppEvent, EditJob, EditRequest, EditSteps, ErrorCode, Result } fro
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
   decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
-  plainSrt, probeSource, silenceArgs, snapRanges, totalLength, type Plan, type Range, type SourceInfo, type SubtitleSource
+  plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
 import { FORMAT_GUARD } from './engine/args'
 import { EngineError, toFailure } from './engine/errors'
@@ -453,7 +453,7 @@ export class Edits {
       ['-y', '-v', 'error', ...FORMAT_GUARD, '-i', input, '-map', `0:s:${stream}`, '-c:s', 'srt', '-fs', String(SRT_LIMIT), srt], { ...this.options(signal), timeoutMs: 10 * 60_000 })
     if (signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code !== 0) throw editError(result.stderr)
-    await writeFile(srt, plainSrt(await readFile(srt, 'utf8')), 'utf8')
+    await writeFile(srt, uniqueSrt(plainSrt(await readFile(srt, 'utf8'))), 'utf8')
     return 'subs.srt'
   }
 }

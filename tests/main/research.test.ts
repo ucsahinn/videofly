@@ -283,6 +283,8 @@ describe('research', () => {
     expect(pickCaption({ language: 'ja', manual: ['de'], auto }, 'tr')).toEqual({ lang: 'ja-orig', auto: true })
     expect(pickCaption({ manual: [], auto }, 'tr')).toEqual({ lang: 'ja-orig', auto: true })
     expect(pickCaption({ manual: [], auto: [] }, 'tr')).toBeNull()
+    const layered = [0, 0, 100, 5000].map((tStartMs) => ({ tStartMs, segs: [{ utf8: 'bir \u200b \u200b iki' }] }))
+    expect(parseJson3(JSON.stringify({ events: layered }))).toEqual([{ start: 0, text: 'bir iki' }, { start: 5, text: 'bir iki' }])
     expect(parseJson3(JSON.stringify({ events: [{ tStartMs: 1500, segs: [{ utf8: 'mer' }, { utf8: 'haba\n' }] }, { segs: [{ utf8: '\n' }] }, {}] })))
       .toEqual([{ start: 1.5, text: 'merhaba' }])
   })

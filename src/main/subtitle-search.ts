@@ -6,7 +6,7 @@ import { fold } from '@shared/insights'
 import type { Result, SubtitleHit } from '@shared/types'
 import { FORMAT_GUARD } from './engine/args'
 import { SRT_LIMIT } from './engine/clip'
-import { decodeText, findSidecars, plainSrt, probeSource } from './engine/edit'
+import { decodeText, findSidecars, INVISIBLE, plainSrt, probeSource } from './engine/edit'
 import { toFailure } from './engine/errors'
 import type { Engines } from './engine/paths'
 import { run } from './engine/run'
@@ -34,7 +34,7 @@ const ASS = /^Dialogue:[^,]*,\s*(\d+):(\d{2}):(\d{2})[.](\d{1,3}),(?:[^,]*,){7}(
 const seconds = (h: string | undefined, m: string, s: string, f: string): number => Number(h ?? 0) * 3600 + Number(m) * 60 + Number(s) + Number(`0.${f}`)
 
 const clean = (line: string): string =>
-  plainSrt(line.replace(/<[\d:.]+>/g, ''))
+  plainSrt(line.replace(/<[\d:.]+>/g, '').replace(INVISIBLE, ''))
     .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
     .trim()
