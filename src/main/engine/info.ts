@@ -137,7 +137,7 @@ function audioLanguages(formats: RawFormat[]): { tracks: LangOption[]; original?
   return { tracks: langs.size > 1 ? [...langs.keys()].map((code) => ({ code, name: langName(code) })) : [], original }
 }
 
-const entryDate = (raw: RawInfo): number | undefined =>
+export const entryDate = (raw: RawInfo): number | undefined =>
   raw.timestamp ?? raw.release_timestamp ?? (raw.upload_date ? Date.parse(raw.upload_date.replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3')) / 1000 || undefined : undefined)
 
 /**

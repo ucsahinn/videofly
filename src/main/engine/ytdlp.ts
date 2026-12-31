@@ -12,6 +12,8 @@ export interface QueryOptions {
   signal?: AbortSignal
   /** Yalnız ilk N öğe. */
   limit?: number
+  /** Ek yt-dlp seçenekleri (yorumlar gibi). */
+  extra?: string[]
 }
 
 /** İndirmeden bilgi alır; listeler düz (öğe başına istek yok) döner. */
@@ -27,6 +29,7 @@ export async function query(engines: Engines, options: QueryOptions): Promise<Ra
     // Kanal sekmelerinde yayın tarihi yaklaşık ("3 gün önce") olarak çıkar; ek istek gerektirmez.
     '--extractor-args', 'youtubetab:approximate_date',
     ...(options.limit ? ['--playlist-end', String(options.limit)] : []),
+    ...(options.extra ?? []),
     '--', options.target
   ]
   const result = await run(paths.ytdlp, args, {

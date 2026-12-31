@@ -12,7 +12,7 @@ interface Props {
 }
 
 /** İletişim kutusu açıkken erişilemeyen her şey; pencere düğmeleri ve bildirimler açık kalır. */
-const BEHIND = '.app > .view, .titlebar > :not(.titlebar-end), .titlebar-end > :not(.caption-buttons)'
+const BEHIND = '.app > .view, .app > .edits, .titlebar > :not(.titlebar-end), .titlebar-end > :not(.caption-buttons)'
 const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]'
 
 function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {

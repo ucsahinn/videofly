@@ -1,4 +1,5 @@
 import { writeFile } from 'node:fs/promises'
+import { extname } from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
 import type { AddRequest, AppEvent, Diagnostic, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
 import type { AppUpdater } from './app-update'
@@ -10,9 +11,12 @@ import { toFailure } from './engine/errors'
 import { fileActions } from './files'
 import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
+import { safeName } from './lib/filenames'
 import { toSections } from './lib/lists'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
+import type { Edits } from './edits'
+import type { Research } from './research'
 import type { ShortcutService } from './shortcuts'
 import { isObject, toPreset } from './settings'
 import { strings } from './strings'
@@ -24,6 +28,8 @@ export interface IpcDeps {
   store: Store
   queue: Queue
   subscriptions: Subscriptions
+  research: Research
+  edits: Edits
   accounts: Accounts
   sites: SiteWindows
   engine: EngineUpdater
@@ -57,7 +63,17 @@ const site = (v: unknown): SiteId => {
   return v as SiteId
 }
 
-type Invokable = Exclude<keyof VideoflyApi, 'onEvent' | 'startDrag'>
+const TEXT_MAX = 5_000_000
+const TEXT_TYPES = ['.txt', '.csv', '.md', '.srt', '.json']
+
+/** Arayüzden gelen ad yalnız öneridir: klasör ve çalıştırılabilir uzantı taşıyamaz. */
+export function textName(name: string): string {
+  const ext = extname(name).toLowerCase()
+  const known = TEXT_TYPES.includes(ext)
+  return `${safeName(known ? name.slice(0, -ext.length) : name, 100, 'videofly')}${known ? ext : '.txt'}`
+}
+
+type Invokable =Exclude<keyof VideoflyApi, 'onEvent' | 'startDrag'>
 
 export function registerIpc(deps: IpcDeps): void {
   const { store, queue } = deps
@@ -89,6 +105,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('snapshot', (): Snapshot => ({
     downloads: queue.list(),
     subscriptions: store.state.subscriptions.map(toPublicSub),
+    watched: deps.research.list(),
     accounts: deps.accounts.list(),
     settings: store.state.settings,
     engine: deps.engine.get(),
@@ -142,6 +159,36 @@ export function registerIpc(deps: IpcDeps): void {
   handle('updateSubscription', (id, patch) => deps.subscriptions.update(text(id), gate.strip(object(patch), 'folder')))
   handle('unsubscribe', (id) => deps.subscriptions.remove(text(id)))
   handle('checkSubscriptions', (id) => deps.subscriptions.check(typeof id === 'string' ? id : undefined))
+
+  handle('research', (value) => deps.research.research(text(value, 4000)))
+  handle('trends', () => deps.research.trends())
+  handle('researchTranscript', (url) => deps.research.transcript(text(url, 4000)))
+  handle('researchComments', (url) => deps.research.comments(text(url, 4000)))
+  handle('saveText', async (name, content) => {
+    // Kesilmiş dosya yazmaktansa reddedilir.
+    if (typeof content !== 'string' || Buffer.byteLength(content) > TEXT_MAX) {
+      return { ok: false, error: { code: 'unsupported', detail: 'metin çok büyük' } }
+    }
+    const defaultPath = textName(text(name, 300))
+    const target = await dialog.showSaveDialog(deps.window()!, {
+      defaultPath, filters: [{ name: 'Text', extensions: [extname(defaultPath).slice(1)] }]
+    })
+    if (target.canceled || !target.filePath) return { ok: true, value: null }
+    try {
+      await writeFile(target.filePath, content, 'utf8')
+      return { ok: true, value: target.filePath }
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  })
+  handle('watchChannel', (url) => deps.research.watch(text(url, 4000)))
+  handle('unwatchChannel', (id) => deps.research.unwatch(text(id, 40)))
+  handle('checkWatched', (id) => deps.research.checkWatched(typeof id === 'string' ? id : undefined))
+
+  handle('editInfo', (id) => deps.edits.info(id))
+  handle('edit', (req) => deps.edits.edit(req))
+  handle('cancelEdit', (jobId) => deps.edits.cancel(jobId))
+  handle('showEdit', (jobId) => deps.edits.showResult(jobId))
 
   handle('openSite', (id) => deps.sites.open(site(id)))
   handle('disconnectAccount', async (id) => {

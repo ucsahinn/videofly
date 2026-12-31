@@ -1,0 +1,268 @@
+import { Copy, ExternalLink } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { averagePerHour, engagement, peaks } from '@shared/insights'
+import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
+import { api } from '../../api'
+import { Thumb } from '../../components/Thumb'
+import { errorText, useLang, useT } from '../../i18n'
+import { formatDuration, formatNumber } from '../../lib/format'
+import {
+  clipAt, compact, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter
+} from '../../lib/research'
+import { copyText, runResearch, unwatchChannel, watchChannel } from '../../store/research'
+import { useStore } from '../../store/store'
+import { Heatmap } from './Heatmap'
+import { Explain, Multiple } from './parts'
+
+/** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
+type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
+
+function useLazy<T>(load: () => Promise<Result<T>>) {
+  const [state, setState] = useState<Lazy<T>>({ status: 'idle' })
+  const pending = useRef<Promise<Result<T>> | null>(null)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  const fetch = async (): Promise<Result<T>> => {
+    if (state.status === 'done') return { ok: true, value: state.value }
+    if (pending.current) return pending.current
+    setState({ status: 'loading' })
+    pending.current = load().catch((): Result<T> => ({ ok: false, error: { code: 'unknown', detail: '' } }))
+    const result = await pending.current
+    pending.current = null
+    if (alive.current) setState(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    return result
+  }
+  return { state, fetch }
+}
+
+const cut = (url: string, clip: Clip) => useStore.setState({ dialog: { type: 'options', url, clip, again: true } })
+
+export function VideoReport({ data }: { data: VideoResearch }) {
+  const t = useT()
+  const lang = useLang()
+  const watched = useStore((s) => s.watched.find((w) => !!data.channelUrl && sameChannel(w.url, data.channelUrl)))
+  const transcript = useLazy<Transcript | null>(() => api().researchTranscript(data.url))
+  const comments = useLazy<ResearchComment[]>(() => api().researchComments(data.url))
+  const [copying, setCopying] = useState(false)
+
+  const perHour = averagePerHour(data.views, data.publishedAt, Date.now())
+  const ratio = engagement(data)
+  const n = (value: number) => formatNumber(value, lang)
+  const numbers = [
+    data.multiple !== undefined && data.channelMedian !== undefined && t.research.versus(multipleNumber(data.multiple, lang), compact(data.channelMedian, lang)),
+    data.views !== undefined && t.research.views(n(data.views)),
+    perHour !== undefined && t.research.perHour(n(Math.round(perHour))),
+    ratio !== undefined && t.research.engagement(percent(ratio, lang)),
+    data.likes !== undefined && t.research.likes(n(data.likes)),
+    data.comments !== undefined && t.research.commentCount(n(data.comments)),
+    data.followers !== undefined && t.research.followers(compact(data.followers, lang)),
+    data.publishedAt !== undefined && t.research.published(new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }))
+  ].filter((s): s is string => !!s)
+  const moments = peaks(data.heatmap)
+
+  const copyPrompt = async () => {
+    if (copying) return
+    setCopying(true)
+    const result = await transcript.fetch()
+    const lines = result.ok ? (result.value?.lines ?? null) : null
+    await copyText(promptText(data, numbers, lines, t.research.prompt), lines ? t.research.promptCopied : t.research.promptCopiedBare)
+    setCopying(false)
+  }
+
+  return (
+    <article>
+      <div className="video-hero">
+        <Thumb src={data.thumb} state="done">
+          {data.duration !== undefined && <span className="thumb-time">{formatDuration(data.duration)}</span>}
+        </Thumb>
+        <div>
+          <h2 tabIndex={-1} dir="auto">{data.title}</h2>
+          {data.author && (
+            <p>
+              {data.channelUrl ? (
+                <button type="button" className="link" onClick={() => void runResearch(data.channelUrl!, true)}><bdi>{data.author}</bdi></button>
+              ) : (
+                <bdi>{data.author}</bdi>
+              )}
+            </p>
+          )}
+          <Multiple value={data.multiple} />
+        </div>
+      </div>
+      <p className="summary">{numbers.join(' ')}</p>
+      {data.multiple !== undefined && <Explain />}
+
+      <div className="research-actions">
+        <button type="button" className="button is-primary" onClick={() => useStore.setState({ dialog: { type: 'options', url: data.url } })}>{t.search.get}</button>
+        <button type="button" className="button" aria-disabled={copying || undefined} onClick={() => void copyPrompt()}>
+          <Copy size={15} aria-hidden /> {t.research.copyPrompt}
+        </button>
+        {data.thumbUrl && (
+          <button type="button" className="button" onClick={() => void api().openExternal(data.thumbUrl!)}>
+            <ExternalLink size={15} aria-hidden /> {t.research.cover}
+          </button>
+        )}
+        {data.channelUrl && (watched ? (
+          <button type="button" className="button" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
+        ) : (
+          <button type="button" className="button" onClick={() => void watchChannel(data.channelUrl!)}>{t.research.watch}</button>
+        ))}
+      </div>
+      <p className="hint">{t.research.promptNote}</p>
+
+      <section aria-labelledby="replay-heading">
+        <h3 id="replay-heading">{t.research.replay}</h3>
+        {data.heatmap.length ? (
+          <>
+            <Heatmap data={data} moments={moments} />
+            {moments.length ? (
+              <ul className="moments">
+                {moments.map((m) => {
+                  const range = `${formatDuration(m.start)} - ${formatDuration(m.end)}`
+                  const chapter = data.chapters.filter((c) => c.start <= (m.start + m.end) / 2).at(-1)
+                  return (
+                    <li key={m.start}>
+                      <span>{range}</span>
+                      {chapter && <span className="hint" dir="auto">{chapter.title}</span>}
+                      <button type="button" className="button is-small" aria-label={`${t.research.cutMoment}: ${range}`} onClick={() => cut(data.url, { start: m.start, end: m.end })}>
+                        {t.research.cutMoment}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="hint">{t.research.noPeaks}</p>
+            )}
+          </>
+        ) : (
+          <p className="hint">{t.research.noReplay}</p>
+        )}
+      </section>
+
+      {data.tags.length > 0 && (
+        <section aria-labelledby="tags-heading">
+          <div className="section-head">
+            <h3 id="tags-heading">{t.research.tags}</h3>
+            <button type="button" className="text-button" onClick={() => void copyText(data.tags.join(', '), t.row.copied)}>
+              <Copy size={15} aria-hidden /> {t.research.copyTags}
+            </button>
+          </div>
+          <p className="tags" dir="auto">{data.tags.join(', ')}</p>
+        </section>
+      )}
+
+      {data.description && (
+        <details className="explain">
+          <summary>{t.research.description}</summary>
+          <p className="description" dir="auto">{data.description}</p>
+        </details>
+      )}
+
+      <TranscriptSection data={data} transcript={transcript} />
+      <CommentSection comments={comments} />
+    </article>
+  )
+}
+
+function Failed({ code, retry }: { code: ErrorCode; retry: () => void }) {
+  const t = useT()
+  const message = code === 'unknown' ? { what: t.subs.operationFailed, next: '' } : errorText(t, code, 'youtube')
+  return (
+    <div className="research-failure">
+      <p role="alert">{message.what} {message.next}</p>
+      <button type="button" className="button is-small" onClick={retry}>{t.update.retry}</button>
+    </div>
+  )
+}
+
+function TranscriptSection({ data, transcript }: { data: VideoResearch; transcript: ReturnType<typeof useLazy<Transcript | null>> }) {
+  const t = useT()
+  const lang = useLang()
+  const [query, setQuery] = useState('')
+  const [all, setAll] = useState(false)
+  const { state, fetch } = transcript
+  const value = state.status === 'done' ? state.value : null
+  const lines = value ? (query.trim() ? searchLines(value.lines, query, lang) : all ? value.lines : opening(value.lines)) : []
+
+  return (
+    <section aria-labelledby="transcript-heading">
+      <h3 id="transcript-heading">{t.research.transcript}</h3>
+      {state.status === 'idle' && <button type="button" className="button is-small" onClick={() => void fetch()}>{t.research.getTranscript}</button>}
+      {state.status === 'loading' && <p className="hint" role="status">{t.research.loadingTranscript}</p>}
+      {state.status === 'error' && <Failed code={state.code} retry={() => void fetch()} />}
+      {state.status === 'done' && !value?.lines.length && <p className="hint" role="status">{t.research.noTranscript}</p>}
+      {!!value?.lines.length && (
+        <>
+          {value.auto && <p className="hint">{t.research.autoTranscript}</p>}
+          <input className="input research-search" type="search" value={query} aria-label={t.research.searchTranscript} placeholder={t.research.searchTranscript} onChange={(e) => setQuery(e.target.value)} />
+          {!query.trim() && !all && <h4>{t.research.opening}</h4>}
+          {query.trim() && <p className="hint" role="status">{t.research.matches(lines.length)}</p>}
+          <ol className="lines">
+            {lines.map((line, i) => (
+              <li key={`${line.start}-${i}`}>
+                <button type="button" className="link" title={t.research.cutFrom} aria-label={`${t.research.cutFrom}: ${formatDuration(line.start)}`} onClick={() => cut(data.url, clipAt(line.start, data.duration))}>
+                  {formatDuration(line.start)}
+                </button>
+                <span dir="auto">{line.text}</span>
+              </li>
+            ))}
+          </ol>
+          {!query.trim() && value.lines.length > opening(value.lines).length && (
+            <button type="button" className="text-button is-accent" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? t.research.onlyOpening : t.research.allTranscript}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function CommentSection({ comments }: { comments: ReturnType<typeof useLazy<ResearchComment[]>> }) {
+  const t = useT()
+  const lang = useLang()
+  const [filter, setFilter] = useState<CommentFilter>('all')
+  const { state, fetch } = comments
+  const shown = state.status === 'done' ? filterComments(state.value, filter) : []
+
+  return (
+    <section aria-labelledby="comments-heading">
+      <h3 id="comments-heading">{t.research.comments}</h3>
+      {state.status === 'idle' && <button type="button" className="button is-small" onClick={() => void fetch()}>{t.research.getComments}</button>}
+      {state.status === 'loading' && <p className="hint" role="status">{t.research.loadingComments}</p>}
+      {state.status === 'error' && <Failed code={state.code} retry={() => void fetch()} />}
+      {state.status === 'done' && (
+        <>
+          <fieldset className="filters">
+            <legend className="sr-only">{t.list.filter}</legend>
+            {(['all', 'questions', 'likes'] as const).map((id) => (
+              <label key={id} className="check">
+                <input type="radio" name="comment-filter" checked={filter === id} onChange={() => setFilter(id)} />
+                <span>{t.research.commentFilters[id]}</span>
+              </label>
+            ))}
+          </fieldset>
+          {!shown.length && <p className="hint" role="status">{t.research.noComments}</p>}
+          <ul className="comments">
+            {shown.map((comment, i) => (
+              <li key={i}>
+                <p dir="auto">{comment.text}</p>
+                <p className="row-meta">
+                  {comment.author && <span>{comment.author}</span>}
+                  {comment.byOwner && <span>{t.research.byOwner}</span>}
+                  <span>{t.research.commentLikes(formatNumber(comment.likes, lang))}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
+}

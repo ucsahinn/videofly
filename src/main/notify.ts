@@ -1,6 +1,6 @@
 import { basename } from 'node:path'
 import { Notification, shell } from 'electron'
-import type { AppUpdate, Download, Settings } from '@shared/types'
+import type { AppUpdate, Download, ResearchVideo, Settings } from '@shared/types'
 import { strings } from './strings'
 
 /** Bildirim gösterilince ya da Windows reddedince (error) çağrılır. */
@@ -58,7 +58,18 @@ export function createFailureNotifier(settings: () => Settings, icon: string, fo
   }))
 }
 
-/** Yeni sürüm: pencereye bakılmıyorsa sürüm başına bir bildirim; soru pencerede bekler. */
+/** İzlenen kanalda ortancayı katlayan video; video başına bir kez çağrılır. */
+export function createBreakoutNotifier(settings: () => Settings, icon: string, show: () => void): (video: ResearchVideo, channel: string) => void {
+  return (video, channel) => {
+    const { notifications, language } = settings()
+    if (!notifications || !Notification.isSupported()) return
+    const t = strings(language)
+    const times = (video.multiple ?? 0).toLocaleString(language, { maximumFractionDigits: 1 })
+    notify({ title: t.breakoutTitle(channel), body: t.breakoutBody(times, video.title), click: show }, icon)
+  }
+}
+
+/** Yeni sürüm:pencereye bakılmıyorsa sürüm başına bir bildirim; soru pencerede bekler. */
 export function createUpdateNotifier(settings: () => Settings, icon: string, focused: () => boolean, show: () => void): (update: AppUpdate) => void {
   let told: string | undefined
   return ({ state, version }) => {

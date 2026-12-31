@@ -227,7 +227,11 @@ export async function add(request: AddRequest): Promise<AddResult> {
 /** Yapıştırma ve sürükle-bırak: bağlantı varsa hemen indirir, yoksa arama alanına koyar. */
 export function takeText(text: string): void {
   const links = extractLinks(text)
-  if (links.length) {
+  if (useStore.getState().view === 'research') {
+    const query = links[0] ?? text.trim().slice(0, 200)
+    // research.ts bu dosyayı kullandığı için döngü olmasın diye geç yüklenir.
+    if (query) void import('./research').then((m) => m.runResearch(query))
+  } else if (links.length) {
     useStore.setState({ view: 'downloads', field: '', search: null })
     void add({ text: links.join('\n') })
   } else if (text.trim()) {

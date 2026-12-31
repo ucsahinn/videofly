@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shared/insights'
+import type { ChannelResearch } from '@shared/types'
+import { useLang, useT } from '../../i18n'
+import { compact, fileName, multipleNumber, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
+import { saveCsv, unwatchChannel, watchChannel } from '../../store/research'
+import { useStore } from '../../store/store'
+import { Explain, VideoList } from './parts'
+
+export function ChannelReport({ data }: { data: ChannelResearch }) {
+  const t = useT()
+  const lang = useLang()
+  const watched = useStore((s) => s.watched.find((w) => sameChannel(w.url, data.url)))
+  const [tab, setTab] = useState<'videos' | 'shorts'>(data.videos.length || !data.shorts.length ? 'videos' : 'shorts')
+  const [sort, setSort] = useState<SortKey>('newest')
+  const [adding, setAdding] = useState(false)
+  const videos = data[tab]
+
+  const median = tab === 'videos' ? (data.medianViews ?? medianViews(videos)) : medianViews(videos)
+  const recent = recentUploads(videos, Date.now())
+  const lengths = lengthPatterns(videos)
+  const best = lengths.length > 1 ? [...lengths].sort((a, b) => b.multiple - a.multiple)[0] : undefined
+  const titles = titlePatterns(videos, 5)
+  const dated = videos.some((v) => v.publishedAt !== undefined)
+  const sentences = [
+    median !== undefined && t.research.summaryMedian(compact(median, lang), tab === 'shorts'),
+    dated && t.research.summaryRecent(recent, recent === videos.length && videos.length >= 15, tab === 'shorts'),
+    best && best.multiple > 1 && t.research.summaryLength(t.research.lengths[best.key], multipleNumber(best.multiple, lang), best.count),
+    titles.length > 0 && t.research.summaryWords(titles.map((p) => `“${p.key}”`).join(', '))
+  ].filter((s): s is string => !!s)
+
+  const watch = async () => {
+    if (adding) return
+    setAdding(true)
+    await watchChannel(data.url)
+    setAdding(false)
+  }
+  const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(videos, sort), t.research.csvHeaders, lang))
+
+  return (
+    <article>
+      <div className="section-head">
+        <h2 tabIndex={-1} dir="auto">{data.title}</h2>
+        <div>
+          {watched ? (
+            <button type="button" className="button is-small" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
+          ) : (
+            <button type="button" className="button is-small is-primary" aria-disabled={adding || undefined} onClick={() => void watch()}>{t.research.watch}</button>
+          )}
+          <button type="button" className="button is-small" disabled={!videos.length} onClick={csv}>{t.research.csv}</button>
+        </div>
+      </div>
+
+      {data.shorts.length > 0 && (
+        <fieldset className="segmented research-switch">
+          <legend className="sr-only">{t.collection.tabs}</legend>
+          {(['videos', 'shorts'] as const).map((kind) => (
+            <label key={kind}>
+              <input type="radio" name="channel-tab" checked={tab === kind} onChange={() => setTab(kind)} />
+              <span>{t.collection.sections[kind]}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+
+      {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
+      <Explain />
+      <VideoList videos={videos} sort={sort} onSort={setSort} empty={t.research.noVideos} />
+    </article>
+  )
+}

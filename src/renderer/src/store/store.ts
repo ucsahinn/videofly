@@ -1,15 +1,16 @@
 import { create } from 'zustand'
-import type { AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis } from '@shared/types'
+import type { AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis, Clip, EditJob, Research } from '@shared/types'
 import { DEFAULT_PRESET } from '@shared/types'
 import { api } from '../api'
 import type { ListView } from '../lib/list'
 import { EMPTY_SELECTION, type Selection } from '../lib/selection'
 import { canConnect } from '../lib/sites'
 
-export type View = 'downloads' | 'subscriptions' | 'settings'
+export type View = 'downloads' | 'subscriptions' | 'research' | 'settings'
 
 export type Dialog =
-  | { type: 'options'; url: string; preset?: Preset; again?: boolean }
+  | { type: 'options'; url: string; preset?: Preset; again?: boolean; clip?: Clip }
+  | { type: 'edit'; id: string }
   | { type: 'collection'; id: string }
   | { type: 'collectionPreview'; analysis: CollectionAnalysis }
   | { type: 'update' }
@@ -30,9 +31,23 @@ export interface SearchState {
   added: string[]
 }
 
+export interface ResearchState {
+  field: string
+  /** Son aranan metin; yeniden deneme için. */
+  query: string
+  loading: boolean
+  result: Research | null
+  error: { code: ErrorCode; detail: string } | null
+  /** "Geri" ile dönülecek raporlar. */
+  back: Research[]
+}
+
 export interface State extends Omit<Snapshot, 'downloads'> {
   downloads: Record<string, Download>
   view: View
+  research: ResearchState
+  /** Bu oturumdaki düzenleme işleri; pencere kapansa da kalır. */
+  edits: Record<string, EditJob>
   settingsSection: string | null
   /** Son tanılama; görünüm değişince kaybolmaz. */
   diagnosis: { running: boolean; results: Diagnostic[] } | null
@@ -51,7 +66,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, subscriptions: [], accounts: [], appVersion: '', maximized: false,
+  downloads: {}, subscriptions: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -60,7 +75,7 @@ const INITIAL: State = {
     cookieSource: 'none', cookieFile: ''
   },
   engine: { ready: true, updating: false }, shortcuts: null, firstRun: false, update: null, diagnosis: null,
-  view: 'downloads', settingsSection: null, field: '', search: null,
+  view: 'downloads', research: { field: '', query: '', loading: false, result: null, error: null, back: [] }, edits: {}, settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
   selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: '', late: {}
 }
@@ -118,6 +133,17 @@ export function applyEvent(event: AppEvent): void {
     }
     case 'subscription-removed':
       useStore.setState({ subscriptions: state.subscriptions.filter((s) => s.id !== event.id) })
+      break
+    case 'watched': {
+      const exists = state.watched.some((w) => w.id === event.item.id)
+      useStore.setState({ watched: exists ? state.watched.map((w) => (w.id === event.item.id ? event.item : w)) : [event.item, ...state.watched] })
+      break
+    }
+    case 'watched-removed':
+      useStore.setState({ watched: state.watched.filter((w) => w.id !== event.id) })
+      break
+    case 'edit':
+      useStore.setState({ edits: { ...state.edits, [event.job.id]: event.job } })
       break
     case 'accounts': {
       const before = new Set(state.accounts.filter((a) => a.connected).map((a) => a.site))

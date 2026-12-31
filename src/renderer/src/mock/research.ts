@@ -1,0 +1,176 @@
+/** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". */
+import { medianViews, withMultiples } from '@shared/insights'
+import type { AppEvent, EditJob, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
+import { still } from './thumbs'
+
+const HOUR = 3_600_000
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const ok = <T>(value: T): Result<T> => ({ ok: true, value })
+const fail = (code: 'network' | 'unknown' | 'unsupported', detail = 'mock'): Result<never> => ({ ok: false, error: { code, detail } })
+
+const TITLES = [
+  'Ormanda tek başıma kulübe kurdum', '-20 derecede çadırda bir gece', 'Kulübe turu: her şey yerli yerinde', 'Göl kıyısında kahvaltı',
+  'Yeni balta ile ilk deneme', 'Kulübe için taş ocak yaptım', 'Yağmurda kamp nasıl kurulur?', 'Sessiz bir sabah yürüyüşü',
+  'Kışa hazırlık: odun istifi', '=Formül gibi başlayan bir başlık', 'Eski sobayı onardım', 'Nehirden su arıtma denemesi'
+]
+const VIEWS = [82, 96, 410, 74, 88, 340, 91, 66, 120, 79, 85, 101]
+
+function videos(count: number, short = false): ResearchVideo[] {
+  const now = Date.now()
+  return withMultiples(
+    Array.from({ length: count }, (_, i): ResearchVideo => ({
+      id: `${short ? 's' : 'v'}${i}`,
+      url: `https://www.youtube.com/watch?v=${short ? 'kisa' : 'arastir'}${i}`,
+      title: `${TITLES[(i + (short ? 4 : 0)) % TITLES.length]}${i >= TITLES.length ? ` ${i + 1}` : ''}`,
+      thumb: still(i),
+      duration: short ? 20 + ((i * 7) % 40) : [190, 420, 840, 1500][i % 4],
+      short,
+      views: VIEWS[i % VIEWS.length]! * 1000 + i * 137,
+      publishedAt: now - (i * 4 + 1) * 24 * HOUR,
+      exact: i < 15
+    }))
+  )
+}
+
+const channel = (): Research => {
+  const list = videos(36)
+  return { type: 'channel', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', videos: list, shorts: videos(12, true), medianViews: medianViews(list) }
+}
+
+const video = (url: string): Research => ({
+  type: 'video', url, title: TITLES[0]!, author: 'Kuzey Atölyesi', channelUrl: 'https://www.youtube.com/@kuzeyatolyesi', thumb: still(0),
+  thumbUrl: 'https://i.ytimg.com/vi/mock/maxresdefault.jpg', duration: 754, publishedAt: Date.now() - 19 * 24 * HOUR,
+  views: 412_300, likes: 21_400, comments: 1_280, followers: 236_000,
+  tags: ['kulübe', 'orman', 'kamp', 'tek başına', 'ahşap işçiliği'],
+  description: 'Bu videoda ormanda küçük bir kulübe kuruyorum.\n\n00:00 Giriş\n01:40 Temel',
+  chapters: [{ start: 0, title: 'Giriş' }, { start: 100, title: 'Temel' }, { start: 300, title: 'Duvarlar' }, { start: 560, title: 'Çatı' }],
+  heatmap: Array.from({ length: 100 }, (_, i) => ({
+    start: i * 7.54, end: (i + 1) * 7.54,
+    value: Math.min(1, 0.15 + (i < 3 ? 0.7 : 0) + 0.7 * Math.exp(-((i - 42) ** 2) / 14) + 0.55 * Math.exp(-((i - 78) ** 2) / 8))
+  })),
+  multiple: 4.2, channelMedian: 98_000
+})
+
+const keyword = (term: string): Research => ({
+  type: 'keyword', term,
+  videos: videos(12).map((v, i) => ({ ...v, multiple: undefined, author: ['Kuzey Atölyesi', 'Doğa Defteri', 'Yörünge'][i % 3], title: i % 3 === 0 ? `${term}: ${v.title}` : v.title })),
+  suggestions: [`${term} nasıl yapılır`, `${term} fiyatları`, `${term} turu`, `${term} kışın`]
+})
+
+export function seedWatched(name: string): WatchedChannel[] {
+  if (name === 'empty') return []
+  const list = videos(10)
+  list[0] = { ...list[0]!, perHour: 1240, renames: [{ at: Date.now() - 5 * HOUR, from: 'Kulübe yapımı 1. bölüm' }] }
+  list[2] = { ...list[2]!, perHour: 3900 }
+  return [
+    { id: 'w1', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(1), addedAt: Date.now() - 90 * HOUR, checkedAt: Date.now() - 12 * 60000, checking: false, medianViews: medianViews(list), videos: list },
+    { id: 'w2', url: 'https://www.youtube.com/@dogadefteri', title: 'Doğa Defteri', thumb: still(3), addedAt: Date.now() - 2 * HOUR, checking: false, videos: [], error: { code: 'network', detail: 'mock' } }
+  ]
+}
+
+type ResearchApi = Pick<
+  VideoflyApi,
+  | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
+  | 'editInfo' | 'edit' | 'cancelEdit' | 'showEdit'
+>
+
+export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => void, language: () => 'tr' | 'en'): ResearchApi {
+  const name = params.get('scene') ?? 'busy'
+  let watched = seedWatched(name)
+  const jobs = new Map<string, EditJob>()
+  let abort: (() => void) | undefined
+  const push = (item: WatchedChannel) => {
+    watched = watched.map((w) => (w.id === item.id ? item : w))
+    emit({ type: 'watched', item })
+  }
+  const job = (next: EditJob) => {
+    jobs.set(next.id, next)
+    emit({ type: 'edit', job: next })
+  }
+
+  return {
+    research: async (text) => {
+      abort?.()
+      if (!text) return fail('unknown', 'aborted')
+      const stopped = new Promise<null>((resolve) => (abort = () => resolve(null)))
+      const done = await Promise.race([wait(name === 'slow' || text.includes('yavas') ? 4000 : 600).then(() => true), stopped])
+      if (!done) return fail('unknown', 'aborted')
+      if (name === 'error' || text.includes('hata')) return fail('network')
+      if (/^https?:/.test(text) && !/youtu/.test(text)) return fail('unsupported')
+      if (name === 'empty' || text.includes('yok')) {
+        return ok<Research>(/\/@|\/channel\//.test(text) ? { type: 'channel', url: text, title: 'Boş kanal', videos: [], shorts: [] } : { type: 'keyword', term: text, videos: [], suggestions: [] })
+      }
+      if (/watch\?v=|youtu\.be\/|\/shorts\//.test(text)) return ok(video(text))
+      if (/\/@|\/channel\//.test(text)) return ok(channel())
+      return ok(keyword(text))
+    },
+    trends: async () => {
+      await wait(400)
+      if (name === 'error') return fail('network')
+      const terms = language() === 'tr' ? ['kar tatili', 'yılbaşı sofrası', 'milli takım', 'deprem çantası', 'yeni yıl mesajları'] : ['snow day', 'new year recipes', 'transfer news', 'meteor shower']
+      return ok(name === 'empty' ? [] : terms.map((term, i) => ({ term, traffic: `${(5 - i) * 1000}+` })))
+    },
+    researchTranscript: async (url) => {
+      await wait(name === 'slow' ? 4000 : 500)
+      if (name === 'error') return fail('network')
+      if (url.includes('altyazisiz')) return ok(null)
+      return ok({
+        lang: 'tr', auto: true,
+        lines: Array.from({ length: 90 }, (_, i) => ({ start: i * 8, text: i === 0 ? 'Bugün ormanda tek başıma bir kulübe kuracağım.' : `${i % 7 === 0 ? 'Burada çatı için' : 'Sonra'} tahtaları sırayla yerleştiriyorum, ${i}. adım.` }))
+      })
+    },
+    researchComments: async () => {
+      await wait(name === 'slow' ? 4000 : 500)
+      if (name === 'error') return fail('network')
+      return ok(name === 'empty' ? [] : [
+        { text: 'Bu çatı kışın kar yükünü taşır mı?', likes: 812, author: 'Ayşe', byOwner: false },
+        { text: 'Harika olmuş, emeğine sağlık.', likes: 2400, author: 'Mert', byOwner: false },
+        { text: 'Teşekkürler, ikinci bölüm haftaya.', likes: 390, author: 'Kuzey Atölyesi', byOwner: true },
+        { text: 'Hangi baltayı kullandın, link atar mısın', likes: 57, author: 'Deniz', byOwner: false }
+      ])
+    },
+    saveText: async (fileName) => ok(`D:\\${fileName}`),
+    watchChannel: async (url) => {
+      await wait(500)
+      const found = watched.find((w) => w.url === url)
+      if (found) return ok(found)
+      const item: WatchedChannel = { id: `w${Date.now()}`, url, title: 'Kuzey Atölyesi', thumb: still(2), addedAt: Date.now(), checking: false, checkedAt: Date.now(), videos: videos(8) }
+      watched = [item, ...watched]
+      emit({ type: 'watched', item })
+      return ok(item)
+    },
+    unwatchChannel: async (id) => {
+      watched = watched.filter((w) => w.id !== id)
+      emit({ type: 'watched-removed', id })
+    },
+    checkWatched: async (id) => {
+      const picked = watched.filter((w) => !id || w.id === id)
+      picked.forEach((w) => push({ ...w, checking: true }))
+      await wait(1200)
+      picked.forEach((w) => push({ ...w, checking: false, checkedAt: Date.now() }))
+    },
+    editInfo: async () => {
+      await wait(name === 'slow' ? 4000 : 300)
+      if (name === 'error') return fail('unknown')
+      return ok({ duration: 754, hasAudio: true, hasSubtitles: name !== 'empty', chapters: [{ start: 0, end: 100, title: 'Giriş' }, { start: 100, end: 300, title: 'Temel' }] })
+    },
+    edit: async (request) => {
+      const first: EditJob = { id: `j${Date.now()}`, downloadId: request.id, title: `Düzenlenen dosya (${request.output.toUpperCase()})`, status: 'running', progress: 0 }
+      job(first)
+      let progress = 0
+      const timer = setInterval(() => {
+        if (jobs.get(first.id)?.status !== 'running') return clearInterval(timer)
+        progress += name === 'slow' ? 0.02 : 0.12
+        if (progress < 1) return job({ ...first, progress })
+        clearInterval(timer)
+        job({ ...first, status: 'done', progress: 1, filePath: 'D:\\duzenlenen.mp4' })
+      }, 500)
+      return ok(first)
+    },
+    cancelEdit: async (id) => {
+      const current = jobs.get(id)
+      if (current) job({ ...current, status: 'cancelled' })
+    },
+    showEdit: async () => ok(null)
+  }
+}

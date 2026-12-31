@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { CollectionAnalysis, Download, Section, Settings, Subscription } from '@shared/types'
+import type { CollectionAnalysis, Download, Section, Settings, Subscription, WatchedChannel } from '@shared/types'
 import { toSections } from './lib/lists'
 import { channelRoot, isChannelUrl } from './lib/urls'
 import { applySettings, isObject } from './settings'
@@ -40,6 +40,33 @@ export type StoredSubscription = Subscription & {
   /** Yeni eklenen sekmeler: var olan içerikleri indirilmeden görülmüş sayılır. */
   unprimed?: Section[]
 }
+/** İzlenen kanalın durum dosyasındaki kaydı; videolar ve örnekler research.json'da. */
+export type StoredWatch = Pick<WatchedChannel, 'id' | 'url' | 'title' | 'addedAt' | 'checkedAt' | 'error'>
+
+export const WATCH_LIMIT = 25
+export const CHANNEL_ID = /^UC[\w-]{22}$/
+export const channelLink = (id: string) => `https://www.youtube.com/channel/${id}`
+
+/** Diskten ya da yedekten gelen liste: kimlik doğrulanır, adres kimlikten yeniden kurulur. */
+export function toWatched(list: unknown): StoredWatch[] {
+  const found = new Map<string, StoredWatch>()
+  for (const raw of Array.isArray(list) ? list : []) {
+    if (!isObject(raw) || typeof raw.id !== 'string' || !CHANNEL_ID.test(raw.id) || found.has(raw.id)) continue
+    const error = isObject(raw.error) && typeof raw.error.code === 'string' && typeof raw.error.detail === 'string'
+      ? (raw.error as unknown as StoredWatch['error'])
+      : undefined
+    found.set(raw.id, {
+      id: raw.id,
+      url: channelLink(raw.id),
+      title: typeof raw.title === 'string' && raw.title ? raw.title.slice(0, 200) : raw.id,
+      addedAt: typeof raw.addedAt === 'number' && Number.isFinite(raw.addedAt) ? raw.addedAt : 0,
+      checkedAt: typeof raw.checkedAt === 'number' && Number.isFinite(raw.checkedAt) ? raw.checkedAt : undefined,
+      error
+    })
+  }
+  return [...found.values()].slice(0, WATCH_LIMIT)
+}
+
 /** Seçim bekleyen listenin içeriği; durum dosyasına değil kendi dosyasına bir kez yazılır. */
 export interface PendingList {
   analysis: CollectionAnalysis
@@ -53,6 +80,7 @@ export interface State {
   downloads: StoredDownload[]
   subscriptions: StoredSubscription[]
   engineCheckedAt: number
+  watched: StoredWatch[]
 }
 
 export function toPublic(item: StoredDownload): Download {
@@ -117,7 +145,8 @@ export class Store {
       settings: applySettings(defaults, data?.settings),
       downloads: list<StoredDownload>(data?.downloads).map(revive),
       subscriptions: list<StoredSubscription>(data?.subscriptions).map(migrateSub),
-      engineCheckedAt: typeof data?.engineCheckedAt === 'number' ? data.engineCheckedAt : 0
+      engineCheckedAt: typeof data?.engineCheckedAt === 'number' ? data.engineCheckedAt : 0,
+      watched: toWatched(data?.watched)
     }
     this.adoptLists()
   }

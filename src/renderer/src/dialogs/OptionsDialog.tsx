@@ -68,7 +68,13 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   const settings = useStore((s) => s.settings)
   const [preset, setPreset] = useState<Preset>(request.preset ?? settings.preset)
   const [folder, setFolder] = useState(settings.folder)
-  const [clip, setClip] = useState<Clip | null>(null)
+  const [clip, setClip] = useState<Clip | null>(() => {
+    // Araştır ekranından gelen an, videonun süresine sığdırılır.
+    const total = Math.round(analysis.duration ?? 0)
+    if (!request.clip || !total || analysis.isLive) return null
+    const end = Math.min(total, request.clip.end)
+    return { start: Math.max(0, Math.min(request.clip.start, end - 1)), end }
+  })
   const set = (patch: Partial<Preset>) => setPreset((p) => ({ ...p, ...patch }))
 
   const heights = analysis.videoOptions.filter((o, i, all) => all.findIndex((x) => x.height === o.height) === i)

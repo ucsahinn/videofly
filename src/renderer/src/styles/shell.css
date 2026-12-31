@@ -196,3 +196,28 @@
   font: 600 22px var(--font-title);
   pointer-events: none;
 }
+
+/* Dar pencerede üç sekme sığsın: adlar simgeye iner (erişilebilir adlar kalır). */
+@media (max-width: 640px) {
+  .titlebar {
+    gap: 8px;
+    padding-left: 10px;
+  }
+
+  .wordmark-text,
+  .titlebar .settings-label {
+    display: none;
+  }
+
+  .tab {
+    padding: 0 8px;
+  }
+
+  .titlebar-end > .icon-button {
+    padding: 0 8px;
+  }
+
+  .caption-buttons button {
+    width: 40px;
+  }
+}

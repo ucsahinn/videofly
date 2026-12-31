@@ -1,6 +1,7 @@
 import { ArrowDownToLine } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api'
+import { EditJobs } from './components/EditJobs'
 import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { DialogHost } from './dialogs/DialogHost'
@@ -12,6 +13,7 @@ import { add, dict, offerList, offerShortcut, followUpdate, queueDuplicate, remo
 import { onItemChange, useStore } from './store/store'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
+import { ResearchView } from './views/research/ResearchView'
 import { SettingsView } from './views/settings/SettingsView'
 import { SubscriptionsView } from './views/subscriptions/SubscriptionsView'
 import { rowTitle } from './views/downloads/rowText'
@@ -162,13 +164,15 @@ export function App() {
       <TitleBar />
       {view === 'downloads' && <DownloadsView />}
       {view === 'subscriptions' && <SubscriptionsView />}
+      {view === 'research' && <ResearchView />}
       {view === 'settings' && <SettingsView />}
+      <EditJobs />
       <DialogHost />
       <Toasts />
       {over && (
         <div className="drop">
           <ArrowDownToLine size={32} aria-hidden />
-          <p>{t.link.drop}</p>
+          <p>{view === 'research' ? t.research.drop : t.link.drop}</p>
         </div>
       )}
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>

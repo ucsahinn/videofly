@@ -1,0 +1,111 @@
+import type { Research, ErrorCode } from '@shared/types'
+import { api } from '../api'
+import { createSequencer } from '../lib/research'
+import { dict, toast } from './actions'
+import { useStore, type ResearchState } from './store'
+
+const next = createSequencer()
+const set = (patch: Partial<ResearchState>) => useStore.setState((s) => ({ research: { ...s.research, ...patch } }))
+
+const EMPTY_RESEARCH: ResearchState = { field: '', query: '', loading: false, result: null, error: null, back: [] }
+
+/** push: açık rapor "Geri" için saklanır (listeden incelemeye geçiş). Yoksa yeni bir araştırmadır. */
+export async function runResearch(text: string, push = false): Promise<void> {
+  const query = text.trim()
+  if (!query) return resetResearch()
+  const current = next()
+  const { research } = useStore.getState()
+  const back = !push ? [] : research.result ? [...research.back, research.result].slice(-10) : research.back
+  set({ field: query, query, loading: true, error: null, result: null, back })
+  let reply: Awaited<ReturnType<ReturnType<typeof api>['research']>>
+  try {
+    reply = await api().research(query)
+  } catch {
+    reply = { ok: false, error: { code: 'unknown', detail: '' } }
+  }
+  if (!current()) return
+  if (reply.ok) set({ loading: false, result: reply.value })
+  else if (reply.error.detail === 'aborted') restore()
+  else set({ loading: false, error: reply.error })
+}
+
+/** Vazgeçilen ya da geri dönülen yer: bir önceki rapor, yoksa başlangıç. */
+function restore(): void {
+  const { back } = useStore.getState().research
+  const result: Research | null = back.at(-1) ?? null
+  set({ loading: false, error: null, result, back: back.slice(0, -1), ...(!result && { query: '' }) })
+}
+
+function stop(): void {
+  next()
+  // Boş metin yalnız süren isteği durdurur.
+  if (useStore.getState().research.loading) void api().research('').catch(() => undefined)
+}
+
+export function cancelResearch(): void {
+  stop()
+  restore()
+}
+
+export const backResearch = cancelResearch
+
+export function resetResearch(): void {
+  stop()
+  set(EMPTY_RESEARCH)
+}
+
+function failed(code: ErrorCode): void {
+  const error = code === 'unknown' ? dict().subs.operationFailed : `${dict().errors[code].what} ${dict().errors[code].next}`
+  toast(error)
+}
+
+export async function watchChannel(url: string): Promise<void> {
+  try {
+    const result = await api().watchChannel(url)
+    if (!result.ok) return result.error.detail === 'watch_limit' ? toast(dict().research.watchLimit) : failed(result.error.code)
+    const item = result.value
+    useStore.setState((s) => ({ watched: s.watched.some((w) => w.id === item.id) ? s.watched : [item, ...s.watched], announcement: dict().research.watching(item.title) }))
+  } catch {
+    failed('unknown')
+  }
+}
+
+export function unwatchChannel(id: string, title: string): void {
+  const t = dict()
+  useStore.setState({
+    dialog: {
+      type: 'confirm',
+      title: t.research.unwatchTitle,
+      body: t.research.unwatchBody(title),
+      action: t.research.unwatch,
+      run: () => void api().unwatchChannel(id).catch(() => failed('unknown'))
+    }
+  })
+}
+
+export async function checkWatched(id?: string): Promise<void> {
+  try {
+    await api().checkWatched(id)
+  } catch {
+    failed('unknown')
+  }
+}
+
+export async function copyText(text: string, done: string): Promise<void> {
+  try {
+    await api().copyText(text)
+    toast(done)
+  } catch {
+    failed('unknown')
+  }
+}
+
+export async function saveCsv(name: string, text: string): Promise<void> {
+  try {
+    const result = await api().saveText(name, text)
+    if (!result.ok) failed(result.error.code)
+    else if (result.value) toast(dict().research.csvSaved)
+  } catch {
+    failed('unknown')
+  }
+}

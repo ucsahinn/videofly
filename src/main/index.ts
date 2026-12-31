@@ -16,8 +16,11 @@ import { registerIpc } from './ipc'
 import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
 import { retireTemp, sweep } from './lib/sweep'
+import { onDomain, parseHttpUrl } from './lib/urls'
 import { clearLogs, createLogger, readLogs } from './log'
-import { createFailureNotifier, createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
+import { Edits } from './edits'
+import { Research } from './research'
+import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
 import { APP_ID, createShortcuts, dropElectronLink, TOAST_CLSID } from './shortcuts'
 import { Throttle } from './engine/throttle'
@@ -130,7 +133,7 @@ async function main(): Promise<void> {
     window.focus()
   }
   const focused = () => !!window && !window.isDestroyed() && window.isFocused()
-  const navigate = (view: 'downloads' | 'subscriptions' | 'settings') => {
+  const navigate = (view: 'downloads' | 'subscriptions' | 'settings' | 'research') => {
     show()
     emit({ type: 'navigate', view })
   }
@@ -185,6 +188,28 @@ async function main(): Promise<void> {
   })
   pipeline = queue
   const subscriptions = new Subscriptions(store, queue, emit, thumbs.prefetch)
+  /** Araştırma istekleri yalnız YouTube ve Google'a gider; yönlendirme de öyle. */
+  const allowed = (url: string) => {
+    const parsed = parseHttpUrl(url)
+    return parsed?.protocol === 'https:' && (onDomain(parsed.hostname, 'youtube.com') || onDomain(parsed.hostname, 'google.com'))
+  }
+  const research = new Research({
+    store, engines, emit, thumbs, log, temp,
+    cookies: accounts.lease,
+    file: join(userData, 'research.json'),
+    fetchText: async (url, signal) => {
+      const { status, data } = await fetchBuffer(url, { maxBytes: 3_000_000, timeoutMs: 20_000, proxyAuth: proxy().auth, allowRedirect: allowed, signal })
+      if (status !== 200) throw new Error(`HTTP Error ${status}`)
+      return data.toString('utf8')
+    },
+    onBreakout: createBreakoutNotifier(settings, asset('icon.png'), () => navigate('research'))
+  })
+  const edits = new Edits({
+    engines, temp, emit, log,
+    item: (id) => store.state.downloads.find((d) => d.id === id),
+    language: () => settings().language,
+    show: (path) => shell.showItemInFolder(path)
+  })
   const engine = new EngineUpdater(
     engines,
     { get: () => store.state.engineCheckedAt, set: (v) => { store.state.engineCheckedAt = v; store.save() } },
@@ -315,7 +340,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
@@ -349,6 +374,8 @@ async function main(): Promise<void> {
   window.on('session-end', () => {
     updater?.stop()
     queue.shutdown()
+    edits.shutdown()
+    research.stop()
     killAll()
     throttle.close()
     sweep(temp)
@@ -362,6 +389,8 @@ async function main(): Promise<void> {
     updater?.stop()
     queue.shutdown()
     subscriptions.stop()
+    edits.shutdown()
+    research.stop()
     clipboardWatcher.set(false)
     sites.closeAll()
     killAll()
@@ -391,6 +420,7 @@ async function main(): Promise<void> {
   queue.pump()
   void queue.sweepTemp()
   void subscriptions.check()
+  research.start()
   // Tepside günlerce açık kalan uygulama da denetler; updateIfDue günde bire sınırlar.
   const checkEngine = () => {
     if (settings().autoUpdateEngine) void engine.updateIfDue()

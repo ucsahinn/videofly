@@ -1,0 +1,57 @@
+.edit-name {
+  overflow: hidden;
+  margin-bottom: 16px;
+  font-size: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.edit-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.edit-radios {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.edit-radios .check,
+.edit-check {
+  padding: 0;
+  white-space: normal;
+}
+
+.check[data-off] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.edit-reason {
+  margin: 2px 0 0 28px;
+}
+
+.edit-position {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.edit-position input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.edit-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.edit-chapters .text-button {
+  white-space: normal;
+  text-align: start;
+}

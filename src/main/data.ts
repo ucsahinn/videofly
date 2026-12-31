@@ -7,7 +7,7 @@ import { withoutCredentials } from './lib/proxy'
 import { isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, isObject, toClip, toPreset } from './settings'
-import { migrateSub, toPublic, toPublicSub, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
+import { migrateSub, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
 
 const str = (v: unknown, max = 500): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined)
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -17,13 +17,14 @@ const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.f
 const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp']
 
 export async function exportData(store: Store, kind: 'links' | 'backup', file: string): Promise<void> {
-  const { downloads, subscriptions, settings } = store.state
+  const { downloads, subscriptions, settings, watched } = store.state
   const content = kind === 'links'
     ? downloads.map((d) => d.url).join('\r\n')
     : JSON.stringify({
         videofly: 1,
         settings: { ...settings, cookieFile: '', proxy: withoutCredentials(settings.proxy) },
         subscriptions: subscriptions.map((s) => ({ ...toPublicSub(s), seen: s.seen })),
+        watched: watched.map(({ id, title, addedAt }) => ({ id, title, addedAt })),
         // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
         downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand }))
       })
@@ -112,6 +113,13 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
     }
     subscriptionIds.set(raw.id, sub.id)
     if (typeof raw.id === 'string') groupIds.set(`sub-${raw.id}`, `sub-${sub.id}`)
+  }
+
+  // Var olanlar önde kalır: sınır aşılırsa yedekten gelen fazlalık düşer.
+  const known = new Set(state.watched.map((w) => w.id))
+  state.watched = toWatched([...state.watched, ...array(data.watched).map((w) => ({ id: w.id, title: w.title, addedAt: w.addedAt }))])
+  for (const w of state.watched) {
+    if (!known.has(w.id)) emit({ type: 'watched', item: { ...w, checking: false, videos: [] } })
   }
 
   const result: AddResult = { added: [], duplicates: [], invalid: 0 }

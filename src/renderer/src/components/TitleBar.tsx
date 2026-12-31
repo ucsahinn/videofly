@@ -29,10 +29,10 @@ export function TitleBar() {
     <header className="titlebar">
       <span className="wordmark">
         <Mark />
-        Videofly
+        <span className="wordmark-text">Videofly</span>
       </span>
       <nav className="tabs" aria-label={t.nav.main}>
-        {(['downloads', 'subscriptions'] as const).map((id) => (
+        {(['downloads', 'subscriptions', 'research'] as const).map((id) => (
           <button key={id} type="button" className="tab" aria-current={view === id ? 'page' : undefined} onClick={() => go(id)}>
             {t.nav[id]}
           </button>
@@ -47,7 +47,7 @@ export function TitleBar() {
           onClick={toggleSettings}
         >
           <Settings size={17} />
-          {t.nav.settings}
+          <span className="settings-label">{t.nav.settings}</span>
           {ready && <span className="update-dot" aria-hidden />}
         </button>
         <div className="caption-buttons">

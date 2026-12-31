@@ -1,0 +1,168 @@
+/** Araştır ve Düzenle ekranlarının DOM'suz yardımcıları. Hesaplar @shared/insights'tadır. */
+import type { Clip, EditRequest, ResearchComment, ResearchVideo, TranscriptLine, VideoResearch } from '@shared/types'
+import { formatDuration, formatNumber, type Lang } from './format'
+
+/** Yalnız en son isteğin yanıtı sayılır: next() yeni isteği başlatır, dönen işlev "hâlâ güncel mi" der. */
+export function createSequencer(): () => () => boolean {
+  let latest = 0
+  return () => {
+    const mine = ++latest
+    return () => mine === latest
+  }
+}
+
+export const compact = (value: number, lang: Lang): string =>
+  new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
+
+/** 10'un altında bir ondalık: "4,2"; üstünde tam sayı. */
+export const multipleNumber = (value: number, lang: Lang): string => formatNumber(value, lang, value < 10 ? 1 : 0)
+
+export const percent = (ratio: number, lang: Lang): string => {
+  const value = formatNumber(ratio * 100, lang, 1)
+  return lang === 'tr' ? `%${value}` : `${value}%`
+}
+
+export function formatAge(timestamp: number, lang: Lang, now = Date.now()): string {
+  const rtf = new Intl.RelativeTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-US', { numeric: 'auto' })
+  const hours = Math.max(0, (now - timestamp) / 3_600_000)
+  const days = hours / 24
+  if (hours < 24) return rtf.format(-Math.round(hours), 'hour')
+  if (days < 45) return rtf.format(-Math.round(days), 'day')
+  if (days < 365) return rtf.format(-Math.round(days / 30.4), 'month')
+  return rtf.format(-Math.floor(days / 365), 'year')
+}
+
+export type SortKey = 'multiple' | 'views' | 'newest'
+
+/** Değeri olmayanlar sona kalır; eşitlikte gelen sıra korunur. */
+export function sortVideos<T extends ResearchVideo>(videos: T[], key: SortKey): T[] {
+  const value = (v: T) => (key === 'newest' ? v.publishedAt : v[key]) ?? -1
+  // Kanal akışı zaten yeniden eskiye gelir; tarihsiz girdiler yerinden oynamasın.
+  if (key === 'newest' && videos.some((v) => v.publishedAt === undefined)) return videos
+  return [...videos].sort((a, b) => value(b) - value(a))
+}
+
+export const sameChannel = (a: string, b: string): boolean => {
+  const clean = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/(videos|shorts|streams|featured)?\/?$/, '').toLowerCase()
+  return clean(a) === clean(b)
+}
+
+/** Tablo programı formül sanmasın: tehlikeli ilk karakterin önüne kesme işareti konur. */
+const cell = (value: string): string => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`
+
+export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): string {
+  // Türkçe Excel virgülü ondalık sayar; ayırıcı noktalı virgüldür.
+  const separator = lang === 'tr' ? ';' : ','
+  const rows = videos.map((v) => [
+    v.title,
+    v.url,
+    v.views === undefined ? '' : String(v.views),
+    v.multiple === undefined ? '' : lang === 'tr' ? v.multiple.toFixed(2).replace('.', ',') : v.multiple.toFixed(2),
+    v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10),
+    v.duration === undefined ? '' : String(Math.round(v.duration))
+  ])
+  return `\uFEFF${[headers, ...rows].map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`
+}
+
+export const fileName = (title: string): string =>
+  `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'videofly'}.csv`
+
+export const OPENING_SECONDS = 60
+export const opening = (lines: TranscriptLine[]): TranscriptLine[] => lines.filter((l) => l.start < OPENING_SECONDS)
+
+export function searchLines(lines: TranscriptLine[], query: string, lang: Lang): TranscriptLine[] {
+  const locale = lang === 'tr' ? 'tr' : 'en'
+  const wanted = query.trim().toLocaleLowerCase(locale)
+  return wanted ? lines.filter((l) => l.text.toLocaleLowerCase(locale).includes(wanted)) : lines
+}
+
+/** Döküm satırından başlayan 30 saniyelik kesit; video sonunu aşmaz. */
+export function clipAt(start: number, duration: number | undefined, length = 30): Clip {
+  const end = duration ? Math.round(duration) : Math.floor(start) + length
+  const from = Math.max(0, Math.min(Math.floor(start), end - 1))
+  return { start: from, end: Math.min(end, from + length) }
+}
+
+export type CommentFilter = 'all' | 'questions' | 'likes'
+/** Soru işareti ya da ayrı yazılan soru eki (mi, mısın, muyuz...). */
+const QUESTION = /[?？؟]|(^|\s)m[iıuü](y[iıuü][mz]|s[iıuü]n([iıuü]z)?|d[iı]r)?(?=\s|[.!,…]|$)/iu
+
+export function filterComments(comments: ResearchComment[], filter: CommentFilter): ResearchComment[] {
+  if (filter === 'questions') return comments.filter((c) => QUESTION.test(c.text))
+  if (filter === 'likes') return [...comments].sort((a, b) => b.likes - a.likes)
+  return comments
+}
+
+export const TRANSCRIPT_CAP = 60_000
+
+export interface PromptLabels {
+  intro: string
+  title: string
+  channel: string
+  numbers: string
+  opening: string
+  transcript: string
+  noTranscript: string
+  cut: string
+}
+
+/** Kullanıcının istediği yere yapıştırdığı metin. Hiçbir yere gönderilmez. */
+export function promptText(video: Pick<VideoResearch, 'title' | 'author' | 'url'>, numbers: string[], lines: TranscriptLine[] | null, labels: PromptLabels): string {
+  const parts = [labels.intro, '', `${labels.title}: ${video.title}`, ...(video.author ? [`${labels.channel}: ${video.author}`] : []), video.url]
+  if (numbers.length) parts.push('', `${labels.numbers}:`, ...numbers.map((n) => `- ${n}`))
+  if (!lines?.length) return [...parts, '', labels.noTranscript].join('\n')
+  const full = lines.map((l) => `[${formatDuration(l.start)}] ${l.text}`).join('\n')
+  const text = full.length > TRANSCRIPT_CAP ? `${full.slice(0, TRANSCRIPT_CAP)}\n${labels.cut}` : full
+  const first = opening(lines).map((l) => l.text).join(' ')
+  if (first) parts.push('', `${labels.opening}:`, first.slice(0, 4000))
+  return [...parts, '', `${labels.transcript}:`, text].join('\n')
+}
+
+export const GIF_SECONDS = 15
+
+export interface EditForm {
+  clip: Clip | null
+  vertical: 'off' | 'blur' | 'crop'
+  position: number
+  burn: boolean
+  silence: boolean
+  loudness: boolean
+  output: EditRequest['output']
+}
+
+export interface EditSource { duration: number; hasAudio: boolean; hasSubtitles: boolean; audioOnly: boolean }
+
+/** Seçilen çıktıyla anlamsız olan seçenekler kapalıdır; isteğe de girmez. */
+export function editRules(form: Pick<EditForm, 'output'>, source: EditSource) {
+  const picture = !source.audioOnly && form.output !== 'mp3'
+  const sound = source.hasAudio && form.output !== 'gif'
+  return {
+    mp4: !source.audioOnly, mp3: source.hasAudio, gif: !source.audioOnly,
+    vertical: picture, burn: picture && source.hasSubtitles, silence: sound, loudness: sound
+  }
+}
+
+export function editRequest(id: string, form: EditForm, source: EditSource): EditRequest {
+  const rules = editRules(form, source)
+  const trimmed = form.clip && (form.clip.start > 0 || form.clip.end < Math.floor(source.duration)) ? form.clip : undefined
+  return {
+    id,
+    output: form.output,
+    ...(trimmed && { clip: trimmed }),
+    ...(rules.vertical && form.vertical !== 'off' && { vertical: { mode: form.vertical, position: form.position } }),
+    ...(rules.burn && form.burn && { burnSubtitles: true }),
+    ...(rules.silence && form.silence && { cutSilence: true }),
+    ...(rules.loudness && form.loudness && { loudness: true })
+  }
+}
+
+export type EditBlock = 'nothing' | 'gifLength' | null
+
+export function editBlock(form: EditForm, source: EditSource): EditBlock {
+  const request = editRequest('', form, source)
+  if (form.output === 'gif') {
+    const length = request.clip ? request.clip.end - request.clip.start : source.duration
+    if (length > GIF_SECONDS) return 'gifLength'
+  }
+  return form.output === 'mp4' && Object.keys(request).length === 2 ? 'nothing' : null
+}

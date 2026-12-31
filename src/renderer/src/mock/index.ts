@@ -1,6 +1,7 @@
 import type { AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
 import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
+import { researchMock, seedWatched } from './research'
 import { still } from './thumbs'
 
 const MB = 1024 * 1024
@@ -221,7 +222,7 @@ export function createMockApi(search: string): VideoflyApi {
   Object.assign(window, { vfMock: { emit } })
 
   return {
-    snapshot: async () => ({ downloads, subscriptions: subs, accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
+    snapshot: async () => ({ downloads, subscriptions: subs, watched: seedWatched(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -316,6 +317,7 @@ export function createMockApi(search: string): VideoflyApi {
       await wait(1500)
       ids.forEach((x) => setSub(x, { checking: false, lastCheckedAt: Date.now() }))
     },
+    ...researchMock(params, emit, () => settings.language),
     openSite: async (site) => {
       await wait(1200)
       accounts = accounts.map((a) => (a.site === site ? { ...a, connected: true } : a))

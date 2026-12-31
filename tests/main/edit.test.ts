@@ -139,13 +139,15 @@ describe('düzenleme sırası', () => {
     })
   })
 
+  // Bütün testler birlikte koşarken disk işleri varsayılan 1 saniyeyi aşabiliyor.
+  const WAIT = { timeout: 5000 }
   const start = async (): Promise<string> => {
     const result = await edits.edit({ id: 'a', output: 'mp4', vertical: { mode: 'blur', position: 0 } })
     if (!result.ok) throw new Error(result.error.detail)
     return result.value.id
   }
   const last = (id: string): EditJob | undefined => events.findLast((j) => j.id === id)
-  const encodes = (n: number) => vi.waitFor(() => expect(fake.encodes).toHaveLength(n))
+  const encodes = (n: number) => vi.waitFor(() => expect(fake.encodes).toHaveLength(n), WAIT)
 
   it('olmayan öğe ve silinmiş dosya reddedilir', async () => {
     expect(await edits.edit({ id: 'yok', output: 'mp4' })).toMatchObject({ ok: false, error: { code: 'unavailable' } })
@@ -165,7 +167,7 @@ describe('düzenleme sırası', () => {
     expect(edits.showResult(first).ok).toBe(true)
     expect(edits.showResult(second).ok).toBe(false)
     fake.encodes[1]!.finish(1, 'No space left on device')
-    await vi.waitFor(() => expect(last(third)).toMatchObject({ status: 'error', error: { code: 'disk_full' } }))
+    await vi.waitFor(() => expect(last(third)).toMatchObject({ status: 'error', error: { code: 'disk_full' } }), WAIT)
   })
 
   it('çalışan iptal edilince sıradaki başlar; kapanışta yenisi başlamaz', async () => {
