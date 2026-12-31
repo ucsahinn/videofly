@@ -12,6 +12,8 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 - "Her cihazda açılır" seçeneği MP4 (H.264) ister. H.264 çoğunlukla en fazla 1080p sunulur.
 - Oynatma listesi ve kanal indirir; kanal ya da listeyi takibe alıp yeni videoları kendiliğinden indirir.
 - Altyazı, ek dublaj sesi, yalnız bir bölümü (klip) indirme ve YouTube'da sponsorlu bölümleri çıkarma (SponsorBlock).
+- **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler.
+- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3 ya da GIF üretir. Özgün dosya değişmez.
 - Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse haber verir.
 - Duraklatma ve sürdürme, aynı anda indirme sayısı, hız sınırı, vekil sunucu, bildirim, tepsi, içe ve dışa aktarma.
 
@@ -29,6 +31,8 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
 4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
 5. **Takip.** "Takip" ekranına kanal ya da liste bağlantısı ekleyin. Videofly açıkken (tepside de olabilir) belirlediğiniz aralıkla bakar; varsayılan bir saattir.
+6. **Araştır.** Kanal ya da video bağlantısı, ya da sözcük yazın. Listede patlayan videolar üsttedir; "İncele" ile ayrıntısına bakın, "Bu anı kes" ile o bölümü indirin. Katlar Videofly'ın tahminidir, YouTube'un puanı değildir.
+7. **Düzenle.** Biten indirmenin "Diğer işlemler" menüsünden açılır.
 
 ![Liste seçimi](docs/gorseller/liste-secimi.png)
 
@@ -77,11 +81,12 @@ npm run dev
 | `npm run typecheck` | Tip denetimi |
 | `npm test` | Birim testleri (Vitest) |
 | `npm run check` | Tip denetimi, testler ve derleme |
-| `node scripts/smoke-desktop.mjs` | Derlemeden sonra ayrı bir Electron profilinde ayarları, temaları ve klavyeyi sınar. Ekran görüntülerini `dist/desktop-check-*/` altına yazar. |
+| `node scripts/smoke-desktop.mjs` | Derlemeden sonra ayrı bir Electron profilinde ayarları, temaları, klavyeyi ve Düzenle akışını sınar. Ekran görüntülerini `dist/desktop-check-*/` altına yazar. |
 | `node scripts/e2e-engine.mjs` | Derlenmiş uygulamayı gerçek ağla uçtan uca sınar |
 | `node scripts/e2e-ui.mjs [bağlantı]` | Arayüzden tek bir indirmeyi sınar |
+| `node scripts/e2e-research.mjs [kanal]` | Araştırmadan dikey dosyaya bütün zinciri gerçek YouTube verisiyle sınar |
 
-Son iki komuttan önce `npm run engines` ve `npm run build` gerekir. Gerçek sitelere bağlandıkları için sonuç sitenin o anki durumuna bağlıdır.
+Son üç komuttan önce `npm run engines` ve `npm run build` gerekir. Gerçek sitelere bağlandıkları için sonuç sitenin o anki durumuna bağlıdır.
 
 Ürün ve tasarım kararları: [docs/URUN.md](docs/URUN.md). Sürüm notları: [CHANGELOG.md](CHANGELOG.md).
 

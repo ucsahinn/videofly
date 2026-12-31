@@ -1,6 +1,6 @@
 # Videofly: ürün kararları
 
-**Tek iş:** bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede al. YouTube, Instagram, X, TikTok, Facebook ve yt-dlp'nin desteklediği diğer siteler.
+**Asıl iş:** bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede al. Araştır ve Düzenle bunun iki yanıdır: indirmeye değer videoyu ve anı bul, indikten sonra paylaşılacak hâle getir. YouTube, Instagram, X, TikTok, Facebook ve yt-dlp'nin desteklediği diğer siteler.
 
 ## Özellikler
 
@@ -22,6 +22,10 @@
 | Bildirim, tepsi, uyku engelleme, kopya uyarısı | Var |
 | Küçük görsel, metadata, bölümler | Var. Ek: SponsorBlock |
 | Pano izleme | Var |
+| Kanal, video ve sözcük araştırması | Var: Araştır. Yalnız YouTube; hesap ve anahtar istemez |
+| İndirmeden kanal izleme | Var: hız, başlık değişikliği, patlama bildirimi (en çok 25 kanal) |
+| Dikey sürüm, altyazı işleme, sessizlik atma, GIF | Var: Düzenle. Yeni dosya üretir |
+| Arama hacmi, SEO ya da "viral" puanı | **Yok.** Açık verisi yok, uydurulmaz |
 | AI ses ayırma, video büyütme | **Yok.** İndirme işi değil |
 | Günlük sınır, lisans, reklam, anket | **Yok** |
 
@@ -56,4 +60,6 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 - **Seçim penceresi** toplu iş içindir: arama, sıralama (en yeni, en eski, en çok izlenen, süre), "son 10 / 25 / 50", "indirilmemişler", Shift ile aralık seçimi. Seçim sekmeler arasında korunur. Altta video/ses ve kalite seçimi, toplam adet ve süre durur.
 - **Müzik listesi:** liste adı albüm, sıra parça numarası olur, kapak gömülür, klasöre çalma listesi (.m3u8) yazılır.
 - **Grup satırı:** aynı listeden inenler tek satırda toplanır ("42 videodan 12'si indi"), açılınca tek tek görünür; duraklat, sürdür, hatalıları yeniden dene ve klasörü aç grubun tamamına uygulanır. 500 videoluk kanal, listeyi boğmaz.
+- **Araştır**, tahmini tahmin diye söyler: kat, videonun yakın tarihli komşularının ortancasına bölünmesidir ve tanımı ekranda yazar. Yeterli komşu yoksa sayı verilmez. YouTube bilgiyi eksik verirse "yok" değil "alınamadı" denir.
+- **İzleme** indirme yapmaz ve yalnız herkese açık kanal akışını saatte bir okur; yt-dlp ve hesap çerezleri kullanılmaz.
 - **Takip**, kanalda hangi sekmelerin izleneceğini sorar; varsayılan yalnız Videolar.

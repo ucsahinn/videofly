@@ -1,5 +1,14 @@
 # Sürüm notları
 
+## Yayınlanmadı
+
+- **Araştır** sekmesi: YouTube kanalı, videosu ya da sözcük yazın. Hangi videonun kanalın yakın tarihli videolarına göre kaç kat izlendiğini, en çok tekrar izlenen anları, etiketleri, dökümü ve yorumları gösterir. Hesap ve anahtar istemez; katlar Videofly'ın kendi tahminidir.
+- "Bu anı kes" en çok tekrar izlenen bölümü, indirme penceresini o kesitle doldurarak açar.
+- Kanalı indirmeden izleyebilirsiniz: saatlik izlenme hızı, başlık değişiklikleri ve bir video kanalın olağanının 3 katına çıkınca bildirim.
+- Döküm ve sayılar yapay zekâya yapıştırmaya hazır metin olarak, kanal listesi CSV olarak alınır. Videofly bunları hiçbir yere göndermez.
+- **Düzenle**: inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, sessizlikleri atılmış ya da ses düzeyi eşitlenmiş dosya, MP3 ve GIF. Özgün dosya değişmez.
+- YouTube kanal bağlantısı http ile yazılsa da istek hep https ile gider.
+
 ## 1.2.1
 
 - Yeni sürüm çıkınca Videofly açılışta "Yüklensin mi?" diye sorar. "Sonra" derseniz bir sonraki açılışta yeniden sorar; pencere önde değilse ve bildirimler açıksa Windows bildirimi de gelir. Kendiliğinden güncelleme kapalıysa da yeni sürüm denetlenir, ama indirmeden önce sorulur.

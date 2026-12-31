@@ -55,7 +55,9 @@ try {
   const top = page.locator('.videos .video').first()
   const picked = await top.locator('h3').innerText()
   await top.getByRole('button', { name: 'İncele' }).click()
-  await page.locator('.video-hero').waitFor()
+  const refused = page.getByText('YouTube şu an doğrulama istiyor')
+  await page.locator('.video-hero').or(refused).first().waitFor()
+  if (await refused.count()) throw new Error('YouTube bu bağlantıdan doğrulama istiyor: biraz bekleyip yeniden deneyin')
   step('video raporu', `${picked}: ${(await page.locator('.summary').first().innerText()).replace(/\s+/g, ' ')}`)
   for (let tries = 0; tries < 3 && (await page.getByText('bilgilerini şu an vermedi').count()); tries++) {
     step('YouTube eksik verdi, yeniden deneniyor')
