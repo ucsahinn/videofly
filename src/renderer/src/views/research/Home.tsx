@@ -4,6 +4,7 @@ import type { Trend, WatchedChannel } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
+import { recoverFocus } from '../../lib/focus'
 import { formatAgo } from '../../lib/format'
 import { compact } from '../../lib/research'
 import { checkWatched, runResearch, unwatchChannel } from '../../store/research'
@@ -12,6 +13,7 @@ import { useStore } from '../../store/store'
 export function Home() {
   const t = useT()
   const watched = useStore((s) => s.watched)
+  useEffect(recoverFocus, [watched])
   return (
     <>
       <section aria-labelledby="watched-heading">

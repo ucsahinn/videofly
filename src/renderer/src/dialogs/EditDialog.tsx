@@ -157,6 +157,7 @@ function Form({ id, title, info, audioOnly }: { id: string; title: string; info:
                 <span>{t.edit.verticals[mode]}</span>
               </label>
             ))}
+            {!rules.vertical && <p className="hint edit-reason">{t.edit.noPicture}</p>}
             {rules.vertical && form.vertical === 'crop' && (
               <label className="edit-position">
                 <span>{t.edit.position}</span>

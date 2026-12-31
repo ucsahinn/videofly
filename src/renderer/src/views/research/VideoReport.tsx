@@ -5,6 +5,7 @@ import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearc
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
+import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
 import {
   clipAt, compact, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter
@@ -31,10 +32,12 @@ function useLazy<T>(load: () => Promise<Result<T>>) {
     if (state.status === 'done') return { ok: true, value: state.value }
     if (pending.current) return pending.current
     setState({ status: 'loading' })
+    recoverFocus()
     pending.current = load().catch((): Result<T> => ({ ok: false, error: { code: 'unknown', detail: '' } }))
     const result = await pending.current
     pending.current = null
     if (alive.current) setState(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    recoverFocus()
     return result
   }
   return { state, fetch }

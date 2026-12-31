@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shared/insights'
 import type { ChannelResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
@@ -7,12 +7,16 @@ import { saveCsv, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Explain, VideoList } from './parts'
 
+/** İncele'den geri dönünce sekme ve sıralama kaldığı yerde olsun. */
+const seen = new Map<string, { tab: 'videos' | 'shorts'; sort: SortKey }>()
+
 export function ChannelReport({ data }: { data: ChannelResearch }) {
   const t = useT()
   const lang = useLang()
   const watched = useStore((s) => s.watched.find((w) => sameChannel(w.url, data.url)))
-  const [tab, setTab] = useState<'videos' | 'shorts'>(data.videos.length || !data.shorts.length ? 'videos' : 'shorts')
-  const [sort, setSort] = useState<SortKey>('multiple')
+  const [tab, setTab] = useState<'videos' | 'shorts'>(seen.get(data.url)?.tab ?? (data.videos.length || !data.shorts.length ? 'videos' : 'shorts'))
+  const [sort, setSort] = useState<SortKey>(seen.get(data.url)?.sort ?? 'multiple')
+  useEffect(() => void seen.set(data.url, { tab, sort }), [data.url, tab, sort])
   const [adding, setAdding] = useState(false)
   const videos = data[tab]
 

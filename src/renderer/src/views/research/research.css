@@ -152,7 +152,9 @@
   min-width: 0;
 }
 
-.video-body h3 {
+.video-body h3,
+.watch-body h3 {
+  overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

@@ -85,7 +85,7 @@ export function lengthPatterns(videos: ResearchVideo[]): Pattern<Length>[] {
   return patterns(groups, 3).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
 }
 
-const STOP_WORDS = ('ve ile bir bu şu o da de ki mi mı mu mü için gibi en çok ne nasıl neden ama ya her daha var yok ben sen biz ' +
+const STOP_WORDS = ('ve ile bir bu şu şey o da de ki mi mı mu mü için gibi en çok ne nasıl neden ama ya her daha var yok ben sen biz ' +
   'the a an and or of to in on for with is are was i you my your this that it at by from how what why we vs').split(' ')
 
 /** Karşılaştırma biçimi: "IPHONE" ile "iphone", "ISI" ile "ısı" eşleşsin diye İ, I ve ı tek harf sayılır. */

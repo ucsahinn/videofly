@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { EditJob } from '@shared/types'
 import { api } from '../api'
 import { errorText, useLang, useT } from '../i18n'
+import { recoverFocus } from '../lib/focus'
 import { formatPercent } from '../lib/format'
 import { dict, toast } from '../store/actions'
 import { useStore } from '../store/store'
@@ -37,6 +38,7 @@ export function EditJobs() {
       if (job.status === 'done') useStore.setState({ announcement: dict().edit.doneAnnounce(job.title) })
       else if (job.status === 'error') useStore.setState({ announcement: dict().edit.failedAnnounce(job.title) })
     }
+    recoverFocus()
   }, [edits])
 
   if (!jobs.length) return null
