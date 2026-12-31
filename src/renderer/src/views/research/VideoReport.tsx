@@ -95,6 +95,12 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         </div>
       </div>
       <p className="summary">{numbers.join(' ')}</p>
+      {data.partial && (
+        <div className="research-failure">
+          <p role="status">{t.research.partial}</p>
+          <button type="button" className="button is-small" onClick={() => void runResearch(data.url)}>{t.update.retry}</button>
+        </div>
+      )}
       {data.multiple !== undefined && <Explain />}
 
       <div className="research-actions">
@@ -141,7 +147,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
             )}
           </>
         ) : (
-          <p className="hint">{t.research.noReplay}</p>
+          <p className="hint">{data.partial ? t.research.replayUnknown : t.research.noReplay}</p>
         )}
       </section>
 
@@ -183,12 +189,11 @@ function Failed({ code, retry }: { code: ErrorCode; retry: () => void }) {
 
 function TranscriptSection({ data, transcript }: { data: VideoResearch; transcript: ReturnType<typeof useLazy<Transcript | null>> }) {
   const t = useT()
-  const lang = useLang()
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
   const { state, fetch } = transcript
   const value = state.status === 'done' ? state.value : null
-  const lines = value ? (query.trim() ? searchLines(value.lines, query, lang) : all ? value.lines : opening(value.lines)) : []
+  const lines = value ? (query.trim() ? searchLines(value.lines, query) : all ? value.lines : opening(value.lines)) : []
 
   return (
     <section aria-labelledby="transcript-heading">

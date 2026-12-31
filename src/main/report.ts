@@ -51,10 +51,11 @@ function proxySecrets(proxy: string): string[] {
 
 /** Raporda geçmemesi gereken, uygulamanın bildiği her metin. */
 function secrets(input: ReportInput): string[] {
-  const { downloads, subscriptions, settings } = input.state
+  const { downloads, subscriptions, watched, settings } = input.state
   const titles = [
     ...downloads.flatMap((d) => [d.title, d.author, d.group?.title, d.collection?.title, d.collectionTitle, d.naming?.album?.title, d.naming?.album?.artist]),
-    ...subscriptions.map((s) => s.title)
+    ...subscriptions.map((s) => s.title),
+    ...watched.map((w) => w.title)
   ]
   return [...new Set([
     ...(input.identity ?? identity()).filter((v) => v.length >= 2),

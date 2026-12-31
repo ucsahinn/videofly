@@ -62,6 +62,7 @@ function failed(code: ErrorCode): void {
 export async function watchChannel(url: string): Promise<void> {
   try {
     const result = await api().watchChannel(url)
+    if (!result.ok && result.error.detail === 'aborted') return
     if (!result.ok) return result.error.detail === 'watch_limit' ? toast(dict().research.watchLimit) : failed(result.error.code)
     const item = result.value
     useStore.setState((s) => ({ watched: s.watched.some((w) => w.id === item.id) ? s.watched : [item, ...s.watched], announcement: dict().research.watching(item.title) }))

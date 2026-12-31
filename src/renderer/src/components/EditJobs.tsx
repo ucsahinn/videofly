@@ -67,7 +67,7 @@ function Job({ job }: { job: EditJob }) {
         <p className="edit-job-status" data-tone={failure ? 'error' : undefined}>
           {running
             ? job.progress === null ? t.edit.waiting : t.edit.running(formatPercent(job.progress, lang))
-            : job.status === 'done' ? t.edit.done : failure ? t.edit.failed : t.edit.cancelled}
+            : job.status === 'done' ? t.edit.done : failure ? (job.error?.code === 'unknown' ? t.edit.failed : `${failure.what} ${failure.next}`) : t.edit.cancelled}
         </p>
         {running && (
           <span className="sr-only" role="progressbar" aria-label={t.edit.progress(job.title)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress === null ? undefined : Math.floor(job.progress * 100)} />

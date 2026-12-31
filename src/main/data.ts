@@ -117,9 +117,12 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
 
   // Var olanlar önde kalır: sınır aşılırsa yedekten gelen fazlalık düşer.
   const known = new Set(state.watched.map((w) => w.id))
-  state.watched = toWatched([...state.watched, ...array(data.watched).map((w) => ({ id: w.id, title: w.title, addedAt: w.addedAt }))])
-  for (const w of state.watched) {
-    if (!known.has(w.id)) emit({ type: 'watched', item: { ...w, checking: false, videos: [] } })
+  const merged = toWatched([...state.watched, ...array(data.watched).map((w) => ({ id: w.id, title: w.title, addedAt: w.addedAt }))])
+  // Var olan kayıtların nesneleri korunur: süren denetim sonucunu onlara yazar.
+  for (const w of merged) {
+    if (known.has(w.id)) continue
+    state.watched.push(w)
+    emit({ type: 'watched', item: { ...w, checking: false, videos: [] } })
   }
 
   const result: AddResult = { added: [], duplicates: [], invalid: 0 }

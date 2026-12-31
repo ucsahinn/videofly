@@ -118,7 +118,7 @@ export function channelRoot(value: string): { base: string; tab: Section | undef
   if (!url || knownSite(url.hostname) !== 'youtube') return null
   const match = CHANNEL.exec(url.pathname)
   if (!match) return null
-  return { base: `${url.origin}${match[1]}`, tab: match[3] === 'featured' ? undefined : (match[3] as Section | undefined) }
+  return { base: `https://${url.host}${match[1]}`, tab: match[3] === 'featured' ? undefined : (match[3] as Section | undefined) }
 }
 
 /** Aynı videonun farklı yazılışlarını tek biçime indirir. */
@@ -129,6 +129,8 @@ export function normalizeUrl(value: string): NormalizedUrl {
   for (const key of [...url.searchParams.keys()]) if (TRACKING.test(key)) url.searchParams.delete(key)
   const site = knownSite(url.hostname)
   if (site === 'youtube') {
+    // http bağlantıyla hesap çerezleri şifresiz gitmesin.
+    url.protocol = 'https:'
     const parts = url.pathname.split('/').filter(Boolean)
     const id = url.hostname === 'youtu.be' ? parts[0]
       : parts[0] === 'watch' ? url.searchParams.get('v')

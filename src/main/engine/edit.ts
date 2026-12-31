@@ -159,6 +159,9 @@ export const plainSrt = (text: string): string => text.replace(/<\/?[a-zA-Z][^<>
 
 export interface Range { start: number; end: number }
 
+/** Yalnız süzgecin kendi satırları: dosyanın açıklamasındaki benzer metin de stderr'e basılır. */
+export const isSilenceLine = (line: string): boolean => /^\[[^\]]*silencedetect[^\]]*\]\s*silence_/i.test(line)
+
 export function parseSilences(stderr: string, duration: number): Range[] {
   const ranges: Range[] = []
   let start: number | undefined

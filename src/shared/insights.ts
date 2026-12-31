@@ -85,17 +85,24 @@ export function lengthPatterns(videos: ResearchVideo[]): Pattern<Length>[] {
   return patterns(groups, 3).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
 }
 
-const STOP = new Set(('ve ile bir bu şu o da de ki mi mı mu mü için gibi en çok ne nasıl neden ama ya her daha var yok ben sen biz ' +
-  'the a an and or of to in on for with is are was i you my your this that it at by from how what why we vs').split(' '))
+const STOP_WORDS = ('ve ile bir bu şu o da de ki mi mı mu mü için gibi en çok ne nasıl neden ama ya her daha var yok ben sen biz ' +
+  'the a an and or of to in on for with is are was i you my your this that it at by from how what why we vs').split(' ')
 
-export const words = (text: string): string[] =>
-  text.toLocaleLowerCase('tr').normalize('NFC').match(/[\p{L}\p{N}]+/gu) ?? []
+/** Karşılaştırma biçimi: "IPHONE" ile "iphone", "ISI" ile "ısı" eşleşsin diye İ, I ve ı tek harf sayılır. */
+export const fold = (text: string): string => text.normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase()
+
+const STOP = new Set(STOP_WORDS.map(fold))
+const TOKEN = /[\p{L}\p{N}]+/gu
+export const words = (text: string): string[] => fold(text).match(TOKEN) ?? []
 
 /** Başlığında geçtiği en az 3 videoda ortanca kat 1,2'yi aşan sözcükler, güçlüden zayıfa. Nedensellik değil, birliktelik. */
 export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
   const groups = new Map<string, number[]>()
+  const spelling = new Map<string, string>()
   const measured = videos.filter((v) => v.multiple !== undefined)
   for (const v of measured) {
+    // Gösterilen yazım başlıktaki ilk hâlidir.
+    for (const token of v.title.normalize('NFC').match(TOKEN) ?? []) if (!spelling.has(fold(token))) spelling.set(fold(token), token)
     for (const word of new Set(words(v.title))) {
       if (word.length < 2 || STOP.has(word)) continue
       groups.set(word, [...(groups.get(word) ?? []), v.multiple!])
@@ -106,13 +113,14 @@ export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
     .filter((p) => p.multiple >= 1.2 && p.count <= measured.length * 0.8)
     .sort((a, b) => b.multiple - a.multiple || b.count - a.count)
     .slice(0, limit)
+    .map((p) => ({ ...p, key: spelling.get(p.key) ?? p.key }))
 }
 
 export type Competition = 'low' | 'medium' | 'high'
 export interface KeywordFacts {
   medianViews?: number
   channels: number
-  /** Son bir yılda yayınlananlar. */
+  /** Son bir yılda yayınlananlar. Arama "1 yıl önce" deyip iki yıla yakınını da aynı yazar: kaba tarihte sınır 11 aydır. */
   fresh: number
   /** Başlığında bütün sözcükler geçen sonuçlar. */
   exact: number
@@ -131,7 +139,7 @@ export function keywordFacts(term: string, videos: ResearchVideo[], now: number)
   return {
     medianViews: medianViews(videos),
     channels: new Set(videos.flatMap((v) => v.channelUrl ?? v.author ?? [])).size,
-    fresh: recentUploads(videos, now, 366),
+    fresh: recentUploads(videos.filter((v) => v.exact), now, 366) + recentUploads(videos.filter((v) => !v.exact), now, 345),
     exact, total: videos.length,
     competition: videos.length < 8 ? undefined : share >= 0.6 ? 'high' : share >= 0.25 ? 'medium' : 'low'
   }

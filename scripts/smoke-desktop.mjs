@@ -1,5 +1,6 @@
 // npm run build sonrasında, gerçek kullanıcı profiline girmeden pencere akışlarını denetle.
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,8 +12,17 @@ await mkdir(dist, { recursive: true })
 const dir = await mkdtemp(join(dist, 'desktop-check-'))
 const profile = join(dir, 'profile')
 await mkdir(profile)
+// Düzenle akışı için ağ gerektirmeyen, biten indirme gibi kaydedilmiş kısa video ve yanında altyazısı.
+const bin = (name) => join(root, 'resources/bin', `${name}.exe`)
+const downloads = join(dir, 'downloads')
+await mkdir(downloads)
+const source = join(downloads, 'Örnek ğşı.mp4')
+execFileSync(bin('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source])
+await writeFile(join(downloads, 'Örnek ğşı.tr.srt'), '1\n00:00:00,000 --> 00:00:06,000\nÇığlık, şöför, İğde\n')
+const preset = { kind: 'video', quality: '1080', compat: 'auto', audioFormat: 'mp3', subtitles: { enabled: false, langs: [], auto: false, embed: false }, audioLangs: [], embedMetadata: true, embedThumbnail: false, saveThumbnail: false, sponsorBlock: false }
 await writeFile(join(profile, 'state.json'), JSON.stringify({
   version: 1,
+  downloads: [{ id: 'ornek', url: 'https://vimeo.com/1', site: 'vimeo', title: 'Örnek ğşı', status: 'done', preset, progress: 1, filePath: source, folder: downloads, createdAt: 1, finishedAt: 2 }],
   settings: {
     language: 'tr', theme: 'dark', folder: join(dir, 'downloads'), watchClipboard: false,
     autoUpdateEngine: false, autoUpdateApp: false, notifications: false, closeToTray: false
@@ -29,12 +39,27 @@ try {
   const shot = (name) => page.screenshot({ path: join(dir, name + '.png') })
   await button('Yapıştır ve indir').waitFor()
   await page.keyboard.press('Control+f')
-  await page.waitForSelector('#link-field:focus')
+  // Listede dosya varken Ctrl+F liste aramasını açar.
+  await page.waitForSelector('.toolbar-search input:focus')
+  await page.keyboard.press('Escape')
   await page.locator('#link-field').fill('https://vimeo.com/1234567')
   await button('İndir').waitFor()
-  await page.keyboard.press('Escape')
+  await page.locator('#link-field').press('Escape')
   await button('Yapıştır ve indir').waitFor()
   await shot('home')
+  await button('Diğer işlemler').first().click()
+  await page.getByRole('menuitem', { name: 'Düzenle', exact: true }).click()
+  await page.getByLabel('Bulanık dolgu').check()
+  await page.getByLabel('Altyazıyı görüntüye işle').check()
+  await page.getByLabel('Ses düzeyini eşitle').check()
+  await shot('edit')
+  await button('Dosyayı oluştur').click()
+  await page.getByText('Dosya hazır', { exact: true }).waitFor({ timeout: 60_000 })
+  await shot('edit-done')
+  const made = join(downloads, 'Örnek ğşı (dikey).mp4')
+  assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', made], { encoding: 'utf8' }), /1080,1920/)
+  execFileSync(bin('ffmpeg'), ['-v', 'error', '-ss', '3', '-i', made, '-frames:v', '1', '-vf', 'scale=360:-1', join(dir, 'kare.png')])
+  await button('Listeden kaldır').click()
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 560))
   await button('Ayarlar').click()
   await page.locator('#set-download summary').press('Enter')

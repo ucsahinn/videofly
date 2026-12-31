@@ -55,7 +55,7 @@ describe('örüntüler', () => {
   it('en az üç videoda geçen güçlü sözcük; bağlaç ve her başlıkta geçen ad elenir', () => {
     const list = ['Kanal ve Ev İNŞA', 'Kanal ev turu', 'Kanal ve EV', 'Kanal araba', 'Kanal deniz', 'Kanal kedi']
       .map((title, i) => video({ title, multiple: i < 3 ? 3 : 0.5 }))
-    expect(titlePatterns(list)).toEqual([{ key: 'ev', count: 3, multiple: 3 }])
+    expect(titlePatterns(list)).toEqual([{ key: 'Ev', count: 3, multiple: 3 }])
   })
   it('süre aralıkları sırayla', () => {
     const list = [100, 100, 100, 1300, 1300, 1300, 500].map((duration) => video({ duration, multiple: duration / 100 }))
@@ -67,6 +67,16 @@ describe('örüntüler', () => {
       video({ title: i < 7 ? 'Minecraft EV yapımı' : 'başka', views: i, author: i % 2 ? 'a' : 'b', publishedAt: i < 4 ? now - HOUR : 0 }))
     expect(keywordFacts('minecraft ev', list, now)).toEqual({ medianViews: 4.5, channels: 2, fresh: 4, exact: 7, total: 10, competition: 'high' })
     expect(keywordFacts('x', list.slice(0, 3), now).competition).toBeUndefined()
+  })
+  it('büyük harfli İngilizce sözcük Türkçe küçültmeyle kaybolmaz', () => {
+    const list = Array.from({ length: 8 }, () => video({ title: 'IPHONE ve AI' }))
+    expect(keywordFacts('iphone ai', list, 0).exact).toBe(8)
+    expect(keywordFacts('ISI', [video({ title: 'ısı' })], 0).exact).toBe(1)
+  })
+  it('kaba tarihli "1 yıl önce" son bir yıla sayılmaz', () => {
+    const now = 1000 * 24 * HOUR
+    const at = now - 364 * 24 * HOUR
+    expect(keywordFacts('x', [video({ publishedAt: at }), video({ publishedAt: at, exact: true })], now).fresh).toBe(1)
   })
   it('son 30 gün', () => {
     expect(recentUploads([{ publishedAt: 0 }, { publishedAt: 40 * 24 * HOUR }, {}], 41 * 24 * HOUR)).toBe(1)

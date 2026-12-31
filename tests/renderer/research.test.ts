@@ -19,8 +19,8 @@ describe('CSV', () => {
   })
   it('Türkçede noktalı virgül ve ondalık virgül, İngilizcede virgül', () => {
     const list = [video({ views: 1200, multiple: 4.25, publishedAt: 0, duration: 61 })]
-    expect(toCsv(list, ['a'], 'tr')).toContain('"t";"https://youtu.be/a";"1200";"4,25";"1970-01-01";"61"')
-    expect(toCsv(list, ['a'], 'en')).toContain('"t","https://youtu.be/a","1200","4.25","1970-01-01","61"')
+    expect(toCsv(list, ['a'], 'tr')).toContain('"t";"https://youtu.be/a";"1200";"4,25";"1970-01-01";"61";"yaklaşık"')
+    expect(toCsv(list, ['a'], 'en')).toContain('"t","https://youtu.be/a","1200","4.25","1970-01-01","61","approximate"')
   })
   it('dosya adı temizlenir', () => {
     expect(fileName('a/b: "c"?')).toBe('a b c.csv')
@@ -81,6 +81,7 @@ describe('düzenleme isteği', () => {
     const empty: EditForm = { ...form, vertical: 'off', burn: false, silence: false, loudness: false, clip: { start: 0, end: 100 } }
     expect(editBlock(empty, source)).toBe('nothing')
     expect(editBlock({ ...empty, output: 'gif' }, source)).toBe('gifLength')
+    expect(editBlock({ ...empty, output: 'gif', clip: { start: 0, end: 15 } }, { ...source, duration: 15.5 })).toBeNull()
     expect(editBlock({ ...empty, output: 'gif', clip: { start: 5, end: 20 } }, source)).toBeNull()
   })
 })

@@ -96,6 +96,29 @@ describe('research', () => {
     expect(result).toMatchObject({ ok: true, value: { videos: [{ views: 1234, exact: true }, { views: 5, exact: false }] } })
   })
 
+  it('eksik gelen video sayfası işaretlenir; yorum istekleri art arda gider', async () => {
+    let running = 0
+    let most = 0
+    const { research } = make({
+      query: async () => {
+        most = Math.max(most, ++running)
+        await new Promise((done) => setTimeout(done, 5))
+        running--
+        return { id: id(9), title: 'x', view_count: 5, comments: [] } as unknown as RawInfo
+      }
+    })
+    const url = `https://www.youtube.com/watch?v=${id(9)}`
+    expect(await research.research(url)).toMatchObject({ ok: true, value: { partial: true } })
+    most = 0
+    await Promise.all([research.comments(url), research.comments(url)])
+    expect(most).toBe(1)
+  })
+
+  it('@ad ile açılan kanal raporu kimlikli adresi taşır', async () => {
+    const { research, channelUrl } = make()
+    expect(await research.research('https://www.youtube.com/@kanal')).toMatchObject({ ok: true, value: { url: channelUrl } })
+  })
+
   it('listeden eski videoya kat verilmez, araya giren video komşularıyla ölçülür', async () => {
     const day = (n: number) => Date.parse('2026-05-31T00:00:00Z') / 1000 - n * 86_400
     let at = 3.5
@@ -174,6 +197,50 @@ describe('research', () => {
       .toEqual({ ok: false, error: { code: 'unsupported', detail: 'watch_limit' } })
     research.unwatch(CHANNEL)
     expect(store.state.watched).toHaveLength(24)
+  })
+
+  it('ayrı akış düşünce karma akışta olmayan videoların kaydı silinmez', async () => {
+    const { research, world, store, deps } = make()
+    world.videos = quiet(world.now)
+    await research.watch(`https://www.youtube.com/channel/${CHANNEL}`)
+    const fetch = deps.fetchText
+    deps.fetchText = async (url, signal) => {
+      if (url.includes('UULF')) throw new Error('HTTP Error 500')
+      return url.includes('channel_id=') ? feedXml(world.videos.slice(0, 2)) : fetch(url, signal)
+    }
+    world.now += HOUR
+    await research.checkWatched(CHANNEL)
+    expect(store.state.watched[0]!.error).toBeUndefined()
+    const [shown] = research.list()
+    expect(shown!.videos).toHaveLength(5)
+    // Yanıtta olmayan videoya eski sayıyla yeni örnek yazılmaz.
+    expect(shown!.videos.map((v) => v.perHour)).toEqual([0, 0, undefined, undefined, undefined])
+  })
+
+  it('ilk denetim sürerken bırakılan kanal geri eklenmiş gibi dönmez', async () => {
+    const { research, channelUrl } = make()
+    const pending = research.watch(channelUrl)
+    research.unwatch(CHANNEL)
+    expect(await pending).toMatchObject({ ok: false, error: { detail: 'aborted' } })
+  })
+
+  it('http kanal bağlantısı yalnız https olarak sorulur; içe aktarma var olan kaydı değiştirmez', async () => {
+    const targets: string[] = []
+    const { research, store, dir, events } = make({
+      query: async (target) => {
+        targets.push(target)
+        return { channel_id: CHANNEL, channel: 'Kanal', entries: [] } as unknown as RawInfo
+      }
+    })
+    await research.research('http://www.youtube.com/@kanal')
+    await research.watch('http://www.youtube.com/@kanal')
+    expect(targets.length).toBeGreaterThan(1)
+    expect(targets.every((t) => t.startsWith('https://'))).toBe(true)
+    const kept = store.state.watched[0]
+    const file = join(dir, 'yedek.json')
+    writeFileSync(file, JSON.stringify({ videofly: 1, watched: [{ id: CHANNEL, title: 'başka' }] }))
+    await importData({ store, queue: { restore: () => undefined } as unknown as ImportDeps['queue'], emit: (e) => events.push(e), updateSettings: () => undefined }, file)
+    expect(store.state.watched[0]).toBe(kept)
   })
 
   it('yedekten gelen izleme listesi doğrulanır ve yeniden açılışta korunur', async () => {

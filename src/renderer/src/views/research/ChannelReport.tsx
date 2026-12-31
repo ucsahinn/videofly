@@ -12,11 +12,11 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   const lang = useLang()
   const watched = useStore((s) => s.watched.find((w) => sameChannel(w.url, data.url)))
   const [tab, setTab] = useState<'videos' | 'shorts'>(data.videos.length || !data.shorts.length ? 'videos' : 'shorts')
-  const [sort, setSort] = useState<SortKey>('newest')
+  const [sort, setSort] = useState<SortKey>('multiple')
   const [adding, setAdding] = useState(false)
   const videos = data[tab]
 
-  const median = tab === 'videos' ? (data.medianViews ?? medianViews(videos)) : medianViews(videos)
+  const median = medianViews(videos)
   const recent = recentUploads(videos, Date.now())
   const lengths = lengthPatterns(videos)
   const best = lengths.length > 1 ? [...lengths].sort((a, b) => b.multiple - a.multiple)[0] : undefined
@@ -25,7 +25,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   const sentences = [
     median !== undefined && t.research.summaryMedian(compact(median, lang), tab === 'shorts'),
     dated && t.research.summaryRecent(recent, recent === videos.length && videos.length >= 15, tab === 'shorts'),
-    best && best.multiple > 1 && t.research.summaryLength(t.research.lengths[best.key], multipleNumber(best.multiple, lang), best.count),
+    best && best.multiple >= 1.2 && t.research.summaryLength(t.research.lengths[best.key], multipleNumber(best.multiple, lang), best.count),
     titles.length > 0 && t.research.summaryWords(titles.map((p) => `“${p.key}”`).join(', '))
   ].filter((s): s is string => !!s)
 

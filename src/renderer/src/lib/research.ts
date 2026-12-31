@@ -1,5 +1,6 @@
 /** Araştır ve Düzenle ekranlarının DOM'suz yardımcıları. Hesaplar @shared/insights'tadır. */
 import type { Clip, EditRequest, ResearchComment, ResearchVideo, TranscriptLine, VideoResearch } from '@shared/types'
+import { fold } from '@shared/insights'
 import { formatDuration, formatNumber, type Lang } from './format'
 
 /** Yalnız en son isteğin yanıtı sayılır: next() yeni isteği başlatır, dönen işlev "hâlâ güncel mi" der. */
@@ -59,7 +60,9 @@ export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): s
     v.views === undefined ? '' : String(v.views),
     v.multiple === undefined ? '' : lang === 'tr' ? v.multiple.toFixed(2).replace('.', ',') : v.multiple.toFixed(2),
     v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10),
-    v.duration === undefined ? '' : String(Math.round(v.duration))
+    v.duration === undefined ? '' : String(Math.round(v.duration)),
+    // Liste cevabında izlenme yuvarlak, tarih kabadır: gün gibi görünen değer kesin sanılmasın.
+    lang === 'tr' ? (v.exact ? 'kesin' : 'yaklaşık') : v.exact ? 'exact' : 'approximate'
   ])
   return `\uFEFF${[headers, ...rows].map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`
 }
@@ -70,10 +73,9 @@ export const fileName = (title: string): string =>
 export const OPENING_SECONDS = 60
 export const opening = (lines: TranscriptLine[]): TranscriptLine[] => lines.filter((l) => l.start < OPENING_SECONDS)
 
-export function searchLines(lines: TranscriptLine[], query: string, lang: Lang): TranscriptLine[] {
-  const locale = lang === 'tr' ? 'tr' : 'en'
-  const wanted = query.trim().toLocaleLowerCase(locale)
-  return wanted ? lines.filter((l) => l.text.toLocaleLowerCase(locale).includes(wanted)) : lines
+export function searchLines(lines: TranscriptLine[], query: string): TranscriptLine[] {
+  const wanted = fold(query.trim())
+  return wanted ? lines.filter((l) => fold(l.text).includes(wanted)) : lines
 }
 
 /** Döküm satırından başlayan 30 saniyelik kesit; video sonunu aşmaz. */
@@ -161,7 +163,7 @@ export type EditBlock = 'nothing' | 'gifLength' | null
 export function editBlock(form: EditForm, source: EditSource): EditBlock {
   const request = editRequest('', form, source)
   if (form.output === 'gif') {
-    const length = request.clip ? request.clip.end - request.clip.start : source.duration
+    const length = request.clip ? request.clip.end - request.clip.start : Math.floor(source.duration)
     if (length > GIF_SECONDS) return 'gifLength'
   }
   return form.output === 'mp4' && Object.keys(request).length === 2 ? 'nothing' : null

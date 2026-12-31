@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEvent, EditJob } from '@shared/types'
 import { Edits, parseEditRequest } from '../../src/main/edits'
 import {
-  decodeText, editError, encodeArgs, filterGraph, findSidecars, keepRanges, outFraction, parseSilences, parseSource, pickSubtitle,
+  decodeText, editError, encodeArgs, filterGraph, findSidecars, isSilenceLine, keepRanges, outFraction, parseSilences, parseSource, pickSubtitle,
   plainSrt, selectExpr, snapRanges, subtitleFilter, verticalFilter, type Plan, type SourceInfo
 } from '../../src/main/engine/edit'
 import type { RunOptions, RunResult } from '../../src/main/engine/run'
@@ -70,6 +70,9 @@ describe('düzenleme kurucuları', () => {
       '[silencedetect @ 0] silence_start: 9'
     ].join('\n')
     const silences = parseSilences(log, 10)
+    // Dosya açıklamasındaki benzer metin süzgeç çıktısı sayılmaz.
+    expect(isSilenceLine('                    : silence_start: 20')).toBe(false)
+    expect(isSilenceLine('[Parsed_silencedetect_0 @ 0000021c] silence_start: 0.99')).toBe(true)
     expect(silences).toEqual([{ start: 0, end: 1 }, { start: 4, end: 6 }, { start: 9, end: 10 }])
     expect(keepRanges(silences, 10)).toEqual([{ start: 0.85, end: 4.15 }, { start: 5.85, end: 9.15 }])
     expect(keepRanges([], 10)).toEqual([{ start: 0, end: 10 }])

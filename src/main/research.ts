@@ -43,6 +43,8 @@ const PACING: Pacing = { firstMs: 15_000, everyMs: 3_600_000, gapMs: 2_000 }
 
 const HOUR = 3_600_000
 const SAMPLE_GAP = HOUR / 2
+/** Bundan eski ölçüm "şimdiki hız" diye gösterilmez. */
+const SPEED_AGE = 24 * HOUR
 const SAMPLE_KEEP = 72 * HOUR
 const BREAKOUT_MULTIPLE = 3
 const BREAKOUT_AGE = 7 * 24 * HOUR
@@ -81,6 +83,9 @@ const check = (signal: AbortSignal) => {
   if (signal.aborted) throw aborted()
 }
 const VIDEO_ID = /^[\w-]{11}$/
+
+/** Üçü de izleme sayfasından gelir; hiçbiri yoksa YouTube sayfayı vermemiştir. */
+const isPartial = (info: Raw) => [info.like_count, info.comment_count, info.channel_follower_count].every((v) => num(v) === undefined)
 
 /** Tek video adresi (youtu.be, shorts, izleme sayfası); değilse null. */
 function videoUrl(value: string): string | null {
@@ -151,6 +156,7 @@ export class Research {
   private readonly data = new Map<string, ChannelData>()
   private readonly checking = new Map<string, Promise<void>>()
   private all: Promise<void> | undefined
+  private turn: Promise<unknown> = Promise.resolve()
   private first: NodeJS.Timeout | undefined
   private timer: NodeJS.Timeout | undefined
 
@@ -234,6 +240,8 @@ export class Research {
     let shorts: ResearchVideo[] = brief.status === 'fulfilled' ? brief.value.videos.map(asShort) : []
     let title = (long.status === 'fulfilled' ? long.value.title : undefined) ?? (brief.status === 'fulfilled' ? brief.value.title : undefined)
     const lost = { videos: false, shorts: false }
+    // Ayrı akış okunamadıysa karma akıştaki birkaç video listenin tamamı değildir.
+    const incomplete = { videos: long.status === 'rejected', shorts: brief.status === 'rejected' }
     let error: unknown
     if (!videos.length || !shorts.length) {
       try {
@@ -248,7 +256,7 @@ export class Research {
         lost.shorts = !shorts.length
       }
     }
-    return { videos: videos.slice(0, FEED_MAX), shorts: shorts.slice(0, FEED_MAX), title, lost, error }
+    return { videos: videos.slice(0, FEED_MAX), shorts: shorts.slice(0, FEED_MAX), title, lost, incomplete, error }
   }
 
   /** Görsel adresi arayüze yerel önbellek adresi olarak verilir. */
@@ -303,6 +311,8 @@ export class Research {
     const id = str(info.channel_id) ?? /\/channel\/(UC[\w-]{22})$/.exec(url)?.[1]
     const feed = id && CHANNEL_ID.test(id) ? await this.feeds(id, signal) : undefined
     if (feed?.error) this.deps.log(`kanal akışı okunamadı: ${toFailure(feed.error).detail}`)
+    // @ad ile açılan kanal, izleme listesindeki kaydıyla eşleşsin diye rapor kimlikli adresi taşır.
+    const home = feed ? channelLink(id!) : url
     const title = info.channel ?? feed?.title ?? info.uploader ?? info.title?.replace(/ - (Videos|Shorts)$/, '') ?? url
     const exact = new Map(feed?.videos.map((v) => [v.id, v]))
     const merged = listed.length
@@ -311,16 +321,18 @@ export class Research {
           return known ? { ...v, views: known.views ?? v.views, publishedAt: known.publishedAt ?? v.publishedAt, exact: true } : v
         })
       : feed?.videos ?? []
-    const own = (v: ResearchVideo) => this.shown({ ...v, author: title, channelUrl: url })
+    const own = (v: ResearchVideo) => this.shown({ ...v, author: title, channelUrl: home })
     const videos = withMultiples(merged.slice(0, CHANNEL_MAX)).map(own)
     const shorts = withMultiples(feed?.shorts ?? []).map(own)
-    return { type: 'channel', url, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts) }
+    return { type: 'channel', url: home, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts) }
   }
 
   private remember(url: string, info: Raw): Captions {
     const codes = (v: unknown) => (isObject(v) ? Object.keys(v).filter((c) => /^[\w-]+$/.test(c) && c !== 'live_chat') : [])
     const value = { language: str(info.language), manual: codes(info.subtitles), auto: codes(info.automatic_captions) }
     this.captions.delete(url)
+    // Eksik sayfada altyazı listesi de eksik olabilir: saklanmaz.
+    if (isPartial(info)) return value
     this.captions.set(url, value)
     if (this.captions.size > KEPT_META) this.captions.delete(this.captions.keys().next().value!)
     return value
@@ -359,12 +371,15 @@ export class Research {
         }
         // Listenin en eskisinden de eski ya da tarihsiz videonun yaşıtı yok: yenilerle kıyas yanıltır, kat verilmez.
         if (at >= 0) multiple = withMultiples([...others.slice(0, at), self, ...others.slice(at)])[at]!.multiple
+        // Yazılan ortanca, katın bölündüğü sayıdır; bütün listeninki değil.
+        if (multiple && views) channelMedian = views / multiple
       }
     }
 
     const thumbUrl = str(info.thumbnail)
+    const partial = isPartial(info)
     return {
-      type: 'video', url,
+      type: 'video', partial, url,
       title: info.title ?? url,
       author: info.channel ?? info.uploader,
       channelUrl: known ? channelLink(known) : str(info.channel_url),
@@ -402,13 +417,36 @@ export class Research {
     return { type: 'keyword', term, videos: videosOf(info).map((v) => this.shown(v)), suggestions }
   }
 
-  async transcript(input: string): Promise<Result<Transcript | null>> {
+  /** Döküm ve yorum istekleri art arda gider: aynı anda birkaç istek YouTube'un bot denetimini tetikleyebilir. */
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.turn.then(work)
+    this.turn = result.catch(() => undefined)
+    return result
+  }
+
+  transcript(input: string): Promise<Result<Transcript | null>> {
+    return this.inTurn(() => this.readTranscript(input))
+  }
+
+  comments(input: string): Promise<Result<ResearchComment[]>> {
+    return this.inTurn(() => this.readComments(input))
+  }
+
+  private async readTranscript(input: string): Promise<Result<Transcript | null>> {
     const signal = this.quit.signal
     try {
       const url = videoUrl(input)
       if (!url) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
-      const meta = this.captions.get(url) ?? this.remember(url, await this.info(url, signal))
+      let meta = this.captions.get(url)
+      let partial = false
+      if (!meta) {
+        const info = await this.info(url, signal)
+        partial = isPartial(info)
+        meta = this.remember(url, info)
+      }
       const picked = pickCaption(meta, this.settings.language)
+      // "Altyazı yok" yalnız tam sayfaya bakıp söylenir.
+      if (!picked && partial) throw new EngineError('bot_check', 'Video sayfası eksik geldi')
       if (!picked) return { ok: true, value: null }
       await mkdir(this.deps.temp, { recursive: true })
       const dir = await mkdtemp(join(this.deps.temp, 'sub-'))
@@ -447,7 +485,7 @@ export class Research {
     }
   }
 
-  async comments(input: string): Promise<Result<ResearchComment[]>> {
+  private async readComments(input: string): Promise<Result<ResearchComment[]>> {
     try {
       const url = videoUrl(input)
       if (!url) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
@@ -519,7 +557,7 @@ export class Research {
   private measured(data: ChannelData): ResearchVideo[] {
     const extra = (v: ResearchVideo): ResearchVideo => ({
       ...v,
-      perHour: measuredPerHour(data.samples[v.id] ?? []),
+      perHour: this.now() - (data.samples[v.id]?.at(-1)?.[0] ?? 0) <= SPEED_AGE ? measuredPerHour(data.samples[v.id]!) : undefined,
       renames: data.renames[v.id]?.length ? data.renames[v.id] : undefined
     })
     return [false, true]
@@ -576,6 +614,8 @@ export class Research {
       this.watched.push(channel)
       this.deps.store.save()
       await this.checkOne(channel)
+      // İlk denetim sürerken izleme bırakılmış olabilir.
+      if (!this.watched.includes(channel)) throw aborted()
       return { ok: true, value: this.view(channel) }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -642,7 +682,11 @@ export class Research {
       if (!this.watched.includes(channel)) return
       const data = this.data.get(channel.id) ?? emptyData()
       const had = (short: boolean) => data.videos.some((v) => !!v.short === short)
-      const videos = [...feed.videos, ...feed.shorts]
+      const received = new Set([...feed.videos, ...feed.shorts].map((v) => v.id))
+      const whole = (list: ResearchVideo[], short: boolean, incomplete: boolean) => !incomplete ? list
+        : [...list, ...data.videos.filter((v) => !!v.short === short && !received.has(v.id))]
+            .sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, FEED_MAX)
+      const videos = [...whole(feed.videos, false, feed.incomplete.videos), ...whole(feed.shorts, true, feed.incomplete.shorts)]
       // Okunamayan akış eski kayıtları silmesin.
       if ((feed.lost.videos && had(false)) || (feed.lost.shorts && had(true)) || (!videos.length && feed.error)) throw feed.error
       const at = this.now()
@@ -656,7 +700,7 @@ export class Research {
         if (next.length) renames[v.id] = next
         const kept = (data.samples[v.id] ?? []).filter(([time]) => at - time <= SAMPLE_KEEP)
         const last = kept.at(-1)
-        if (v.views !== undefined && (!last || at - last[0] >= SAMPLE_GAP)) kept.push([at, v.views])
+        if (received.has(v.id) && v.views !== undefined && (!last || at - last[0] >= SAMPLE_GAP)) kept.push([at, v.views])
         if (kept.length) samples[v.id] = kept
       }
       data.videos = videos

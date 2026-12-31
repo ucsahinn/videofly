@@ -281,6 +281,8 @@ export interface Transcript { lang: string; auto: boolean; lines: TranscriptLine
 export interface ResearchComment { text: string; likes: number; author?: string; byOwner: boolean }
 export interface VideoResearch {
   type: 'video'
+  /** YouTube sayfayı eksik verdi (bot denetimi): beğeni, yorum, abone ve eğri bilinmiyor; yok demek değildir. */
+  partial?: boolean
   url: string; title: string; author?: string; channelUrl?: string; thumb?: string
   /** Kapağın kaynaktaki tam boy adresi. */
   thumbUrl?: string
@@ -290,7 +292,7 @@ export interface VideoResearch {
   chapters: { start: number; title: string }[]
   /** "En çok tekrar izlenen" eğrisi, 0-1; YouTube vermiyorsa boş. */
   heatmap: { start: number; end: number; value: number }[]
-  /** Kanalının son videolarına göre; kanal okunamadıysa yok. */
+  /** Kanalının yakın tarihli videolarının ortancasına göre; channelMedian o ortancadır. Kanal okunamadıysa yok. */
   multiple?: number
   channelMedian?: number
 }

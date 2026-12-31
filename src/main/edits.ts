@@ -6,7 +6,7 @@ import { basename, dirname, extname, join } from 'node:path'
 import type { AppEvent, EditJob, EditRequest, ErrorCode, Result } from '@shared/types'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
-  decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, keepRanges, outFraction, parseSilences, pickSubtitle,
+  decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
   plainSrt, probeSource, silenceArgs, snapRanges, totalLength, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
 import { FORMAT_GUARD } from './engine/args'
@@ -248,7 +248,7 @@ export class Edits {
       const lines: string[] = []
       const found = await run(paths.ffmpeg, silenceArgs(file, clip), {
         ...this.options(signal),
-        onStderr: (line) => void (line.includes('silence_') && lines.push(line))
+        onStderr: (line) => void (isSilenceLine(line) && lines.push(line))
       })
       stopped()
       if (found.code !== 0) throw editError(found.stderr)
