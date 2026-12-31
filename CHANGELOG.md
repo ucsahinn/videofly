@@ -8,7 +8,7 @@
 - Döküm ve sayılar yapay zekâya yapıştırmaya hazır metin olarak, kanal listesi CSV olarak alınır. Videofly bunları hiçbir yere göndermez.
 - **Düzenle**: inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, sessizlikleri atılmış ya da ses düzeyi eşitlenmiş dosya, MP3 ve GIF. Özgün dosya değişmez.
 - **Patlayanlar**: izlediğiniz kanallarda son 7 günün, olağanın en az 3 katı izlenen videoları Araştır'ın başında durur; patlama bildirimi de oraya götürür. Son saatlerde belirgin hızlanan video "Hızlanıyor" diye yazar.
-- **Dikey kes**: en çok izlenen anı tek tıkla indirir; bitince 9:16 yapar, altyazı varsa görüntüye işler, ses düzeyini eşitler. "Hepsini indir" bütün anları sıraya koyar.
+- **Dikey kes**: en çok izlenen anı tek tıkla indirir; bitince 9:16 yapar, altyazıyı görüntüye işler, ses düzeyini eşitler. "Hepsini indir" bütün anları sıraya koyar.
 - **Kaydedilenler**: araştırmada beğendiğiniz videoyu notunuzla saklayın, CSV olarak alın. Yedeğe de girer.
 - Araştırma listeleri kata, yaşa ve süreye göre süzülür. İzlenen kanallar tabloda karşılaştırılır. Döküm metin ya da SRT olarak kaydedilir.
 - **Konuşmadan altyazı**: altyazısı olmayan videonun konuşması bilgisayarınızda yazıya çevrilir; görüntüye işlenir ya da SRT dosyası olarak kaydedilir. İsterseniz konuşulan sözcük vurgulanır. Gereken her şey Videofly'la birlikte gelir, ses dışarı gitmez.

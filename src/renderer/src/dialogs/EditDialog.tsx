@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Clip, ErrorCode, Result, VideoflyApi } from '@shared/types'
 import { api } from '../api'
 import { Dialog } from '../components/Dialog'
 import { errorText, useT } from '../i18n'
-import { editBlock, editRequest, editRules, GIF_SECONDS, type EditForm, type EditSource } from '../lib/research'
+import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, type EditForm, type EditSource } from '../lib/research'
 import { useStore } from '../store/store'
 import { ClipRange } from './ClipRange'
 import './edit.css'
@@ -58,7 +58,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const t = useT()
   const source: EditSource = { duration: info.duration, hasAudio: info.hasAudio, hasSubtitles: info.hasSubtitles, audioOnly }
   const total = Math.floor(info.duration)
-  const [form, setForm] = useState<EditForm>({ clip: initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null, vertical: 'off', position: 0.5, burn: false, silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
+  const [form, setForm] = useState<EditForm>({ clip: initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
   const [error, setError] = useState<ErrorCode | null>(null)
   const [sending, setSending] = useState(false)
   const set = (patch: Partial<EditForm>) => {
@@ -67,6 +67,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   }
   const rules = editRules(form, source)
   const block = editBlock(form, source)
+  const note = burnNote(form, source)
 
   const setOutput = (output: EditForm['output']) => {
     // GIF kısa olmalı: uzun videoda kesit kendiliğinden açılır.
@@ -91,14 +92,26 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     }
   }
 
-  const option = (key: 'burn' | 'silence' | 'loudness', label: string, reason?: string) => (
+  const option = (key: 'burn' | 'silence' | 'loudness', label: string, reason?: string, extra?: ReactNode) => (
     <div>
       <label className="check edit-check" data-off={!rules[key] || undefined}>
         <input type="checkbox" disabled={!rules[key]} checked={rules[key] && form[key]} aria-describedby={reason ? `edit-${key}` : undefined} onChange={(e) => set({ [key]: e.target.checked })} />
         <span>{label}</span>
       </label>
       {reason && <p id={`edit-${key}`} className="hint edit-reason">{reason}</p>}
+      {extra}
     </div>
+  )
+  const captionStyles = rules.transcribe && form.burn && (
+    <fieldset className="edit-radios edit-captions">
+      <legend>{t.edit.captionStyle}</legend>
+      {(['lines', 'words'] as const).map((style) => (
+        <label key={style} className="check">
+          <input type="radio" name="captions" checked={form.captionStyle === style} onChange={() => set({ captionStyle: style })} />
+          <span>{t.edit.captionStyles[style]}</span>
+        </label>
+      ))}
+    </fieldset>
   )
   const soundReason = !info.hasAudio ? t.edit.noAudio : form.output === 'gif' ? t.edit.gifSilent : undefined
 
@@ -179,7 +192,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
               </label>
             )}
           </fieldset>
-          {option('burn', t.edit.burn, !info.hasSubtitles ? t.edit.noSubtitles : !rules.burn ? t.edit.noPicture : undefined)}
+          {option('burn', t.edit.burn, note ? t.edit[note] : undefined, captionStyles)}
           {option('silence', t.edit.silence, soundReason)}
           {option('loudness', t.edit.loudness, soundReason)}
         </div>

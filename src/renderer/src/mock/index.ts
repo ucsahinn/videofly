@@ -323,7 +323,7 @@ export function createMockApi(search: string): VideoflyApi {
       await wait(1500)
       ids.forEach((x) => setSub(x, { checking: false, lastCheckedAt: Date.now() }))
     },
-    ...researchMock(params, emit, () => settings.language),
+    ...researchMock(params, emit, () => settings.language, (id) => downloads.find((d) => d.id === id)?.title ?? id),
     openSite: async (site) => {
       await wait(1200)
       accounts = accounts.map((a) => (a.site === site ? { ...a, connected: true } : a))

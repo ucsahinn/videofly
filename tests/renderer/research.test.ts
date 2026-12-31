@@ -71,11 +71,11 @@ describe('küçük yardımcılar', () => {
 
 describe('düzenleme isteği', () => {
   const source: EditSource = { duration: 100, hasAudio: true, hasSubtitles: true, audioOnly: false }
-  const form: EditForm = { clip: null, vertical: 'crop', position: 0.2, burn: true, silence: true, loudness: true, output: 'mp4' }
+  const form: EditForm = { clip: null, vertical: 'crop', position: 0.2, burn: true, captionStyle: 'lines', silence: true, loudness: true, output: 'mp4' }
   it('çıktıyla anlamsız seçenekler isteğe girmez', () => {
     expect(editRequest('d', { ...form, output: 'mp3' }, source)).toEqual({ id: 'd', output: 'mp3', cutSilence: true, loudness: true })
     expect(editRequest('d', { ...form, output: 'gif' }, source)).toEqual({ id: 'd', output: 'gif', vertical: { mode: 'crop', position: 0.2 }, burnSubtitles: true })
-    expect(editRequest('d', form, { ...source, hasSubtitles: false }).burnSubtitles).toBeUndefined()
+    expect(editRequest('d', form, { ...source, hasSubtitles: false, hasAudio: false }).burnSubtitles).toBeUndefined()
   })
   it('boş işlem ve uzun GIF engellenir', () => {
     const empty: EditForm = { ...form, vertical: 'off', burn: false, silence: false, loudness: false, clip: { start: 0, end: 100 } }

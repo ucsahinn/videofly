@@ -114,8 +114,6 @@ export function filterFrom(form: FilterForm): SubscriptionFilter | null | 'inval
   return Object.keys(filter).length ? filter : null
 }
 
-/** Yerel modellerin bağlamı küçüktür; uzun döküm yönergeyi dışarı itmesin. */
-export const LOCAL_TRANSCRIPT_CAP = 16_000
 
 export interface ResultFilter {
   multiple: 'all' | '2' | '3' | '5'

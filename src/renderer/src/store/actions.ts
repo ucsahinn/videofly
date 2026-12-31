@@ -162,6 +162,20 @@ export function acceptUpdate(): void {
   if (update?.state === 'available') void checkUpdate()
 }
 
+/** İlerleme diğer düzenleme işleriyle aynı şeritte görünür. */
+export async function transcribe(id: string): Promise<void> {
+  try {
+    const result = await api().transcribe(id)
+    // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
+    if (result.ok) useStore.setState((s) => ({ edits: { [result.value.id]: result.value, ...s.edits } }))
+    else if (result.error.code === 'file_missing') fileFailed(id, result.error.code)
+    else if (result.error.code === 'unsupported' || result.error.code === 'unknown') toast(dict().edit.captionsFailed)
+    else failToast(result.error.code)
+  } catch {
+    toast(dict().edit.captionsFailed)
+  }
+}
+
 export async function runDiagnosis(): Promise<void> {
   if (useStore.getState().diagnosis?.running) return
   useStore.setState({ diagnosis: { running: true, results: [] } })

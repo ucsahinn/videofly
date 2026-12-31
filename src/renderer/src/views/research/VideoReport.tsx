@@ -13,7 +13,6 @@ import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Heatmap } from './Heatmap'
-import { LocalAssistant } from './LocalAssistant'
 import { Explain, Multiple, SaveIdea } from './parts'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
@@ -83,7 +82,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         allowDuplicate: true,
         ...(vertical && {
           preset: { ...useStore.getState().settings.preset, kind: 'video' as const },
-          then: { output: 'mp4' as const, vertical: { mode: 'blur' as const, position: 0.5 }, burnSubtitles: true, loudness: true }
+          then: { output: 'mp4' as const, vertical: { mode: 'blur' as const, position: 0.5 }, burnSubtitles: true, transcribe: true, loudness: true }
         })
       })
       count += result.added.length
@@ -208,7 +207,6 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         </details>
       )}
 
-      <LocalAssistant data={data} numbers={numbers} transcript={transcript.fetch} />
 
       <TranscriptSection data={data} transcript={transcript} />
       <CommentSection comments={comments} />

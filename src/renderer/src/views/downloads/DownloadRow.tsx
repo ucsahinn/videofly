@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X } from 'lucide-react'
+import { Captions, Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X } from 'lucide-react'
 import { memo, useId, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -9,7 +9,8 @@ import { errorText, siteName, useLang, useT } from '../../i18n'
 import { formatDuration } from '../../lib/format'
 import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
-import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast } from '../../store/actions'
+import { canTranscribe } from '../../lib/captions'
+import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast, transcribe } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { ChooseActions } from './ChooseActions'
 import { metaParts, thumbState, rowTitle } from './rowText'
@@ -170,6 +171,7 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
     entries.unshift({ type: 'item', label: followed ? t.collection.following : t.collection.follow, icon: <Rss size={15} />, onSelect: () => !followed && void follow() })
   }
   if (done) entries.push({ type: 'item', label: t.row.edit, icon: <Scissors size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'edit', id: item.id } }) })
+  if (canTranscribe(item)) entries.push({ type: 'item', label: t.row.transcribe, icon: <Captions size={15} />, onSelect: () => void transcribe(item.id) })
   const listUrl = item.listUrl
   if (listUrl) entries.push({ type: 'item', label: t.row.wholeList, icon: <ListVideo size={15} />, onSelect: () => void add({ text: listUrl }) })
   if (item.status === 'error' && (item.error?.code === 'unknown' || item.error?.code === 'engine_missing')) {

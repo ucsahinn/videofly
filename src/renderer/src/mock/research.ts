@@ -81,11 +81,11 @@ export function seedIdeas(name: string): Idea[] {
 type ResearchApi = Pick<
   VideoflyApi,
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
-  | 'editInfo' | 'edit' | 'cancelEdit' | 'showEdit' | 'splitChapters'
-  | 'saveIdea' | 'noteIdea' | 'removeIdea' | 'localModels' | 'askLocal' | 'searchSubtitles'
+  | 'editInfo' | 'edit' | 'transcribe' | 'cancelEdit' | 'showEdit' | 'splitChapters'
+  | 'saveIdea' | 'noteIdea' | 'removeIdea' | 'searchSubtitles'
 >
 
-export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => void, language: () => 'tr' | 'en'): ResearchApi {
+export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => void, language: () => 'tr' | 'en', titleOf: (id: string) => string): ResearchApi {
   const name = params.get('scene') ?? 'busy'
   let watched = seedWatched(name)
   const jobs = new Map<string, EditJob>()
@@ -115,7 +115,6 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     ideas = ideas.some((i) => i.id === idea.id) ? ideas.map((i) => (i.id === idea.id ? idea : i)) : [idea, ...ideas]
     emit({ type: 'idea', item: idea })
   }
-  let stopAnswer: (() => void) | undefined
 
   return {
     research: async (text) => {
@@ -181,7 +180,12 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     editInfo: async () => {
       await wait(name === 'slow' ? 4000 : 300)
       if (name === 'error') return fail('unknown')
-      return ok({ duration: 754, hasAudio: true, hasSubtitles: name !== 'empty', chapters: [{ start: 0, end: 100, title: 'Giriş' }, { start: 100, end: 300, title: 'Temel' }] })
+      // ?subs=none altyazısız dosya, ?sound=none sessiz dosya.
+      const hasSubtitles = name !== 'empty' && params.get('subs') !== 'none'
+      return ok({ duration: 754, hasAudio: params.get('sound') !== 'none', hasSubtitles, chapters: [{ start: 0, end: 100, title: 'Giriş' }, { start: 100, end: 300, title: 'Temel' }] })
+    },
+    transcribe: async (id) => {
+      return start({ id: `j${Date.now()}`, downloadId: id, title: titleOf(id), status: 'running', progress: 0 }, 'D:\\altyazi.srt')
     },
     edit: async (request) =>
       start({ id: `j${Date.now()}`, downloadId: request.id, title: `Düzenlenen dosya (${request.output.toUpperCase()})`, status: 'running', progress: 0 }, 'D:\\duzenlenen.mp4'),
@@ -205,22 +209,6 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     removeIdea: async (id) => {
       ideas = ideas.filter((i) => i.id !== id)
       emit({ type: 'idea-removed', id })
-    },
-    localModels: async () => {
-      await wait(name === 'slow' ? 4000 : 300)
-      if (name === 'error') return fail('network')
-      return ok(name === 'empty' ? [] : [{ id: 'llama3.2', name: 'llama3.2', server: 'ollama' as const }, { id: 'qwen2.5-7b', name: 'qwen2.5-7b', server: 'lmstudio' as const }])
-    },
-    askLocal: async (_modelId, prompt) => {
-      stopAnswer?.()
-      if (!prompt) return fail('unknown', 'aborted')
-      const stopped = new Promise<false>((resolve) => (stopAnswer = () => resolve(false)))
-      const done = await Promise.race([wait(name === 'slow' ? 6000 : 800).then(() => true), stopped])
-      if (!done) return fail('unknown', 'aborted')
-      if (name === 'error') return fail('network')
-      // ?scene=toolong: döküm modelin bağlamına sığmıyor.
-      if (name === 'toolong') return fail('unsupported')
-      return ok(language() === 'tr' ? 'Video, ormanda tek başına kulübe yapımını anlatıyor.\nTemel ve çatı adımları sırayla gösteriliyor.' : 'The video shows building a cabin alone in the woods.\nFoundation and roof steps are shown in order.')
     },
     searchSubtitles: async (query) => {
       await wait(name === 'slow' ? 4000 : 250)

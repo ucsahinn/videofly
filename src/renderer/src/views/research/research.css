@@ -435,32 +435,6 @@
   width: 34%;
 }
 
-.local summary {
-  cursor: pointer;
-}
-
-.local summary h3 {
-  display: inline;
-}
-
-.local-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.local-error {
-  margin-top: 8px;
-  color: var(--error);
-}
-
-.local-answer {
-  max-width: 70ch;
-  margin: 8px 0;
-}
-
 .research-view .video .row-meta {
   flex-wrap: wrap;
   row-gap: 2px;

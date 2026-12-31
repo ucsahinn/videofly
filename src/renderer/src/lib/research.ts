@@ -116,12 +116,12 @@ export interface PromptLabels {
 }
 
 /** Kullanıcının istediği yere yapıştırdığı metin. Hiçbir yere gönderilmez. */
-export function promptText(video: Pick<VideoResearch, 'title' | 'author' | 'url'>, numbers: string[], lines: TranscriptLine[] | null, labels: PromptLabels, cap = TRANSCRIPT_CAP): string {
+export function promptText(video: Pick<VideoResearch, 'title' | 'author' | 'url'>, numbers: string[], lines: TranscriptLine[] | null, labels: PromptLabels): string {
   const parts = [labels.intro, '', `${labels.title}: ${video.title}`, ...(video.author ? [`${labels.channel}: ${video.author}`] : []), video.url]
   if (numbers.length) parts.push('', `${labels.numbers}:`, ...numbers.map((n) => `- ${n}`))
   if (!lines?.length) return [...parts, '', labels.noTranscript].join('\n')
   const full = lines.map((l) => `[${formatDuration(l.start)}] ${l.text}`).join('\n')
-  const text = full.length > cap ? `${full.slice(0, cap)}\n${labels.cut}` : full
+  const text = full.length > TRANSCRIPT_CAP ? `${full.slice(0, TRANSCRIPT_CAP)}\n${labels.cut}` : full
   const first = opening(lines).map((l) => l.text).join(' ')
   if (first) parts.push('', `${labels.opening}:`, first.slice(0, 4000))
   return [...parts, '', `${labels.transcript}:`, text].join('\n')
@@ -134,20 +134,27 @@ export interface EditForm {
   vertical: 'off' | 'blur' | 'crop'
   position: number
   burn: boolean
+  /** Yalnız altyazı konuşmadan çıkarılacaksa anlamlı. */
+  captionStyle: NonNullable<EditRequest['captionStyle']>
   silence: boolean
   loudness: boolean
   output: EditRequest['output']
 }
 
-export interface EditSource { duration: number; hasAudio: boolean; hasSubtitles: boolean; audioOnly: boolean }
+export interface EditSource {
+  duration: number; hasAudio: boolean; hasSubtitles: boolean; audioOnly: boolean
+}
 
 /** Seçilen çıktıyla anlamsız olan seçenekler kapalıdır; isteğe de girmez. */
 export function editRules(form: Pick<EditForm, 'output'>, source: EditSource) {
   const picture = !source.audioOnly && form.output !== 'mp3'
   const sound = source.hasAudio && form.output !== 'gif'
+  // Dosyada altyazı yoksa konuşmadan çıkarılır.
+  const transcribe = picture && !source.hasSubtitles && source.hasAudio
   return {
+    transcribe,
     mp4: !source.audioOnly, mp3: source.hasAudio, gif: !source.audioOnly,
-    vertical: picture, burn: picture && source.hasSubtitles, silence: sound, loudness: sound
+    vertical: picture, burn: (picture && source.hasSubtitles) || transcribe, silence: sound, loudness: sound
   }
 }
 
@@ -160,9 +167,20 @@ export function editRequest(id: string, form: EditForm, source: EditSource): Edi
     ...(trimmed && { clip: trimmed }),
     ...(rules.vertical && form.vertical !== 'off' && { vertical: { mode: form.vertical, position: form.position } }),
     ...(rules.burn && form.burn && { burnSubtitles: true }),
+    ...(rules.transcribe && form.burn && { transcribe: true, captionStyle: form.captionStyle }),
     ...(rules.silence && form.silence && { cutSilence: true }),
     ...(rules.loudness && form.loudness && { loudness: true })
   }
+}
+
+/** Altyazı seçeneğinin altında ne yazacağı. */
+export type BurnNote = 'noPicture' | 'noSubtitles' | 'fromSpeech' | null
+
+export function burnNote(form: Pick<EditForm, 'output'>, source: EditSource): BurnNote {
+  if (source.audioOnly || form.output === 'mp3') return source.hasSubtitles || source.hasAudio ? 'noPicture' : 'noSubtitles'
+  if (source.hasSubtitles) return null
+  if (!source.hasAudio) return 'noSubtitles'
+  return 'fromSpeech'
 }
 
 export type EditBlock = 'nothing' | 'gifLength' | null
