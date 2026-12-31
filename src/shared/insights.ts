@@ -11,6 +11,8 @@ const DAY = 24 * HOUR
 /** Karşılaştırmada her iki yandan alınan komşu ve gereken en az komşu sayısı. */
 const NEIGHBOURS = 10
 const MIN_PEERS = 5
+/** Bundan yeni videonun izlenmesi henüz oturmamıştır: başkasının ölçüsüne katılmaz, kendi katı da olduğundan düşük çıkar. */
+export const SETTLED_MS = 3 * DAY
 
 export function median(values: number[]): number | undefined {
   if (!values.length) return undefined
@@ -26,10 +28,10 @@ export const medianViews = (videos: Pick<ResearchVideo, 'views'>[]): number | un
  * Her videonun, listede kendisine en yakın (dolayısıyla yakın tarihli) komşularının ortancasının kaç katı izlendiği.
  * Ortanca kullanılır: tek bir patlayan video ölçüyü kaydırmaz. Yakın komşu, eski videoların birikmiş izlenmesini dengeler.
  */
-export function withMultiples<T extends Pick<ResearchVideo, 'views'>>(videos: T[]): (T & { multiple?: number })[] {
+export function withMultiples<T extends Pick<ResearchVideo, 'views' | 'publishedAt'>>(videos: T[], now = Date.now()): (T & { multiple?: number })[] {
   return videos.map((video, i) => {
     if (video.views === undefined) return { ...video, multiple: undefined }
-    const known = (list: T[]) => list.flatMap((v) => v.views ?? [])
+    const known = (list: T[]) => list.flatMap((v) => (v.publishedAt !== undefined && now - v.publishedAt < SETTLED_MS ? [] : v.views ?? []))
     const peers = [...known(videos.slice(0, i)).slice(-NEIGHBOURS), ...known(videos.slice(i + 1)).slice(0, NEIGHBOURS)]
     const base = peers.length >= MIN_PEERS ? median(peers) : undefined
     return { ...video, multiple: base ? video.views / base : undefined }
@@ -38,8 +40,9 @@ export function withMultiples<T extends Pick<ResearchVideo, 'views'>>(videos: T[
 
 /** İzlenme başına beğeni ve yorum oranı (0-1). */
 export function engagement(video: { views?: number; likes?: number; comments?: number }): number | undefined {
-  if (!video.views || video.likes === undefined) return undefined
-  return (video.likes + (video.comments ?? 0)) / video.views
+  // Yorum sayısı bilinmiyorsa sıfır sayılmaz.
+  if (!video.views || video.likes === undefined || video.comments === undefined) return undefined
+  return (video.likes + video.comments) / video.views
 }
 
 /** Yayından bugüne ortalama saatlik izlenme. Yalnız kesin yayın tarihiyle anlamlıdır. */
@@ -95,7 +98,7 @@ const STOP = new Set(STOP_WORDS.map(fold))
 const TOKEN = /[\p{L}\p{N}]+/gu
 export const words = (text: string): string[] => fold(text).match(TOKEN) ?? []
 
-/** Başlığında geçtiği en az 3 videoda ortanca kat 1,2'yi aşan sözcükler, güçlüden zayıfa. Nedensellik değil, birliktelik. */
+/** Başlığında geçtiği en az 5 videoda ortanca kat 1,2'yi aşan sözcükler, güçlüden zayıfa (daha azında şans eseri çıkanlar çok). Nedensellik değil, birliktelik. */
 export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
   const groups = new Map<string, number[]>()
   const spelling = new Map<string, string>()
@@ -108,7 +111,7 @@ export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
       groups.set(word, [...(groups.get(word) ?? []), v.multiple!])
     }
   }
-  return patterns(groups, 3)
+  return patterns(groups, 5)
     // Her başlıkta geçen sözcük (kanal adı gibi) ayırt edici değildir.
     .filter((p) => p.multiple >= 1.2 && p.count <= measured.length * 0.8)
     .sort((a, b) => b.multiple - a.multiple || b.count - a.count)
@@ -116,7 +119,6 @@ export function titlePatterns(videos: ResearchVideo[], limit = 8): Pattern[] {
     .map((p) => ({ ...p, key: spelling.get(p.key) ?? p.key }))
 }
 
-export type Competition = 'low' | 'medium' | 'high'
 export interface KeywordFacts {
   medianViews?: number
   channels: number
@@ -125,8 +127,6 @@ export interface KeywordFacts {
   /** Başlığında bütün sözcükler geçen sonuçlar. */
   exact: number
   total: number
-  /** Başlık eşleşmesine dayalı kaba tahmin; 8 sonuçtan azında yok. */
-  competition?: Competition
 }
 
 export function keywordFacts(term: string, videos: ResearchVideo[], now: number): KeywordFacts {
@@ -135,13 +135,11 @@ export function keywordFacts(term: string, videos: ResearchVideo[], now: number)
     const title = new Set(words(v.title))
     return wanted.length > 0 && wanted.every((w) => title.has(w))
   }).length
-  const share = videos.length ? exact / videos.length : 0
   return {
     medianViews: medianViews(videos),
     channels: new Set(videos.flatMap((v) => v.channelUrl ?? v.author ?? [])).size,
     fresh: recentUploads(videos.filter((v) => v.exact), now, 366) + recentUploads(videos.filter((v) => !v.exact), now, 345),
-    exact, total: videos.length,
-    competition: videos.length < 8 ? undefined : share >= 0.6 ? 'high' : share >= 0.25 ? 'medium' : 'low'
+    exact, total: videos.length
   }
 }
 

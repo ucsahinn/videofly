@@ -162,6 +162,7 @@ export interface EditRequest {
   /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
   output: 'mp4' | 'mp3' | 'gif'
 }
+export type EditSteps = Omit<EditRequest, 'id' | 'clip'>
 export interface EditJob {
   id: string; downloadId: string; title: string
   status: 'running' | 'done' | 'error' | 'cancelled'
@@ -182,9 +183,21 @@ export interface AddRequest {
   folder?: string
   /** true ise daha önce inmiş bağlantı yeniden eklenir. */
   allowDuplicate?: boolean
+  /** İndirme bitince kendiliğinden uygulanacak düzenleme ("Dikey kes"). Altyazı bulunamazsa onsuz yapılır. */
+  then?: EditSteps
 }
 export interface AddResult { added: string[]; duplicates: { url: string; existingId: string }[]; invalid: number }
 
+/** Takipte hangi yeni videoların ineceği. Sözcükler virgülle ayrılır, harf büyüklüğü önemsizdir. */
+export interface SubscriptionFilter {
+  /** En az biri başlıkta geçmeli. */
+  include?: string
+  /** Hiçbiri başlıkta geçmemeli. */
+  exclude?: string
+  /** Süresi bilinmeyen video süre sınırına takılmaz. */
+  minSeconds?: number
+  maxSeconds?: number
+}
 export interface Subscription {
   id: string; url: string; site: string; title: string; thumb?: string
   preset: Preset; folder: string; enabled: boolean
@@ -192,6 +205,9 @@ export interface Subscription {
   /** Kanalda izlenen sekmeler; listede yok. */
   sections?: Section[]
   lastCheckedAt?: number; downloadedCount: number; checking: boolean
+  filter?: SubscriptionFilter
+  /** Süzgeç yüzünden indirilmeyen video sayısı: sessizce atlanmış olmasın. */
+  skippedCount?: number
   error?: { code: ErrorCode; detail: string }
 }
 
@@ -306,6 +322,19 @@ export interface KeywordResearch {
 export type Research = ChannelResearch | VideoResearch | KeywordResearch
 
 /** İndirmeden izlenen kanal. */
+/** Kaydedilen video: araştırmada görülen hâliyle ve kullanıcının notuyla. */
+export interface Idea {
+  /** Video kimliği. */
+  id: string
+  url: string; title: string; thumb?: string; author?: string; channelUrl?: string
+  views?: number; multiple?: number; publishedAt?: number
+  savedAt: number
+  note: string
+}
+/** Bu bilgisayarda çalışan model. Videofly yalnız 127.0.0.1'e bağlanır; buluta aktaran modeller listelenmez. */
+export interface LocalModel { id: string; name: string; server: 'ollama' | 'lmstudio' }
+/** İnmiş dosyanın altyazısında bulunan satır. */
+export interface SubtitleHit { downloadId: string; title: string; start: number; text: string }
 export interface WatchedChannel {
   id: string; url: string; title: string; thumb?: string
   addedAt: number; checkedAt?: number; checking: boolean
@@ -317,6 +346,7 @@ export interface WatchedChannel {
 
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
+  ideas: Idea[]
   watched: WatchedChannel[]
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
   shortcuts: Shortcuts | null
@@ -333,6 +363,8 @@ export type AppEvent =
   | { type: 'watched'; item: WatchedChannel }
   | { type: 'watched-removed'; id: string }
   | { type: 'edit'; job: EditJob }
+  | { type: 'idea'; item: Idea }
+  | { type: 'idea-removed'; id: string }
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
@@ -373,13 +405,25 @@ export interface VideoflyApi {
   editInfo(id: string): Promise<Result<{ duration: number; hasAudio: boolean; hasSubtitles: boolean; chapters: { start: number; end: number; title: string }[] }>>
   /** İşi başlatır (aynı anda bir iş, fazlası sırada); ilerleme 'edit' olayıyla gelir. */
   edit(req: EditRequest): Promise<Result<EditJob>>
+  /** Her bölüm ayrı dosya olur; filePath oluşan klasördür. */
+  splitChapters(id: string, output: 'mp4' | 'mp3'): Promise<Result<EditJob>>
   cancelEdit(jobId: string): Promise<void>
+  /** Aynı video yeniden kaydedilirse not korunur, sayılar yenilenir. En çok 500. */
+  saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<Result<Idea>>
+  noteIdea(id: string, note: string): Promise<void>
+  removeIdea(id: string): Promise<void>
+  /** Ollama (11434) ve LM Studio (1234) çalışıyorsa modelleri; hiçbiri yoksa boş dizi. */
+  localModels(): Promise<Result<LocalModel[]>>
+  /** Yeni soru öncekini iptal eder; boş metin yalnız iptal eder ('aborted'). */
+  askLocal(modelId: string, prompt: string): Promise<Result<string>>
+  /** Biten indirmelerin yan ve gömülü altyazılarında arar; en çok 200 satır. */
+  searchSubtitles(query: string): Promise<Result<SubtitleHit[]>>
   showEdit(jobId: string): Promise<Result<null>>
   /** Sürükle-bırak ile dosyayı başka uygulamaya taşımayı başlatır. */
   startDrag(id: string): void
 
-  subscribe(req: { url: string; preset?: Preset; folder?: string; downloadLatest: number; sections?: Section[] }): Promise<Result<Subscription>>
-  updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder' | 'sections'>>): Promise<void>
+  subscribe(req: { url: string; preset?: Preset; folder?: string; downloadLatest: number; sections?: Section[]; filter?: SubscriptionFilter }): Promise<Result<Subscription>>
+  updateSubscription(id: string, patch: Partial<Pick<Subscription, 'enabled' | 'preset' | 'folder' | 'sections'>> & { filter?: SubscriptionFilter | null }): Promise<void>
   unsubscribe(id: string): Promise<void>
   checkSubscriptions(id?: string): Promise<void>
 

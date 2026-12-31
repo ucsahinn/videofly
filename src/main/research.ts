@@ -322,8 +322,8 @@ export class Research {
         })
       : feed?.videos ?? []
     const own = (v: ResearchVideo) => this.shown({ ...v, author: title, channelUrl: home })
-    const videos = withMultiples(merged.slice(0, CHANNEL_MAX)).map(own)
-    const shorts = withMultiples(feed?.shorts ?? []).map(own)
+    const videos = withMultiples(merged.slice(0, CHANNEL_MAX), this.now()).map(own)
+    const shorts = withMultiples(feed?.shorts ?? [], this.now()).map(own)
     return { type: 'channel', url: home, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts) }
   }
 
@@ -370,7 +370,7 @@ export class Research {
           at = publishedAt === undefined ? -1 : others.findIndex((v) => (v.publishedAt ?? Infinity) < publishedAt)
         }
         // Listenin en eskisinden de eski ya da tarihsiz videonun yaşıtı yok: yenilerle kıyas yanıltır, kat verilmez.
-        if (at >= 0) multiple = withMultiples([...others.slice(0, at), self, ...others.slice(at)])[at]!.multiple
+        if (at >= 0) multiple = withMultiples([...others.slice(0, at), self, ...others.slice(at)], this.now())[at]!.multiple
         // Yazılan ortanca, katın bölündüğü sayıdır; bütün listeninki değil.
         if (multiple && views) channelMedian = views / multiple
       }
@@ -561,7 +561,7 @@ export class Research {
       renames: data.renames[v.id]?.length ? data.renames[v.id] : undefined
     })
     return [false, true]
-      .flatMap((short) => withMultiples(data.videos.filter((v) => !!v.short === short)))
+      .flatMap((short) => withMultiples(data.videos.filter((v) => !!v.short === short), this.now()))
       .map(extra)
       .sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0))
   }

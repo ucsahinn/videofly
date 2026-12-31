@@ -53,9 +53,9 @@ describe('hız', () => {
 
 describe('örüntüler', () => {
   it('en az üç videoda geçen güçlü sözcük; bağlaç ve her başlıkta geçen ad elenir', () => {
-    const list = ['Kanal ve Ev İNŞA', 'Kanal ev turu', 'Kanal ve EV', 'Kanal araba', 'Kanal deniz', 'Kanal kedi']
-      .map((title, i) => video({ title, multiple: i < 3 ? 3 : 0.5 }))
-    expect(titlePatterns(list)).toEqual([{ key: 'Ev', count: 3, multiple: 3 }])
+    const list = ['Kanal ve Ev İNŞA', 'Kanal ev turu', 'Kanal ve EV', 'Kanal ev', 'Kanal ve ev 2', 'Kanal araba', 'Kanal deniz', 'Kanal kedi']
+      .map((title, i) => video({ title, multiple: i < 5 ? 3 : 0.5 }))
+    expect(titlePatterns(list)).toEqual([{ key: 'Ev', count: 5, multiple: 3 }])
   })
   it('süre aralıkları sırayla', () => {
     const list = [100, 100, 100, 1300, 1300, 1300, 500].map((duration) => video({ duration, multiple: duration / 100 }))
@@ -65,8 +65,13 @@ describe('örüntüler', () => {
     const now = 1000 * 24 * HOUR
     const list = Array.from({ length: 10 }, (_, i) =>
       video({ title: i < 7 ? 'Minecraft EV yapımı' : 'başka', views: i, author: i % 2 ? 'a' : 'b', publishedAt: i < 4 ? now - HOUR : 0 }))
-    expect(keywordFacts('minecraft ev', list, now)).toEqual({ medianViews: 4.5, channels: 2, fresh: 4, exact: 7, total: 10, competition: 'high' })
-    expect(keywordFacts('x', list.slice(0, 3), now).competition).toBeUndefined()
+    expect(keywordFacts('minecraft ev', list, now)).toEqual({ medianViews: 4.5, channels: 2, fresh: 4, exact: 7, total: 10 })
+  })
+  it('yeni yayınlanan video başkalarının ölçüsünü düşürmez', () => {
+    const now = 100 * 24 * HOUR
+    const old = Array.from({ length: 5 }, () => video({ views: 100, publishedAt: 0 }))
+    const young = Array.from({ length: 6 }, () => video({ views: 1, publishedAt: now - HOUR }))
+    expect(withMultiples([...young, ...old, video({ views: 300, publishedAt: 0 })], now).at(-1)!.multiple).toBe(3)
   })
   it('büyük harfli İngilizce sözcük Türkçe küçültmeyle kaybolmaz', () => {
     const list = Array.from({ length: 8 }, () => video({ title: 'IPHONE ve AI' }))

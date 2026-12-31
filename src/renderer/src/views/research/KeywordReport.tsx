@@ -17,7 +17,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
         t.research.factChannels(facts.total, facts.channels),
         facts.medianViews !== undefined && t.research.factMedian(compact(facts.medianViews, lang)),
         dated && t.research.factFresh(facts.fresh),
-        t.research.factExact(facts.exact)
+        t.research.factExact(facts.exact, facts.total)
       ].filter((s): s is string => !!s)
     : []
 
@@ -30,11 +30,6 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
         </button>
       </div>
       {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
-      {facts.competition && (
-        <p className="summary">
-          {t.research.competition(t.research.competitionLevels[facts.competition])} <span className="hint">{t.research.competitionHow}</span>
-        </p>
-      )}
       <p className="hint">{t.research.noVolume}</p>
 
       {data.suggestions.length > 0 && (
