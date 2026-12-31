@@ -92,6 +92,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
       <div role="gridcell" className="row-body">
         <h3 id={heading} dir="auto">{title}</h3>
         <Details item={item} tab={tab} />
+        {item.editPending && <p className="row-meta row-then"><span>{t.row.verticalFollows}</span></p>}
         {item.status === 'done' && !item.missing && !!item.warnings?.length && (
           <p className="row-warning">
             <Info size={14} aria-hidden />

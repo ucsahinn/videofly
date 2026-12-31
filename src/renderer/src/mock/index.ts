@@ -1,7 +1,7 @@
 import type { AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
 import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
-import { researchMock, seedWatched } from './research'
+import { researchMock, seedIdeas, seedWatched } from './research'
 import { still } from './thumbs'
 
 const MB = 1024 * 1024
@@ -132,12 +132,14 @@ export function createMockApi(search: string): VideoflyApi {
       }
       const item = makeDownload(downloads.length + 1, {
         url, site: siteOf(url), title: url, status: 'analyzing', progress: null, thumb: undefined, duration: undefined, author: undefined,
-        media: undefined, filePath: undefined, preset: request.preset ?? settings.preset, clip: request.clip, createdAt: Date.now()
+        media: undefined, filePath: undefined, preset: request.preset ?? settings.preset, clip: request.clip, createdAt: Date.now(), editPending: request.then ? true : undefined
       })
       item.id = `d${Date.now()}${result.added.length}`
       insert(item)
       result.added.push(item.id)
       void begin(item)
+      // Denemede otomatik düzenleme bir süre sonra bitmiş sayılır.
+      if (request.then) setTimeout(() => update(item.id, { editPending: undefined }), 30_000)
     }
     return result
   }
@@ -218,11 +220,14 @@ export function createMockApi(search: string): VideoflyApi {
   // ?dupe: arayüz dışından eklenen, zaten listede olan bağlantı.
   if (params.has('dupe')) setTimeout(() => emit({ type: 'duplicate', url: downloads[0]?.url ?? '', existingId: downloads[0]?.id ?? '' }), 800)
 
+  // ?navigate=ms: bildirimden Araştır'ın açılması.
+  if (params.has('navigate')) setTimeout(() => emit({ type: 'navigate', view: 'research' }), Number(params.get('navigate')))
+
   // Ekran görüntüsü ve deneme için olay tetikleme.
   Object.assign(window, { vfMock: { emit } })
 
   return {
-    snapshot: async () => ({ downloads, subscriptions: subs, watched: seedWatched(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
+    snapshot: async () => ({ downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -297,16 +302,17 @@ export function createMockApi(search: string): VideoflyApi {
       downloads.find((d) => d.id === id)?.missing ? { ok: false, error: { code: 'file_missing', detail: '' } } : ok(null),
     showInFolder: async () => ok(null),
     startDrag: () => undefined,
-    subscribe: async ({ url, preset, folder, sections }) => {
+    subscribe: async ({ url, preset, folder, sections, filter }) => {
       await wait(800)
       if (url.includes('watch?v=')) return { ok: false, error: { code: 'not_a_list', detail: '' } }
       if (url.includes('hata')) return { ok: false, error: { code: 'unsupported', detail: '' } }
-      const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', kind: url.includes('@') ? 'channel' : 'playlist', sections, thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
+      const item: Subscription = { id: `s${Date.now()}`, url, site: siteOf(url), title: 'Yeni kanal', kind: url.includes('@') ? 'channel' : 'playlist', sections, filter, skippedCount: filter ? 0 : undefined, thumb: still(3), preset: preset ?? settings.preset, folder: folder ?? settings.folder, enabled: true, downloadedCount: 0, checking: false, lastCheckedAt: Date.now() }
       subs = [item, ...subs]
       emit({ type: 'subscription', item })
       return ok(item)
     },
-    updateSubscription: async (id, patch) => setSub(id, patch),
+    updateSubscription: async (id, { filter, ...patch }) =>
+      setSub(id, { ...patch, ...(filter !== undefined && { filter: filter ?? undefined, skippedCount: filter ? 4 : 0 }) }),
     unsubscribe: async (id) => {
       subs = subs.filter((s) => s.id !== id)
       emit({ type: 'subscription-removed', id })

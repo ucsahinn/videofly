@@ -3,12 +3,13 @@ import { existsSync } from 'node:fs'
 import { access, lstat, readdir, rmdir } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type {
-  AddRequest, AddResult, Analysis, AppEvent, CollectionAnalysis, CollectionChoice, CollectionEntry, Download, Group, Preset, Result, Section
+  AddRequest, AddResult, Analysis, AppEvent, CollectionAnalysis, CollectionChoice, CollectionEntry, Download, EditSteps, Group, Preset, Result, Section
 } from '@shared/types'
 import { perJobRate } from './engine/args'
 import type { Throttle } from './engine/throttle'
 import { listChannel } from './engine/channel'
 import { download, removeWorkDir, TEMP_DIR } from './engine/download'
+import { parseSteps } from './edits'
 import { EngineError, toFailure } from './engine/errors'
 import { details } from './engine/entries'
 import { isBare, parseInfo, toEntry, type ParsedInfo, type RawInfo } from './engine/info'
@@ -30,6 +31,8 @@ export interface QueueDeps {
   cookies: (url: string) => Promise<CookieLease>
   thumbs: { register: (url: string, referer: string) => string; prefetch: (url: string) => Promise<boolean> | void }
   onFinished: (item: Download) => void
+  /** İndirme sonrası düzenleme; iş sonuçlanınca çözülür (kapanışta çözülmez). */
+  after?: (id: string, steps: EditSteps) => Promise<void>
   /** İndirme kendiliğinden düzelmeyecek biçimde başarısız oldu. */
   onFailed?: (item: Download) => void
   /** Ağ var mı; ağ hatası alan işler bağlantı geri gelince bir kez yeniden denenir. */
@@ -75,6 +78,7 @@ export interface EntryOptions {
   /** Numara ve parça sırası için asıl liste konumları (verilmezse dizideki sıra). */
   chosen?: Map<string, { position: number; size: number }>
   albumArtist?: string
+  then?: EditSteps
 }
 
 const ANALYSIS_LIMIT = 3
@@ -92,6 +96,21 @@ const MAX_ADD = 5000
 
 const newId = () => randomBytes(5).toString('hex')
 const ITEM_ID = /^[0-9a-f]{10}$/
+
+/** Aynı bağlantı farklı bir düzenlemeyle istenirse kopya sayılmaz; düzenlemesiz istek her kopyayı sayar. */
+function twin(items: StoredDownload[], then: EditSteps | undefined): StoredDownload | undefined {
+  if (!then) return items[0]
+  const key = JSON.stringify(then)
+  return items.find((i) => i.then && JSON.stringify(i.then) === key)
+}
+
+/** Altyazı gömülecekse ve ön ayarda altyazı kapalıysa yalnız bu indirme için açılır. */
+function presetFor(item: StoredDownload, language: 'tr' | 'en'): Preset {
+  const { preset, then } = item
+  if (!then?.burnSubtitles || then.output === 'mp3' || preset.kind !== 'video' || preset.subtitles.enabled) return preset
+  const own = item.originalLang?.split('-')[0]
+  return { ...preset, subtitles: { enabled: true, auto: true, embed: true, langs: [...new Set([language, ...(own ? [own] : [])])] } }
+}
 
 interface Running { controller: AbortController; done: Promise<void>; site: string }
 
@@ -123,6 +142,8 @@ export class Queue {
   private preview?: { parsed: ParsedInfo; thumbs: [string, string][]; expires: number; timer: NodeJS.Timeout }
   private previewRequest = 0
   private searchController?: AbortController
+  /** Düzenlemesi süren indirmeler: aynı iş ikinci kez başlamaz. */
+  private following = new Set<string>()
   /** Bot denetimi uyarısı veren siteler. */
   private bots = new Map<string, { strikes: number; until: number }>()
   /** Tempo anahtarı -> sıradaki işin en erken başlayacağı an. */
@@ -300,6 +321,7 @@ export class Queue {
     const result: AddResult = { added: [], duplicates: [], invalid }
     const preset = toPreset(req.preset ?? this.settings.preset, this.settings.preset)
     const clip = toClip(req.clip)
+    const then = req.then === undefined ? undefined : parseSteps(req.then)
     const base = absolutePath(req.folder) ? req.folder : this.settings.folder
     // Sınırı aşanlar geçersiz sayısına yazılır ki sessizce kaybolmasın.
     result.invalid += Math.max(0, urls.length - MAX_ADD)
@@ -309,7 +331,8 @@ export class Queue {
       // Eski kayıtlar başka yazılışta olabilir.
       const same = byUrl.get(url) ?? []
       const stale = same.filter((i) => this.stale(i))
-      const duplicate = same.find((i) => !stale.includes(i))
+      const live = same.filter((i) => !stale.includes(i))
+      const duplicate = twin(live, then)
       if (duplicate && !req.allowDuplicate && !clip) {
         result.duplicates.push({ url, existingId: duplicate.id })
         continue
@@ -317,12 +340,12 @@ export class Queue {
       if (!clip) this.dropStale(stale)
       const known = this.seen.get(url)
       const item = this.build(url, preset, this.targetFolder(base, siteOf(url)), {
-        status: 'analyzing', listUrl, clip, baseFolder: base,
+        status: 'analyzing', listUrl, clip, baseFolder: base, then,
         ...(known && { title: known.title, author: known.author, duration: known.duration, thumb: known.thumb })
       })
       const profile = isProfileUrl(url)
       if (profile) Object.assign(item, { status: 'error', error: { code: 'profile', detail: PROFILE } })
-      else byUrl.set(url, [duplicate ?? item])
+      else byUrl.set(url, [...live, item])
       this.insert(item)
       if (item.thumb) this.keepThumb(item)
       if (profile) this.deps.onFailed?.(toPublic(item))
@@ -350,7 +373,8 @@ export class Queue {
       const list = entry.section === 'playlists'
       const same = list ? [] : known.get(url) ?? []
       const stale = same.filter((i) => this.stale(i))
-      const duplicate = same.find((i) => !stale.includes(i))
+      const live = same.filter((i) => !stale.includes(i))
+      const duplicate = twin(live, options.then)
       if (duplicate && !options.allowDuplicate) {
         result.duplicates.push({ url, existingId: duplicate.id })
         return
@@ -360,7 +384,7 @@ export class Queue {
       const folder = options.exact ? options.folder : this.targetFolder(options.folder, site, options.collectionTitle)
       const shared = {
         title: entry.title, thumb: entry.thumb, subscriptionId: options.subscriptionId,
-        collectionTitle: options.collectionTitle, baseFolder: options.folder
+        collectionTitle: options.collectionTitle, baseFolder: options.folder, then: options.then
       }
       let item: StoredDownload
       if (list) {
@@ -376,7 +400,7 @@ export class Queue {
           ...shared, author: entry.author, duration: entry.duration, naming: prefix || album ? { prefix, album } : undefined
         })
         videos.push(item)
-        known.set(url, [item])
+        known.set(url, [...live, item])
       }
       added.push(item)
       result.added.push(item.id)
@@ -852,7 +876,7 @@ export class Queue {
         url: item.url,
         title: item.naming?.prefix ? `${item.naming.prefix} ${item.title}` : item.title,
         videoId: item.videoId,
-        preset: item.preset,
+        preset: presetFor(item, this.settings.language),
         clip: item.clip,
         folder: item.folder,
         context: { originalLang: item.originalLang, availableAudio: item.availableAudio, mp4Only: item.site === 'x', album: item.naming?.album },
@@ -901,9 +925,31 @@ export class Queue {
       }
       if (signal.aborted) this.changed(item)
       this.deps.onFinished(toPublic(item))
+      void this.runThen(item)
     } finally {
       this.direct.delete(item.id)
       await lease.done()
+    }
+  }
+
+  private runThen(item: StoredDownload): Promise<void> | undefined {
+    const { after } = this.deps
+    if (!after || !item.then || item.thenDone || item.status !== 'done' || this.following.has(item.id)) return
+    this.following.add(item.id)
+    return after(item.id, item.then)
+      .then(() => {
+        item.thenDone = true
+        // Bu arada silinen satır listeye geri gelmesin.
+        if (this.items.includes(item)) this.changed(item)
+      })
+      .catch((e: unknown) => this.deps.log(`indirme sonrası düzenleme: ${toFailure(e).detail}`))
+      .finally(() => this.following.delete(item.id))
+  }
+
+  /** Önceki oturumda bitmiş ama düzenlemesi sonuçlanmamış indirmeler; açılış yükü binmesin diye sırayla. */
+  async resumeThen(): Promise<void> {
+    for (const item of [...this.items]) {
+      if (this.items.includes(item) && item.filePath && existsSync(item.filePath)) await this.runThen(item)
     }
   }
 
@@ -972,6 +1018,7 @@ export class Queue {
     this.drop([item.id])
     const entries = chosen.map((c) => this.recall(c.entry))
     const result = this.addEntries(entries, {
+      then: item.then,
       preset,
       folder,
       collectionTitle: analysis.title,
@@ -995,6 +1042,7 @@ export class Queue {
     const nest = this.settings.subfolderPerCollection
     const folder = nest ? join(options.folder, safeName(analysis.title, 60, 'liste')) : options.folder
     this.addEntries(analysis.entries, {
+      then: row.then,
       preset: row.preset,
       // Klasör burada tam olarak belirlendi; alt klasör yeniden eklenmez.
       folder,

@@ -998,3 +998,54 @@ h2.toolbar-summary {
     animation: none;
   }
 }
+
+.row-then {
+  font-size: 12px;
+}
+
+.subtitle-state {
+  padding: 12px 0;
+}
+
+.subtitle-hits {
+  padding: 20px 0 24px;
+}
+
+.subtitle-hits h2 {
+  font-size: 16px;
+}
+
+.subtitle-hits button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.subtitle-hits button:hover {
+  background: var(--hover);
+}
+
+.subtitle-title {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.subtitle-time {
+  color: var(--muted);
+}
+
+.subtitle-line {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+/* Satır yüksekliği sabittir: dikey sürüm notu gelince başlık tek satıra iner. */
+.row-body:has(.row-then) h3 {
+  -webkit-line-clamp: 1;
+}

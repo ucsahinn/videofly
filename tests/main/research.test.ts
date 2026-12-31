@@ -154,6 +154,22 @@ describe('research', () => {
     expect(samples()[id(1)]).toEqual([[at + 74 * HOUR, 700]])
   })
 
+  it('hızlanan video işaretlenir; ölçüm bayatlayınca işaret kalkar', async () => {
+    const { research, world, channelUrl } = make()
+    const at = world.now
+    const views = [100, 200, 1200]
+    for (const [i, count] of views.entries()) {
+      world.now = at + i * 3 * HOUR
+      world.videos = [{ id: id(1), views: count, at }, { id: id(2), views: 5, at }]
+      if (i) await research.checkWatched(CHANNEL)
+      else await research.watch(channelUrl)
+    }
+    const flags = () => Object.fromEntries(research.list()[0]!.videos.map((v) => [v.id, v.speeding]))
+    expect(flags()).toEqual({ [id(1)]: true, [id(2)]: undefined })
+    world.now += 25 * HOUR
+    expect(flags()).toEqual({ [id(1)]: undefined, [id(2)]: undefined })
+  })
+
   it('başlık değişikliğini kaydeder; başarısız denetim eski veriyi korur', async () => {
     const { research, world, channelUrl, dir, deps } = make()
     world.videos = [{ id: id(1), title: 'eski', views: 1, at: world.now }]

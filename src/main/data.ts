@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
-import type { AddResult, AppEvent, Group } from '@shared/types'
+import type { AddResult, AppEvent, Group, Idea } from '@shared/types'
+import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
 import { isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
-import { absolutePath, isObject, toClip, toPreset } from './settings'
+import { absolutePath, isObject, toClip, toCount, toFilter, toPreset } from './settings'
 import { migrateSub, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
 
 const str = (v: unknown, max = 500): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined)
@@ -16,7 +17,7 @@ const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.f
 /** Yedekten kendiliğinden değişmemesi gereken ayarlar: ağ, dosya konumu, oturum ve Windows başlangıcı. */
 const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp']
 
-export async function exportData(store: Store, kind: 'links' | 'backup', file: string): Promise<void> {
+export async function exportData(store: Store, kind: 'links' | 'backup', file: string, ideas: Idea[] = []): Promise<void> {
   const { downloads, subscriptions, settings, watched } = store.state
   const content = kind === 'links'
     ? downloads.map((d) => d.url).join('\r\n')
@@ -25,6 +26,8 @@ export async function exportData(store: Store, kind: 'links' | 'backup', file: s
         settings: { ...settings, cookieFile: '', proxy: withoutCredentials(settings.proxy) },
         subscriptions: subscriptions.map((s) => ({ ...toPublicSub(s), seen: s.seen })),
         watched: watched.map(({ id, title, addedAt }) => ({ id, title, addedAt })),
+        // Görsel adresi kimlikten yeniden kurulur.
+        ideas: ideas.map(({ thumb: _thumb, ...idea }) => idea),
         // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
         downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand }))
       })
@@ -36,6 +39,7 @@ export interface ImportDeps {
   queue: Queue
   emit: (event: AppEvent) => void
   updateSettings: (patch: unknown) => unknown
+  ideas?: Pick<Ideas, 'import'>
 }
 
 const key = (d: Pick<StoredDownload, 'url' | 'preset' | 'clip'>) => `${d.url}|${d.preset.kind}|${d.clip?.start ?? ''}-${d.clip?.end ?? ''}`
@@ -74,7 +78,7 @@ function toExpand(v: unknown, folderFrom: Folder): Expand | undefined {
 }
 
 /** İçe aktarılan dosya da güvenilmeyen girdidir; her alan yeniden doğrulanır. */
-export async function importData({ store, queue, emit, updateSettings }: ImportDeps, file: string): Promise<AddResult> {
+export async function importData({ store, queue, emit, updateSettings, ideas }: ImportDeps, file: string): Promise<AddResult> {
   if ((await stat(file)).size > 50_000_000) throw new Error('Dosya çok büyük')
   const text = await readFile(file, 'utf8')
   let data: unknown
@@ -106,7 +110,8 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
         enabled: raw.enabled !== false, checking: false, downloadedCount: num(raw.downloadedCount) ?? 0,
         // Kırpılmaz: unutulan her kimlik sonraki denetimde yeniden indirilir.
         seen: Array.isArray(raw.seen) ? raw.seen.filter((v): v is string => typeof v === 'string') : [],
-        kind: raw.kind as StoredSubscription['kind'], sections: toSections(raw.sections)
+        kind: raw.kind as StoredSubscription['kind'], sections: toSections(raw.sections),
+        filter: toFilter(raw.filter), skippedCount: toCount(raw.skippedCount)
       })
       state.subscriptions.push(sub)
       emit({ type: 'subscription', item: toPublicSub(sub) })
@@ -160,6 +165,7 @@ export async function importData({ store, queue, emit, updateSettings }: ImportD
     result.added.push(item.id)
   }
   queue.restore(restored)
+  ideas?.import(data.ideas)
   store.save()
   return result
 }

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shared/insights'
 import type { ChannelResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
+import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { compact, fileName, multipleNumber, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
 import { saveCsv, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Explain, VideoList } from './parts'
 
 /** İncele'den geri dönünce sekme ve sıralama kaldığı yerde olsun. */
-const seen = new Map<string, { tab: 'videos' | 'shorts'; sort: SortKey }>()
+const seen = new Map<string, { tab: 'videos' | 'shorts'; sort: SortKey; filter: ResultFilter }>()
 
 export function ChannelReport({ data }: { data: ChannelResearch }) {
   const t = useT()
@@ -16,9 +17,11 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   const watched = useStore((s) => s.watched.find((w) => sameChannel(w.url, data.url)))
   const [tab, setTab] = useState<'videos' | 'shorts'>(seen.get(data.url)?.tab ?? (data.videos.length || !data.shorts.length ? 'videos' : 'shorts'))
   const [sort, setSort] = useState<SortKey>(seen.get(data.url)?.sort ?? 'multiple')
-  useEffect(() => void seen.set(data.url, { tab, sort }), [data.url, tab, sort])
+  const [filter, setFilter] = useState(seen.get(data.url)?.filter ?? NO_RESULT_FILTER)
+  useEffect(() => void seen.set(data.url, { tab, sort, filter }), [data.url, tab, sort, filter])
   const [adding, setAdding] = useState(false)
   const videos = data[tab]
+  const listed = filterVideos(videos, filter, Date.now())
 
   const median = medianViews(videos)
   const recent = recentUploads(videos, Date.now())
@@ -39,7 +42,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     await watchChannel(data.url)
     setAdding(false)
   }
-  const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(videos, sort), t.research.csvHeaders, lang))
+  const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))
 
   return (
     <article>
@@ -51,7 +54,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
           ) : (
             <button type="button" className="button is-small is-primary" aria-disabled={adding || undefined} onClick={() => void watch()}>{t.research.watch}</button>
           )}
-          <button type="button" className="button is-small" disabled={!videos.length} onClick={csv}>{t.research.csv}</button>
+          <button type="button" className="button is-small" disabled={!listed.length} onClick={csv}>{t.research.csv}</button>
         </div>
       </div>
 
@@ -69,7 +72,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
 
       {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
       <Explain />
-      <VideoList videos={videos} sort={sort} onSort={setSort} empty={t.research.noVideos} />
+      <VideoList videos={videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.research.noVideos} />
     </article>
   )
 }

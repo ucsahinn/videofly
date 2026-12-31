@@ -13,6 +13,7 @@ import { canConnect } from '../../lib/sites'
 import { updateSettings } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { followSections } from '../../lib/collection'
+import { EMPTY_FILTER, filterForm, filterFrom, type FilterForm } from '../../lib/discover'
 import './subscriptions.css'
 
 const WATCHABLE: Section[] = ['videos', 'shorts', 'streams']
@@ -34,6 +35,8 @@ export function SubscriptionsView() {
   const [error, setError] = useState<ErrorCode | 'invalid' | 'failed' | null>(null)
   const [checkingAll, setCheckingAll] = useState(false)
   const [checkError, setCheckError] = useState(false)
+  const [filter, setFilter] = useState(EMPTY_FILTER)
+  const [badFilter, setBadFilter] = useState(false)
   const checkAllPending = useRef(false)
   const submitPending = useRef(false)
 
@@ -57,14 +60,18 @@ export function SubscriptionsView() {
     if (submitPending.current) return
     const [link] = extractLinks(url)
     if (!link) return setError('invalid')
+    const wanted = filterFrom(filter)
+    setBadFilter(wanted === 'invalid')
+    if (wanted === 'invalid') return
     submitPending.current = true
     setAdding(true)
     setError(null)
     try {
-      const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? followSections(link, picked).send : undefined })
+      const result = await api().subscribe({ url: link, downloadLatest: latest, sections: isChannel(link) ? followSections(link, picked).send : undefined, filter: wanted ?? undefined })
       if (result.ok) {
         setUrl('')
         setPicked(null)
+        setFilter(EMPTY_FILTER)
       } else {
         setError(result.error.code)
       }
@@ -133,6 +140,11 @@ export function SubscriptionsView() {
               ))}
             </div>
           )}
+          <details className="follow-filter">
+            <summary>{t.subs.filter}</summary>
+            <FilterFields value={filter} onChange={(next) => { setFilter(next); setBadFilter(false) }} />
+          </details>
+          {badFilter && <p className="form-error" role="alert">{t.subs.filterInvalid}</p>}
           {error && (
             <p id="follow-error" className="form-error" role="alert">
               {error === 'invalid' ? t.subs.invalid : error === 'failed' ? t.subs.operationFailed : `${t.errors[error].what} ${t.errors[error].next}`}
@@ -201,6 +213,25 @@ function OpenOnly() {
   )
 }
 
+function FilterFields({ value, onChange }: { value: FilterForm; onChange: (next: FilterForm) => void }) {
+  const t = useT()
+  const field = (key: keyof FilterForm, label: string, numeric = false) => (
+    <label>
+      <span>{label}</span>
+      <input className="input" value={value[key]} inputMode={numeric ? 'decimal' : undefined} spellCheck={false} autoComplete="off" onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+    </label>
+  )
+  return (
+    <div className="filter-fields">
+      {field('include', t.subs.include)}
+      {field('exclude', t.subs.exclude)}
+      {field('min', t.subs.minMinutes, true)}
+      {field('max', t.subs.maxMinutes, true)}
+      <p className="hint">{t.subs.filterHint}</p>
+    </div>
+  )
+}
+
 function Row({ item }: { item: Subscription }) {
   const t = useT()
   const lang = useLang()
@@ -210,6 +241,23 @@ function Row({ item }: { item: Subscription }) {
   const [pending, setPending] = useState(false)
   const [actionError, setActionError] = useState(false)
   const actionPending = useRef(false)
+  const [draft, setDraft] = useState<FilterForm | null>(null)
+  const [badDraft, setBadDraft] = useState(false)
+  const filterToggle = useRef<HTMLButtonElement>(null)
+
+  const closeFilter = () => {
+    setDraft(null)
+    setBadDraft(false)
+    filterToggle.current?.focus()
+  }
+  const saveFilter = (event: FormEvent) => {
+    event.preventDefault()
+    if (!draft) return
+    const filter = filterFrom(draft)
+    if (filter === 'invalid') return setBadDraft(true)
+    closeFilter()
+    void runAction(() => api().updateSubscription(item.id, { filter }))
+  }
 
   async function runAction(action: () => Promise<unknown>) {
     if (actionPending.current) return
@@ -295,6 +343,10 @@ function Row({ item }: { item: Subscription }) {
             <span>{t.subs.downloaded(item.downloadedCount)}</span>
           </p>
         )}
+        {!!(item.filter || item.skippedCount) && <p className="row-meta"><span>{t.subs.skipped(item.skippedCount ?? 0)}</span></p>}
+        <button ref={filterToggle} type="button" className="text-button sub-filter-toggle" aria-expanded={!!draft} aria-label={`${t.subs.filter}: ${item.title}`} onClick={() => (draft ? closeFilter() : setDraft(filterForm(item.filter)))}>
+          {t.subs.filter}
+        </button>
         {actionError && <p className="row-meta" data-tone="error" role="alert">{t.subs.operationFailed}</p>}
       </div>
       <div className="sub-actions">
@@ -311,6 +363,16 @@ function Row({ item }: { item: Subscription }) {
           <MoreHorizontal size={18} />
         </Menu>
       </div>
+      {draft && (
+        <form className="sub-filter" aria-label={`${t.subs.filter}: ${item.title}`} onSubmit={saveFilter}>
+          <FilterFields value={draft} onChange={(next) => { setDraft(next); setBadDraft(false) }} />
+          {badDraft && <p className="form-error" role="alert">{t.subs.filterInvalid}</p>}
+          <div>
+            <button type="submit" className="button is-small">{t.subs.saveFilter}</button>
+            <button type="button" className="text-button" onClick={closeFilter}>{t.confirm.cancel}</button>
+          </div>
+        </form>
+      )}
     </li>
   )
 }

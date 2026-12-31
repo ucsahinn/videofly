@@ -13,7 +13,7 @@ export function DialogHost() {
   const dialog = useStore((s) => s.dialog)
   if (!dialog) return null
   if (dialog.type === 'options') return <OptionsDialog key={dialog.url} request={dialog} />
-  if (dialog.type === 'edit') return <EditDialog key={dialog.id} id={dialog.id} />
+  if (dialog.type === 'edit') return <EditDialog key={`${dialog.id}:${dialog.clip?.start}`} id={dialog.id} clip={dialog.clip} />
   if (dialog.type === 'collection') return <CollectionById key={dialog.id} id={dialog.id} />
   if (dialog.type === 'collectionPreview') return <CollectionPicker analysis={dialog.analysis} id={null} />
   if (dialog.type === 'update') return <UpdateDialog onClose={close} />

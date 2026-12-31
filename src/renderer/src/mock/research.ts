@@ -1,6 +1,7 @@
 /** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". */
+import { videoIdOf } from '../lib/discover'
 import { medianViews, withMultiples } from '@shared/insights'
-import type { AppEvent, EditJob, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
+import type { AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
 import { still } from './thumbs'
 
 const HOUR = 3_600_000
@@ -61,17 +62,27 @@ export function seedWatched(name: string): WatchedChannel[] {
   if (name === 'empty') return []
   const list = videos(10)
   list[0] = { ...list[0]!, perHour: 1240, renames: [{ at: Date.now() - 5 * HOUR, from: 'Kulübe yapımı 1. bölüm' }] }
-  list[2] = { ...list[2]!, perHour: 3900 }
+  list[2] = { ...list[2]!, perHour: 3900, speeding: name !== 'quiet' }
+  // ?scene=quiet: öne çıkan video yok.
+  if (name !== 'quiet') list[1] = { ...list[1]!, multiple: 3.6 }
+  if (name !== 'quiet') list[0] = { ...list[0]!, multiple: 5.2, speeding: true }
+  else list.forEach((v, i) => (list[i] = { ...v, multiple: v.multiple && Math.min(v.multiple, 2) }))
   return [
     { id: 'w1', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(1), addedAt: Date.now() - 90 * HOUR, checkedAt: Date.now() - 12 * 60000, checking: false, medianViews: medianViews(list), videos: list },
-    { id: 'w2', url: 'https://www.youtube.com/@dogadefteri', title: 'Doğa Defteri', thumb: still(3), addedAt: Date.now() - 2 * HOUR, checking: false, videos: [], error: { code: 'network', detail: 'mock' } }
+    { id: 'w2', url: 'https://www.youtube.com/@dogadefteri', title: 'Doğa Defteri', thumb: still(3), addedAt: Date.now() - 2 * HOUR, checking: false, videos: videos(6, true).map((v) => ({ ...v, id: `d${v.id}`, url: `${v.url}d`, multiple: undefined })), error: { code: 'network', detail: 'mock' } }
   ]
+}
+
+export function seedIdeas(name: string): Idea[] {
+  if (name === 'empty') return []
+  return videos(5).slice(3).map((v, i) => ({ id: videoIdOf(v.url)!, url: v.url, title: v.title, thumb: v.thumb, author: 'Kuzey Atölyesi', views: v.views, multiple: v.multiple ?? 2.4, publishedAt: v.publishedAt, savedAt: Date.now() - i * HOUR, note: i ? '' : 'Girişteki soru güzel; benzerini dene.' }))
 }
 
 type ResearchApi = Pick<
   VideoflyApi,
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
-  | 'editInfo' | 'edit' | 'cancelEdit' | 'showEdit'
+  | 'editInfo' | 'edit' | 'cancelEdit' | 'showEdit' | 'splitChapters'
+  | 'saveIdea' | 'noteIdea' | 'removeIdea' | 'localModels' | 'askLocal' | 'searchSubtitles'
 >
 
 export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => void, language: () => 'tr' | 'en'): ResearchApi {
@@ -87,6 +98,24 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     jobs.set(next.id, next)
     emit({ type: 'edit', job: next })
   }
+  const start = (first: EditJob, filePath: string): Result<EditJob> => {
+    job(first)
+    let progress = 0
+    const timer = setInterval(() => {
+      if (jobs.get(first.id)?.status !== 'running') return clearInterval(timer)
+      progress += name === 'slow' ? 0.02 : 0.12
+      if (progress < 1) return job({ ...first, progress })
+      clearInterval(timer)
+      job({ ...first, status: 'done', progress: 1, filePath })
+    }, 500)
+    return ok(first)
+  }
+  let ideas = seedIdeas(name)
+  const keep = (idea: Idea) => {
+    ideas = ideas.some((i) => i.id === idea.id) ? ideas.map((i) => (i.id === idea.id ? idea : i)) : [idea, ...ideas]
+    emit({ type: 'idea', item: idea })
+  }
+  let stopAnswer: (() => void) | undefined
 
   return {
     research: async (text) => {
@@ -154,18 +183,53 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       if (name === 'error') return fail('unknown')
       return ok({ duration: 754, hasAudio: true, hasSubtitles: name !== 'empty', chapters: [{ start: 0, end: 100, title: 'Giriş' }, { start: 100, end: 300, title: 'Temel' }] })
     },
-    edit: async (request) => {
-      const first: EditJob = { id: `j${Date.now()}`, downloadId: request.id, title: `Düzenlenen dosya (${request.output.toUpperCase()})`, status: 'running', progress: 0 }
-      job(first)
-      let progress = 0
-      const timer = setInterval(() => {
-        if (jobs.get(first.id)?.status !== 'running') return clearInterval(timer)
-        progress += name === 'slow' ? 0.02 : 0.12
-        if (progress < 1) return job({ ...first, progress })
-        clearInterval(timer)
-        job({ ...first, status: 'done', progress: 1, filePath: 'D:\\duzenlenen.mp4' })
-      }, 500)
-      return ok(first)
+    edit: async (request) =>
+      start({ id: `j${Date.now()}`, downloadId: request.id, title: `Düzenlenen dosya (${request.output.toUpperCase()})`, status: 'running', progress: 0 }, 'D:\\duzenlenen.mp4'),
+    splitChapters: async (id, output) => {
+      if (name === 'error') return fail('unknown')
+      return start({ id: `j${Date.now()}`, downloadId: id, title: `Bölümler (${output.toUpperCase()})`, status: 'running', progress: 0 }, 'D:\\Bolumler')
+    },
+    saveIdea: async (video) => {
+      await wait(name === 'slow' ? 2000 : 150)
+      if (name === 'error') return fail('unknown')
+      const old = ideas.find((i) => i.id === video.id)
+      const idea: Idea = { ...video, savedAt: old?.savedAt ?? Date.now(), note: old?.note ?? '' }
+      keep(idea)
+      return ok(idea)
+    },
+    noteIdea: async (id, note) => {
+      if (name === 'error') throw new Error('mock')
+      const old = ideas.find((i) => i.id === id)
+      if (old) keep({ ...old, note })
+    },
+    removeIdea: async (id) => {
+      ideas = ideas.filter((i) => i.id !== id)
+      emit({ type: 'idea-removed', id })
+    },
+    localModels: async () => {
+      await wait(name === 'slow' ? 4000 : 300)
+      if (name === 'error') return fail('network')
+      return ok(name === 'empty' ? [] : [{ id: 'llama3.2', name: 'llama3.2', server: 'ollama' as const }, { id: 'qwen2.5-7b', name: 'qwen2.5-7b', server: 'lmstudio' as const }])
+    },
+    askLocal: async (_modelId, prompt) => {
+      stopAnswer?.()
+      if (!prompt) return fail('unknown', 'aborted')
+      const stopped = new Promise<false>((resolve) => (stopAnswer = () => resolve(false)))
+      const done = await Promise.race([wait(name === 'slow' ? 6000 : 800).then(() => true), stopped])
+      if (!done) return fail('unknown', 'aborted')
+      if (name === 'error') return fail('network')
+      // ?scene=toolong: döküm modelin bağlamına sığmıyor.
+      if (name === 'toolong') return fail('unsupported')
+      return ok(language() === 'tr' ? 'Video, ormanda tek başına kulübe yapımını anlatıyor.\nTemel ve çatı adımları sırayla gösteriliyor.' : 'The video shows building a cabin alone in the woods.\nFoundation and roof steps are shown in order.')
+    },
+    searchSubtitles: async (query) => {
+      await wait(name === 'slow' ? 4000 : 250)
+      if (name === 'error') return fail('unknown')
+      if (name === 'empty' || query.includes('yok')) return ok([])
+      return ok([
+        { downloadId: 'd7', title: 'İndirilen video', start: 95, text: `Burada ${query} sözcüğü geçiyor, ardından anlatım sürüyor.` },
+        { downloadId: 'd9', title: 'Stüdyo sohbeti: bir mimar evini nasıl kurar?', start: 312, text: `Sonra ${query} konusuna dönüyoruz.` }
+      ])
     },
     cancelEdit: async (id) => {
       const current = jobs.get(id)

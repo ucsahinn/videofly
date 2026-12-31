@@ -51,9 +51,13 @@ export const sameChannel = (a: string, b: string): boolean => {
 /** Tablo programı formül sanmasın: tehlikeli ilk karakterin önüne kesme işareti konur. */
 const cell = (value: string): string => `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`
 
-export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): string {
+export function csvText(headers: string[], rows: string[][], lang: Lang): string {
   // Türkçe Excel virgülü ondalık sayar; ayırıcı noktalı virgüldür.
   const separator = lang === 'tr' ? ';' : ','
+  return `\uFEFF${[headers, ...rows].map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`
+}
+
+export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): string {
   const rows = videos.map((v) => [
     v.title,
     v.url,
@@ -64,11 +68,14 @@ export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): s
     // Liste cevabında izlenme yuvarlak, tarih kabadır: gün gibi görünen değer kesin sanılmasın.
     lang === 'tr' ? (v.exact ? 'kesin' : 'yaklaşık') : v.exact ? 'exact' : 'approximate'
   ])
-  return `\uFEFF${[headers, ...rows].map((row) => row.map(cell).join(separator)).join('\r\n')}\r\n`
+  return csvText(headers, rows, lang)
 }
 
-export const fileName = (title: string): string =>
-  `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'videofly'}.csv`
+export const fileName = (title: string, extension = 'csv'): string =>
+  `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'videofly'}.${extension}`
+
+/** Zamanlı düz metin: her satır "1:23 söylenen". */
+export const transcriptText = (lines: TranscriptLine[]): string => lines.map((l) => `${formatDuration(l.start)} ${l.text}`).join('\r\n') + '\r\n'
 
 export const OPENING_SECONDS = 60
 export const opening = (lines: TranscriptLine[]): TranscriptLine[] => lines.filter((l) => l.start < OPENING_SECONDS)
@@ -109,12 +116,12 @@ export interface PromptLabels {
 }
 
 /** Kullanıcının istediği yere yapıştırdığı metin. Hiçbir yere gönderilmez. */
-export function promptText(video: Pick<VideoResearch, 'title' | 'author' | 'url'>, numbers: string[], lines: TranscriptLine[] | null, labels: PromptLabels): string {
+export function promptText(video: Pick<VideoResearch, 'title' | 'author' | 'url'>, numbers: string[], lines: TranscriptLine[] | null, labels: PromptLabels, cap = TRANSCRIPT_CAP): string {
   const parts = [labels.intro, '', `${labels.title}: ${video.title}`, ...(video.author ? [`${labels.channel}: ${video.author}`] : []), video.url]
   if (numbers.length) parts.push('', `${labels.numbers}:`, ...numbers.map((n) => `- ${n}`))
   if (!lines?.length) return [...parts, '', labels.noTranscript].join('\n')
   const full = lines.map((l) => `[${formatDuration(l.start)}] ${l.text}`).join('\n')
-  const text = full.length > TRANSCRIPT_CAP ? `${full.slice(0, TRANSCRIPT_CAP)}\n${labels.cut}` : full
+  const text = full.length > cap ? `${full.slice(0, cap)}\n${labels.cut}` : full
   const first = opening(lines).map((l) => l.text).join(' ')
   if (first) parts.push('', `${labels.opening}:`, first.slice(0, 4000))
   return [...parts, '', `${labels.transcript}:`, text].join('\n')

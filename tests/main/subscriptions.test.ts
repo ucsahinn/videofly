@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { CollectionEntry, Section } from '@shared/types'
 import { parseInfo, type RawInfo } from '../../src/main/engine/info'
 import type { Queue } from '../../src/main/queue'
-import { Subscriptions } from '../../src/main/subscriptions'
+import { join } from 'node:path'
+import { exportData, importData } from '../../src/main/data'
+import { passes, Subscriptions } from '../../src/main/subscriptions'
 import { setup } from './helpers'
 
 const LIST = 'https://www.youtube.com/playlist?list=PL1'
@@ -98,5 +100,50 @@ describe('kanal takibi', () => {
     tabs.shorts = [12, 10, 11]
     await subs.check()
     expect(added.sort()).toEqual(['v1', 'v12'])
+  })
+})
+
+describe('takip süzgeci', () => {
+  const titled = (i: number, title: string, duration?: number) => video(i, { title, duration })
+
+  it('harf ve Türkçe i ayrımı yapmaz; bilinmeyen süre elenmez', () => {
+    expect(passes({ title: 'İSTANBUL Gezisi' }, { include: 'istanbul' })).toBe(true)
+    expect(passes({ title: 'Interview' }, { include: 'ankara, ıNTER' })).toBe(true)
+    expect(passes({ title: 'Kısa #SHORTS' }, { exclude: 'shorts' })).toBe(false)
+    expect(passes({ title: 'x', duration: 30 }, { minSeconds: 60 })).toBe(false)
+    expect(passes({ title: 'x', duration: 90 }, { maxSeconds: 60 })).toBe(false)
+    expect(passes({ title: 'x' }, { minSeconds: 60, maxSeconds: 90 })).toBe(true)
+  })
+
+  it('son N süzgeçten geçenlerden alınır; atlananlar sayılır ve görülmüş olur', async () => {
+    const { subs, store, listing, added } = make([titled(0, 'ders 1'), titled(1, 'ders 2'), titled(2, 'reklam')])
+    await subs.subscribe({ url: LIST, downloadLatest: 2, filter: { include: 'DERS', exclude: 7, junk: 1 } })
+    const sub = store.state.subscriptions[0]!
+    expect(sub.filter).toEqual({ include: 'DERS' })
+    expect(added.flat()).toEqual(['v0', 'v1'])
+    expect(sub.skippedCount).toBe(1)
+    listing.entries = [...listing.entries, titled(3, 'reklam 2'), titled(4, 'ders 3')]
+    await subs.check()
+    await subs.check()
+    expect(added.flat()).toEqual(['v0', 'v1', 'v4'])
+    expect(sub.skippedCount).toBe(2)
+    subs.update(sub.id, { filter: { exclude: 'x'.repeat(900) } })
+    expect(sub.filter!.exclude).toHaveLength(500)
+    subs.update(sub.id, { enabled: true })
+    expect(sub.filter).toBeDefined()
+    subs.update(sub.id, { filter: null })
+    expect(sub.filter).toBeUndefined()
+  })
+
+  it('durum dosyasında ve yedekte kalır', async () => {
+    const source = setup()
+    const { subs, store } = make([titled(0, 'a')])
+    await subs.subscribe({ url: LIST, downloadLatest: 1, filter: { exclude: 'a', minSeconds: 5 } })
+    store.save()
+    store.flush()
+    const file = join(source.dir, 'yedek.json')
+    await exportData(store, 'backup', file)
+    await importData({ store: source.store, queue: source.queue, emit: () => undefined, updateSettings: () => undefined }, file)
+    expect(source.store.state.subscriptions[0]).toMatchObject({ filter: { exclude: 'a', minSeconds: 5 }, skippedCount: 1 })
   })
 })

@@ -16,6 +16,9 @@ import { toSections } from './lib/lists'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
 import type { Edits } from './edits'
+import type { Ideas } from './ideas'
+import type { LocalAi } from './local-ai'
+import type { SubtitleSearch } from './subtitle-search'
 import type { Research } from './research'
 import type { ShortcutService } from './shortcuts'
 import { isObject, toPreset } from './settings'
@@ -30,6 +33,9 @@ export interface IpcDeps {
   subscriptions: Subscriptions
   research: Research
   edits: Edits
+  ideas: Ideas
+  localAi: LocalAi
+  subtitles: SubtitleSearch
   accounts: Accounts
   sites: SiteWindows
   engine: EngineUpdater
@@ -106,6 +112,7 @@ export function registerIpc(deps: IpcDeps): void {
     downloads: queue.list(),
     subscriptions: store.state.subscriptions.map(toPublicSub),
     watched: deps.research.list(),
+    ideas: deps.ideas.list(),
     accounts: deps.accounts.list(),
     settings: store.state.settings,
     engine: deps.engine.get(),
@@ -154,7 +161,7 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('subscribe', (req) => {
     const r = object(req)
-    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: gate.strip(r, 'folder').folder, downloadLatest: r.downloadLatest, sections: r.sections })
+    return deps.subscriptions.subscribe({ url: text(r.url, 4000), preset: r.preset, folder: gate.strip(r, 'folder').folder, downloadLatest: r.downloadLatest, sections: r.sections, filter: r.filter })
   })
   handle('updateSubscription', (id, patch) => deps.subscriptions.update(text(id), gate.strip(object(patch), 'folder')))
   handle('unsubscribe', (id) => deps.subscriptions.remove(text(id)))
@@ -187,8 +194,16 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('editInfo', (id) => deps.edits.info(id))
   handle('edit', (req) => deps.edits.edit(req))
+  handle('splitChapters', (id, output) => deps.edits.splitChapters(id, output))
   handle('cancelEdit', (jobId) => deps.edits.cancel(jobId))
   handle('showEdit', (jobId) => deps.edits.showResult(jobId))
+
+  handle('saveIdea', (video) => deps.ideas.save(video))
+  handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
+  handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))
+  handle('localModels', () => deps.localAi.models())
+  handle('askLocal', (model, prompt) => deps.localAi.ask(model, prompt))
+  handle('searchSubtitles', (query) => deps.subtitles.search(text(query, 200)))
 
   handle('openSite', (id) => deps.sites.open(site(id)))
   handle('disconnectAccount', async (id) => {
@@ -215,7 +230,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (target.canceled || !target.filePath) return { ok: true, value: null }
     try {
-      await exportData(store, links ? 'links' : 'backup', target.filePath)
+      await exportData(store, links ? 'links' : 'backup', target.filePath, deps.ideas.list())
       return { ok: true, value: target.filePath }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -228,7 +243,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (!path) return { ok: true, value: null }
     try {
-      const value = await importData({ store, queue, emit: deps.emit, updateSettings: deps.updateSettings }, path)
+      const value = await importData({ store, queue, emit: deps.emit, updateSettings: deps.updateSettings, ideas: deps.ideas }, path)
       return { ok: true, value }
     } catch (e) {
       return { ok: false, error: toFailure(e) }

@@ -19,6 +19,9 @@ import { retireTemp, sweep } from './lib/sweep'
 import { onDomain, parseHttpUrl } from './lib/urls'
 import { clearLogs, createLogger, readLogs } from './log'
 import { Edits } from './edits'
+import { Ideas } from './ideas'
+import { LocalAi } from './local-ai'
+import { SubtitleSearch } from './subtitle-search'
 import { Research } from './research'
 import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
@@ -181,6 +184,7 @@ async function main(): Promise<void> {
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
     onFailed: createFailureNotifier(settings, asset('icon.png'), focused, () => navigate('downloads')),
+    after: (id, steps) => edits.after(id, steps),
     online: () => net.isOnline(),
     onActivity: activity,
     onNotReady: (id, videoId) => subscriptions.forget(id, videoId),
@@ -209,6 +213,14 @@ async function main(): Promise<void> {
     item: (id) => store.state.downloads.find((d) => d.id === id),
     language: () => settings().language,
     show: (path) => shell.showItemInFolder(path)
+  })
+  const ideas = new Ideas({ file: join(userData, 'ideas.json'), thumbs, emit, log })
+  const localAi = new LocalAi()
+  const subtitles = new SubtitleSearch({
+    engines, log,
+    items: () => store.state.downloads,
+    cache: join(userData, 'subtitle-cache'),
+    language: () => settings().language
   })
   const engine = new EngineUpdater(
     engines,
@@ -340,7 +352,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, ideas, localAi, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
@@ -376,6 +388,8 @@ async function main(): Promise<void> {
     queue.shutdown()
     edits.shutdown()
     research.stop()
+    localAi.stop()
+    subtitles.stop()
     killAll()
     throttle.close()
     sweep(temp)
@@ -391,6 +405,8 @@ async function main(): Promise<void> {
     subscriptions.stop()
     edits.shutdown()
     research.stop()
+    localAi.stop()
+    subtitles.stop()
     clipboardWatcher.set(false)
     sites.closeAll()
     killAll()
@@ -418,6 +434,7 @@ async function main(): Promise<void> {
   await ready
   await engine.refresh()
   queue.pump()
+  if (engine.get().ready) void queue.resumeThen()
   void queue.sweepTemp()
   void subscriptions.check()
   research.start()

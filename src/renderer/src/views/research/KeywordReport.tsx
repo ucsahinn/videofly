@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keywordFacts } from '@shared/insights'
 import type { KeywordResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
+import { filterVideos, NO_RESULT_FILTER } from '../../lib/discover'
 import { compact, fileName, sortVideos, toCsv, type SortKey } from '../../lib/research'
 import { runResearch, saveCsv } from '../../store/research'
 import { Explain, VideoList } from './parts'
@@ -10,6 +11,8 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
   const t = useT()
   const lang = useLang()
   const [sort, setSort] = useState<SortKey>('views')
+  const [filter, setFilter] = useState(NO_RESULT_FILTER)
+  const listed = filterVideos(data.videos, filter, Date.now())
   const facts = keywordFacts(data.term, data.videos, Date.now())
   const dated = data.videos.some((v) => v.publishedAt !== undefined)
   const sentences = facts.total
@@ -25,7 +28,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
     <article>
       <div className="section-head">
         <h2 tabIndex={-1} dir="auto">{data.term}</h2>
-        <button type="button" className="button is-small" disabled={!data.videos.length} onClick={() => void saveCsv(fileName(data.term), toCsv(sortVideos(data.videos, sort), t.research.csvHeaders, lang))}>
+        <button type="button" className="button is-small" disabled={!listed.length} onClick={() => void saveCsv(fileName(data.term), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))}>
           {t.research.csv}
         </button>
       </div>
@@ -46,7 +49,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
       )}
 
       {data.videos.some((v) => v.multiple !== undefined) && <Explain />}
-      <VideoList videos={data.videos} sort={sort} onSort={setSort} empty={t.search.none} />
+      <VideoList videos={data.videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.search.none} />
     </article>
   )
 }

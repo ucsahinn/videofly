@@ -1,19 +1,20 @@
 import { Copy, ExternalLink } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { averagePerHour, engagement, peaks } from '@shared/insights'
+import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
 import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
+import { ideaFrom } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
-import {
-  clipAt, compact, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter
-} from '../../lib/research'
-import { copyText, runResearch, unwatchChannel, watchChannel } from '../../store/research'
+import { clipAt, compact, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
+import { add, toast } from '../../store/actions'
+import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Heatmap } from './Heatmap'
-import { Explain, Multiple } from './parts'
+import { LocalAssistant } from './LocalAssistant'
+import { Explain, Multiple, SaveIdea } from './parts'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -67,6 +68,29 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     data.publishedAt !== undefined && t.research.published(new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }))
   ].filter((s): s is string => !!s)
   const moments = peaks(data.heatmap)
+  const [queued, setQueued] = useState<Record<string, boolean>>({})
+  const range = (m: Clip): Clip => ({ start: Math.floor(m.start), end: Math.min(Math.ceil(m.end), Math.ceil(data.duration ?? m.end)) })
+
+  // Kesit açık bir istektir: aynı videonun başka kesiti "zaten listede" sayılmaz.
+  const queue = async (key: string, clips: Clip[], vertical: boolean) => {
+    if (queued[key]) return
+    setQueued((q) => ({ ...q, [key]: true }))
+    let count = 0
+    for (const clip of clips) {
+      const result = await add({
+        text: data.url,
+        clip: range(clip),
+        allowDuplicate: true,
+        ...(vertical && {
+          preset: { ...useStore.getState().settings.preset, kind: 'video' as const },
+          then: { output: 'mp4' as const, vertical: { mode: 'blur' as const, position: 0.5 }, burnSubtitles: true, loudness: true }
+        })
+      })
+      count += result.added.length
+    }
+    if (count) toast(vertical ? t.research.verticalQueued : t.research.momentsQueued(count))
+    if (count < clips.length) setQueued((q) => ({ ...q, [key]: false }))
+  }
 
   const copyPrompt = async () => {
     if (copying) return
@@ -111,6 +135,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         <button type="button" className="button" aria-disabled={copying || undefined} onClick={() => void copyPrompt()}>
           <Copy size={15} aria-hidden /> {t.research.copyPrompt}
         </button>
+        <SaveIdea video={ideaFrom(data)} className="button" />
         {data.thumbUrl && (
           <button type="button" className="button" onClick={() => void api().openExternal(data.thumbUrl!)}>
             <ExternalLink size={15} aria-hidden /> {t.research.cover}
@@ -130,21 +155,31 @@ export function VideoReport({ data }: { data: VideoResearch }) {
           <>
             <Heatmap data={data} moments={moments} />
             {moments.length ? (
+              <>
+              <button type="button" className="button is-small moments-all" aria-disabled={queued.all || undefined} onClick={() => void queue('all', moments, false)}>
+                {queued.all ? t.search.added : t.research.getAllMoments}
+              </button>
               <ul className="moments">
                 {moments.map((m) => {
-                  const range = `${formatDuration(m.start)} - ${formatDuration(m.end)}`
+                  const label = `${formatDuration(m.start)} - ${formatDuration(m.end)}`
                   const chapter = data.chapters.filter((c) => c.start <= (m.start + m.end) / 2).at(-1)
                   return (
                     <li key={m.start}>
-                      <span>{range}</span>
+                      <span>{label}</span>
                       {chapter && <span className="hint" dir="auto">{chapter.title}</span>}
-                      <button type="button" className="button is-small" aria-label={`${t.research.cutMoment}: ${range}`} onClick={() => cut(data.url, { start: m.start, end: m.end })}>
-                        {t.research.cutMoment}
-                      </button>
+                      <span className="moment-actions">
+                        <button type="button" className="button is-small" aria-label={`${t.research.cutMoment}: ${label}`} onClick={() => cut(data.url, { start: m.start, end: m.end })}>
+                          {t.research.cutMoment}
+                        </button>
+                        <button type="button" className="button is-small" aria-label={`${queued[m.start] ? t.search.added : t.research.cutVertical}: ${label}`} aria-disabled={queued[m.start] || undefined} onClick={() => void queue(String(m.start), [m], true)}>
+                          {queued[m.start] ? t.search.added : t.research.cutVertical}
+                        </button>
+                      </span>
                     </li>
                   )
                 })}
               </ul>
+              </>
             ) : (
               <p className="hint">{t.research.noPeaks}</p>
             )}
@@ -172,6 +207,8 @@ export function VideoReport({ data }: { data: VideoResearch }) {
           <p className="description" dir="auto">{data.description}</p>
         </details>
       )}
+
+      <LocalAssistant data={data} numbers={numbers} transcript={transcript.fetch} />
 
       <TranscriptSection data={data} transcript={transcript} />
       <CommentSection comments={comments} />
@@ -208,6 +245,10 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
       {!!value?.lines.length && (
         <>
           {value.auto && <p className="hint">{t.research.autoTranscript}</p>}
+          <div className="research-actions">
+            <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'txt'), transcriptText(value.lines), t.research.fileSaved)}>{t.research.saveTxt}</button>
+            <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'srt'), toSrt(value.lines), t.research.fileSaved)}>{t.research.saveSrt}</button>
+          </div>
           <input className="input research-search" type="search" value={query} aria-label={t.research.searchTranscript} placeholder={t.research.searchTranscript} onChange={(e) => setQuery(e.target.value)} />
           {!query.trim() && !all && <h4>{t.research.opening}</h4>}
           {query.trim() && <p className="hint" role="status">{t.research.matches(lines.length)}</p>}

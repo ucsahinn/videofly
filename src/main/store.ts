@@ -1,9 +1,10 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { CollectionAnalysis, Download, Section, Settings, Subscription, WatchedChannel } from '@shared/types'
+import type { CollectionAnalysis, Download, EditSteps, Section, Settings, Subscription, WatchedChannel } from '@shared/types'
+import { toSteps } from './edits'
 import { toSections } from './lib/lists'
 import { channelRoot, isChannelUrl } from './lib/urls'
-import { applySettings, isObject } from './settings'
+import { applySettings, isObject, toCount, toFilter } from './settings'
 
 export const SCHEMA_VERSION = 1
 
@@ -28,6 +29,10 @@ export interface Internal {
   attempts?: number
   /** Ağ geri gelince yapılan tek deneme kullanıldı. */
   netRetried?: boolean
+  /** İndirme bitince uygulanacak düzenleme. */
+  then?: EditSteps
+  /** Düzenleme sonuçlandı: bir daha çalışmaz. */
+  thenDone?: boolean
 }
 export interface Naming {
   prefix?: string
@@ -84,10 +89,10 @@ export interface State {
 }
 
 export function toPublic(item: StoredDownload): Download {
-  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, ...rest } = item
+  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, then, thenDone, ...rest } = item
   // Yalnız sırada beklerken anlamlı.
   if (rest.status !== 'queued') delete rest.heldUntil
-  return rest
+  return then && !thenDone ? { ...rest, editPending: true } : rest
 }
 
 export function toPublicSub({ seen: _seen, unprimed: _unprimed, ...rest }: StoredSubscription): Subscription {
@@ -109,7 +114,7 @@ function revive(item: StoredDownload): StoredDownload {
     // Takip videosu indirme yolundan geçer: canlı ve yayınlanmamış denetimi yalnız orada.
     : item.status === 'analyzing' ? (item.analyzed || (item.subscriptionId && !item.expand) ? 'queued' : 'analyzing')
     : item.status
-  return { ...item, status, speed: undefined, eta: undefined, attempts: 0, botRetried: 0, heldUntil: undefined }
+  return { ...item, status, then: toSteps(item.then), thenDone: item.thenDone === true || undefined, speed: undefined, eta: undefined, attempts: 0, botRetried: 0, heldUntil: undefined }
 }
 
 /** Sekme bilgisi olmayan eski takipler: o gün neyi izliyorsa onu izlemeyi sürdürür. */
@@ -118,7 +123,7 @@ export function migrateSub(sub: StoredSubscription): StoredSubscription {
   const root = kind === 'channel' ? channelRoot(sub.url) : null
   const sections = root ? toSections(sub.sections) : []
   return {
-    ...sub, kind, checking: false, seen: Array.isArray(sub.seen) ? sub.seen : [],
+    ...sub, kind, checking: false, filter: toFilter(sub.filter), skippedCount: toCount(sub.skippedCount), seen: Array.isArray(sub.seen) ? sub.seen : [],
     sections: root ? (sections.length ? sections : [root.tab ?? 'videos']) : undefined
   }
 }

@@ -9,6 +9,7 @@ import { EmptyState } from './EmptyState'
 import { LinkBar } from './LinkBar'
 import { PresetSentence } from './PresetSentence'
 import { SearchResults } from './SearchResults'
+import { SubtitleHits } from './SubtitleHits'
 import { Toolbar } from './Toolbar'
 
 export function DownloadsView() {
@@ -58,6 +59,7 @@ export function DownloadsView() {
                   </button>
                 </p>
               )}
+              <SubtitleHits query={list.query} />
             </div>
           </div>
         </>

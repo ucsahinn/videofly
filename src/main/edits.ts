@@ -1,9 +1,9 @@
 /** Düzenleme işleri: istek doğrulama, sıra (aynı anda bir iş), iptal ve çıktının yayımlanması. */
 import { randomUUID } from 'node:crypto'
-import { existsSync, renameSync, rmSync } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync, renameSync, rmdirSync, rmSync } from 'node:fs'
+import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import type { AppEvent, EditJob, EditRequest, ErrorCode, Result } from '@shared/types'
+import type { AppEvent, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
   decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
@@ -13,7 +13,7 @@ import { FORMAT_GUARD } from './engine/args'
 import { EngineError, toFailure } from './engine/errors'
 import type { Engines } from './engine/paths'
 import { run, type RunOptions } from './engine/run'
-import { freeBaseName, MEDIA_EXTENSIONS, truncate } from './lib/filenames'
+import { freeBaseName, MEDIA_EXTENSIONS, PATH_LIMIT, safeName, truncate } from './lib/filenames'
 
 export interface EditDeps {
   item: (id: string) => { filePath?: string; title: string; missing?: boolean; status: string } | undefined
@@ -34,7 +34,15 @@ interface Task {
   abort: AbortController
   /** Yazılmakta olan geçici çıktı. */
   part?: string
+  /** Bölümlere ayırma işi. */
+  split?: boolean
+  /** Bu işin açtığı klasör ve içine yazdıkları; iptal ve hatada yalnız bunlar silinir. */
+  made?: { dir: string; files: string[] }
+  /** İş sonuçlanınca (bitti, hata, iptal) çağrılır; kapanışta çağrılmaz. */
+  settled?: () => void
 }
+
+const CHAPTER_LIMIT = 200
 
 const fail = (code: ErrorCode, detail: string): { ok: false; error: { code: ErrorCode; detail: string } } => ({ ok: false, error: { code, detail } })
 const invalid = (what: string): never => {
@@ -67,9 +75,25 @@ export function parseEditRequest(raw: unknown): EditRequest {
   return req
 }
 
+/** İndirme sonrası uygulanacak adımlar: kimlik ve kesit taşımaz. */
+export function parseSteps(raw: unknown): EditSteps {
+  if (!isObject(raw)) return invalid('then')
+  const { id: _id, clip: _clip, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined })
+  return steps
+}
+
+/** Diskten gelen adımlar: bozuksa yok sayılır. */
+export function toSteps(raw: unknown): EditSteps | undefined {
+  try {
+    return raw === undefined ? undefined : parseSteps(raw)
+  } catch {
+    return undefined
+  }
+}
+
 const LABELS = {
-  tr: { vertical: 'dikey', clip: 'kesit', burn: 'altyazılı', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
-  en: { vertical: 'vertical', clip: 'clip', burn: 'subtitled', silence: 'no silence', loudness: 'leveled', other: 'edited' }
+  tr: { vertical: 'dikey', clip: 'kesit', burn: 'altyazılı', chapters: 'bölümler', chapter: 'Bölüm', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
+  en: { vertical: 'vertical', clip: 'clip', burn: 'subtitled', chapters: 'chapters', chapter: 'Chapter', silence: 'no silence', loudness: 'leveled', other: 'edited' }
 }
 
 function labelOf(req: EditRequest, language: 'tr' | 'en'): string {
@@ -122,22 +146,58 @@ export class Edits {
     }
   }
 
-  async edit(raw: unknown): Promise<Result<EditJob>> {
+  /**
+   * İndirme bitince istenen düzenleme. İş sonuçlanınca çözülür; uygulama kapanırsa çözülmez ki
+   * sonraki açılışta yeniden yapılsın.
+   */
+  async after(id: string, steps: EditSteps): Promise<void> {
+    const info = await this.info(id)
+    const req: EditRequest = { ...steps, id }
+    if (info.ok && !info.value.hasSubtitles) delete req.burnSubtitles
+    return new Promise((resolve) => {
+      void this.edit(req, resolve).then((result) => {
+        if (result.ok || this.closed) return
+        this.deps.log(`indirme sonrası düzenleme başlamadı: ${result.error.code} ${result.error.detail}`)
+        this.emit({ id: randomUUID(), downloadId: id, title: this.deps.item(id)?.title ?? '', status: 'error', progress: null, error: result.error })
+        resolve()
+      })
+    })
+  }
+
+  async splitChapters(id: unknown, output: unknown): Promise<Result<EditJob>> {
+    try {
+      if (output !== 'mp4' && output !== 'mp3') return invalid('output')
+      const { file, title } = this.source(id)
+      const source = await this.probe(file)
+      const req: EditRequest = { id: id as string, output }
+      this.check(req, file, source)
+      if (!source.chapters.length) return fail('unavailable', 'Dosyada bölüm yok')
+      return this.enqueue(req, file, title, { split: true })
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  }
+
+  async edit(raw: unknown, settled?: () => void): Promise<Result<EditJob>> {
     try {
       const req = parseEditRequest(raw)
       const { file, title } = this.source(req.id)
       const source = await this.probe(file)
       this.check(req, file, source)
-      if (this.closed) return fail('unknown', 'aborted')
-      const job: EditJob = { id: randomUUID(), downloadId: req.id, title, status: 'running', progress: null }
-      this.waiting.push({ job, req, file, abort: new AbortController() })
-      const accepted = { ...job }
-      this.emit(job)
-      void this.next()
-      return { ok: true, value: accepted }
+      return this.enqueue(req, file, title, { settled })
     } catch (e) {
       return { ok: false, error: toFailure(e) }
     }
+  }
+
+  private enqueue(req: EditRequest, file: string, title: string, extra: Partial<Task>): Result<EditJob> {
+    if (this.closed) return fail('unknown', 'aborted')
+    const job: EditJob = { id: randomUUID(), downloadId: req.id, title, status: 'running', progress: null }
+    this.waiting.push({ ...extra, job, req, file, abort: new AbortController() })
+    const accepted = { ...job }
+    this.emit(job)
+    void this.next()
+    return { ok: true, value: accepted }
   }
 
   private check(req: EditRequest, file: string, source: SourceInfo): void {
@@ -156,6 +216,7 @@ export class Edits {
     if (index < 0) return
     const [task] = this.waiting.splice(index, 1)
     this.emit({ ...task!.job, status: 'cancelled' })
+    task!.settled?.()
   }
 
   showResult(jobId: unknown): Result<null> {
@@ -173,18 +234,26 @@ export class Edits {
     const task = this.current
     if (!task) return
     task.abort.abort()
-    if (!task.part) return
     // Süreç kapanana kadar dosya kilitli kalır: kısa süre denenir.
     const pause = new Int32Array(new SharedArrayBuffer(4))
-    for (let tries = 0; tries < 40; tries++) {
-      try {
-        rmSync(task.part, { force: true })
-        return
-      } catch {
-        Atomics.wait(pause, 0, 0, 50)
+    for (const path of [task.part, ...(task.made?.files ?? [])]) {
+      if (!path) continue
+      let tries = 0
+      for (; tries < 40; tries++) {
+        try {
+          rmSync(path, { force: true })
+          break
+        } catch {
+          Atomics.wait(pause, 0, 0, 50)
+        }
       }
+      if (tries === 40) this.deps.log(`düzenleme: yarım dosya silinemedi ${path}`)
     }
-    this.deps.log(`düzenleme: yarım dosya silinemedi ${task.part}`)
+    try {
+      if (task.made) rmdirSync(task.made.dir)
+    } catch {
+      // Klasörde bu işin yazmadığı bir şey varsa kalır.
+    }
   }
 
   private emit(job: EditJob): void {
@@ -199,8 +268,10 @@ export class Edits {
     const { job, abort } = task
     const work = join(this.deps.temp, `edit-${job.id}`)
     try {
-      const path = await this.process(task, work)
+      const path = task.split ? await this.split(task, work) : await this.process(task, work)
       this.finished.set(job.id, path)
+      // Biten işin dosyaları artık silinmez.
+      task.made = undefined
       Object.assign(job, { status: 'done', progress: 1, filePath: path })
     } catch (e) {
       if (abort.signal.aborted) job.status = 'cancelled'
@@ -210,13 +281,86 @@ export class Edits {
         this.deps.log(`düzenleme hatası: ${job.error.code} ${job.error.detail}`)
       }
     } finally {
-      for (const path of [task.part, work]) {
+      const failed = job.status !== 'done'
+      for (const path of [task.part, ...(failed ? task.made?.files ?? [] : []), work]) {
         if (path) await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch((e) => this.deps.log(`düzenleme: silinemedi ${String(e)}`))
       }
+      // Yalnız boşsa silinir: başkasının koyduğu dosyaya dokunulmaz.
+      if (failed && task.made) await rmdir(task.made.dir).catch(() => undefined)
     }
     this.current = undefined
     this.emit(job)
+    if (!this.closed) task.settled?.()
     void this.next()
+  }
+
+  private async split(task: Task, work: string): Promise<string> {
+    const { req, job, file, abort } = task
+    const signal = abort.signal
+    this.source(req.id)
+    const source = await this.probe(file, signal)
+    this.check(req, file, source)
+    // Bozuk dosyada üst üste binen bölümler aynı süreyi yeniden kodlatmasın.
+    const chapters = [...source.chapters].sort((a, b) => a.start - b.start)
+      .map((c, i, all) => ({ title: c.title, start: c.start, end: Math.min(c.end, source.duration || Infinity, all[i + 1]?.start ?? Infinity) }))
+      .filter((c) => c.end - c.start >= 0.1)
+      .slice(0, CHAPTER_LIMIT)
+    if (!chapters.length) throw new EngineError('unavailable', 'Dosyada bölüm yok')
+    await mkdir(work, { recursive: true })
+
+    const l = LABELS[this.deps.language()]
+    const parent = dirname(file)
+    const suffix = ` (${l.chapters})`
+    const stem = truncate(basename(file, extname(file)), Math.max(10, Math.min(80, PATH_LIMIT - parent.length - suffix.length - 50)))
+    const dir = join(parent, freeBaseName({ dir: parent, title: `${stem}${suffix}`, suffixes: [''], exists: existsSync, join }))
+    // Var olan klasöre yazılmaz: recursive verilmediği için çakışma hata olur.
+    await mkdir(dir)
+    const made: NonNullable<Task['made']> = (task.made = { dir, files: [] })
+
+    const ext = `.${req.output}`
+    const digits = Math.max(2, String(chapters.length).length)
+    const total = chapters.reduce((sum, c) => sum + c.end - c.start, 0)
+    let done = 0
+    job.progress = 0
+    this.emit(job)
+    for (const [index, chapter] of chapters.entries()) {
+      if (signal.aborted) throw new EngineError('unknown', 'aborted')
+      const length = chapter.end - chapter.start
+      const number = String(index + 1).padStart(digits, '0')
+      const room = Math.max(1, Math.min(100, PATH_LIMIT - dir.length - digits - ext.length - 2))
+      const target = join(dir, `${number} ${safeName(chapter.title, room, `${l.chapter} ${index + 1}`)}${ext}`)
+      const output = (task.part = join(dir, `.vf-${job.id.slice(0, 8)}.part${ext}`))
+      const plan: Plan = { input: file, output, format: req.output, source, clip: { start: chapter.start, end: chapter.end } }
+      await this.encode(task, plan, work, length, (fraction) => (done + fraction * length) / total)
+      renameSync(output, target)
+      made.files.push(target)
+      task.part = undefined
+      done += length
+    }
+    return dir
+  }
+
+  /** Tek ffmpeg çalıştırması: süzgeç dosyası, ilerleme ve boş çıktı denetimi. */
+  private async encode(task: Task, plan: Plan, work: string, length: number, overall: (fraction: number) => number = (f) => f): Promise<void> {
+    const { job, abort: { signal } } = task
+    const { graph, maps } = filterGraph(plan)
+    await writeFile(join(work, 'graph.txt'), graph, 'utf8')
+    const result = await run(this.deps.engines.paths().ffmpeg, encodeArgs(plan, 'graph.txt', maps), {
+      ...this.options(signal),
+      cwd: work,
+      onStdout: (line) => {
+        const fraction = outFraction(line, length)
+        if (fraction === undefined || signal.aborted) return
+        const value = overall(fraction)
+        if (value - (job.progress ?? 0) >= 0.01) {
+          job.progress = value
+          this.emit(job)
+        }
+      }
+    })
+    if (signal.aborted) throw new EngineError('unknown', 'aborted')
+    if (result.code !== 0) throw editError(result.stderr)
+    if (!(await stat(plan.output)).size) throw new EngineError('unknown', 'Boş çıktı')
   }
 
   private async process(task: Task, work: string): Promise<string> {
@@ -267,25 +411,10 @@ export class Edits {
     const ext = `.${req.output}`
     const dir = dirname(file)
     plan.output = task.part = join(dir, `.vf-${job.id.slice(0, 8)}.part${ext}`)
-    const { graph, maps } = filterGraph(plan)
-    await writeFile(join(work, 'graph.txt'), graph, 'utf8')
 
     job.progress = length > 0 ? 0 : null
     this.emit(job)
-    const result = await run(paths.ffmpeg, encodeArgs(plan, 'graph.txt', maps), {
-      ...this.options(signal),
-      cwd: work,
-      onStdout: (line) => {
-        const fraction = outFraction(line, length)
-        if (fraction !== undefined && !signal.aborted && fraction - (job.progress ?? 0) >= 0.01) {
-          job.progress = fraction
-          this.emit(job)
-        }
-      }
-    })
-    stopped()
-    if (result.code !== 0) throw editError(result.stderr)
-    if (!(await stat(plan.output)).size) throw new EngineError('unknown', 'Boş çıktı')
+    await this.encode(task, plan, work, length)
 
     // Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok.
     const label = ` (${labelOf(req, this.deps.language())})`
@@ -310,7 +439,7 @@ export class Edits {
     } else stream = picked.stream
     const srt = join(work, 'subs.srt')
     const result = await run(this.deps.engines.paths().ffmpeg,
-      ['-y', '-v', 'error', ...FORMAT_GUARD, '-i', input, '-map', `0:s:${stream}`, '-c:s', 'srt', srt], this.options(signal))
+      ['-y', '-v', 'error', ...FORMAT_GUARD, '-i', input, '-map', `0:s:${stream}`, '-c:s', 'srt', '-fs', String(SRT_LIMIT), srt], { ...this.options(signal), timeoutMs: 10 * 60_000 })
     if (signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code !== 0) throw editError(result.stderr)
     await writeFile(srt, plainSrt(await readFile(srt, 'utf8')), 'utf8')

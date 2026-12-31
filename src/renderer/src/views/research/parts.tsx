@@ -1,13 +1,16 @@
 import { Check } from 'lucide-react'
 import { useId, useState } from 'react'
-import type { ResearchVideo } from '@shared/types'
+import type { Idea, ResearchVideo } from '@shared/types'
 import { Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
+import { recoverFocus } from '../../lib/focus'
+import { filterable, ideaFrom, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
 import { compact, formatAge, multipleNumber, sortVideos, type SortKey } from '../../lib/research'
 import { add } from '../../store/actions'
-import { runResearch } from '../../store/research'
+import { runResearch, saveIdea } from '../../store/research'
+import { useStore } from '../../store/store'
 
 /** Ekrandaki tek vurgulu öğe: yalnız 2 katın üstü renklenir; ölçü yoksa hiçbir şey yazılmaz. */
 export function Multiple({ value }: { value?: number }) {
@@ -21,23 +24,56 @@ export function Multiple({ value }: { value?: number }) {
   )
 }
 
-export function Explain() {
+export function Explain({ speeding }: { speeding?: boolean }) {
   const t = useT()
   return (
     <details className="explain">
       <summary>{t.research.explainTitle}</summary>
       <p>{t.research.explain}</p>
+      {speeding && <p>{t.research.speedingExplain}</p>}
     </details>
   )
 }
 
-export function VideoList({ videos, sort, onSort, empty }: { videos: ResearchVideo[]; sort: SortKey; onSort: (key: SortKey) => void; empty: string }) {
+/** Kaydedilen fikir buradan silinmez: notu yanlışlıkla gitmesin. */
+export function SaveIdea({ video, className, describedBy }: { video: Omit<Idea, 'savedAt' | 'note'>; className: string; describedBy?: string }) {
+  const t = useT()
+  const saved = useStore((s) => s.ideas.some((i) => i.id === video.id))
+  return (
+    <button type="button" className={className} aria-describedby={describedBy} aria-disabled={saved || undefined} onClick={() => !saved && void saveIdea(video)}>
+      {saved ? (<><Check size={14} aria-hidden /> {t.research.saved}</>) : t.research.save}
+    </button>
+  )
+}
+
+/** Süzgeç durumu rapordadır: CSV de listelenenleri yazar. */
+export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empty }: {
+  videos: ResearchVideo[]
+  listed: ResearchVideo[]
+  filter: ResultFilter
+  onFilter: (next: ResultFilter) => void
+  sort: SortKey
+  onSort: (key: SortKey) => void
+  empty: string
+}) {
   const t = useT()
   if (!videos.length) return <p className="nothing">{empty}</p>
+  const has = filterable(videos)
+  const select = <K extends keyof ResultFilter>(key: K, values: ResultFilter[K][]) =>
+    has[key] && (
+      <Select
+        label={t.research.filters[key].label}
+        value={filter[key]}
+        onChange={(value) => onFilter({ ...filter, [key]: value })}
+        options={values.map((value) => ({ value, label: (t.research.filters[key].options as Record<string, string>)[value]! }))}
+      />
+    )
   return (
     <>
       <div className="list-tools">
-        <span>{t.collection.sortBy}</span>
+        {select('multiple', ['all', '2', '3', '5'])}
+        {select('age', ['any', '30', '90', '365'])}
+        {select('length', ['any', 'short', 'medium', 'long'])}
         <Select
           label={t.collection.sortBy}
           value={sort}
@@ -45,16 +81,24 @@ export function VideoList({ videos, sort, onSort, empty }: { videos: ResearchVid
           options={(['multiple', 'views', 'newest'] as const).map((value) => ({ value, label: t.research.sorts[value] }))}
         />
       </div>
-      <ul className="videos">
-        {sortVideos(videos, sort).map((video) => (
-          <VideoRow key={video.id} video={video} />
-        ))}
-      </ul>
+      <p className="hint" role="status">{t.research.listed(listed.length, videos.length)}</p>
+      {listed.length ? (
+        <ul className="videos">
+          {sortVideos(listed, sort).map((video) => (
+            <VideoRow key={video.id} video={video} />
+          ))}
+        </ul>
+      ) : (
+        <div className="nothing">
+          <p>{t.research.nothingMatches}</p>
+          <button type="button" className="button is-small" onClick={() => { onFilter(NO_RESULT_FILTER); recoverFocus() }}>{t.research.clearFilters}</button>
+        </div>
+      )}
     </>
   )
 }
 
-function VideoRow({ video }: { video: ResearchVideo }) {
+export function VideoRow({ video }: { video: ResearchVideo }) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
@@ -78,6 +122,7 @@ function VideoRow({ video }: { video: ResearchVideo }) {
           {video.author && <span>{video.author}</span>}
           {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
           {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
+          {video.speeding && <span>{t.research.speeding}</span>}
         </p>
       </div>
       <Multiple value={video.multiple} />
@@ -85,6 +130,7 @@ function VideoRow({ video }: { video: ResearchVideo }) {
         <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>
           {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
         </button>
+        <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />
         <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(video.url, true)}>
           {t.research.inspect}
         </button>

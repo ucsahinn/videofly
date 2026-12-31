@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppEvent, EditJob } from '@shared/types'
@@ -185,5 +185,6 @@ describe('düzenleme sırası', () => {
     expect(fake.encodes).toHaveLength(2)
     expect(last(second)!.status).toBe('running')
     expect(await edits.edit({ id: 'a', output: 'mp4' })).toMatchObject({ ok: false })
+    await vi.waitFor(() => expect(readdirSync(join(dir, 'tmp'))).toEqual([]), WAIT)
   })
 })

@@ -11,7 +11,7 @@ import './edit.css'
 type Info = Extract<Awaited<ReturnType<VideoflyApi['editInfo']>>, { ok: true }>['value']
 const close = () => useStore.setState({ dialog: null })
 
-export function EditDialog({ id }: { id: string }) {
+export function EditDialog({ id, clip }: { id: string; clip?: Clip }) {
   const t = useT()
   const item = useStore((s) => s.downloads[id])
   const [reply, setReply] = useState<Result<Info> | null>(null)
@@ -29,7 +29,7 @@ export function EditDialog({ id }: { id: string }) {
     }
   }, [id, attempt])
 
-  if (reply?.ok && item) return <Form id={id} title={item.title} info={reply.value} audioOnly={item.preset.kind === 'audio'} />
+  if (reply?.ok && item) return <Form id={id} title={item.title} info={reply.value} audioOnly={item.preset.kind === 'audio'} initial={clip} />
   const failure = reply && !reply.ok ? failureText(t, reply.error.code) : null
 
   return (
@@ -54,11 +54,11 @@ const failureText = (t: ReturnType<typeof useT>, code: ErrorCode): string => {
   return `${message.what} ${message.next}`
 }
 
-function Form({ id, title, info, audioOnly }: { id: string; title: string; info: Info; audioOnly: boolean }) {
+function Form({ id, title, info, audioOnly, initial }: { id: string; title: string; info: Info; audioOnly: boolean; initial?: Clip }) {
   const t = useT()
   const source: EditSource = { duration: info.duration, hasAudio: info.hasAudio, hasSubtitles: info.hasSubtitles, audioOnly }
   const total = Math.floor(info.duration)
-  const [form, setForm] = useState<EditForm>({ clip: null, vertical: 'off', position: 0.5, burn: false, silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
+  const [form, setForm] = useState<EditForm>({ clip: initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null, vertical: 'off', position: 0.5, burn: false, silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
   const [error, setError] = useState<ErrorCode | null>(null)
   const [sending, setSending] = useState(false)
   const set = (patch: Partial<EditForm>) => {
@@ -75,11 +75,12 @@ function Form({ id, title, info, audioOnly }: { id: string; title: string; info:
     set({ output, ...(output === 'gif' && tooLong && { clip: { start, end: Math.min(total, start + GIF_SECONDS) } }) })
   }
 
-  const submit = async () => {
-    if (sending || block) return
+  const submit = () => (block ? undefined : run(() => api().edit(editRequest(id, form, source))))
+  const run = async (start: () => ReturnType<VideoflyApi['edit']>) => {
+    if (sending) return
     setSending(true)
     try {
-      const result = await api().edit(editRequest(id, form, source))
+      const result = await start()
       if (!result.ok) return setError(result.error.code)
       // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
       useStore.setState((s) => ({ edits: { [result.value.id]: result.value, ...s.edits }, dialog: null }))
@@ -144,6 +145,19 @@ function Form({ id, title, info, audioOnly }: { id: string; title: string; info:
                   ))}
                 </div>
               )}
+            </div>
+          )}
+          {!!info.chapters.length && (
+            <div className="edit-split" role="group" aria-labelledby="edit-split">
+              <p id="edit-split">{t.edit.split}</p>
+              <p className="hint">{t.edit.splitHint(info.chapters.length)}</p>
+              <div>
+                {(['mp4', 'mp3'] as const).map((output) => (
+                  <button key={output} type="button" className="button is-small" disabled={sending || !rules[output]} aria-label={`${t.edit.split}: ${output.toUpperCase()}`} onClick={() => void run(() => api().splitChapters(id, output))}>
+                    {output.toUpperCase()}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>

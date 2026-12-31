@@ -5,12 +5,13 @@ import { api } from '../api'
 import type { ListView } from '../lib/list'
 import { EMPTY_SELECTION, type Selection } from '../lib/selection'
 import { canConnect } from '../lib/sites'
+import { showResearchStart } from './research'
 
 export type View = 'downloads' | 'subscriptions' | 'research' | 'settings'
 
 export type Dialog =
   | { type: 'options'; url: string; preset?: Preset; again?: boolean; clip?: Clip }
-  | { type: 'edit'; id: string }
+  | { type: 'edit'; id: string; clip?: Clip }
   | { type: 'collection'; id: string }
   | { type: 'collectionPreview'; analysis: CollectionAnalysis }
   | { type: 'update' }
@@ -48,6 +49,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   research: ResearchState
   /** Bu oturumdaki düzenleme işleri; pencere kapansa da kalır. */
   edits: Record<string, EditJob>
+  /** Henüz kaydedilmemiş fikir notları: ekran değişse ya da kayıt başarısız olsa da yazı kaybolmaz. */
+  noteDrafts: Record<string, string>
   settingsSection: string | null
   /** Son tanılama; görünüm değişince kaybolmaz. */
   diagnosis: { running: boolean; results: Diagnostic[] } | null
@@ -75,7 +78,7 @@ const INITIAL: State = {
     cookieSource: 'none', cookieFile: ''
   },
   engine: { ready: true, updating: false }, shortcuts: null, firstRun: false, update: null, diagnosis: null,
-  view: 'downloads', research: { field: '', query: '', loading: false, result: null, error: null, back: [] }, edits: {}, settingsSection: null, field: '', search: null,
+  view: 'downloads', research: { field: '', query: '', loading: false, result: null, error: null, back: [] }, edits: {}, noteDrafts: {}, settingsSection: null, field: '', search: null,
   list: { query: '', state: 'all', kind: 'all', sort: 'newest' },
   selection: EMPTY_SELECTION, dialog: null, listSearchOpen: false, expanded: {}, toasts: [], announcement: '', late: {}
 }
@@ -182,6 +185,8 @@ export function applyEvent(event: AppEvent): void {
       useStore.setState({ maximized: event.maximized })
       break
     case 'navigate':
+      // Bildirim başlangıç sayfasını açar, eski bir raporu değil.
+      if (event.view === 'research') showResearchStart()
       useStore.setState({ view: event.view, dialog: null })
       break
     case 'collection-entries': {

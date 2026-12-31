@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path'
-import { DEFAULT_PRESET, type AudioFormat, type Clip, type Preset, type Quality, type Settings } from '@shared/types'
+import { DEFAULT_PRESET, type AudioFormat, type Clip, type Preset, type Quality, type Settings, type SubscriptionFilter } from '@shared/types'
 import { isLangCode } from './engine/args'
 
 type Obj = Record<string, unknown>
@@ -94,4 +94,21 @@ export function applySettings(current: Settings, patch: unknown): Settings {
     cookieSource: oneOf(['none', 'firefox', 'file'] as const, p.cookieSource, current.cookieSource),
     cookieFile: p.cookieFile === '' || absolutePath(p.cookieFile) ? (p.cookieFile as string) : current.cookieFile
   }
+}
+
+/** Pozitif tam sayı; değilse yok. */
+export const toCount = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : undefined)
+
+/** Takip süzgeci: tanınmayan ya da bozuk alan atılır, hiçbir şey kalmazsa süzgeç yoktur. */
+export function toFilter(v: unknown): SubscriptionFilter | undefined {
+  if (!isObject(v)) return undefined
+  const words = (value: unknown) => (typeof value === 'string' && value.split(',').some((w) => w.trim()) ? value.trim().slice(0, 500) : undefined)
+  const seconds = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 1 ? Math.min(Math.round(value), 1_000_000) : undefined)
+  const filter: SubscriptionFilter = {}
+  const include = words(v.include), exclude = words(v.exclude), min = seconds(v.minSeconds), max = seconds(v.maxSeconds)
+  if (include) filter.include = include
+  if (exclude) filter.exclude = exclude
+  if (min) filter.minSeconds = min
+  if (max) filter.maxSeconds = max
+  return Object.keys(filter).length ? filter : undefined
 }

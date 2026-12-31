@@ -1,5 +1,6 @@
-import type { Research, ErrorCode } from '@shared/types'
+import type { Idea, Research, ErrorCode } from '@shared/types'
 import { api } from '../api'
+import { recoverFocus } from '../lib/focus'
 import { createSequencer } from '../lib/research'
 import { dict, toast } from './actions'
 import { useStore, type ResearchState } from './store'
@@ -54,6 +55,71 @@ export function resetResearch(): void {
   set(EMPTY_RESEARCH)
 }
 
+/** Araştır'ın başlangıç sayfasını açar. Açık rapor "Geri"de kalır; süren arama durursa söylenir. */
+export function showResearchStart(): void {
+  const { research } = useStore.getState()
+  const stopped = research.loading ? research.query : ''
+  stop()
+  const back = research.result ? [...research.back, research.result].slice(-10) : research.back
+  set({ ...EMPTY_RESEARCH, back })
+  if (stopped) {
+    const t = dict().research
+    toast(t.stopped(stopped), {
+      sticky: true,
+      actions: [{ label: t.resume, run: () => { useStore.setState({ view: 'research' }); void runResearch(stopped, true) } }]
+    })
+  }
+  if (typeof requestAnimationFrame === 'function') recoverFocus()
+}
+
+export async function saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<void> {
+  try {
+    const result = await api().saveIdea(video)
+    if (!result.ok) return failed(result.error.code)
+    const idea = result.value
+    useStore.setState((s) => ({ ideas: s.ideas.some((i) => i.id === idea.id) ? s.ideas : [idea, ...s.ideas], announcement: dict().research.saved }))
+  } catch {
+    failed('unknown')
+  }
+}
+
+export const draftNote = (id: string, note: string): void => useStore.setState((s) => ({ noteDrafts: { ...s.noteDrafts, [id]: note } }))
+
+/** Taslak yalnız kaydı başarılı olunca silinir. */
+export async function commitNote(id: string): Promise<void> {
+  const { noteDrafts, ideas } = useStore.getState()
+  const note = noteDrafts[id]
+  const idea = ideas.find((i) => i.id === id)
+  if (note === undefined || !idea) return
+  try {
+    if (note !== idea.note) await api().noteIdea(id, note)
+    useStore.setState((s) => {
+      const drafts = { ...s.noteDrafts }
+      if (drafts[id] === note) delete drafts[id]
+      return { noteDrafts: drafts, ideas: s.ideas.map((i) => (i.id === id ? { ...i, note } : i)) }
+    })
+  } catch {
+    toast(dict().research.noteFailed)
+  }
+}
+
+export function removeIdea(idea: Idea): void {
+  const t = dict()
+  const run = async () => {
+    try {
+      await api().removeIdea(idea.id)
+      useStore.setState((s) => ({ ideas: s.ideas.filter((i) => i.id !== idea.id) }))
+    } catch {
+      failed('unknown')
+    }
+  }
+  // Notu olan kayıt tek tıkla silinmez.
+  if (!(useStore.getState().noteDrafts[idea.id] ?? idea.note).trim()) return void run()
+  useStore.setState({
+    dialog: { type: 'confirm', title: t.research.removeIdeaTitle, body: t.research.removeIdeaBody(idea.title), action: t.research.removeIdea, run: () => void run() }
+  })
+}
+
 function failed(code: ErrorCode): void {
   const error = code === 'unknown' ? dict().subs.operationFailed : `${dict().errors[code].what} ${dict().errors[code].next}`
   toast(error)
@@ -101,11 +167,13 @@ export async function copyText(text: string, done: string): Promise<void> {
   }
 }
 
-export async function saveCsv(name: string, text: string): Promise<void> {
+export const saveCsv = (name: string, text: string): Promise<void> => saveFile(name, text, dict().research.csvSaved)
+
+export async function saveFile(name: string, text: string, done: string): Promise<void> {
   try {
     const result = await api().saveText(name, text)
     if (!result.ok) failed(result.error.code)
-    else if (result.value) toast(dict().research.csvSaved)
+    else if (result.value) toast(done)
   } catch {
     failed('unknown')
   }

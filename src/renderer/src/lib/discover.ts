@@ -1,0 +1,145 @@
+/** Başlangıç sayfası, fikirler, takip süzgeci ve yerel model için DOM'suz yardımcılar. */
+import { medianViews, recentUploads } from '@shared/insights'
+import type { Idea, ResearchVideo, SubscriptionFilter, VideoResearch, WatchedChannel } from '@shared/types'
+import type { Lang } from './format'
+import { csvText } from './research'
+
+export const BREAKOUT_MULTIPLE = 3
+export const BREAKOUT_DAYS = 7
+const DAY = 86_400_000
+
+/** İzlenen kanallarda son 7 günde yayınlanıp en az 3 kat izlenen videolar, yeniden eskiye. */
+export function breakouts(watched: WatchedChannel[], now: number): ResearchVideo[] {
+  const found = new Map<string, ResearchVideo>()
+  for (const channel of watched) {
+    for (const video of channel.videos) {
+      const { multiple, publishedAt } = video
+      if (multiple === undefined || multiple < BREAKOUT_MULTIPLE || publishedAt === undefined || now - publishedAt > BREAKOUT_DAYS * DAY) continue
+      found.set(video.url, { ...video, author: video.author ?? channel.title, channelUrl: video.channelUrl ?? channel.url })
+    }
+  }
+  return [...found.values()].sort((a, b) => b.publishedAt! - a.publishedAt!)
+}
+
+export interface ChannelRow {
+  id: string
+  title: string
+  median?: number
+  /** Bilinen video yoksa sayı verilmez. */
+  uploads?: number
+  /** Eldeki videoların hepsi son 30 günden: gerçek sayı daha yüksek olabilir. */
+  atLeast: boolean
+  perHour?: number
+}
+
+/** YouTube akışının bir sekmede verdiği en çok video sayısı. */
+const FEED_SIZE = 15
+
+export function compareChannels(watched: WatchedChannel[], now: number): ChannelRow[] {
+  return watched.map((channel) => {
+    const { videos } = channel
+    const speeds = videos.flatMap((v) => v.perHour ?? [])
+    const uploads = videos.length ? recentUploads(videos, now, 30) : undefined
+    return {
+      id: channel.id,
+      title: channel.title,
+      median: channel.medianViews ?? medianViews(videos),
+      uploads,
+      atLeast: uploads !== undefined && uploads >= FEED_SIZE && uploads === videos.filter((v) => v.publishedAt !== undefined).length,
+      perHour: speeds.length ? Math.max(...speeds) : undefined
+    }
+  })
+}
+
+export function videoIdOf(url: string): string | undefined {
+  return /(?:[?&]v=|youtu\.be\/|\/shorts\/|\/live\/)([\w-]+)/.exec(url)?.[1]
+}
+
+export function ideaFrom(video: ResearchVideo | VideoResearch): Omit<Idea, 'savedAt' | 'note'> {
+  const { url, title, thumb, author, channelUrl, views, multiple, publishedAt } = video
+  return { id: videoIdOf(url) ?? ('id' in video ? video.id : url), url, title, thumb, author, channelUrl, views, multiple, publishedAt }
+}
+
+export function ideasCsv(ideas: Idea[], headers: string[], lang: Lang): string {
+  return csvText(
+    headers,
+    ideas.map((i) => [
+      i.title,
+      i.url,
+      i.author ?? '',
+      i.views === undefined ? '' : String(i.views),
+      i.multiple === undefined ? '' : lang === 'tr' ? i.multiple.toFixed(2).replace('.', ',') : i.multiple.toFixed(2),
+      i.publishedAt === undefined ? '' : new Date(i.publishedAt).toISOString().slice(0, 10),
+      i.note
+    ]),
+    lang
+  )
+}
+
+export interface FilterForm {
+  include: string
+  exclude: string
+  min: string
+  max: string
+}
+
+export const EMPTY_FILTER: FilterForm = { include: '', exclude: '', min: '', max: '' }
+
+export function filterForm(filter: SubscriptionFilter | undefined): FilterForm {
+  const minutes = (seconds: number | undefined) => (seconds === undefined ? '' : String(Math.round((seconds / 60) * 100) / 100))
+  return { include: filter?.include ?? '', exclude: filter?.exclude ?? '', min: minutes(filter?.minSeconds), max: minutes(filter?.maxSeconds) }
+}
+
+/** null: süzgeç yok. 'invalid': sayı okunamadı ya da en kısa, en uzundan büyük. */
+export function filterFrom(form: FilterForm): SubscriptionFilter | null | 'invalid' {
+  const seconds = (text: string): number | undefined => {
+    const value = text.trim().replace(',', '.')
+    return value ? Math.round(Number(value) * 60) : undefined
+  }
+  const include = form.include.trim()
+  const exclude = form.exclude.trim()
+  const minSeconds = seconds(form.min)
+  const maxSeconds = seconds(form.max)
+  const bad = (n: number | undefined) => n !== undefined && !(Number.isFinite(n) && n > 0)
+  if (bad(minSeconds) || bad(maxSeconds) || (minSeconds ?? 0) > (maxSeconds ?? Infinity)) return 'invalid'
+  const filter: SubscriptionFilter = {
+    ...(include && { include }),
+    ...(exclude && { exclude }),
+    ...(minSeconds !== undefined && { minSeconds }),
+    ...(maxSeconds !== undefined && { maxSeconds })
+  }
+  return Object.keys(filter).length ? filter : null
+}
+
+/** Yerel modellerin bağlamı küçüktür; uzun döküm yönergeyi dışarı itmesin. */
+export const LOCAL_TRANSCRIPT_CAP = 16_000
+
+export interface ResultFilter {
+  multiple: 'all' | '2' | '3' | '5'
+  age: 'any' | '30' | '90' | '365'
+  length: 'any' | 'short' | 'medium' | 'long'
+}
+
+export const NO_RESULT_FILTER: ResultFilter = { multiple: 'all', age: 'any', length: 'any' }
+
+/** Verisi hiçbir videoda olmayan süzgeç gösterilmez. */
+export function filterable(videos: ResearchVideo[]): Record<keyof ResultFilter, boolean> {
+  return {
+    multiple: videos.some((v) => v.multiple !== undefined),
+    age: videos.some((v) => v.publishedAt !== undefined),
+    length: videos.some((v) => v.duration !== undefined)
+  }
+}
+
+/** Gösterilmeyen süzgeç uygulanmaz; gösterilen süzgeçte verisi olmayan video elenir. */
+export function filterVideos(videos: ResearchVideo[], filter: ResultFilter, now: number): ResearchVideo[] {
+  const has = filterable(videos)
+  return videos.filter((v) => {
+    if (has.multiple && filter.multiple !== 'all' && !((v.multiple ?? -1) >= Number(filter.multiple))) return false
+    if (has.age && filter.age !== 'any' && !(v.publishedAt !== undefined && now - v.publishedAt <= Number(filter.age) * DAY)) return false
+    if (!has.length || filter.length === 'any') return true
+    const seconds = v.duration
+    if (seconds === undefined) return false
+    return filter.length === 'short' ? seconds < 240 : filter.length === 'long' ? seconds > 1200 : seconds >= 240 && seconds <= 1200
+  })
+}

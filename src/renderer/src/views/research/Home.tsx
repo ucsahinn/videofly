@@ -1,22 +1,27 @@
 import { RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { Trend, WatchedChannel } from '@shared/types'
+import { useEffect, useId, useState } from 'react'
+import type { Idea, Trend, WatchedChannel } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
+import { breakouts, compareChannels, ideasCsv } from '../../lib/discover'
 import { formatAgo } from '../../lib/format'
-import { compact } from '../../lib/research'
-import { checkWatched, runResearch, unwatchChannel } from '../../store/research'
+import { compact, fileName, multipleNumber } from '../../lib/research'
+import { add } from '../../store/actions'
+import { checkWatched, commitNote, draftNote, removeIdea, runResearch, saveCsv, unwatchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
+import { Explain, VideoRow } from './parts'
 
 export function Home() {
   const t = useT()
   const watched = useStore((s) => s.watched)
-  useEffect(recoverFocus, [watched])
+  const ideas = useStore((s) => s.ideas)
+  useEffect(recoverFocus, [watched, ideas])
   return (
     <>
-      <section aria-labelledby="watched-heading">
+      <Breakouts watched={watched} />
+      {watched.length > 0 && <section aria-labelledby="watched-heading">
         <div className="section-head">
           <h2 id="watched-heading">{t.research.watched}</h2>
           {watched.length > 1 && (
@@ -25,18 +30,144 @@ export function Home() {
             </button>
           )}
         </div>
-        {watched.length ? (
-          <ul className="watched">
-            {watched.map((channel) => (
-              <Watched key={channel.id} channel={channel} />
-            ))}
-          </ul>
-        ) : (
-          <p className="nothing">{t.research.noWatched}</p>
-        )}
-      </section>
+        <ul className="watched">
+          {watched.map((channel) => (
+            <Watched key={channel.id} channel={channel} />
+          ))}
+        </ul>
+      </section>}
+      {watched.length > 1 && <Comparison watched={watched} />}
+      {ideas.length > 0 && <Saved ideas={ideas} />}
       <Trends />
     </>
+  )
+}
+
+function Breakouts({ watched }: { watched: WatchedChannel[] }) {
+  const t = useT()
+  const videos = breakouts(watched, Date.now())
+  return (
+    <section aria-labelledby="breakouts-heading">
+      <h2 id="breakouts-heading">{t.research.breakouts}</h2>
+      {watched.some((w) => w.videos.some((v) => v.speeding)) && <Explain speeding />}
+      {videos.length ? (
+        <ul className="videos">
+          {videos.map((video) => (
+            <VideoRow key={video.url} video={video} />
+          ))}
+        </ul>
+      ) : (
+        <p className="nothing">{watched.length ? t.research.noBreakouts : t.research.noWatched}</p>
+      )}
+    </section>
+  )
+}
+
+function Comparison({ watched }: { watched: WatchedChannel[] }) {
+  const t = useT()
+  const lang = useLang()
+  const count = (value: number | undefined) => (value === undefined ? t.research.unknown : compact(value, lang))
+  return (
+    <section aria-labelledby="compare-heading">
+      <h2 id="compare-heading">{t.research.compare}</h2>
+      <p className="hint">{t.research.compareNote}</p>
+      <table className="compare" aria-labelledby="compare-heading">
+        <thead>
+          <tr>
+            {t.research.compareHeaders.map((header) => (
+              <th key={header} scope="col">{header}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {compareChannels(watched, Date.now()).map((row) => (
+            <tr key={row.id}>
+              <th scope="row" dir="auto">{row.title}</th>
+              <td>{count(row.median)}</td>
+              <td>{row.uploads === undefined ? t.research.unknown : row.atLeast ? t.research.atLeast(row.uploads) : row.uploads}</td>
+              <td>{count(row.perHour)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function Saved({ ideas }: { ideas: Idea[] }) {
+  const t = useT()
+  const lang = useLang()
+  const exportCsv = () => {
+    const { noteDrafts } = useStore.getState()
+    const current = ideas.map((idea) => ({ ...idea, note: noteDrafts[idea.id] ?? idea.note }))
+    void saveCsv(fileName(t.research.ideas), ideasCsv(current, t.research.ideaHeaders, lang))
+  }
+  return (
+    <section aria-labelledby="ideas-heading">
+      <div className="section-head">
+        <h2 id="ideas-heading">{t.research.ideas}</h2>
+        <button type="button" className="text-button" onClick={exportCsv}>{t.research.csv}</button>
+      </div>
+      <ul className="ideas">
+        {ideas.map((idea) => (
+          <SavedIdea key={idea.id} idea={idea} />
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function SavedIdea({ idea }: { idea: Idea }) {
+  const t = useT()
+  const lang = useLang()
+  const heading = useId()
+  const note = useStore((s) => s.noteDrafts[idea.id]) ?? idea.note
+  const [added, setAdded] = useState(false)
+
+  // Odaktaki alan ekrandan kalkınca ya da pencere kapanınca blur gelmez.
+  useEffect(() => {
+    const save = () => void commitNote(idea.id)
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      save()
+    }
+  }, [idea.id])
+
+  const get = async () => {
+    if (added) return
+    setAdded(true)
+    const result = await add({ text: idea.url })
+    if (!result.added.length) setAdded(false)
+  }
+
+  return (
+    <li className="watch">
+      <Thumb src={idea.thumb} state="done" />
+      <div className="watch-body">
+        <h3 id={heading} dir="auto">{idea.title}</h3>
+        <p className="row-meta">
+          {idea.author && <span>{idea.author}</span>}
+          {idea.views !== undefined && <span>{t.collection.views(compact(idea.views, lang))}</span>}
+          {idea.multiple !== undefined && <span>{t.research.times(multipleNumber(idea.multiple, lang))}</span>}
+        </p>
+        <textarea
+          className="input idea-note"
+          rows={2}
+          maxLength={2000}
+          value={note}
+          aria-label={`${t.research.note}: ${idea.title}`}
+          placeholder={t.research.note}
+          onChange={(event) => draftNote(idea.id, event.target.value)}
+          onBlur={() => void commitNote(idea.id)}
+        />
+        <div className="watch-actions">
+          <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(idea.url, true)}>{t.research.inspect}</button>
+          <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={added || undefined} onClick={() => void get()}>{added ? t.search.added : t.search.get}</button>
+          <button type="button" className="text-button" aria-describedby={heading} onClick={() => removeIdea(idea)}>{t.research.removeIdea}</button>
+        </div>
+      </div>
+    </li>
   )
 }
 
@@ -63,6 +194,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
             <button type="button" className="link" onClick={() => void runResearch(fastest.url, true)}>
               <bdi>{fastest.title}</bdi>
             </button>
+            {fastest.speeding && <> {t.research.speeding}</>}
           </p>
         )}
         {renames.map((rename) => (

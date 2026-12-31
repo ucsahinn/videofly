@@ -1,11 +1,12 @@
 import { randomBytes } from 'node:crypto'
-import type { AppEvent, CollectionEntry, Result, Section, Subscription } from '@shared/types'
+import { fold } from '@shared/insights'
+import type { AppEvent, CollectionEntry, Result, Section, Subscription, SubscriptionFilter } from '@shared/types'
 import { EngineError, toFailure } from './engine/errors'
 import type { ParsedInfo } from './engine/info'
 import { SECTIONS, toSections } from './lib/lists'
 import { channelRoot, isChannelUrl, isNewestFirst, normalizeUrl } from './lib/urls'
 import type { Queue } from './queue'
-import { absolutePath, toPreset } from './settings'
+import { absolutePath, toFilter, toPreset } from './settings'
 import { toPublicSub, type Store, type StoredSubscription } from './store'
 
 const CHECK_LIMIT = 30
@@ -26,6 +27,19 @@ function pickLatest(entries: CollectionEntry[], count: number, url: string, date
   }
   // Oynatma listelerine yeni video sona eklenir.
   return entries.slice(-count)
+}
+
+/** Süzgeçten geçen video. Büyük/küçük harf ve Türkçe i ayrımı yapılmaz; süresi bilinmeyen süre sınırına takılmaz. */
+export function passes(entry: Pick<CollectionEntry, 'title' | 'duration'>, filter: SubscriptionFilter | undefined): boolean {
+  if (!filter) return true
+  const title = fold(entry.title)
+  const words = (list = '') => fold(list).split(',').map((w) => w.trim()).filter(Boolean)
+  const include = words(filter.include)
+  if (include.length && !include.some((w) => title.includes(w))) return false
+  if (words(filter.exclude).some((w) => title.includes(w))) return false
+  const { duration } = entry
+  if (!duration) return true
+  return duration >= (filter.minSeconds ?? 0) && duration <= (filter.maxSeconds ?? Infinity)
 }
 
 export class Subscriptions {
@@ -78,7 +92,7 @@ export class Subscriptions {
     this.store.save()
   }
 
-  async subscribe(req: { url: string; preset?: unknown; folder?: unknown; downloadLatest: unknown; sections?: unknown }): Promise<Result<Subscription>> {
+  async subscribe(req: { url: string; preset?: unknown; folder?: unknown; downloadLatest: unknown; sections?: unknown; filter?: unknown }): Promise<Result<Subscription>> {
     try {
       const { url: plain, listUrl } = normalizeUrl(String(req.url))
       const root = listUrl ? null : channelRoot(plain)
@@ -107,6 +121,12 @@ export class Subscriptions {
       const thumb = analysis.entries[0]?.thumb
       if (thumb) this.prefetch(thumb)
       const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
+      const filter = toFilter(req.filter)
+      // "Son N" her sekme için ayrı: Shorts videoların yerini almaz. Süzgeçten geçenlerin son N'i alınır.
+      const groups = [...new Set(ready.map((e) => e.section))].map((s) => ready.filter((e) => e.section === s))
+      const picked = groups.flatMap((entries) => pickLatest(entries.filter((e) => passes(e, filter)), latest, url, dates))
+      // Süzgeç olmasa "son N" içinde olacak ama atlanan videolar.
+      const skipped = groups.flatMap((entries) => pickLatest(entries, latest, url, dates)).filter((e) => !passes(e, filter)).length
       const sub: StoredSubscription = {
         id: randomBytes(5).toString('hex'),
         url,
@@ -121,6 +141,8 @@ export class Subscriptions {
         lastCheckedAt: Date.now(),
         downloadedCount: 0,
         checking: false,
+        filter,
+        skippedCount: skipped || undefined,
         seen: ready.map((e) => e.id),
         unprimed: analysis.failedSections
       }
@@ -129,9 +151,7 @@ export class Subscriptions {
       if (meanwhile) return { ok: true, value: toPublicSub(meanwhile) }
       this.list.push(sub)
       this.changed(sub)
-      // "Son N" her sekme için ayrı: Shorts videoların yerini almaz.
-      const groups = [...new Set(ready.map((e) => e.section))].map((s) => ready.filter((e) => e.section === s))
-      this.enqueue(sub, groups.flatMap((entries) => pickLatest(entries, latest, url, dates)))
+      this.enqueue(sub, picked)
       return { ok: true, value: toPublicSub(sub) }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -158,7 +178,9 @@ export class Subscriptions {
       const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || analysis.failedSections?.includes(s)) ?? []
       sub.unprimed = left.length ? left : undefined
       // Eskiden yeniye sıraya girsin.
-      this.enqueue(sub, isNewestFirst(sub.url) ? fresh.reverse() : fresh)
+      const wanted = fresh.filter((e) => passes(e, sub.filter))
+      if (wanted.length < fresh.length) sub.skippedCount = (sub.skippedCount ?? 0) + fresh.length - wanted.length
+      this.enqueue(sub, isNewestFirst(sub.url) ? wanted.reverse() : wanted)
       sub.error = undefined
     } catch (e) {
       sub.error = toFailure(e)
@@ -175,12 +197,14 @@ export class Subscriptions {
     for (const sub of targets) await this.checkOne(sub)
   }
 
-  update(id: string, patch: { enabled?: unknown; preset?: unknown; folder?: unknown; sections?: unknown }): void {
+  update(id: string, patch: { enabled?: unknown; preset?: unknown; folder?: unknown; sections?: unknown; filter?: unknown }): void {
     const sub = this.list.find((s) => s.id === id)
     if (!sub) return
     if (typeof patch.enabled === 'boolean') sub.enabled = patch.enabled
     if (patch.preset !== undefined) sub.preset = toPreset(patch.preset, sub.preset)
     if (absolutePath(patch.folder)) sub.folder = patch.folder
+    // null süzgeci kaldırır.
+    if (patch.filter !== undefined) sub.filter = toFilter(patch.filter)
     const sections = toSections(patch.sections)
     let added: Section[] = []
     if (sub.sections && sections.length) {

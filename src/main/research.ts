@@ -5,7 +5,7 @@ import type {
   AppEvent, ChannelResearch, KeywordResearch, Research as ResearchResult, ResearchComment, ResearchVideo, Result, Transcript,
   TranscriptLine, Trend, VideoResearch, WatchedChannel
 } from '@shared/types'
-import { measuredPerHour, medianViews, withMultiples, type Sample } from '@shared/insights'
+import { measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
 import { baseArgs, networkArgs } from './engine/args'
 import { EngineError, mapError, toFailure } from './engine/errors'
 import { entryDate, type RawInfo } from './engine/info'
@@ -555,11 +555,16 @@ export class Research {
 
   /** Videolar ve Shorts ayrı ölçülür, sonra tarihe göre birleşir. */
   private measured(data: ChannelData): ResearchVideo[] {
-    const extra = (v: ResearchVideo): ResearchVideo => ({
-      ...v,
-      perHour: this.now() - (data.samples[v.id]?.at(-1)?.[0] ?? 0) <= SPEED_AGE ? measuredPerHour(data.samples[v.id]!) : undefined,
-      renames: data.renames[v.id]?.length ? data.renames[v.id] : undefined
-    })
+    const extra = (v: ResearchVideo): ResearchVideo => {
+      const samples = data.samples[v.id]
+      const fresh = this.now() - (samples?.at(-1)?.[0] ?? 0) <= SPEED_AGE
+      return {
+        ...v,
+        perHour: fresh ? measuredPerHour(samples!) : undefined,
+        speeding: fresh && speedingUp(samples!) ? true : undefined,
+        renames: data.renames[v.id]?.length ? data.renames[v.id] : undefined
+      }
+    }
     return [false, true]
       .flatMap((short) => withMultiples(data.videos.filter((v) => !!v.short === short), this.now()))
       .map(extra)

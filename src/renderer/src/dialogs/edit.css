@@ -55,3 +55,13 @@
   white-space: normal;
   text-align: start;
 }
+
+.edit-split {
+  margin-top: 16px;
+}
+
+.edit-split > div {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}

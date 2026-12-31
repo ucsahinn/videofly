@@ -86,6 +86,8 @@ export interface Download {
   subscriptionId?: string
   /** Site zorlandığı için iş bu zamana (ms) kadar bilerek bekletiliyor; arayüz nedenini söyler. */
   heldUntil?: number
+  /** İndirme bitince bir düzenleme yapılacak ("Dikey kes"); düzenleme sonuçlanınca kalkar. */
+  editPending?: boolean
   group?: Group
   /** Gruptaki sıra, 1'den başlar. */
   groupIndex?: number
