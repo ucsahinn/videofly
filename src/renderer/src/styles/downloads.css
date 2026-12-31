@@ -973,6 +973,11 @@ h2.toolbar-summary {
 }
 
 @media (max-width: 500px) {
+  /* Üç parça sığmaz: kalan süre varken hız gizlenir. */
+  .row[data-status='downloading'] .row-meta > span:nth-of-type(2):not(:last-of-type) {
+    display: none;
+  }
+
   .linkbar-go {
     width: 40px;
     padding: 0;
