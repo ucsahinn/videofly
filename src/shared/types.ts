@@ -189,6 +189,8 @@ export interface AddRequest {
   then?: EditSteps
 }
 export interface AddResult { added: string[]; duplicates: { url: string; existingId: string }[]; invalid: number }
+/** pausedSubscriptions: yedekte açık olan, burada kapalı eklenen takipler; kullanıcı onaylarsa açılır. */
+export interface ImportResult extends AddResult { pausedSubscriptions: string[] }
 
 /** Takipte hangi yeni videoların ineceği. Sözcükler virgülle ayrılır, harf büyüklüğü önemsizdir. */
 export interface SubscriptionFilter {
@@ -457,7 +459,7 @@ export interface VideoflyApi {
   pickFolder(): Promise<string | null>
   pickCookieFile(): Promise<string | null>
   exportData(kind: 'links' | 'backup'): Promise<Result<string | null>>
-  importData(): Promise<Result<AddResult | null>>
+  importData(): Promise<Result<ImportResult | null>>
   updateEngine(): Promise<Result<EngineStatus>>
   /** Elle denetim; yeni sürüm varsa indirmeyi de başlatır. İlerleme 'update' olayıyla gelir. */
   checkAppUpdate(): Promise<Result<AppUpdate>>

@@ -278,6 +278,14 @@ function Data() {
     if (failed(result) || !result.ok || !result.value) return
     toast(t.settings.imported(result.value.added.length))
     reportAdd({ ...result.value, added: [] }, { text: '' })
+    const ids = result.value.pausedSubscriptions
+    if (!ids.length) return
+    useStore.setState({
+      dialog: {
+        type: 'confirm', title: t.confirm.resumeTitle(ids.length), body: t.confirm.resumeBody, action: t.confirm.resumeOk,
+        run: () => ids.forEach((id) => void api().updateSubscription(id, { enabled: true }))
+      }
+    })
   }
   return (
     <Section id="data">

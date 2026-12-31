@@ -12,6 +12,7 @@
 - **Kaydedilenler**: araştırmada beğendiğiniz videoyu notunuzla saklayın, CSV olarak alın. Yedeğe de girer.
 - Araştırma listeleri kata, yaşa ve süreye göre süzülür. İzlenen kanallar tabloda karşılaştırılır. Döküm metin ya da SRT olarak kaydedilir.
 - Bilgisayarınızda Ollama ya da LM Studio çalışıyorsa video raporunda özet, başlık önerisi ve "Neden izlendi?" sorulur. Videofly metni yalnız bu bilgisayardaki programa gönderir.
+- Yedekten gelen takipler kapalı eklenir; başlatılıp başlatılmayacağı sorulur. Başkasından aldığınız bir yedek kendiliğinden indirme başlatamaz.
 - **Takip süzgeci**: yeni videolar başlıktaki sözcüğe ve süreye göre seçilir; atlananların sayısı yazar.
 - **Bölümlere ayır**: Düzenle penceresinde her bölüm ayrı MP4 ya da MP3 olur.
 - İndirilenler aramasına yazılan söz, inen dosyaların altyazılarında da aranır; bulunan satır Düzenle'yi o anda açar.

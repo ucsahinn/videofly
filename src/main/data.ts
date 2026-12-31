@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
-import type { AddResult, AppEvent, Group, Idea } from '@shared/types'
+import type { ImportResult, AppEvent, Group, Idea } from '@shared/types'
 import { toSteps } from './edits'
 import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
@@ -79,7 +79,7 @@ function toExpand(v: unknown, folderFrom: Folder): Expand | undefined {
 }
 
 /** İçe aktarılan dosya da güvenilmeyen girdidir; her alan yeniden doğrulanır. */
-export async function importData({ store, queue, emit, updateSettings, ideas }: ImportDeps, file: string): Promise<AddResult> {
+export async function importData({ store, queue, emit, updateSettings, ideas }: ImportDeps, file: string): Promise<ImportResult> {
   if ((await stat(file)).size > 50_000_000) throw new Error('Dosya çok büyük')
   const text = await readFile(file, 'utf8')
   let data: unknown
@@ -88,7 +88,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
   } catch {
     data = null
   }
-  if (!isObject(data) || data.videofly !== 1) return queue.add({ text })
+  if (!isObject(data) || data.videofly !== 1) return { ...(await queue.add({ text })), pausedSubscriptions: [] }
 
   if (isObject(data.settings)) {
     updateSettings(Object.fromEntries(Object.entries(data.settings).filter(([name]) => !PROTECTED.includes(name))))
@@ -100,6 +100,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
 
   const subscriptionIds = new Map<unknown, string>()
   const groupIds = new Map<string, string>()
+  const pausedSubscriptions: string[] = []
   for (const raw of array(data.subscriptions)) {
     const url = str(raw.url, 2000)
     if (!url || !remoteUrl(url)) continue
@@ -108,13 +109,15 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
       sub = migrateSub({
         id: randomBytes(5).toString('hex'), url, site: siteOf(url), title: str(raw.title) ?? url,
         preset: toPreset(raw.preset, state.settings.preset), folder: folderFrom(raw.folder),
-        enabled: raw.enabled !== false, checking: false, downloadedCount: num(raw.downloadedCount) ?? 0,
+        // Başkasından alınan yedek kendiliğinden indirme başlatamaz: açmak kullanıcıya sorulur.
+        enabled: false, checking: false, downloadedCount: num(raw.downloadedCount) ?? 0,
         // Kırpılmaz: unutulan her kimlik sonraki denetimde yeniden indirilir.
         seen: Array.isArray(raw.seen) ? raw.seen.filter((v): v is string => typeof v === 'string') : [],
         kind: raw.kind as StoredSubscription['kind'], sections: toSections(raw.sections),
         filter: toFilter(raw.filter), skippedCount: toCount(raw.skippedCount)
       })
       state.subscriptions.push(sub)
+      if (raw.enabled !== false) pausedSubscriptions.push(sub.id)
       emit({ type: 'subscription', item: toPublicSub(sub) })
     }
     subscriptionIds.set(raw.id, sub.id)
@@ -131,7 +134,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
     emit({ type: 'watched', item: { ...w, checking: false, videos: [] } })
   }
 
-  const result: AddResult = { added: [], duplicates: [], invalid: 0 }
+  const result: ImportResult = { added: [], duplicates: [], invalid: 0, pausedSubscriptions }
   // Yalnız önceden var olanlarla karşılaştırılır; yedeğin kendi içindeki kopyalar korunur.
   const existing = new Map(state.downloads.map((d) => [key(d), d.id]))
   const restored: StoredDownload[] = []

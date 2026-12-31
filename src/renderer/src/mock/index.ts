@@ -340,7 +340,7 @@ export function createMockApi(search: string): VideoflyApi {
     pickFolder: async () => 'D:\\Videolar\\Arşiv',
     pickCookieFile: async () => 'D:\\cookies.txt',
     exportData: async () => ok('D:\\videofly.json'),
-    importData: async () => ok({ added: ['x', 'y'], duplicates: [], invalid: 0 }),
+    importData: async () => ok({ added: ['x', 'y'], duplicates: [], invalid: 0, pausedSubscriptions: subs.slice(0, 2).map((s) => s.id) }),
     updateEngine: async () => {
       emit({ type: 'engine', engine: { ...engine, updating: true } })
       await wait(1500)

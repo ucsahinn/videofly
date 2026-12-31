@@ -145,7 +145,10 @@ describe('takip süzgeci', () => {
     store.flush()
     const file = join(source.dir, 'yedek.json')
     await exportData(store, 'backup', file)
-    await importData({ store: source.store, queue: source.queue, emit: () => undefined, updateSettings: () => undefined }, file)
+    const result = await importData({ store: source.store, queue: source.queue, emit: () => undefined, updateSettings: () => undefined }, file)
+    // Yedekteki takip onaysız indirme başlatmaz.
+    expect(source.store.state.subscriptions[0]!.enabled).toBe(false)
+    expect(result.pausedSubscriptions).toEqual([source.store.state.subscriptions[0]!.id])
     expect(source.store.state.subscriptions[0]).toMatchObject({ filter: { exclude: 'a', minSeconds: 5 }, skippedCount: 1 })
   })
 })
