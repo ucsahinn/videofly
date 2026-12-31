@@ -43,7 +43,15 @@ const video = (url: string): Research => ({
   thumbUrl: 'https://i.ytimg.com/vi/mock/maxresdefault.jpg', duration: 754, publishedAt: Date.now() - 19 * 24 * HOUR,
   views: 412_300, likes: 21_400, comments: 1_280, followers: 236_000,
   tags: ['kulübe', 'orman', 'kamp', 'tek başına', 'ahşap işçiliği'],
-  description: 'Bu videoda ormanda küçük bir kulübe kuruyorum.\n\n00:00 Giriş\n01:40 Temel',
+  description: [
+    'Bu videoda ormanda küçük bir kulübe kuruyorum.', '',
+    'Bu video bir iş birliği içerir. #reklam',
+    'Balta: https://ornekmagaza.com/balta?utm_source=youtube',
+    'Aynı balta: https://www.ornekmagaza.com/balta?utm_medium=video',
+    'ORMAN10 koduyla sepette indirim. Çadır için kod: KAMP15',
+    'Takip edin: instagram.com/kuzeyatolyesi', '',
+    '00:00 Giriş', '01:40 Temel'
+  ].join('\n'),
   chapters: [{ start: 0, title: 'Giriş' }, { start: 100, title: 'Temel' }, { start: 300, title: 'Duvarlar' }, { start: 560, title: 'Çatı' }],
   heatmap: Array.from({ length: 100 }, (_, i) => ({
     start: i * 7.54, end: (i + 1) * 7.54,
@@ -83,6 +91,7 @@ type ResearchApi = Pick<
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
   | 'editInfo' | 'edit' | 'transcribe' | 'cancelEdit' | 'showEdit' | 'splitChapters'
   | 'saveIdea' | 'noteIdea' | 'removeIdea' | 'searchSubtitles'
+  | 'researchNiche' | 'keywordInterest' | 'searchRank' | 'showsAds' | 'viewHistory' | 'videoFrame' | 'saveImage'
 >
 
 export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => void, language: () => 'tr' | 'en', titleOf: (id: string) => string): ResearchApi {
@@ -219,6 +228,14 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         { downloadId: 'd9', title: 'Stüdyo sohbeti: bir mimar evini nasıl kurar?', start: 312, text: `Sonra ${query} konusuna dönüyoruz.` }
       ])
     },
+    // Sözleşmede olup arayüzde henüz kullanılmayanlar: veri yokmuş gibi yanıtlar.
+    researchNiche: async () => fail('unsupported'),
+    keywordInterest: async () => ok(null),
+    searchRank: async (_url, terms) => ok(terms.map((term) => ({ term, position: null }))),
+    showsAds: async () => ok(null),
+    viewHistory: async () => ok([]),
+    videoFrame: async () => fail('unsupported'),
+    saveImage: async (fileName) => ok(`D:\\${fileName}`),
     cancelEdit: async (id) => {
       const current = jobs.get(id)
       if (current) job({ ...current, status: 'cancelled' })

@@ -7,6 +7,7 @@ import { compact, fileName, multipleNumber, sameChannel, sortVideos, toCsv, type
 import { saveCsv, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Explain, VideoList } from './parts'
+import { WhatWorks } from './WhatWorks'
 
 /** İncele'den geri dönünce sekme ve sıralama kaldığı yerde olsun. */
 const seen = new Map<string, { tab: 'videos' | 'shorts'; sort: SortKey; filter: ResultFilter }>()
@@ -33,7 +34,8 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     median !== undefined && t.research.summaryMedian(compact(median, lang), tab === 'shorts'),
     dated && t.research.summaryRecent(recent, recent === videos.length && videos.length >= 15, tab === 'shorts'),
     best && best.multiple >= 1.2 && t.research.summaryLength(t.research.lengths[best.key], multipleNumber(best.multiple, lang), best.count),
-    titles.length > 0 && t.research.summaryWords(titles.map((p) => `“${p.key}”`).join(', '))
+    // Videolar sekmesinde sözcükler aşağıdaki bölümde karşılaştırmalı durur.
+    tab === 'shorts' && titles.length > 0 && t.research.summaryWords(titles.map((p) => `“${p.key}”`).join(', '))
   ].filter((s): s is string => !!s)
 
   const watch = async () => {
@@ -72,6 +74,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
 
       {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
       <Explain />
+      {tab === 'videos' && videos.length > 0 && <WhatWorks data={data} />}
       <VideoList videos={videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.research.noVideos} />
     </article>
   )

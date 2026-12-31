@@ -345,10 +345,49 @@ export const en: Dict = {
     noReplay:'YouTube gives no replay curve for this video.', noPeaks: 'No moment stands out in the curve.',
     tags: 'Tags', copyTags: 'Copy tags', description: 'Description',
     transcript: 'Transcript', getTranscript: 'Get transcript', loadingTranscript: 'Getting transcript…', noTranscript: 'This video has no captions, so there is no transcript.',
-    autoTranscript: 'Taken from automatic captions, so there may be mistakes.', searchTranscript: 'Search the transcript', opening: 'Opening, first 60 seconds',
+    autoTranscript: 'Taken from automatic captions, so there may be mistakes.', searchTranscript: 'Search the transcript', opening: 'Lines from the first 60 seconds',
     matches: (n: number) => (n ? `Matching lines: ${n}` : 'No matching lines'), allTranscript: 'Show the whole transcript', onlyOpening: 'Show only the opening', cutFrom: 'Clip from here',
     comments: 'Comments', getComments: 'Get comments', loadingComments: 'Getting comments…', noComments: 'No comments to show.',
-    commentFilters: { all: 'All', questions: 'Questions', likes: 'By likes' }, byOwner: 'Channel owner', commentLikes: (n: string) => `Likes: ${n}`
+    commentFilters: { all: 'All', questions: 'Questions', likes: 'By likes' }, byOwner: 'Channel owner', commentLikes: (n: string) => `Likes: ${n}`,
+    commentCsv: 'Save comments as CSV', commentHeaders: ['Comment', 'Author', 'Likes', 'Channel owner'], yes: 'Yes',
+    similar: 'Search for similar videos',
+    hook: 'Opening', hookNote: 'What is said in the first 30 seconds.', copyHook: 'Copy the opening', hookCopied: 'Opening copied',
+    pace: (n: string) => `About ${n} words are spoken per minute.`,
+    promo: {
+      title: 'Promotions and links', none: 'No sign of promotion in the description.', links: 'Links', codes: 'Discount codes', sponsors: 'Sponsor and advertising lines',
+      count: (n: number) => `${n} different links`, note: 'Based on the text of the description; the judgement is yours. Links are not opened automatically.'
+    },
+    works: {
+      title: 'What works on this channel',
+      note: (n: number) => `This is only the pattern in the ${n} videos listed; it does not show what causes what.`,
+      intervalDays: (n: string) => `There are usually ${n} days between two uploads.`,
+      intervalHours: (n: string) => `There are usually ${n} hours between two uploads.`,
+      length: (d: string) => `A typical video is ${d} long.`,
+      quarters: 'Best and weakest quarter',
+      quarter: (best: boolean, count: number) => `${best ? 'Best' : 'Weakest'} ${count} videos`,
+      quarterLength: (d: string) => `typical length ${d}`,
+      quarterTitle: (n: number) => `typical title ${n} characters`,
+      words: 'Words repeated in titles',
+      word: (count: number, multiple: string, rest: string) => `in ${count} videos, median ${multiple}×; the others ${rest}×`,
+      weekdays: 'Upload day', weekdayNote: (n: number) => `${n} videos with exact dates, in this computer’s time zone.`,
+      weekday: (count: number) => `${count} videos`, weekdayMultiple: (multiple: string) => `median ${multiple}×`,
+      best: '3 videos that did best', worst: '3 videos that did worst',
+      revenue: 'Revenue calculator', rpm: 'Your RPM (your income per 1000 views)', rpmInvalid: 'Type a number greater than zero, for example 1.5.',
+      revenueNote: 'YouTube does not publish earnings. The result is your RPM times the views, in the same currency as your RPM. View counts may be rounded.',
+      revenueRecent: (n: number, v: string, atLeast: boolean) => `${atLeast ? 'At least ' : ''}${n} videos uploaded in the last 30 days, at their views today: ${v}.`,
+      revenueMedian: (v: string) => `A median video: ${v}.`,
+      copy: 'Copy report', copied: 'Report copied'
+    },
+    trial: {
+      title: 'Title and thumbnail trial', field: 'Title', cover: 'Thumbnail image (PNG, JPEG or WebP)',
+      badFile: 'This file could not be opened. Choose a PNG, JPEG or WebP image smaller than 20 MB.',
+      local: 'The image is only opened in this window and is not uploaded. The look is close to YouTube, not exact.',
+      chars: (n: number) => `${n} characters`, tooLong: 'YouTube titles can be at most 100 characters.',
+      size: 'Width', sizes: { large: 'Large', small: 'Small', phone: 'Phone' }, theme: 'Preview theme', themes: { dark: 'Dark', light: 'Light' },
+      cut: 'Not visible:', fits: 'The whole title is visible.', preview: 'List preview', mine: 'Your video',
+      shuffle: 'Shuffle', reveal: 'Show where it is', shuffled: 'Rows shuffled. Look for your video in the list.', yourChannel: 'Your channel',
+      noNeighbours: 'There are no videos to put next to it. Research a channel or words and their videos appear here.'
+    }
   },
   edit: {
     title: 'Edit', loading: 'Checking the file…', start: 'Create file', keeps: 'The original file stays; a new file is made.',

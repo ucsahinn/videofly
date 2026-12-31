@@ -12,6 +12,7 @@ import { add } from '../../store/actions'
 import { checkWatched, commitNote, draftNote, removeIdea, runResearch, saveCsv, unwatchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Explain, VideoRow } from './parts'
+import { TitleTrial } from './TitleTrial'
 
 export function Home() {
   const t = useT()
@@ -39,6 +40,7 @@ export function Home() {
       {watched.length > 1 && <Comparison watched={watched} />}
       {ideas.length > 0 && <Saved ideas={ideas} />}
       <Trends />
+      <TitleTrial />
     </>
   )
 }

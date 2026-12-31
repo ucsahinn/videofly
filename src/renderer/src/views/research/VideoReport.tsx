@@ -1,4 +1,4 @@
-import { Copy, ExternalLink } from 'lucide-react'
+import { Copy, ExternalLink, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
 import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
@@ -8,12 +8,14 @@ import { errorText, useLang, useT } from '../../i18n'
 import { ideaFrom } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
-import { clipAt, compact, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
+import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
+import { hook, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Heatmap } from './Heatmap'
 import { Explain, Multiple, SaveIdea } from './parts'
+import { TitleTrial } from './TitleTrial'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -67,6 +69,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     data.publishedAt !== undefined && t.research.published(new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }))
   ].filter((s): s is string => !!s)
   const moments = peaks(data.heatmap)
+  const similar = similarQuery(data.title, data.tags, data.author, lang)
   const [queued, setQueued] = useState<Record<string, boolean>>({})
   const range = (m: Clip): Clip => ({ start: Math.floor(m.start), end: Math.min(Math.ceil(m.end), Math.ceil(data.duration ?? m.end)) })
 
@@ -135,6 +138,11 @@ export function VideoReport({ data }: { data: VideoResearch }) {
           <Copy size={15} aria-hidden /> {t.research.copyPrompt}
         </button>
         <SaveIdea video={ideaFrom(data)} className="button" />
+        {similar && (
+          <button type="button" className="button" title={similar} onClick={() => void runResearch(similar, true)}>
+            <Search size={15} aria-hidden /> {t.research.similar}
+          </button>
+        )}
         {data.thumbUrl && (
           <button type="button" className="button" onClick={() => void api().openExternal(data.thumbUrl!)}>
             <ExternalLink size={15} aria-hidden /> {t.research.cover}
@@ -207,9 +215,11 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         </details>
       )}
 
+      {(data.description || !data.partial) && <PromoSection description={data.description} />}
 
       <TranscriptSection data={data} transcript={transcript} />
-      <CommentSection comments={comments} />
+      <CommentSection title={data.title} comments={comments} />
+      <TitleTrial current={data} />
     </article>
   )
 }
@@ -225,13 +235,73 @@ function Failed({ code, retry }: { code: ErrorCode; retry: () => void }) {
   )
 }
 
+function PromoSection({ description }: { description: string }) {
+  const t = useT()
+  const found = promo(description)
+  const p = t.research.promo
+  const empty = !found.links.length && !found.codes.length && !found.sponsors.length
+  return (
+    <section aria-labelledby="promo-heading">
+      <h3 id="promo-heading">{p.title}</h3>
+      {empty ? (
+        <p className="hint">{p.none}</p>
+      ) : (
+        <>
+          <p className="hint">{p.note}</p>
+          {found.codes.length > 0 && (
+            <>
+              <h4>{p.codes}</h4>
+              <ul className="traces">
+                {found.codes.map(({ code, line }) => (
+                  <li key={code}>
+                    <strong dir="auto">{code}</strong>
+                    <q dir="auto">{line}</q>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {found.sponsors.length > 0 && (
+            <>
+              <h4>{p.sponsors}</h4>
+              <ul className="traces">
+                {found.sponsors.map((line) => (
+                  <li key={line}><q dir="auto">{line}</q></li>
+                ))}
+              </ul>
+            </>
+          )}
+          {found.links.length > 0 && (
+            <>
+              <h4>{p.links}</h4>
+              <ul className="traces">
+                {found.links.map(({ domain, count, line }) => (
+                  <li key={domain}>
+                    <strong>{domain}</strong>
+                    {count > 1 && <span className="hint">{p.count(count)}</span>}
+                    <q dir="auto">{line}</q>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
 function TranscriptSection({ data, transcript }: { data: VideoResearch; transcript: ReturnType<typeof useLazy<Transcript | null>> }) {
   const t = useT()
+  const lang = useLang()
   const [query, setQuery] = useState('')
   const [all, setAll] = useState(false)
   const { state, fetch } = transcript
   const value = state.status === 'done' ? state.value : null
   const lines = value ? (query.trim() ? searchLines(value.lines, query) : all ? value.lines : opening(value.lines)) : []
+
+  const pace = value ? wordsPerMinute(value.lines, data.duration) : undefined
+  const first = value ? hook(value.lines) : ''
 
   return (
     <section aria-labelledby="transcript-heading">
@@ -243,6 +313,19 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
       {!!value?.lines.length && (
         <>
           {value.auto && <p className="hint">{t.research.autoTranscript}</p>}
+          {pace !== undefined && <p>{t.research.pace(formatNumber(pace, lang))}</p>}
+          {first && (
+            <>
+              <div className="section-head">
+                <h4>{t.research.hook}</h4>
+                <button type="button" className="text-button" onClick={() => void copyText(first, t.research.hookCopied)}>
+                  <Copy size={15} aria-hidden /> {t.research.copyHook}
+                </button>
+              </div>
+              <p className="hint">{t.research.hookNote}</p>
+              <p className="hook" dir="auto">{first}</p>
+            </>
+          )}
           <div className="research-actions">
             <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'txt'), transcriptText(value.lines), t.research.fileSaved)}>{t.research.saveTxt}</button>
             <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'srt'), toSrt(value.lines), t.research.fileSaved)}>{t.research.saveSrt}</button>
@@ -271,12 +354,16 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
   )
 }
 
-function CommentSection({ comments }: { comments: ReturnType<typeof useLazy<ResearchComment[]>> }) {
+function CommentSection({ title, comments }: { title: string; comments: ReturnType<typeof useLazy<ResearchComment[]>> }) {
   const t = useT()
   const lang = useLang()
   const [filter, setFilter] = useState<CommentFilter>('all')
   const { state, fetch } = comments
   const shown = state.status === 'done' ? filterComments(state.value, filter) : []
+  const csv = () => {
+    const rows = shown.map((c) => [c.text, c.author ?? '', String(c.likes), c.byOwner ? t.research.yes : ''])
+    void saveFile(fileName(title), csvText(t.research.commentHeaders, rows, lang), t.research.csvSaved)
+  }
 
   return (
     <section aria-labelledby="comments-heading">
@@ -295,6 +382,7 @@ function CommentSection({ comments }: { comments: ReturnType<typeof useLazy<Rese
               </label>
             ))}
           </fieldset>
+          {shown.length > 0 && <button type="button" className="button is-small" onClick={csv}>{t.research.commentCsv}</button>}
           {!shown.length && <p className="hint" role="status">{t.research.noComments}</p>}
           <ul className="comments">
             {shown.map((comment, i) => (

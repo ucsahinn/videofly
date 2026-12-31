@@ -357,10 +357,49 @@ export const tr = {
     noReplay:'YouTube bu video için tekrar izlenme eğrisi vermiyor.', noPeaks: 'Eğride öne çıkan bir an yok.',
     tags: 'Etiketler', copyTags: 'Etiketleri kopyala', description: 'Açıklama',
     transcript: 'Döküm', getTranscript: 'Dökümü getir', loadingTranscript: 'Döküm alınıyor…', noTranscript: 'Bu videoda altyazı yok, döküm çıkarılamıyor.',
-    autoTranscript: 'Otomatik altyazıdan alındı, yanlışlar olabilir.', searchTranscript: 'Dökümde ara', opening: 'Açılış, ilk 60 saniye',
+    autoTranscript: 'Otomatik altyazıdan alındı, yanlışlar olabilir.', searchTranscript: 'Dökümde ara', opening: 'İlk 60 saniyenin satırları',
     matches: (n: number) => (n ? `${n} satır eşleşti` : 'Eşleşen satır yok'), allTranscript: 'Dökümün tamamını göster', onlyOpening: 'Yalnız açılışı göster', cutFrom: 'Buradan kes',
     comments: 'Yorumlar', getComments: 'Yorumları getir', loadingComments: 'Yorumlar alınıyor…', noComments: 'Gösterilecek yorum yok.',
-    commentFilters: { all: 'Tümü', questions: 'Sorular', likes: 'Beğeniye göre' }, byOwner: 'Kanal sahibi', commentLikes: (n: string) => `${n} beğeni`
+    commentFilters: { all: 'Tümü', questions: 'Sorular', likes: 'Beğeniye göre' }, byOwner: 'Kanal sahibi', commentLikes: (n: string) => `${n} beğeni`,
+    commentCsv: 'Yorumları CSV olarak kaydet', commentHeaders: ['Yorum', 'Yazan', 'Beğeni', 'Kanal sahibi'], yes: 'Evet',
+    similar: 'Benzer videoları ara',
+    hook: 'Açılış', hookNote: 'İlk 30 saniyede söylenenler.', copyHook: 'Açılışı kopyala', hookCopied: 'Açılış kopyalandı',
+    pace: (n: string) => `Dakikada ortalama ${n} sözcük söyleniyor.`,
+    promo: {
+      title: 'Tanıtım ve bağlantılar', none: 'Açıklamada tanıtım izi bulunamadı.', links: 'Bağlantılar', codes: 'İndirim kodları', sponsors: 'Sponsor ve reklam satırları',
+      count: (n: number) => `${n} ayrı bağlantı`, note: 'Açıklamadaki yazıya dayanır; karar sizindir. Bağlantılar kendiliğinden açılmaz.'
+    },
+    works: {
+      title: 'Kanalda ne tutuyor',
+      note: (n: number) => `Bunlar yalnız listedeki ${n} videonun örüntüsüdür; neyin neye yol açtığını göstermez.`,
+      intervalDays: (n: string) => `İki yükleme arasında genellikle ${n} gün var.`,
+      intervalHours: (n: string) => `İki yükleme arasında genellikle ${n} saat var.`,
+      length: (d: string) => `Tipik video süresi ${d}.`,
+      quarters: 'En iyi ve en zayıf çeyrek',
+      quarter: (best: boolean, count: number) => `${best ? 'En iyi' : 'En zayıf'} ${count} video`,
+      quarterLength: (d: string) => `tipik süre ${d}`,
+      quarterTitle: (n: number) => `tipik başlık ${n} karakter`,
+      words: 'Başlıklarda yinelenen sözcükler',
+      word: (count: number, multiple: string, rest: string) => `${count} videoda, ortanca ${multiple} kat; kalanlarda ${rest} kat`,
+      weekdays: 'Yayın günü', weekdayNote: (n: number) => `Kesin tarihi bilinen ${n} video, bu bilgisayarın saat dilimine göre.`,
+      weekday: (count: number) => `${count} video`, weekdayMultiple: (multiple: string) => `ortanca ${multiple} kat`,
+      best: 'En çok tutan 3 video', worst: 'En az tutan 3 video',
+      revenue: 'Gelir hesabı', rpm: 'RPM’iniz (1000 izlenme başına geliriniz)', rpmInvalid: 'Sıfırdan büyük bir sayı yazın, örneğin 1,5.',
+      revenueNote: 'YouTube kazancı yayınlamaz. Sonuç, yazdığınız RPM ile izlenmenin çarpımıdır ve RPM’inizle aynı para birimindedir. İzlenmeler yuvarlanmış olabilir.',
+      revenueRecent: (n: number, v: string, atLeast: boolean) => `Son 30 günde yayınlanan ${atLeast ? 'en az ' : ''}${n} videonun bugünkü izlenmesiyle: ${v}.`,
+      revenueMedian: (v: string) => `Ortanca bir videoda: ${v}.`,
+      copy: 'Raporu kopyala', copied: 'Rapor kopyalandı'
+    },
+    trial: {
+      title: 'Başlık ve kapak denemesi', field: 'Başlık', cover: 'Kapak görseli (PNG, JPEG ya da WebP)',
+      badFile: 'Bu dosya açılamadı. 20 MB’tan küçük bir PNG, JPEG ya da WebP görseli seçin.',
+      local: 'Görsel yalnız bu pencerede açılır, hiçbir yere yüklenmez. Görünüm YouTube’a yaklaşıktır.',
+      chars: (n: number) => `${n} karakter`, tooLong: 'YouTube başlıkları en çok 100 karakter olabilir.',
+      size: 'Genişlik', sizes: { large: 'Geniş', small: 'Dar', phone: 'Telefon' }, theme: 'Önizleme teması', themes: { dark: 'Koyu', light: 'Açık' },
+      cut: 'Görünmeyen kısım:', fits: 'Başlığın tamamı görünüyor.', preview: 'Liste önizlemesi', mine: 'Sizin videonuz',
+      shuffle: 'Karıştır', reveal: 'Yerini göster', shuffled: 'Satırlar karıştırıldı. Videonuzu listede arayın.', yourChannel: 'Kanalınız',
+      noNeighbours: 'Yanına koyacak video yok. Bir kanal ya da sözcük araştırınca onun videoları burada görünür.'
+    }
   },
   edit: {
     title: 'Düzenle', loading: 'Dosya inceleniyor…', start: 'Dosyayı oluştur', keeps: 'Özgün dosya değişmez, yeni bir dosya oluşur.',

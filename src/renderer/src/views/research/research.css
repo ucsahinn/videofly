@@ -439,3 +439,198 @@
   flex-wrap: wrap;
   row-gap: 2px;
 }
+
+/* Kanalda ne tutuyor ve başlık denemesi: kapalı başlar, altındaki video listesi itilmez. */
+.research-view section.fold {
+  margin-top: 20px;
+}
+
+.fold summary {
+  cursor: pointer;
+}
+
+.fold summary h3 {
+  display: inline;
+}
+
+.fold > details > :not(summary) {
+  margin-top: 8px;
+}
+
+.fold h4,
+.research-view section h4 {
+  margin-top: 16px;
+}
+
+.traces li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.traces q {
+  flex-basis: 100%;
+  min-width: 0;
+  color: var(--muted);
+}
+
+.hook {
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.rpm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.rpm .input {
+  width: 140px;
+}
+
+.trial-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.trial-fields .input[type='text'] {
+  width: 100%;
+  max-width: 560px;
+}
+
+.trial-fields input[type='file'] {
+  max-width: 100%;
+}
+
+.trial-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.trial-controls .segmented {
+  grid-template-columns: repeat(var(--options), auto);
+}
+
+/* Genişlikler sabittir: başlık gerçek kesim yerinde kesilsin, dar pencerede önizleme kaydırılır. */
+.trial-scroll {
+  overflow-x: auto;
+}
+
+.preview {
+  --yt-bg: #0f0f0f;
+  --yt-text: #f1f1f1;
+  --yt-muted: #aaaaaa;
+  width: 720px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  list-style: none;
+  background: var(--yt-bg);
+  color: var(--yt-text);
+  font-family: Roboto, Arial, sans-serif;
+}
+
+.preview[data-theme='light'] {
+  --yt-bg: #ffffff;
+  --yt-text: #0f0f0f;
+  --yt-muted: #606060;
+}
+
+.preview li {
+  display: flex;
+  gap: 12px;
+  padding: 8px;
+  border: 2px solid transparent;
+}
+
+.preview li[data-mine] {
+  border-color: #ffc542;
+}
+
+.preview[data-theme='light'] li[data-mine] {
+  border-color: #946200;
+}
+
+.preview-thumb {
+  flex: none;
+  width: 246px;
+  height: 138px;
+  border-radius: 8px;
+  background: var(--yt-muted);
+  object-fit: cover;
+}
+
+.preview-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+
+.preview-meta {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+  color: var(--yt-muted);
+  font-size: 12px;
+}
+
+.preview[data-size='small'] {
+  width: 402px;
+}
+
+.preview[data-size='small'] .preview-thumb {
+  width: 168px;
+  height: 94px;
+}
+
+.preview[data-size='small'] .preview-title,
+.preview[data-size='phone'] .preview-title {
+  font-size: 14px;
+}
+
+.preview[data-size='phone'] {
+  width: 390px;
+}
+
+.preview[data-size='phone'] li {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview[data-size='phone'] .preview-thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.cut mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.cut {
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+}
