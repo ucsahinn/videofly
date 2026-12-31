@@ -58,10 +58,10 @@ export function SubscriptionsView() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (submitPending.current) return
-    const [link] = extractLinks(url)
-    if (!link) return setError('invalid')
     const wanted = filterFrom(filter)
     setBadFilter(wanted === 'invalid')
+    const [link] = extractLinks(url)
+    if (!link) return setError('invalid')
     if (wanted === 'invalid') return
     submitPending.current = true
     setAdding(true)
@@ -101,7 +101,7 @@ export function SubscriptionsView() {
 
           <OpenOnly />
 
-          <form className="follow-form" onSubmit={(event) => void submit(event)}>
+          <form id="follow-form" className="follow-form" onSubmit={(event) => void submit(event)}>
             <input
               id="follow-field"
               readOnly={adding}
@@ -142,7 +142,7 @@ export function SubscriptionsView() {
           )}
           <details className="follow-filter">
             <summary>{t.subs.filter}</summary>
-            <FilterFields value={filter} onChange={(next) => { setFilter(next); setBadFilter(false) }} />
+            <FilterFields form="follow-form" value={filter} onChange={(next) => { setFilter(next); setBadFilter(false) }} />
           </details>
           {badFilter && <p className="form-error" role="alert">{t.subs.filterInvalid}</p>}
           {error && (
@@ -213,12 +213,12 @@ function OpenOnly() {
   )
 }
 
-function FilterFields({ value, onChange }: { value: FilterForm; onChange: (next: FilterForm) => void }) {
+function FilterFields({ value, form, onChange }: { value: FilterForm; form?: string; onChange: (next: FilterForm) => void }) {
   const t = useT()
   const field = (key: keyof FilterForm, label: string, numeric = false) => (
     <label>
       <span>{label}</span>
-      <input className="input" value={value[key]} inputMode={numeric ? 'decimal' : undefined} spellCheck={false} autoComplete="off" onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
+      <input className="input" form={form} value={value[key]} inputMode={numeric ? 'decimal' : undefined} spellCheck={false} autoComplete="off" onChange={(e) => onChange({ ...value, [key]: e.target.value })} />
     </label>
   )
   return (
@@ -240,7 +240,8 @@ function Row({ item }: { item: Subscription }) {
   const watched = item.sections?.length ? item.sections : (['videos'] as Section[])
   const [pending, setPending] = useState(false)
   const [actionError, setActionError] = useState(false)
-  const actionPending = useRef(false)
+  const actions = useRef<Promise<void>>(Promise.resolve())
+  const waiting = useRef(0)
   const [draft, setDraft] = useState<FilterForm | null>(null)
   const [badDraft, setBadDraft] = useState(false)
   const filterToggle = useRef<HTMLButtonElement>(null)
@@ -259,19 +260,21 @@ function Row({ item }: { item: Subscription }) {
     void runAction(() => api().updateSubscription(item.id, { filter }))
   }
 
-  async function runAction(action: () => Promise<unknown>) {
-    if (actionPending.current) return
-    actionPending.current = true
+  /** Seçimler sırayla uygulanır; süren bir işlem yüzünden hiçbiri sessizce düşmez. */
+  function runAction(action: () => Promise<unknown>): Promise<void> {
+    waiting.current++
     setPending(true)
     setActionError(false)
-    try {
-      await action()
-    } catch {
-      setActionError(true)
-    } finally {
-      actionPending.current = false
-      setPending(false)
-    }
+    actions.current = actions.current
+      .then(action)
+      .then(() => undefined, () => setActionError(true))
+      .finally(() => { if (!--waiting.current) setPending(false) })
+    return actions.current
+  }
+  /** Uzun süren denetim ve oturum penceresi sırayı tutmaz. */
+  const runLong = (action: () => Promise<unknown>) => {
+    setActionError(false)
+    action().catch(() => setActionError(true))
   }
 
   const setPreset = (patch: Partial<Preset>) => runAction(() => api().updateSubscription(item.id, { preset: { ...item.preset, ...patch } }))
@@ -351,12 +354,12 @@ function Row({ item }: { item: Subscription }) {
       </div>
       <div className="sub-actions">
         {connectable && (
-          <button type="button" className="button is-small is-outline" aria-disabled={pending || undefined} onClick={() => !pending && void runAction(() => api().openSite(item.site as SiteId))}>
+          <button type="button" className="button is-small is-outline" onClick={() => runLong(() => api().openSite(item.site as SiteId))}>
             {t.row.connectShort(siteName(item.site))}
           </button>
         )}
         <Switch checked={item.enabled} label={t.subs.enabled(item.title)} disabled={pending} onChange={(enabled) => void runAction(() => api().updateSubscription(item.id, { enabled }))} />
-        <button type="button" className={`icon-button${item.checking ? ' spin' : ''}`} aria-label={`${t.subs.check}: ${item.title}`} data-tip={t.subs.check} aria-disabled={item.checking || pending || undefined} onClick={() => !item.checking && !pending && void runAction(() => api().checkSubscriptions(item.id))}>
+        <button type="button" className={`icon-button${item.checking ? ' spin' : ''}`} aria-label={`${t.subs.check}: ${item.title}`} data-tip={t.subs.check} aria-disabled={item.checking || undefined} onClick={() => !item.checking && runLong(() => api().checkSubscriptions(item.id))}>
           <RefreshCw size={17} aria-hidden />
         </button>
         <Menu className="icon-button" label={t.subs.options(item.title)} entries={entries}>

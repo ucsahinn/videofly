@@ -103,13 +103,13 @@ export function ResearchView() {
 
 function Failure({ code, query }: { code: ErrorCode; query: string }) {
   const t = useT()
-  const message = code === 'unknown' ? t.analysis.unknown : errorText(t, code, 'youtube')
+  const message = code === 'unsupported' ? t.research.unsupported : code === 'unknown' ? t.analysis.unknown : errorText(t, code, 'youtube')
   return (
     <div className="research-failure">
       <p role="alert">
         {message.what} {message.next}
       </p>
-      <button type="button" className="button is-small" onClick={() => void runResearch(query, false)}>{t.update.retry}</button>
+      <button type="button" className="button is-small" onClick={() => void runResearch(query, 'keep')}>{t.update.retry}</button>
       {canConnect(code, 'youtube') && (
         <button type="button" className="button is-small is-outline" onClick={() => void api().openSite('youtube')}>{t.row.connectShort('YouTube')}</button>
       )}

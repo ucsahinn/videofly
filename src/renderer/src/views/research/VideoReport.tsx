@@ -125,7 +125,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
       {data.partial && (
         <div className="research-failure">
           <p role="status">{t.research.partial}</p>
-          <button type="button" className="button is-small" onClick={() => void runResearch(data.url)}>{t.update.retry}</button>
+          <button type="button" className="button is-small" onClick={() => void runResearch(data.url, 'keep')}>{t.update.retry}</button>
         </div>
       )}
       {data.multiple !== undefined && <Explain />}

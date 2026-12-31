@@ -27,7 +27,7 @@ export interface ChannelRow {
   median?: number
   /** Bilinen video yoksa sayı verilmez. */
   uploads?: number
-  /** Eldeki videoların hepsi son 30 günden: gerçek sayı daha yüksek olabilir. */
+  /** Bir sekmede eldeki videoların hepsi son 30 günden: gerçek sayı daha yüksek olabilir. */
   atLeast: boolean
   perHour?: number
 }
@@ -45,7 +45,10 @@ export function compareChannels(watched: WatchedChannel[], now: number): Channel
       title: channel.title,
       median: channel.medianViews ?? medianViews(videos),
       uploads,
-      atLeast: uploads !== undefined && uploads >= FEED_SIZE && uploads === videos.filter((v) => v.publishedAt !== undefined).length,
+      atLeast: [true, false].some((short) => {
+        const tab = videos.filter((v) => !!v.short === short && v.publishedAt !== undefined)
+        return tab.length >= FEED_SIZE && recentUploads(tab, now, 30) === tab.length
+      }),
       perHour: speeds.length ? Math.max(...speeds) : undefined
     }
   })

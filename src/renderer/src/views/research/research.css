@@ -369,6 +369,10 @@
 }
 
 @media (max-width: 520px) {
+  .watch-body {
+    width: 100%;
+  }
+
   .watch {
     flex-direction: column;
   }
@@ -385,8 +389,14 @@
   margin-left: auto;
 }
 
+/* Boşken yer tutmaz ama ekran okuyucu için sayfada kalır. */
+.watch-body [role='status']:empty {
+  margin: 0;
+}
+
 .idea-note {
   display: block;
+  font: inherit;
   width: 100%;
   height: auto;
   min-height: 52px;

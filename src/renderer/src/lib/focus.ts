@@ -8,6 +8,8 @@ const HOME = '.research-view section, .research-view article, .edits'
 
 export function trackFocus(): () => void {
   const remember = (event: FocusEvent) => {
+    // Onay penceresi geçicidir: odak, onu açan düğmenin bölümüne dönmeli.
+    if ((event.target as HTMLElement).closest('dialog')) return
     last = event.target as HTMLElement
     lastRow = last.closest<HTMLElement>('.list > .row')?.dataset.id
     homes = []

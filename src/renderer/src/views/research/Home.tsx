@@ -94,7 +94,11 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
   )
 }
 
+/** Başlangıç ekranı uzamasın: önce bu kadarı görünür. */
+const IDEAS_SHOWN = 5
+
 function Saved({ ideas }: { ideas: Idea[] }) {
+  const [all, setAll] = useState(false)
   const t = useT()
   const lang = useLang()
   const exportCsv = () => {
@@ -109,10 +113,13 @@ function Saved({ ideas }: { ideas: Idea[] }) {
         <button type="button" className="text-button" onClick={exportCsv}>{t.research.csv}</button>
       </div>
       <ul className="ideas">
-        {ideas.map((idea) => (
+        {(all ? ideas : ideas.slice(0, IDEAS_SHOWN)).map((idea) => (
           <SavedIdea key={idea.id} idea={idea} />
         ))}
       </ul>
+      {ideas.length > IDEAS_SHOWN && (
+        <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.research.showLess : t.research.showAll(ideas.length)}</button>
+      )}
     </section>
   )
 }
@@ -123,6 +130,7 @@ function SavedIdea({ idea }: { idea: Idea }) {
   const heading = useId()
   const note = useStore((s) => s.noteDrafts[idea.id]) ?? idea.note
   const [added, setAdded] = useState(false)
+  const [kept, setKept] = useState(false)
 
   // Odaktaki alan ekrandan kalkınca ya da pencere kapanınca blur gelmez.
   useEffect(() => {
@@ -158,9 +166,10 @@ function SavedIdea({ idea }: { idea: Idea }) {
           value={note}
           aria-label={`${t.research.note}: ${idea.title}`}
           placeholder={t.research.note}
-          onChange={(event) => draftNote(idea.id, event.target.value)}
-          onBlur={() => void commitNote(idea.id)}
+          onChange={(event) => { draftNote(idea.id, event.target.value); setKept(false) }}
+          onBlur={() => void commitNote(idea.id).then((saved) => saved && setKept(true))}
         />
+        <p className="hint" role="status">{kept && t.research.noteSaved}</p>
         <div className="watch-actions">
           <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(idea.url, true)}>{t.research.inspect}</button>
           <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={added || undefined} onClick={() => void get()}>{added ? t.search.added : t.search.get}</button>

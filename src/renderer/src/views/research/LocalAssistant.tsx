@@ -10,7 +10,7 @@ import { createSequencer, promptText } from '../../lib/research'
 import { copyText } from '../../store/research'
 
 type Action = 'summarize' | 'why' | 'titles'
-type Answer = { status: 'running' } | { status: 'done'; text: string; bare: boolean } | { status: 'error'; tooLong: boolean }
+type Answer = { status: 'running' } | { status: 'done'; text: string; bare: boolean; cut: boolean } | { status: 'error'; tooLong: boolean }
 
 /** Yalnız bilgisayardaki programa (Ollama, LM Studio) sorar; bölüm açılmadan hiçbir çağrı yapılmaz. */
 export function LocalAssistant({ data, numbers, transcript }: { data: VideoResearch; numbers: string[]; transcript: () => Promise<Result<Transcript | null>> }) {
@@ -52,7 +52,7 @@ export function LocalAssistant({ data, numbers, transcript }: { data: VideoResea
     const reply = await api().askLocal(model.id, prompt).catch(() => null)
     if (!current()) return
     running.current = null
-    if (reply?.ok) setAnswer({ status: 'done', text: reply.value, bare: !lines?.length })
+    if (reply?.ok) setAnswer({ status: 'done', text: reply.value, bare: !lines?.length, cut: prompt.endsWith(t.research.prompt.cut) })
     else setAnswer(reply?.error.detail === 'aborted' ? null : { status: 'error', tooLong: reply?.error.code === 'unsupported' })
     recoverFocus()
   }
@@ -100,7 +100,7 @@ export function LocalAssistant({ data, numbers, transcript }: { data: VideoResea
             {answer?.status === 'error' && <p className="local-error" role="alert">{answer.tooLong ? t.research.local.tooLong : t.research.local.failed}</p>}
             {answer?.status === 'done' && (
               <>
-                <p className="hint" role="status">{t.research.local.warning}{answer.bare && ` ${t.research.local.bare}`}</p>
+                <p className="hint" role="status">{t.research.local.warning}{answer.bare && ` ${t.research.local.bare}`}{answer.cut && ` ${t.research.local.cut}`}</p>
                 <p className="description local-answer" dir="auto">{answer.text}</p>
                 <button type="button" className="button is-small" onClick={() => void copyText(answer.text, t.row.copied)}>
                   <Copy size={14} aria-hidden /> {t.research.local.copy}

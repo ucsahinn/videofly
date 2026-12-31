@@ -6,6 +6,9 @@ import { formatDuration } from '../../lib/format'
 import { clipAt } from '../../lib/research'
 import { useStore } from '../../store/store'
 
+/** Ana sürecin verdiği en çok satır. */
+const HIT_LIMIT = 200
+
 type Found = { query: string; hits: SubtitleHit[] | null }
 
 /** Liste araması altyazılarda da geçenleri gösterir; en az 2 karakterle, yazma durunca. */
@@ -52,6 +55,7 @@ export function SubtitleHits({ query }: { query: string }) {
           </li>
         ))}
       </ul>
+      {found.hits.length >= HIT_LIMIT && <p className="hint">{t.list.subtitleLimit(HIT_LIMIT)}</p>}
     </section>
   )
 }

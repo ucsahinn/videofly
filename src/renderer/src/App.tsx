@@ -46,6 +46,8 @@ function onKeyDown(event: KeyboardEvent): void {
   } else if (event.key === 'Delete' && !typing && listShown() && state.selection.ids.size) {
     removeItems(shownIds().filter((id) => state.selection.ids.has(id)))
   } else if (event.key === 'Escape') {
+    // Yazı alanında Escape ekranı değiştirmez: yazılan not ya da süzgeç yarıda kalmasın.
+    if (typing && state.view !== 'downloads') return
     if (state.view !== 'downloads') {
       useStore.setState({ view: 'downloads' })
       // Kapanan görünümdeki odak yitmesin.

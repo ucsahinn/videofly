@@ -11,12 +11,13 @@ const set = (patch: Partial<ResearchState>) => useStore.setState((s) => ({ resea
 const EMPTY_RESEARCH: ResearchState = { field: '', query: '', loading: false, result: null, error: null, back: [] }
 
 /** push: açık rapor "Geri" için saklanır (listeden incelemeye geçiş). Yoksa yeni bir araştırmadır. */
-export async function runResearch(text: string, push = false): Promise<void> {
+/** push: süren rapor Geri geçmişine girer; 'keep': aynı şey yeniden denenir, geçmiş olduğu gibi kalır. */
+export async function runResearch(text: string, push: boolean | 'keep' = false): Promise<void> {
   const query = text.trim()
   if (!query) return resetResearch()
   const current = next()
   const { research } = useStore.getState()
-  const back = !push ? [] : research.result ? [...research.back, research.result].slice(-10) : research.back
+  const back = !push ? [] : push === 'keep' ? research.back : research.result ? [...research.back, research.result].slice(-10) : research.back
   set({ field: query, query, loading: true, error: null, result: null, back })
   let reply: Awaited<ReturnType<ReturnType<typeof api>['research']>>
   try {
@@ -72,10 +73,15 @@ export function showResearchStart(): void {
   if (typeof requestAnimationFrame === 'function') recoverFocus()
 }
 
+const IDEA_LIMIT = 500
+
 export async function saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<void> {
   try {
     const result = await api().saveIdea(video)
-    if (!result.ok) return failed(result.error.code)
+    if (!result.ok) {
+      if (useStore.getState().ideas.length >= IDEA_LIMIT) return void toast(dict().research.ideaLimit)
+      return failed(result.error.code)
+    }
     const idea = result.value
     useStore.setState((s) => ({ ideas: s.ideas.some((i) => i.id === idea.id) ? s.ideas : [idea, ...s.ideas], announcement: dict().research.saved }))
   } catch {
@@ -86,11 +92,11 @@ export async function saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<v
 export const draftNote = (id: string, note: string): void => useStore.setState((s) => ({ noteDrafts: { ...s.noteDrafts, [id]: note } }))
 
 /** Taslak yalnız kaydı başarılı olunca silinir. */
-export async function commitNote(id: string): Promise<void> {
+export async function commitNote(id: string): Promise<boolean> {
   const { noteDrafts, ideas } = useStore.getState()
   const note = noteDrafts[id]
   const idea = ideas.find((i) => i.id === id)
-  if (note === undefined || !idea) return
+  if (note === undefined || !idea) return false
   try {
     if (note !== idea.note) await api().noteIdea(id, note)
     useStore.setState((s) => {
@@ -98,8 +104,10 @@ export async function commitNote(id: string): Promise<void> {
       if (drafts[id] === note) delete drafts[id]
       return { noteDrafts: drafts, ideas: s.ideas.map((i) => (i.id === id ? { ...i, note } : i)) }
     })
+    return note !== idea.note
   } catch {
     toast(dict().research.noteFailed)
+    return false
   }
 }
 
