@@ -157,7 +157,7 @@ export interface EditRequest {
   vertical?: { mode: 'blur' | 'crop'; position: number }
   /** Dosyanın içindeki ya da yanındaki altyazıyı görüntüye işler. */
   burnSubtitles?: boolean
-  /** Altyazı yoksa konuşmadan çıkarılır; SpeechStatus 'ready' değilse 'unsupported'. burnSubtitles ile birlikte anlamlıdır. */
+  /** Altyazı yoksa konuşmadan, uygulamayla gelen whisper.cpp ile bilgisayarda çıkarılır. burnSubtitles ile birlikte anlamlıdır. */
   transcribe?: boolean
   /** lines: satır satır (varsayılan). words: konuşulan sözcük vurgulanır; yalnız konuşmadan çıkarılan altyazıda, diğerlerinde lines gibi davranır. */
   captionStyle?: 'lines' | 'words'
@@ -176,15 +176,6 @@ export interface EditJob {
   progress: number | null
   filePath?: string
   error?: { code: ErrorCode; detail: string }
-}
-
-/** Konuşmayı yazıya çeviren isteğe bağlı parça (whisper.cpp ve dil modeli). Bilgisayarda çalışır, ses dışarı gitmez. */
-export interface SpeechStatus {
-  state: 'absent' | 'downloading' | 'ready' | 'error'
-  /** İndirilecek ya da kurulu toplam boyut, bayt. */
-  size: number
-  progress?: number // 0-1
-  error?: ErrorCode
 }
 
 /** Reddedilen API çağrıları atmaz; hata kodunu taşır. */
@@ -350,8 +341,6 @@ export interface Idea {
   savedAt: number
   note: string
 }
-/** Bu bilgisayarda çalışan model. Videofly yalnız 127.0.0.1'e bağlanır; buluta aktaran modeller listelenmez. */
-export interface LocalModel { id: string; name: string; server: 'ollama' | 'lmstudio' }
 /** İnmiş dosyanın altyazısında bulunan satır. */
 export interface SubtitleHit { downloadId: string; title: string; start: number; text: string }
 export interface WatchedChannel {
@@ -370,7 +359,6 @@ export interface Snapshot {
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
   shortcuts: Shortcuts | null
   update: AppUpdate | null
-  speech: SpeechStatus
   /** Paketli uygulamanın ilk açılışı: arayüz kısayolu bir kez, sessizce önerir. */
   firstRun: boolean
 }
@@ -390,7 +378,6 @@ export type AppEvent =
   | { type: 'engine'; engine: EngineStatus }
   | { type: 'shortcuts'; shortcuts: Shortcuts }
   | { type: 'update'; update: AppUpdate }
-  | { type: 'speech'; speech: SpeechStatus }
   | { type: 'diagnostic'; result: Diagnostic }
   /** Liste ilk geldiğinde adı, süresi ya da kapağı eksik olan girdiler (SoundCloud) sonradan tamamlanır. */
   | { type: 'collection-entries'; url: string; entries: CollectionEntry[] }
@@ -431,18 +418,10 @@ export interface VideoflyApi {
   cancelEdit(jobId: string): Promise<void>
   /** Bitmiş indirmenin konuşmasını yanına SRT dosyası olarak yazar; ilerleme 'edit' olayıyla gelir. Var olan dosyanın üstüne yazmaz. */
   transcribe(id: string): Promise<Result<EditJob>>
-  /** Yalnız kullanıcının isteğiyle: parça indirilir, SHA-256 özeti denetlenir. İlerleme 'speech' olayıyla gelir. */
-  installSpeech(): Promise<Result<SpeechStatus>>
-  cancelSpeech(): Promise<void>
-  removeSpeech(): Promise<Result<SpeechStatus>>
   /** Aynı video yeniden kaydedilirse not korunur, sayılar yenilenir. En çok 500. */
   saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<Result<Idea>>
   noteIdea(id: string, note: string): Promise<void>
   removeIdea(id: string): Promise<void>
-  /** Ollama (11434) ve LM Studio (1234) çalışıyorsa modelleri; hiçbiri yoksa boş dizi. */
-  localModels(): Promise<Result<LocalModel[]>>
-  /** Yeni soru öncekini iptal eder; boş metin yalnız iptal eder ('aborted'). */
-  askLocal(modelId: string, prompt: string): Promise<Result<string>>
   /** Biten indirmelerin yan ve gömülü altyazılarında arar; en çok 200 satır. */
   searchSubtitles(query: string): Promise<Result<SubtitleHit[]>>
   showEdit(jobId: string): Promise<Result<null>>
