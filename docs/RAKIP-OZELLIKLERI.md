@@ -2,7 +2,7 @@
 
 01.01.2027. Kaynak: NexLev, vidIQ, TubeBuddy, 1of10 ve Viewstats eklenti paketlerinin içindeki özellik kayıtları ile nexlev.io ve vidiq.com sayfaları. Kodları alınmadı, yalnız ne yaptıkları okundu.
 
-Durum: **var**, **yapılıyor**, **sırada**, **yok** (nedeniyle).
+Durum: **var**, **yapılıyor**, **yok** (nedeniyle).
 
 | Özellik | Rakip | Videofly | Durum |
 |---|---|---|---|
@@ -27,12 +27,13 @@ Durum: **var**, **yapılıyor**, **sırada**, **yok** (nedeniyle).
 | Gelir tahmini | NexLev | Kullanıcının RPM'iyle hesap | yapılıyor |
 | Başlık ve kapak değişikliği geçmişi (A/B) | NexLev, 1of10 | İzlenen kanallar | yapılıyor |
 | Videonun izlenme çizgisi | NexLev, Viewstats | İzlenen kanallar | yapılıyor |
-| Kareden kapak yapıcı, kapak küçültme | TubeBuddy, NexLev | Kare, yazı, 2 MB sınırı | sırada |
-| Kanal denetimi, başlık ve açıklama kontrolü | vidIQ, TubeBuddy | Kurallı denetim, YouTube Studio CSV'si | sırada |
-| Yorumlardan sık geçenler | NexLev, TubeBuddy | Yorum bölümü | sırada |
-| Videodan bölüm listesi yazma | TubeBuddy | Dökümden taslak | sırada |
-| Kart görüntüsü alma | NexLev, Viewstats | Rapor görüntüsü | sırada |
-| Özet, başlık fikri, yorum çözümleme, koç (yapay zekâ) | hepsi | Uygulamayla gelen model; Türkçe ölçümü geçerse | ölçülüyor |
+| Kareden kapak yapıcı, kapak küçültme | TubeBuddy, NexLev | Kare, yazı, 2 MB sınırı | yapılıyor |
+| Kanal denetimi, başlık ve açıklama kontrolü | vidIQ, TubeBuddy | Kurallı denetim, YouTube Studio CSV'si | yapılıyor |
+| Yükleme öncesi kontrol, etiket uzunluğu, yayın saati | vidIQ | Araştır başlangıcı, kanal raporu | yapılıyor |
+| Yorumlardan sık geçenler | NexLev, TubeBuddy | Yorum bölümü | yapılıyor |
+| Videodan bölüm listesi yazma | TubeBuddy | Dökümden taslak | yapılıyor |
+| Kart görüntüsü alma | NexLev, Viewstats | Rapor görüntüsü | yapılıyor |
+| Özet, başlık fikri, yorum çözümleme, koç (yapay zekâ) | hepsi | Denendi: sığan model (2B) Türkçe yorumlarda yanlış bilgi verdi. Yerine kurallı denetim ve kanal verisinden öneriler | yok |
 | Sıfırdan yapay zekâ kapağı | NexLev, vidIQ, 1of10 | Görsel model kurulum sınırına (2 GB) sığmıyor | yok |
 | Gerçek arama hacmi | vidIQ | YouTube yayınlamıyor, uydurulmaz | yok |
 | Studio'da toplu düzenleme, kart, bitiş ekranı, reklam yerleştirme, zamanlanmış yayın | TubeBuddy, NexLev | Kanal hesabında değişiklik yapar; Videofly hesap yönetmez | yok |
