@@ -270,10 +270,12 @@ export interface ChannelResearch {
   url: string; title: string
   /** En yeni önce, en çok 60 video. */
   videos: ResearchVideo[]
-  /** Kanal akışındaki en yeni Shorts (en çok 15); YouTube Shorts sekmesinde izlenme vermiyor. */
+  /** En yeni Shorts (en çok 15, akıştan); YouTube Shorts sekmesinde izlenme vermiyor. */
   shorts: ResearchVideo[]
   medianViews?: number
 }
+/** traffic: Google'ın kaba sayısı, olduğu gibi ("2000+"). */
+export interface Trend { term: string; traffic?: string }
 export interface TranscriptLine { start: number; text: string }
 export interface Transcript { lang: string; auto: boolean; lines: TranscriptLine[] }
 export interface ResearchComment { text: string; likes: number; author?: string; byOwner: boolean }
@@ -306,7 +308,7 @@ export interface WatchedChannel {
   id: string; url: string; title: string; thumb?: string
   addedAt: number; checkedAt?: number; checking: boolean
   medianViews?: number
-  /** Son denetimdeki en yeni videolar ve Shorts (en çok 15). */
+  /** Son denetimdeki en yeni videolar ve Shorts (en çok 15 + 15), yeniden eskiye. */
   videos: ResearchVideo[]
   error?: { code: ErrorCode; detail: string }
 }
@@ -384,6 +386,8 @@ export interface VideoflyApi {
    * (durdurulan istek 'unknown' / 'aborted' ile döner).
    */
   research(text: string): Promise<Result<Research>>
+  /** Google Trends'in ülkedeki günlük yükselen aramaları (tr: TR, en: US). */
+  trends(): Promise<Result<Trend[]>>
   /** Videonun özgün dildeki dökümü; elle yazılmış altyazı otomatiğe yeğlenir. Altyazı yoksa null. */
   researchTranscript(url: string): Promise<Result<Transcript | null>>
   /** En beğenilen yorumlar, en çok 100. */
