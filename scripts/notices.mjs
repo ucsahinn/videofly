@@ -20,7 +20,10 @@ const sources = [
   'Videofly: https://github.com/ucsahinn/videofly',
   `yt-dlp ${engines.ytdlp.version}: https://github.com/yt-dlp/yt-dlp/tree/${engines.ytdlp.version}`,
   `FFmpeg ${engines.ffmpeg.version}: https://ffmpeg.org/releases/ffmpeg-${engines.ffmpeg.version}.tar.xz, https://www.gyan.dev/ffmpeg/builds/`,
-  `Deno ${engines.deno.version}: https://github.com/denoland/deno/tree/${engines.deno.version}`
+  `Deno ${engines.deno.version}: https://github.com/denoland/deno/tree/${engines.deno.version}`,
+  `whisper.cpp ${engines.whisper.version} (MIT): https://github.com/ggml-org/whisper.cpp/tree/${engines.whisper.version}`,
+  'Whisper model (MIT, OpenAI): https://github.com/openai/whisper, https://huggingface.co/ggerganov/whisper.cpp',
+  'Microsoft Visual C++ Runtime (Microsoft Visual Studio redistributable): whisper klasöründeki / in the whisper folder msvcp140, vcruntime140, vcomp140'
 ].join('\n')
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/THIRD_PARTY_NOTICES.txt', [intro, sources, ...parts].join(`\n\n${'='.repeat(72)}\n\n`) + '\n')

@@ -1,4 +1,4 @@
-// Resmî yt-dlp, Deno ve FFmpeg ikililerini resources/bin'e indirir. Sürümler ve SHA-256 özetleri
+// Resmî yt-dlp, Deno, FFmpeg ve whisper.cpp ikililerini ve konuşma modelini resources/bin'e indirir. Sürümler ve SHA-256 özetleri
 // engines.lock.json dosyasında sabittir; `--update` son sürümlere geçip dosyayı yeniler.
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -16,6 +16,23 @@ const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
 
 const lockFile = join(root, 'scripts', 'engines.lock.json')
 const updating = process.argv.includes('--update')
+/** Uygulamayla gelen konuşma modeli; değiştirmek için yalnız bu satır yeter. */
+// Büyük model (574 MB) kurulumu, kurulu sürümlerin güncellemede kabul ettiği 600 MB sınırının üstüne taşır.
+const WHISPER_MODEL = 'small-q5_1'
+const MODELS = {
+  'large-v3-turbo-q5_0': '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
+  'small-q5_1': 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'
+}
+const MODEL_REVISION = '5359861c739e955e79d9a303bcbc70fb988958b1'
+const WHISPER_FILES = [
+  'whisper-cli.exe', 'whisper.dll', 'ggml.dll', 'ggml-base.dll',
+  // İşlemciye uyanını ggml çalışırken seçer.
+  ...['alderlake', 'cannonlake', 'cascadelake', 'haswell', 'icelake', 'sandybridge', 'skylakex', 'sse42', 'x64'].map((cpu) => `ggml-cpu-${cpu}.dll`)
+]
+/** whisper.cpp arşivinde olmayan Visual C++ çalışma zamanı: Visual Studio'nun dağıtılabilir klasöründen alınır. */
+const VC_FILES = {
+  'msvcp140.dll': 'CRT', 'vcruntime140.dll': 'CRT', 'vcruntime140_1.dll': 'CRT', 'vcomp140.dll': 'OpenMP'
+}
 const ffmpegPackage = (version) => `https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-${version}-essentials_build.zip`
 
 async function get(url) {
@@ -94,7 +111,24 @@ async function latest() {
   }
 }
 
+/** Kurulu Visual Studio'ların x64 dağıtılabilir klasörleri; en yeni sürüm önce. */
+async function redistDirs() {
+  const dirs = []
+  const list = (dir) => readdir(dir).catch(() => [])
+  for (const base of [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean)) {
+    const studio = join(base, 'Microsoft Visual Studio')
+    for (const year of await list(studio)) {
+      for (const edition of await list(join(studio, year))) {
+        const msvc = join(studio, year, edition, 'VC', 'Redist', 'MSVC')
+        for (const version of await list(msvc)) dirs.push({ version, path: join(msvc, version, 'x64') })
+      }
+    }
+  }
+  return dirs.sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true })).map((d) => d.path)
+}
+
 async function place(from, name) {
+  await mkdir(dirname(join(bin, name)), { recursive: true })
   const tmp = join(bin, `${name}.tmp`)
   await copyFile(from, tmp)
   await rename(tmp, join(bin, name))
@@ -145,12 +179,66 @@ async function ffmpeg() {
   await rm(dir, { recursive: true, force: true })
 }
 
+async function vcRuntime() {
+  const dirs = await redistDirs()
+  for (const [file, kind] of Object.entries(VC_FILES)) {
+    const name = `whisper/${file}`
+    if (await verified(name)) continue
+    let source
+    for (const dir of dirs) {
+      const found = (await readdir(dir).catch(() => [])).find((d) => d.startsWith('Microsoft.VC') && d.endsWith(`.${kind}`))
+      const candidate = found && join(dir, found, file)
+      if (candidate && existsSync(candidate) && (updating || (await sha256(candidate)) === lock.files[name])) {
+        source = candidate
+        break
+      }
+    }
+    if (!source) throw new Error(`${file} bulunamadı: kilitli Visual C++ dağıtılabilir sürümü (Visual Studio Build Tools) gerekli`)
+    await place(source, name)
+  }
+}
+
+async function whisper() {
+  const { version, url, sha256: expected } = lock.engines.whisper
+  const missing = []
+  for (const file of WHISPER_FILES) if (!(await verified(`whisper/${file}`))) missing.push(file)
+  if (missing.length) {
+    const dir = await unzip(await download(url, `whisper-${version}-bin-x64.zip`, expected))
+    for (const file of missing) await place(join(dir, 'Release', file), `whisper/${file}`)
+    await rm(dir, { recursive: true, force: true })
+  }
+  await vcRuntime()
+
+  // Model büyük olduğundan yerindeki dosya kendi özetiyle denetlenir.
+  const model = join(bin, 'whisper', 'model.bin')
+  const sum = MODELS[WHISPER_MODEL]
+  if (!sum) throw new Error(`Bilinmeyen model: ${WHISPER_MODEL}`)
+  lock.files['whisper/model.bin'] = sum
+  if (!existsSync(model) || (await sha256(model)) !== sum) {
+    const source = `https://huggingface.co/ggerganov/whisper.cpp/resolve/${MODEL_REVISION}/ggml-${WHISPER_MODEL}.bin`
+    await place(await download(source, `whisper-${WHISPER_MODEL}.bin`, sum), 'whisper/model.bin')
+  }
+
+  // whisper-cli'nin `-dtw` adı: 'large-v3-turbo-q5_0' -> 'large.v3.turbo'.
+  await writeFile(join(bin, 'whisper', 'model.preset'), `${WHISPER_MODEL.replace(/-q\d.*$/, '').replaceAll('-', '.')}\n`)
+
+  if (updating || !has('whisper.cpp.LICENSE.txt', 'whisper-model.LICENSE.txt')) {
+    await writeFile(join(bin, 'whisper.cpp.LICENSE.txt'), await text(`https://raw.githubusercontent.com/ggml-org/whisper.cpp/${version}/LICENSE`))
+    // Model, OpenAI Whisper ağırlıklarının ggml biçimidir (v20250625).
+    await writeFile(join(bin, 'whisper-model.LICENSE.txt'), await text('https://raw.githubusercontent.com/openai/whisper/31243bad24cc746f07d4c8bfdd2d974872cb1803/LICENSE'))
+  }
+}
+
 await mkdir(bin, { recursive: true })
 await mkdir(cache, { recursive: true })
 manifest = JSON.parse(await readFile(manifestFile, 'utf8').catch(() => '{}'))
-const lock = updating ? await latest() : JSON.parse(await readFile(lockFile, 'utf8'))
+const pinned = JSON.parse(await readFile(lockFile, 'utf8'))
+const lock = updating ? await latest() : pinned
+// whisper.cpp sürümü elle yükseltilir: `--update` onu olduğu gibi taşır.
+lock.engines.whisper = pinned.engines.whisper
 await ytdlp()
 await deno()
 await ffmpeg()
+await whisper()
 if (updating) await writeFile(lockFile, `${JSON.stringify(lock, null, 2)}\n`)
 console.log(`motorlar hazır: ${bin}`)

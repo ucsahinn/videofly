@@ -4,6 +4,7 @@ import { existsSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { AppEvent, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
+import { toAss, toSrt, type Word } from './engine/captions'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
   decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
@@ -14,6 +15,7 @@ import { EngineError, toFailure } from './engine/errors'
 import type { Engines } from './engine/paths'
 import { run, type RunOptions } from './engine/run'
 import { freeBaseName, MEDIA_EXTENSIONS, PATH_LIMIT, safeName, truncate } from './lib/filenames'
+import { canTranscribe, transcribe } from './speech'
 
 export interface EditDeps {
   item: (id: string) => { filePath?: string; title: string; missing?: boolean; status: string } | undefined
@@ -36,6 +38,10 @@ interface Task {
   part?: string
   /** Bölümlere ayırma işi. */
   split?: boolean
+  /** Konuşmayı yanına SRT olarak yazma işi. */
+  srt?: boolean
+  /** İndirme sonrası düzenleme: konuşma bulunamazsa altyazısız sürer. */
+  lenient?: boolean
   /** Bu işin açtığı klasör ve içine yazdıkları; iptal ve hatada yalnız bunlar silinir. */
   made?: { dir: string; files: string[] }
   /** İş sonuçlanınca (bitti, hata, iptal) çağrılır; kapanışta çağrılmaz. */
@@ -43,6 +49,10 @@ interface Task {
 }
 
 const CHAPTER_LIMIT = 200
+/** Altyazı konuşmadan çıkarılırken ilerlemenin bu kadarı döküme ayrılır. */
+const SPEECH_SHARE = 0.6
+/** Satır başına karakter: dikey görüntü dardır. */
+const LINE = { portrait: 28, wide: 42 }
 
 const fail = (code: ErrorCode, detail: string): { ok: false; error: { code: ErrorCode; detail: string } } => ({ ok: false, error: { code, detail } })
 const invalid = (what: string): never => {
@@ -67,7 +77,10 @@ export function parseEditRequest(raw: unknown): EditRequest {
     if (!finite(vertical.position) || vertical.position < 0 || vertical.position > 1) return invalid('position')
     req.vertical = { mode: vertical.mode, position: vertical.position }
   }
-  for (const key of ['burnSubtitles', 'cutSilence', 'loudness'] as const) {
+  const style = raw.captionStyle
+  if (style !== undefined && style !== 'lines' && style !== 'words') return invalid('captionStyle')
+  if (style) req.captionStyle = style
+  for (const key of ['burnSubtitles', 'transcribe', 'cutSilence', 'loudness'] as const) {
     const value = raw[key]
     if (value !== undefined && typeof value !== 'boolean') return invalid(key)
     if (value) req[key] = true
@@ -153,9 +166,12 @@ export class Edits {
   async after(id: string, steps: EditSteps): Promise<void> {
     const info = await this.info(id)
     const req: EditRequest = { ...steps, id }
-    if (info.ok && !info.value.hasSubtitles) delete req.burnSubtitles
+    if (info.ok && !info.value.hasSubtitles && req.burnSubtitles) {
+      if (req.output !== 'mp3' && info.value.hasAudio && canTranscribe(this.deps.engines)) req.transcribe = true
+      else delete req.burnSubtitles
+    }
     return new Promise((resolve) => {
-      void this.edit(req, resolve).then((result) => {
+      void this.start(req, { settled: resolve, lenient: true }).then((result) => {
         if (result.ok || this.closed) return
         // Bu arada listeden kaldırıldıysa söylenecek bir şey yok.
         if (!this.deps.item(id)) return resolve()
@@ -180,16 +196,36 @@ export class Edits {
     }
   }
 
-  async edit(raw: unknown, settled?: () => void): Promise<Result<EditJob>> {
+  edit(raw: unknown): Promise<Result<EditJob>> {
+    return this.start(raw, {})
+  }
+
+  private async start(raw: unknown, extra: Partial<Task>): Promise<Result<EditJob>> {
     try {
       const req = parseEditRequest(raw)
       const { file, title } = this.source(req.id)
       const source = await this.probe(file)
       this.check(req, file, source)
-      return this.enqueue(req, file, title, { settled })
+      return this.enqueue(req, file, title, extra)
     } catch (e) {
       return { ok: false, error: toFailure(e) }
     }
+  }
+
+  /** Konuşmayı medya dosyasının yanına `<ad>.<dil>.srt` olarak yazar. */
+  async transcribe(id: unknown): Promise<Result<EditJob>> {
+    try {
+      const { file, title } = this.source(id)
+      this.checkSpeech(await this.probe(file))
+      return this.enqueue({ id: id as string, output: 'mp4' }, file, title, { srt: true })
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  }
+
+  private checkSpeech(source: SourceInfo): void {
+    this.deps.engines.whisper()
+    if (!source.hasAudio) throw new EngineError('no_video', 'Dosyada ses yok')
   }
 
   private enqueue(req: EditRequest, file: string, title: string, extra: Partial<Task>): Result<EditJob> {
@@ -207,7 +243,10 @@ export class Edits {
       if (!source.hasAudio) throw new EngineError('no_video', 'Dosyada ses yok')
     } else {
       if (!source.video) throw new EngineError('no_video', 'Dosyada görüntü yok')
-      if (req.burnSubtitles && !this.subtitleOf(file, source)) throw new EngineError('unavailable', 'Altyazı bulunamadı')
+      if (req.burnSubtitles && !this.subtitleOf(file, source)) {
+        if (!req.transcribe) throw new EngineError('unavailable', 'Altyazı bulunamadı')
+        this.checkSpeech(source)
+      }
     }
     if (req.clip && source.duration && req.clip.start > source.duration - 0.1) invalid('clip')
   }
@@ -279,7 +318,7 @@ export class Edits {
     const { job, abort } = task
     const work = join(this.deps.temp, `edit-${job.id}`)
     try {
-      const path = task.split ? await this.split(task, work) : await this.process(task, work)
+      const path = task.srt ? await this.writeTranscript(task, work) : task.split ? await this.split(task, work) : await this.process(task, work)
       this.finished.set(job.id, path)
       // Biten işin dosyaları artık silinmez.
       task.made = undefined
@@ -397,8 +436,29 @@ export class Edits {
       vertical: visual ? req.vertical : undefined,
       loudness: req.loudness && source.hasAudio
     }
-    if (visual && req.burnSubtitles) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
     let length = clip ? clip.end - clip.start : source.duration
+    /** İlerlemenin dökümden sonra kalan payı kodlamaya verilir. */
+    let spent = 0
+    // Ad etiketi ve işlenen altyazı gerçekte yapılanı anlatır.
+    let burned = visual && !!req.burnSubtitles
+    if (burned) {
+      if (this.subtitleOf(file, source)) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
+      else {
+        spent = SPEECH_SHARE
+        // Kesim yoksa gif yalnız ilk saniyeleri gösterir: gerisi boşuna okunmaz.
+        const start = clip?.start ?? 0
+        const range = req.output === 'gif' && !req.cutSilence
+          ? { start, end: start + Math.min(length || GIF_SECONDS, GIF_SECONDS) }
+          : clip
+        const { words } = await this.listen(task, file, range, range ? range.end - range.start : length, work, spent)
+        const portrait = !!plan.vertical || (!!source.video && source.video.height > source.video.width)
+        plan.subtitle = await this.writeCaptions(words, req.captionStyle, portrait, work)
+        if (!plan.subtitle) {
+          if (!task.lenient) throw new EngineError('unavailable', 'Konuşma bulunamadı')
+          burned = false
+        }
+      }
+    }
     if (req.cutSilence && source.hasAudio && length > 0) {
       const lines: string[] = []
       const found = await run(paths.ffmpeg, silenceArgs(file, clip), {
@@ -423,18 +483,67 @@ export class Edits {
     const dir = dirname(file)
     plan.output = task.part = join(dir, `.vf-${job.id.slice(0, 8)}.part${ext}`)
 
-    job.progress = length > 0 ? 0 : null
+    job.progress = length > 0 ? spent : null
     this.emit(job)
-    await this.encode(task, plan, work, length)
+    await this.encode(task, plan, work, length, (fraction) => spent + fraction * (1 - spent))
 
     // Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok.
-    const label = ` (${labelOf(req, this.deps.language())})`
+    const label = ` (${labelOf({ ...req, burnSubtitles: burned }, this.deps.language())})`
     const stem = basename(file, extname(file))
     const name = freeBaseName({ dir, title: `${truncate(stem, 140 - label.length)}${label}`, suffixes: [ext], exists: existsSync, join })
     const target = join(dir, name + ext)
     renameSync(plan.output, target)
     task.part = undefined
     return target
+  }
+
+  private async listen(task: Task, input: string, clip: Range | undefined, length: number, work: string, share: number) {
+    const { job } = task
+    job.progress = 0
+    this.emit(job)
+    return transcribe(this.deps.engines, {
+      input, clip, length, work, signal: task.abort.signal,
+      progress: (fraction) => {
+        const value = fraction * share
+        if (task.abort.signal.aborted || value - (job.progress ?? 0) < 0.01) return
+        job.progress = value
+        this.emit(job)
+      }
+    })
+  }
+
+  /** Konuşulan söz yoksa undefined. */
+  private async writeCaptions(words: Word[], style: EditRequest['captionStyle'], portrait: boolean, work: string): Promise<string | undefined> {
+    const srt = toSrt(words, portrait ? LINE.portrait : LINE.wide)
+    if (!srt) return undefined
+    const name = style === 'words' ? 'captions.ass' : 'subs.srt'
+    await writeFile(join(work, name), style === 'words' ? toAss(words, portrait) : srt, 'utf8')
+    return name
+  }
+
+  private async writeTranscript(task: Task, work: string): Promise<string> {
+    const { req, file, abort } = task
+    this.source(req.id)
+    const source = await this.probe(file, abort.signal)
+    this.checkSpeech(source)
+    const { language, words } = await this.listen(task, file, undefined, source.duration, work, 1)
+    const text = toSrt(words)
+    if (!text) throw new EngineError('unavailable', 'Konuşma bulunamadı')
+    const stem = join(dirname(file), basename(file, extname(file)))
+    // Var olanın üstüne yazılmaz ('wx'); "tr-2" gibi ekli ad da yan altyazı olarak bulunur.
+    for (let n = 1; n < 100; n++) {
+      if (abort.signal.aborted) throw new EngineError('unknown', 'aborted')
+      const target = `${stem}.${language}${n > 1 ? `-${n}` : ''}.srt`
+      try {
+        await writeFile(target, text, { encoding: 'utf8', flag: 'wx' })
+        return target
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'EEXIST') continue
+        await rm(target, { force: true })
+        throw e
+      }
+    }
+    throw new EngineError('file_access', 'Altyazı dosyası adı boş değil')
   }
 
   /** Altyazıyı iş klasörüne düz SRT olarak koyar; süzgeçte Windows yolu kaçırma derdi olmaz. */

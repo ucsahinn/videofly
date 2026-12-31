@@ -20,7 +20,7 @@ export interface FetchOptions {
 }
 
 /** net.fetch vekil kimliği soramadığı için net.request kullanılır. Ağ hatasında reddeder. */
-export function fetchBuffer(url: string, options: FetchOptions): Promise<{ status: number; data: Buffer }> {
+export function fetchBuffer(url: string, options: FetchOptions): Promise<{ status: number; data: Buffer; headers: Record<string, string | string[]> }> {
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new Error('request aborted'))
     const request = net.request({
@@ -84,7 +84,7 @@ export function fetchBuffer(url: string, options: FetchOptions): Promise<{ statu
       response.on('aborted', () => fail(new Error('network connection interrupted')))
       response.on('error', (e: Error) => fail(e))
       response.on('end', () => {
-        if (done()) resolve({ status: response.statusCode, data: Buffer.concat(chunks) })
+        if (done()) resolve({ status: response.statusCode, data: Buffer.concat(chunks), headers: response.headers ?? {} })
       })
     })
     request.on('error', (e) => fail(e))

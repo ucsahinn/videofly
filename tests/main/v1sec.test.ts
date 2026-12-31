@@ -213,7 +213,8 @@ it('motor sürümleri ve özetleri kilitli', () => {
     expect(engine.url).not.toMatch(/latest|release-essentials\.zip/)
     expect(engine.sha256).toMatch(/^[a-f0-9]{64}$/)
   }
-  expect(Object.keys(lock.files)).toHaveLength(4)
+  // yt-dlp, deno, ffmpeg, ffprobe; whisper: cli, 3 + 9 DLL, 4 çalışma zamanı, model.
+  expect(Object.keys(lock.files)).toHaveLength(22)
   expect(readFileSync(join(root, 'scripts/fetch-engines.mjs'), 'utf8')).not.toContain('releases/latest/download')
 })
 

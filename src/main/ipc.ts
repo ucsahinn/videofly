@@ -9,6 +9,7 @@ import type { ClipboardWatcher } from './clipboard'
 import { exportData, importData } from './data'
 import { toFailure } from './engine/errors'
 import { fileActions } from './files'
+import { parseImage } from './frames'
 import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
 import { safeName } from './lib/filenames'
@@ -17,7 +18,6 @@ import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
 import type { Edits } from './edits'
 import type { Ideas } from './ideas'
-import type { LocalAi } from './local-ai'
 import type { SubtitleSearch } from './subtitle-search'
 import type { Research } from './research'
 import type { ShortcutService } from './shortcuts'
@@ -34,7 +34,6 @@ export interface IpcDeps {
   research: Research
   edits: Edits
   ideas: Ideas
-  localAi: LocalAi
   subtitles: SubtitleSearch
   accounts: Accounts
   sites: SiteWindows
@@ -169,6 +168,24 @@ export function registerIpc(deps: IpcDeps): void {
 
   handle('research', (value) => deps.research.research(text(value, 4000)))
   handle('trends', () => deps.research.trends())
+  handle('researchNiche', (term) => deps.research.researchNiche(text(term, 200)))
+  handle('keywordInterest', (term, geo) => deps.research.keywordInterest(text(term, 200), text(geo, 10)))
+  handle('searchRank', (url, terms) => deps.research.searchRank(text(url, 4000), ids(terms)))
+  handle('showsAds', (url) => deps.research.showsAds(text(url, 4000)))
+  handle('viewHistory', (id) => deps.research.viewHistory(text(id, 40)))
+  handle('videoFrame', (id, at) => deps.research.videoFrame(text(id, 200), at))
+  handle('saveImage', async (name, dataUrl) => {
+    const image = parseImage(name, dataUrl)
+    if (!image) return { ok: false, error: { code: 'unsupported', detail: 'geçersiz görsel' } }
+    const target = await dialog.showSaveDialog(deps.window()!, { defaultPath: image.name, filters: [{ name: 'Image', extensions: [image.ext] }] })
+    if (target.canceled || !target.filePath) return { ok: true, value: null }
+    try {
+      await writeFile(target.filePath, image.data)
+      return { ok: true, value: target.filePath }
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  })
   handle('researchTranscript', (url) => deps.research.transcript(text(url, 4000)))
   handle('researchComments', (url) => deps.research.comments(text(url, 4000)))
   handle('saveText', async (name, content) => {
@@ -195,14 +212,13 @@ export function registerIpc(deps: IpcDeps): void {
   handle('editInfo', (id) => deps.edits.info(id))
   handle('edit', (req) => deps.edits.edit(req))
   handle('splitChapters', (id, output) => deps.edits.splitChapters(id, output))
+  handle('transcribe', (id) => deps.edits.transcribe(text(id, 200)))
   handle('cancelEdit', (jobId) => deps.edits.cancel(jobId))
   handle('showEdit', (jobId) => deps.edits.showResult(jobId))
 
   handle('saveIdea', (video) => deps.ideas.save(video))
   handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
   handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))
-  handle('localModels', () => deps.localAi.models())
-  handle('askLocal', (model, prompt) => deps.localAi.ask(model, prompt))
   handle('searchSubtitles', (query) => deps.subtitles.search(text(query, 200)))
 
   handle('openSite', (id) => deps.sites.open(site(id)))

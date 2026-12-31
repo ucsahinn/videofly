@@ -20,7 +20,6 @@ import { onDomain, parseHttpUrl } from './lib/urls'
 import { clearLogs, createLogger, readLogs } from './log'
 import { Edits } from './edits'
 import { Ideas } from './ideas'
-import { LocalAi } from './local-ai'
 import { SubtitleSearch } from './subtitle-search'
 import { Research } from './research'
 import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
@@ -207,6 +206,15 @@ async function main(): Promise<void> {
       if (status !== 200) throw new Error(`HTTP Error ${status}`)
       return data.toString('utf8')
     },
+    // Yönlendirme reddedilir; adres tam bu üç ana makineden biri olmalı.
+    request: async (url, options) => {
+      const parsed = parseHttpUrl(url)
+      if (parsed?.protocol !== 'https:' || !['www.youtube.com', 'i.ytimg.com', 'trends.google.com'].includes(parsed.hostname)) {
+        throw new Error('request refused')
+      }
+      const { status, headers, data } = await fetchBuffer(url, { ...options, timeoutMs: 15_000, proxyAuth: proxy().auth, allowRedirect: () => false })
+      return { status, headers, body: data.toString('utf8') }
+    },
     onBreakout: createBreakoutNotifier(settings, asset('icon.png'), () => navigate('research'))
   })
   const edits = new Edits({
@@ -216,7 +224,6 @@ async function main(): Promise<void> {
     show: (path) => shell.showItemInFolder(path)
   })
   const ideas = new Ideas({ file: join(userData, 'ideas.json'), thumbs, emit, log })
-  const localAi = new LocalAi()
   const subtitles = new SubtitleSearch({
     engines, log,
     items: () => store.state.downloads,
@@ -353,7 +360,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, ideas, localAi, subtitles, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, ideas, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
@@ -389,7 +396,6 @@ async function main(): Promise<void> {
     queue.shutdown()
     edits.shutdown()
     research.stop()
-    localAi.stop()
     subtitles.stop()
     killAll()
     throttle.close()
@@ -406,7 +412,6 @@ async function main(): Promise<void> {
     subscriptions.stop()
     edits.shutdown()
     research.stop()
-    localAi.stop()
     subtitles.stop()
     clipboardWatcher.set(false)
     sites.closeAll()

@@ -1,4 +1,5 @@
 import { execFile, execFileSync, spawn, type ChildProcess } from 'node:child_process'
+import { setPriority } from 'node:os'
 import { basename, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { EngineError } from './errors'
@@ -23,6 +24,8 @@ export interface RunOptions {
   timeoutMs?: number
   /** yt-dlp işleri: güncelleme bunlar bitmeden dosyayı değiştirmez. */
   holdsEngine?: boolean
+  /** os.constants.priority değeri; uzun hesap işleri bilgisayarı yavaşlatmasın. */
+  priority?: number
 }
 
 export interface RunResult { code: number; stdout: string; stderr: string }
@@ -63,6 +66,13 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
     const since = Date.now() - 1000
     const child = spawn(file, args, { windowsHide: true, shell: false, env: options.env, cwd: options.cwd })
     if (child.pid) live.add(child)
+    if (child.pid && options.priority !== undefined) {
+      try {
+        setPriority(child.pid, options.priority)
+      } catch {
+        // Süreç hemen kapandıysa önemi yok.
+      }
+    }
     if (options.holdsEngine) busy++
     const out: Buffer[] = []
     let stderr = ''

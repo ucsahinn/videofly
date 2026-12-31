@@ -60,11 +60,11 @@ Windows 10/11 ve Node.js 24 ile çalışılır.
 ```powershell
 npm ci
 node node_modules/electron/install.js
-npm run engines   # yt-dlp, Deno ve FFmpeg'i indirir, SHA-256 ile doğrular
+npm run engines   # yt-dlp, Deno, FFmpeg, whisper.cpp ve konuşma modelini indirir, SHA-256 ile doğrular
 npm run dev
 ```
 
-`npm run engines` yt-dlp ve Deno'yu kendi GitHub sürümlerinden, FFmpeg'i [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) derlemesinden alır.
+`npm run engines` yt-dlp ve Deno'yu kendi GitHub sürümlerinden, FFmpeg'i [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) derlemesinden alır. whisper.cpp kendi GitHub sürümünden, model Hugging Face üzerinden gelir (yaklaşık 550 MB); yanındaki Visual C++ çalışma zamanı dosyaları kurulu Visual Studio Build Tools klasöründen kopyalanır.
 
 | Komut | İş |
 | --- | --- |
@@ -108,5 +108,7 @@ Videofly'ın kullandığı motorlar ayrı süreç olarak çalışır ve kendi li
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Kaynak kodu Unlicense; dağıtılan exe GPLv3+. Exe içindeki bileşenlerin lisansları ayrıca listelenir |
 | [FFmpeg](https://ffmpeg.org) (gyan.dev "essentials" derlemesi, ffmpeg ve ffprobe) | GPL v3 |
 | [Deno](https://deno.com) | MIT |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) ve [OpenAI Whisper](https://github.com/openai/whisper) modeli (konuşmadan altyazı) | MIT |
+| Microsoft Visual C++ çalışma zamanı (whisper.cpp için) | Microsoft dağıtılabilir bileşen koşulları |
 
 Arayüzde kullanılan paketlerin ve yazı tiplerinin lisansları `npm run pack` sırasında `THIRD_PARTY_NOTICES.txt` dosyasında toplanır ve paketin `resources` klasörüne konur.

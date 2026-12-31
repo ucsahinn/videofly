@@ -278,7 +278,8 @@ export function subtitleFilter(name: string, portrait: boolean, offset: number):
   const style = portrait
     ? 'FontName=Segoe UI,FontSize=11,Bold=1,Outline=1,Shadow=0,MarginL=20,MarginR=20,MarginV=60'
     : 'FontName=Segoe UI,FontSize=18,Outline=1,Shadow=0,MarginV=18'
-  const burn = `subtitles=f=${name}:charenc=UTF-8:force_style='${style}'`
+  // Konuşmadan üretilen ASS kendi biçimini taşır.
+  const burn = name.endsWith('.ass') ? `subtitles=f=${name}` : `subtitles=f=${name}:charenc=UTF-8:force_style='${style}'`
   // Kesitte kareler 0'dan başlar; altyazı kaynak zamanında işlenip geri kaydırılır.
   return offset > 0 ? `setpts=PTS+${offset.toFixed(3)}/TB,${burn},setpts=PTS-${offset.toFixed(3)}/TB` : burn
 }
@@ -333,7 +334,7 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
   return { graph: chains.join(';'), maps }
 }
 
-function inputArgs(input: string, clip?: Range): string[] {
+export function inputArgs(input: string, clip?: Range): string[] {
   return [
     ...(clip ? ['-ss', clip.start.toFixed(3), '-t', (clip.end - clip.start).toFixed(3)] : []),
     ...FORMAT_GUARD, '-i', input
