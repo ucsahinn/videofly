@@ -102,6 +102,10 @@ function wrap(words: Word[], width: number): string[] {
   return lines
 }
 
+/** Son sözcüğün zamanı bitişini değil söylenişini verir: yazı biraz daha durur, yakındaki sonrakine dek titremez. */
+const HOLD = 0.8
+const holdUntil = (end: number, next = Infinity): number => Math.min(end + HOLD, next)
+
 const stamp = (seconds: number): string => {
   const ms = Math.round(seconds * 1000)
   const pad = (n: number, size = 2) => String(n).padStart(size, '0')
@@ -123,7 +127,7 @@ export function toSrt(words: Word[], width = 42): string {
     cues.push(cue)
   }
   return cues.map((cue, i) => {
-    const end = Math.min(cue.at(-1)!.end, cues[i + 1]?.[0]!.start ?? Infinity)
+    const end = holdUntil(cue.at(-1)!.end, cues[i + 1]?.[0]!.start)
     return `${i + 1}\n${stamp(cue[0]!.start)} --> ${stamp(end)}\n${wrap(cue, width).join('\n')}\n`
   }).join('\n')
 }
@@ -158,9 +162,8 @@ export function toAss(words: Word[], portrait: boolean): string {
   const [size, side, bottom, chars] = portrait ? [14, 20, 60, 24] : [20, 10, 18, 40]
   const all = groups(words, chars)
   const events = all.flatMap((group, g) => {
-    const limit = all[g + 1]?.[0]!.start ?? Infinity
     return group.map((word, i) => {
-      const end = Math.min(group[i + 1]?.start ?? word.end, limit)
+      const end = group[i + 1]?.start ?? holdUntil(word.end, all[g + 1]?.[0]!.start)
       const text = group.map((w, j) => (j === i ? `{\\c${ACCENT}}${w.text}{\\r}` : w.text)).join(' ')
       return `Dialogue: 0,${assTime(word.start)},${assTime(end)},D,,0,0,0,,${text}`
     })

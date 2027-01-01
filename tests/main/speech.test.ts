@@ -100,6 +100,9 @@ describe('altyazı metni', () => {
     expect(events).toHaveLength(9)
     const times = events.map((l) => l.split(',').slice(1, 3))
     for (let i = 1; i < times.length; i++) expect(times[i]![0]! >= times[i - 1]![1]!).toBe(true)
+    // Öbekler arasındaki kısa boşlukta yazı kaybolmaz, uzun sessizlikte kalkar.
+    const gaps = toAss([word(0, 'bir'), word(1, 'iki.'), word(2, 'üç.'), word(9, 'dört.')], true).split('\n').filter((l) => l.startsWith('Dialogue:')).map((l) => l.split(',').slice(1, 3).join(' '))
+    expect(gaps).toEqual(['0:00:00.00 0:00:01.00', '0:00:01.00 0:00:02.00', '0:00:02.00 0:00:03.20', '0:00:09.00 0:00:10.20'])
     for (const line of events) {
       expect(line.match(/\\c&H42C5FF&/g)).toHaveLength(1)
       expect(line.split(',,').at(-1)!.replace(/\{[^}]*\}/g, '').split(' ').length).toBeLessThanOrEqual(4)
@@ -161,7 +164,7 @@ describe('konuşmadan altyazı', () => {
     expect(extract!.args.join(' ')).toContain('dynaudnorm')
     expect(whisper!.args).toContain('audio.wav')
     expect(whisper!.options.priority).toBeGreaterThan(0)
-    expect(encode().captions).toContain('00:00:30,000 --> 00:00:31,000')
+    expect(encode().captions).toContain('00:00:30,000 --> 00:00:31,800')
     expect(encode().graph).toContain('subtitles=f=subs.srt')
     expect(history.some((p) => p !== null && p > 0.2 && p < 0.6)).toBe(true)
     expect(readdirSync(temp)).toEqual([])

@@ -1,7 +1,8 @@
 // npm run build sonrasında, gerçek kullanıcı profiline girmeden pencere akışlarını denetle.
+// SPEECH=<konuşma.wav> verilirse konuşmadan altyazı da gerçek whisper ile sınanır.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createReadStream, readdirSync, statSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
@@ -23,10 +24,16 @@ const chapters = join(dir, 'chapters.txt')
 await writeFile(chapters, ';FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1\nSTART=0\nEND=3\ntitle=Giriş\n[CHAPTER]\nTIMEBASE=1/1\nSTART=3\nEND=6\ntitle=Son: bölüm?\n')
 execFileSync(bin('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=440:d=6', '-i', chapters, '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source])
 await writeFile(join(downloads, 'Örnek ğşı.tr.srt'), '1\n00:00:00,000 --> 00:00:06,000\nÇığlık, şöför, İğde\n')
+// Altyazısı olmayan konuşmalı video.
+const spoken = join(downloads, 'Konuşma İş.mp4')
+if (process.env.SPEECH) {
+  execFileSync(bin('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30', '-i', process.env.SPEECH, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-ar', '48000', '-shortest', spoken])
+}
 const preset = { kind: 'video', quality: '1080', compat: 'auto', audioFormat: 'mp3', subtitles: { enabled: false, langs: [], auto: false, embed: false }, audioLangs: [], embedMetadata: true, embedThumbnail: false, saveThumbnail: false, sponsorBlock: false }
 await writeFile(join(profile, 'state.json'), JSON.stringify({
   version: 1,
-  downloads: [{ id: 'ornek', url: 'https://vimeo.com/1', site: 'vimeo', title: 'Örnek ğşı', status: 'done', preset, progress: 1, filePath: source, folder: downloads, createdAt: 1, finishedAt: 2 }],
+  downloads: [{ id: 'ornek', url: 'https://vimeo.com/1', site: 'vimeo', title: 'Örnek ğşı', status: 'done', preset, progress: 1, filePath: source, folder: downloads, createdAt: 1, finishedAt: 2 },
+    ...(process.env.SPEECH ? [{ id: 'konusma', url: 'https://vimeo.com/2', site: 'vimeo', title: 'Konuşma İş', status: 'done', preset, progress: 1, filePath: spoken, folder: downloads, createdAt: 0, finishedAt: 1 }] : [])],
   settings: {
     language: 'tr', theme: 'dark', folder: join(dir, 'downloads'), watchClipboard: false,
     autoUpdateEngine: false, autoUpdateApp: false, notifications: false, closeToTray: false
@@ -80,7 +87,7 @@ try {
   // Yeni çağrılar gerçek ana süreçle.
   const call = (name, ...args) => page.evaluate(([n, a]) => window.videofly[n](...a), [name, args])
   const until = async (probe, what) => {
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 720; i++) {
       const value = await probe()
       if (value) return value
       await page.waitForTimeout(250)
@@ -99,11 +106,31 @@ try {
     text: `http://127.0.0.1:${server.address().port}/klip.mp4`, clip: { start: 1, end: 4 },
     then: { output: 'mp4', vertical: { mode: 'blur', position: 0.5 }, burnSubtitles: true, loudness: true }
   })
-  const clip = await until(async () => (await call('snapshot')).downloads.find((d) => d.id !== 'ornek' && ['done', 'error'].includes(d.status) && !d.editPending), 'Dikey kes bitmedi')
+  const clip = await until(async () => (await call('snapshot')).downloads.find((d) => !['ornek', 'konusma'].includes(d.id) && ['done', 'error'].includes(d.status) && !d.editPending), 'Dikey kes bitmedi')
   assert.equal(clip.status, 'done', JSON.stringify(clip.error))
   const vertical = files().find((f) => f.includes('klip') && f.includes('dikey'))
   assert.ok(vertical, files().join(', '))
   assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', join(downloads, vertical)], { encoding: 'utf8' }), /1080,1920/)
+  const frame = await call('videoFrame', 'ornek', 2)
+  assert.match(frame.value ?? '', /^data:image\/jpeg;base64,/)
+  await button('Diğer işlemler').first().click()
+  await page.getByRole('menuitem', { name: 'Kapak yap', exact: true }).click()
+  await page.getByRole('dialog').locator('canvas').waitFor()
+  await page.waitForTimeout(1500)
+  await shot('cover')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  if (process.env.SPEECH) {
+    const job = await call('transcribe', 'konusma')
+    assert.ok(job.ok, JSON.stringify(job))
+    const srt = await until(() => files().find((f) => /^Konuşma İş\.[a-z]+\.srt$/.test(f)), 'konuşma yazıya çevrilmedi')
+    console.log(readFileSync(join(downloads, srt), 'utf8').slice(0, 600))
+    rmSync(join(downloads, srt))
+    const edit = await call('edit', { id: 'konusma', output: 'mp4', vertical: { mode: 'blur', position: 0.5 }, burnSubtitles: true, transcribe: true, captionStyle: 'words' })
+    assert.ok(edit.ok, JSON.stringify(edit))
+    const captioned = await until(() => files().find((f) => f.startsWith('Konuşma İş (') && f.endsWith('.mp4')), 'altyazılı dikey video oluşmadı')
+    execFileSync(bin('ffmpeg'), ['-v', 'error', '-ss', '6', '-i', join(downloads, captioned), '-frames:v', '1', '-vf', 'scale=540:-1', join(dir, 'konusma.png')])
+  }
   await button('Araştır').click()
   await page.getByText('Örnek fikir').first().waitFor()
   await shot('research')
