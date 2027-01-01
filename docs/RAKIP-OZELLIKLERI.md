@@ -51,6 +51,9 @@ Durum: **var**, **yok** (nedeniyle).
 | Zaman çizgisi, ses dalgası, sessizlik işaretleri | Descript, CapCut | Düzenle | var |
 | Klip adayları | OpusClip, vidIQ | Tekrar izlenen yerler ve bölümler, puansız | var |
 | Bildirim ölçütü seçme | NexLev, vidIQ | İzlenen kanallar: kat, hız, sözcük | var |
+| Parça listesi, kayıpsız kesme | LosslessCut, CapCut | Düzenle | var |
+| Kanalların zaman içinde kıyası | vidIQ, Social Blade | İzlenen kanallar, yalnız ölçülen günler | var |
+| Kanal ve kapak kaydetme panosu | NexLev | Kaydedilenler | var |
 | Saatli indirme | IDM, 4K Video Downloader | İndirme seçenekleri | var |
 | Açıklama şablonları | TubeBuddy | Şablon; hesaba yazmaz | var |
 | Metin süresi, kapağa logo | TubeLab, TubeBuddy | Okuma süresi, logo katmanı | var |

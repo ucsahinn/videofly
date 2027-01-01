@@ -196,7 +196,6 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
           {hide && <Check size={15} aria-hidden />} {e.hideSeen}
         </button>
         <ListViewSwitch />
-        {actions}
       </div>
       {chips.length > 0 && (
         <div ref={chipRow} className="filter-chips" role="group" aria-label={e.chips.label}>
@@ -208,11 +207,14 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
           <button type="button" className="text-button" onClick={() => { focusChip.current = 0; clearAll() }}>{e.chips.clearAll}</button>
         </div>
       )}
-      <p className="hint" role="status">
-        {t.research.listed(listed.length, videos.length)}
-        {filter.hidden && `. ${e.seenHidden(dropped.seen)}`}
-        {dropped.unknown > 0 && `${filter.hidden ? '' : '.'} ${e.unknownDropped(dropped.unknown)}`}
-      </p>
+      <div className="listed-line">
+        <p className="hint" role="status">
+          {t.research.listed(listed.length, videos.length)}
+          {filter.hidden && `. ${e.seenHidden(dropped.seen)}`}
+          {dropped.unknown > 0 && `${filter.hidden ? '' : '.'} ${e.unknownDropped(dropped.unknown)}`}
+        </p>
+        {actions}
+      </div>
       {drawer && <FilterDrawer filter={filter} has={boundable(videos)} onApply={onFilter} onClose={() => setDrawer(false)} />}
       {listed.length && view === 'wall' ? (
         <CoverWall videos={sortVideos(listed, sort)} />

@@ -12,6 +12,11 @@
 - **Düzenle** sekmeli, tam pencere bir düzenleyici; kapak yapıcıda kare şeridi ve YouTube'daki gerçek boy önizleme var.
 - **Instagram profili**: profil bağlantısını yapıştırınca videoları YouTube kanalındaki gibi listelenir; seçerek ya da toplu indirilir. Uygulama içinden Instagram girişi ister. Hesabınız kısıtlanmasın diye liste aralıklı gelir ve en çok 1.000 gönderiye bakılır.
 - **Düzenle'de oynatıcı ve zaman çizgisi**: kare şeridi, ses dalgası, sahne ve bölüm işaretleri, atılacak sessizlikler. Kesit uçları sürüklenir, çizgi yakınlaştırılır, klavyeyle kullanılır.
+- **Parça listesi**: videodan birden çok yer seçin, sıralayın, bölün; tek dosya ya da ayrı dosyalar olsun. "Hızlı kes" yeniden kodlamadan, kaliteyi bozmadan keser (başlangıç birkaç saniye öne kayabilir).
+- Ses temizliğine gürültü azaltma, altyazıya kutulu ve tek tek sözcük görünümü eklendi. Dökümde cümleye tıklayınca oynatma oraya gider; art arda yinelenen sözcükler bulunup seçilerek çıkarılır. Alt çubuk yeni dosyanın süresini ve yaklaşık boyutunu yazar.
+- **Kanal kıyası**: izlenen 2-5 kanalın abone değişimi, yüklediği video sayısı ve ortanca izlenmesi 7, 28, 90 gün ve tümü için yan yana. Ölçüm yetmiyorsa "ölçüm az" yazar.
+- **Kanal kaydetme ve kapak panosu**: kanal not ve etiketle saklanır; kaydedilen kapaklar büyük dizilir, 2-4 tanesi yan yana kıyaslanır. İkisi de yedeğe girer.
+- Karttaki göz düğmesi videonun ayrıntısını küçük pencerede açar; yayın tarihi kesin videolarda saatlik ortalama izlenme yazar. "Başlık ve kapak" ekranında konu aranır, rakip kapaklar sizinkinin yanına dizilir.
 - **Klip fikirleri**: uzun videonun en çok tekrar izlenen yerlerinden ve bölümlerinden 15-90 saniyelik adaylar; döküm varsa cümle sınırından kesilir.
 - **Saatli indirme ve dosya adı**: indirmeye saat verilir, dosyanın adı indirmeden önce yazılır. Videofly açık kalmalıdır; kapalıyken saati geçen iş açılışta başlar.
 - İzlenen kanal bildiriminin ölçütü seçilir: kaç kat, saatte kaç izlenme, başlıkta hangi sözcük. Abone geçmişi 7, 28, 90 gün ve tümü olarak, video işaretleriyle çizilir.
