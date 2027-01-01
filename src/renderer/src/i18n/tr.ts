@@ -308,9 +308,9 @@ export const tr = {
   research: {
     reportViews: { label: 'Rapor bölümü', videos: 'Videolar', works: 'Ne tutuyor', audit: 'Denetim', hooks: 'Açılışlar', sponsors: 'Sponsorlar' },
     reportStats: {
-      views: 'ortanca izlenme', recent: (shorts: boolean) => `son 30 günde ${shorts ? 'Shorts' : 'video'}`, atLeast: (n: number) => `en az ${n}`,
-      bestLength: (band: string) => `en iyi süre: ${band}`, sample: (n: number) => `${n} videonun ortancası`,
-      likes: 'ortanca beğeni', comments: 'ortanca yorum', shares: 'ortanca paylaşım', saves: 'ortanca kaydetme', engagement: 'ortanca etkileşim'
+      views: 'Ortanca izlenme', recent: (shorts: boolean) => `Son 30 günde ${shorts ? 'Shorts' : 'video'}`, atLeast: (n: number) => `en az ${n}`,
+      bestLength: (band: string) => `En iyi süre: ${band}`, sample: (n: number) => `${n} videonun ortancası`,
+      likes: 'Ortanca beğeni', comments: 'Ortanca yorum', shares: 'Ortanca paylaşım', saves: 'Ortanca kaydetme', engagement: 'Ortanca etkileşim'
     },
     report: {
       switch: 'Rapor görünümü', thisVideo: 'Bu video', channelMedian: 'Kanal ortancası',
@@ -497,7 +497,7 @@ export const tr = {
     coverChanged: (title: string, ago: string) => `Kapak değişti (${ago}): ${title}`,
     niche: {
       views: 'Niş sonuçları', term: 'Sözcük', termMedian: 'Ortanca izlenme', termRecent: 'Son 30 günde yükleme',
-      statMedian: 'ortanca izlenme', statRatio: 'takipçi başına izlenme', statSeen: 'aramalarda görülen video',
+      statMedian: 'Ortanca izlenme', statRatio: 'Takipçi başına izlenme', statSeen: 'Aramalarda görülen video',
       title: 'Niş bul', intro: 'Konuyu ve ona yakın aramaları tarar, sonuçlardaki kanalları toplar. En çok 7 arama yapılır, biraz sürer.',
       field: 'Konu', go: 'Ara', similar: 'Benzer kanalları bul',
       loading: (term: string) => `“${term}” için aramalar yapılıyor, bu bir dakikayı bulabilir…`,

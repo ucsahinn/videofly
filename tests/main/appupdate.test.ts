@@ -31,6 +31,7 @@ interface Options {
   /** İndirme adresinin davranışı. */
   download?: 'ok' | 'tampered' | 'truncated' | 'foreign'
   auto?: boolean
+  editing?: () => boolean
   launch?: (file: string, args: string[]) => Promise<void>
 }
 
@@ -73,6 +74,7 @@ async function setup(options: Options = {}) {
     current: '1.0.0', dir, releaseUrl: `${base}/latest`, allow: (url) => url.startsWith(`${base}/`),
     auto: () => options.auto ?? true, emit: (u) => events.push(u), log: () => undefined,
     flush: () => calls.push('flush'), quit: () => calls.push('quit'),
+    editing: options.editing,
     launch: options.launch ?? (async (file, args) => void calls.push(`launch ${file} ${args.join(' ')}`))
   })
   updaters.push(updater)
@@ -116,6 +118,18 @@ describe('uygulama güncellemesi', () => {
     await updater.check()
     await updater.settled()
     expect(updater.get().state).toBe('ready')
+  })
+
+  it('doğrulama sırasında başlayan düzenleme kurulumla kesilmez', async () => {
+    let editing = true
+    const { updater, calls } = await setup({ editing: () => editing })
+    await updater.check()
+    await updater.settled()
+    expect(await updater.install()).toMatchObject({ ok: false })
+    expect(calls).toEqual([])
+    expect(updater.get().state).toBe('ready')
+    editing = false
+    expect(await updater.install()).toMatchObject({ ok: true })
   })
 
   it('yeni sürümü indirir, doğrular ve sessiz kurulumu başlatıp kapanır', async () => {

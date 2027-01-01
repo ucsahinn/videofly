@@ -37,7 +37,12 @@ export interface Review {
 }
 
 /** Pencere kapansa da kaybolmayan düzenleme. */
-export interface KeptEdit { form: EditForm; review: Review }
+export interface KeptEdit {
+  form: EditForm
+  review: Review
+  /** Düzeltmeleri taşıyan iş: başarıyla bitince silinirler. */
+  job?: string
+}
 
 /** Verilmezse indirmenin saklanan düzenlemesi silinir. */
 export function keepEdit(all: Record<string, KeptEdit>, id: string, kept?: KeptEdit): Record<string, KeptEdit> {
@@ -76,13 +81,25 @@ function spread(tokens: string[], from: number, to: number, drop: Clip[]): Capti
   })
 }
 
-/** Sözcük sayısı aynıysa zamanlar korunur; değiştiyse cümlenin süresi eşit bölünür; boşsa cümle atılır. */
+/** Sözcük sayısı aynıysa zamanlar korunur; değiştiyse yalnız değişen yerin süresi eşit bölünür; boşsa cümle atılır. */
 export function editSentence(words: CaptionWord[], text: string, drop: Clip[] = []): CaptionWord[] {
   const tokens = text.trim().split(/\s+/).filter(Boolean)
   if (tokens.length === words.length) return words.map((w, i) => ({ ...w, text: tokens[i]! }))
-  const first = words[0]
-  if (!first || !tokens.length) return []
-  return spread(tokens, first.start, words.at(-1)!.end, drop)
+  if (!words.length || !tokens.length) return []
+  const shared = Math.min(words.length, tokens.length)
+  let head = 0
+  while (head < shared && tokens[head] === words[head]!.text) head++
+  let tail = 0
+  while (tail < shared - head && tokens.at(-1 - tail) === words.at(-1 - tail)!.text) tail++
+  // Yalnız sözcük eklendiyse süresini komşusuyla bölüşür.
+  if (head + tail === words.length) head ? head-- : tail--
+  const from = words.slice(head, words.length - tail)
+  const changed = tokens.slice(head, tokens.length - tail)
+  return [
+    ...words.slice(0, head),
+    ...(changed.length ? spread(changed, from[0]!.start, from.at(-1)!.end, drop) : []),
+    ...(tail ? words.slice(-tail) : [])
+  ]
 }
 
 /** Okunan aralık (yoksa bütün video) istenen kesiti kapsıyor mu. */
@@ -127,6 +144,14 @@ function merge(ranges: Clip[], clip: Clip): Clip[] {
   return out
 }
 
+/** Cümledeki sözcüğün düzeltilmiş yazıdaki yeri: aynı ses birden çok geçiyorsa kaçıncı olduğu sayılır. */
+function tokenAt(tokens: string[], sentence: CaptionWord[], n: number): number {
+  const text = bare(sentence[n]!.text)
+  if (tokens.length === sentence.length && bare(tokens[n]!) === text) return n
+  const same = tokens.flatMap((token, i) => (bare(token) === text ? [i] : []))
+  return same[Math.min(same.length - 1, sentence.slice(0, n).filter((w) => bare(w.text) === text).length)] ?? -1
+}
+
 export interface CutPlan {
   /** Videodan çıkarılacak aralıklar, kaynak saniyesi. */
   drop: Clip[]
@@ -162,11 +187,8 @@ export function cutPlan({ sentences, texts, cut, fillers, clip, duration }: {
     const sentence = sentences[i]!
     const tokens = (texts[i] ?? '').trim().split(/\s+/)
     // Seçilen dolgu sesi yazıdan da çıkar; kalan sözcüklerin zamanı kaymaz.
-    for (const word of sentence.filter((w) => chosen.has(w))) {
-      const at = tokens.findIndex((token) => bare(token) === bare(word.text))
-      if (at >= 0) tokens.splice(at, 1)
-    }
-    return editSentence(sentence.filter((w) => !chosen.has(w)), tokens.join(' '), drop).filter((w) => !clip || within(w, clip))
+    const gone = new Set(sentence.flatMap((word, n) => (chosen.has(word) ? [tokenAt(tokens, sentence, n)] : [])))
+    return editSentence(sentence.filter((w) => !chosen.has(w)), tokens.filter((_, n) => !gone.has(n)).join(' '), drop).filter((w) => !clip || within(w, clip))
   })
   const removed = drop.reduce((sum, r) => sum + r.end - r.start, 0)
   const all = drop.length > 0 && ((visible.length > 0 && visible.every((i) => cut.includes(i))) || bounds.end - bounds.start - removed < 1)

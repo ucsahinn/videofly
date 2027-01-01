@@ -107,6 +107,7 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
     stale,
     /** Silinecek bir düzeltme ya da seçim var. */
     changed: edited || cutting,
+    edited,
     /** Eski düzeltmeler bu kesite uygulanamaz; sessizce atılmadan gönderilmez. */
     blocked: stale && ((editable && edited) || cutting),
     visible,

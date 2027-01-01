@@ -30,7 +30,7 @@
 - Kaydedilen videolara aşama (fikir, yazılıyor, çekildi, yayında) ve etiket verilir.
 - Niş sonuçları takipçi başına izlenmeye göre sıralanır, 10 binden az takipçili kanallara süzülür. Nişteki en çok 12 kanalın son videolarından, kendi ortancasının en az 2 katı izlenenler listelenir.
 - **TikTok hesabı**: son videoların izlenme, beğeni, yorum, paylaşım, kaydetme ve ses bilgisi. Takipçi sayısı okunmaz, hesap izlemeye alınmaz.
-- En çok 10 videonun sponsor satırları, etiketleri ve hashtag'leri tek özette.
+- En çok 10 videonun sponsor satırları, etiketleri ve konu etiketleri tek özette.
 - Google Trends'te 2-5 sözcük kıyası, dönem seçimi (7 gün ile 5 yıl arası) ve yükselen aramalar.
 - İzlenen kanalların takipçi geçmişi: günde en çok bir ölçüm, uygulama açıkken.
 - En yüksek katlı 3 videonun açılışı yan yana karşılaştırılır. Dökümde konuşma hızı görünür.
@@ -39,6 +39,7 @@
 - Yayın hazırlığı: başlık ve kapak çeşitleri, süre rozeti, önerilen video ve televizyon önizlemesi, hedef sözcük denetimi, açıklama şablonları, metnin okunma süresi, kapağa logo.
 - **Düzenle** ekleri: altyazıyı işlemeden önce düzeltme, dökümde seçilen cümleleri videodan çıkarma, 1:1 ve 4:5, açılış yazısı, altyazı boyu ve yeri, atılacak en kısa sessizlik, kırpma önizlemesi.
 - **İndirme** ekleri: geçmiş (listeden kaldırılan bağlantı da hatırlanır, kapatılabilir), sıra değiştirme, işler bitince uyutma ya da kapatma, dosya adı kalıpları, FLAC, MKV, canlı yayını baştan kaydetme.
+- **Yenilenen ekranlar**: Araştır'da her araç kendi sekmesinde durur, listeler kapak duvarı ya da satır olarak açılır. Düzenle'de solda önizleme, sağda ayarlar bulunur; pencere kapansa da yaptığınız düzeltmeler uygulama açık kaldıkça durur.
 - Çok uzun bir bağlantı içeren liste uygulamayı dondurabiliyordu; düzeldi.
 
 ## 1.2.1

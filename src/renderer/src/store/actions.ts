@@ -125,6 +125,13 @@ export async function installUpdate(): Promise<void> {
   toast(starting, { sticky: true })
   try {
     if ((await api().installAppUpdate()).ok) return
+    // Dosya doğrulanırken bir düzenleme başladı: o bitince yeniden denenir.
+    if (editsRunning(useStore.getState())) {
+      installing = false
+      accepted = now.update?.version
+      useStore.setState((s) => ({ toasts: s.toasts.filter((t) => t.text !== starting) }))
+      return void toast(dict().update.afterEdits)
+    }
   } catch {
     // IPC bağlantısı kesilirse de düğme yeniden kullanılabilsin.
   }
@@ -152,6 +159,9 @@ export function followUpdate(): void {
       if (busy) return
       accepted = undefined
       void installUpdate()
+    } else if (state === 'available') {
+      // İnen dosya bu arada kaybolmuş: onay durduğu için yeniden indirilir.
+      void checkUpdate()
     } else if (state === 'error' || state === 'idle') {
       accepted = undefined
       toast(dict().update.other)
@@ -163,6 +173,11 @@ export function followUpdate(): void {
   if (!offered || !version || version === asked || dialog) return
   asked = version
   useStore.setState({ dialog: { type: 'update' } })
+}
+
+/** "Sonra": önceden verilmiş onayı da geri alır. */
+export function postponeUpdate(): void {
+  accepted = undefined
 }
 
 export function acceptUpdate(): void {

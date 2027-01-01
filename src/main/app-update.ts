@@ -108,6 +108,8 @@ export interface AppUpdaterDeps extends ReleaseSource {
   auto: () => boolean
   emit: (update: AppUpdate) => void
   log: (message: string) => void
+  /** Kapanışta yarıda kesilecek bir düzenleme sürüyor. */
+  editing?: () => boolean
   launch?: (file: string, args: string[]) => Promise<void>
   /** Kurulum başlamadan hemen önce durum diske yazılır. */
   flush: () => void
@@ -287,6 +289,11 @@ export class AppUpdater {
         throw new EngineError('unknown', 'kurulum dosyası indirildikten sonra değişmiş ya da silinmiş')
       }
       if (this.stopped.signal.aborted) throw new EngineError('unavailable', 'uygulama kapanıyor')
+      // Doğrulama saniyeler sürer; bu arada başlayan düzenleme kesilmez.
+      if (this.deps.editing?.()) {
+        this.installing = false
+        return { ok: false, error: { code: 'unavailable', detail: 'düzenleme sürüyor' } }
+      }
       this.deps.flush()
       await (this.deps.launch ?? launchDetached)(ready.file, INSTALL_ARGS)
     } catch (e) {

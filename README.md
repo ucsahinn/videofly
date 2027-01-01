@@ -33,7 +33,7 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
 4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
 5. **Takip.** "Takip" ekranına kanal ya da liste bağlantısı ekleyin. Videofly açıkken (tepside de olabilir) belirlediğiniz aralıkla bakar; varsayılan bir saattir.
-6. **Araştır.** YouTube kanalı ya da videosu, TikTok hesabı ya da sözcük yazın. Listede patlayan videolar üsttedir; "İncele" ile ayrıntısına bakın, "Bu anı kes" ile o bölümü indirin. Katlar Videofly'ın tahminidir, YouTube'un puanı değildir.
+6. **Araştır.** YouTube kanalı ya da videosu, TikTok hesabı ya da sözcük yazın. Listede patlayan videolar üsttedir; başlığına ya da kapağına basıp ayrıntısına bakın, "Bu anı kes" ile o bölümü indirin. Katlar Videofly'ın tahminidir, YouTube'un puanı değildir.
 7. **Düzenle.** Biten indirmenin "Diğer işlemler" menüsünden açılır.
 
 ![Liste seçimi](docs/gorseller/liste-secimi.png)

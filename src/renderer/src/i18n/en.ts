@@ -296,9 +296,9 @@ export const en: Dict = {
   research: {
     reportViews: { label: 'Report section', videos: 'Videos', works: 'What works', audit: 'Checks', hooks: 'Openings', sponsors: 'Sponsors' },
     reportStats: {
-      views: 'median views', recent: (shorts: boolean) => `${shorts ? 'Shorts' : 'videos'} in the last 30 days`, atLeast: (n: number) => `${n}+`,
-      bestLength: (band: string) => `best length: ${band}`, sample: (n: number) => `median of ${n} videos`,
-      likes: 'median likes', comments: 'median comments', shares: 'median shares', saves: 'median saves', engagement: 'median engagement'
+      views: 'Median views', recent: (shorts: boolean) => `${shorts ? 'Shorts' : 'Videos'} in the last 30 days`, atLeast: (n: number) => `${n}+`,
+      bestLength: (band: string) => `Best length: ${band}`, sample: (n: number) => `median of ${n} videos`,
+      likes: 'Median likes', comments: 'Median comments', shares: 'Median shares', saves: 'Median saves', engagement: 'Median engagement'
     },
     report: {
       switch: 'Report view', thisVideo: 'This video', channelMedian: 'Channel median',
@@ -485,7 +485,7 @@ export const en: Dict = {
     coverChanged: (title: string, ago: string) => `Cover changed (${ago}): ${title}`,
     niche: {
       views: 'Niche results', term: 'Words', termMedian: 'Median views', termRecent: 'Uploads in the last 30 days',
-      statMedian: 'median views', statRatio: 'views per follower', statSeen: 'videos seen in searches',
+      statMedian: 'Median views', statRatio: 'Views per follower', statSeen: 'Videos seen in searches',
       title: 'Find a niche', intro: 'Searches the topic and searches close to it, then collects the channels in the results. Up to 7 searches, so it takes a while.',
       field: 'Topic', go: 'Search', similar: 'Find similar channels',
       loading: (term: string) => `Searching for “${term}”, this can take up to a minute…`,

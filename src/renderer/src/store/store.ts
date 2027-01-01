@@ -174,7 +174,11 @@ export function applyEvent(event: AppEvent): void {
       useStore.setState({ watched: state.watched.filter((w) => w.id !== event.id) })
       break
     case 'edit':
-      useStore.setState({ edits: { ...state.edits, [event.job.id]: event.job } })
+      useStore.setState({
+        edits: { ...state.edits, [event.job.id]: event.job },
+        // Yarıda kalan işin düzeltmeleri kaybolmaz; yenisi yazıldıysa o da durur.
+        ...(event.job.status === 'done' && state.reviews[event.job.downloadId]?.job === event.job.id && { reviews: keepEdit(state.reviews, event.job.downloadId) })
+      })
       break
     case 'accounts': {
       const before = new Set(state.accounts.filter((a) => a.connected).map((a) => a.site))

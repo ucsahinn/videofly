@@ -111,6 +111,51 @@ describe('güncelleme hazır bildirimi', () => {
   })
 })
 
+describe('güncelleme onayı', () => {
+  beforeEach(async () => {
+    // Önceki sınamadan kalan kurulum beklemesi yeni modülle sıfırlanır.
+    vi.resetModules()
+  })
+  const load = async (api: Partial<VideoflyApi>) => {
+    const actions = await import('../../src/renderer/src/store/actions')
+    const { useStore: store } = await import('../../src/renderer/src/store/store')
+    const { setApi: set } = await import('../../src/renderer/src/api')
+    set(api as VideoflyApi)
+    store.setState({ update: { state: 'downloading', version: '4.0.0' }, edits: {}, drafting: [], dialog: null, toasts: [] })
+    return { ...actions, store }
+  }
+  it('"Sonra" onayı geri alır', async () => {
+    const installAppUpdate = vi.fn()
+    const { acceptUpdate, postponeUpdate, followUpdate, store } = await load({ installAppUpdate })
+    acceptUpdate()
+    postponeUpdate()
+    store.setState({ update: { state: 'ready', version: '4.0.0' } })
+    followUpdate()
+    expect(installAppUpdate).not.toHaveBeenCalled()
+  })
+  it('onaylanan dosya kaybolursa yeniden indirilir', async () => {
+    const checkAppUpdate = vi.fn().mockResolvedValue({ ok: true, value: { state: 'downloading', version: '4.0.0' } })
+    const { acceptUpdate, followUpdate, store } = await load({ checkAppUpdate })
+    acceptUpdate()
+    store.setState({ update: { state: 'available', version: '4.0.0' } })
+    followUpdate()
+    expect(checkAppUpdate).toHaveBeenCalledTimes(1)
+  })
+  it('doğrulama sırasında başlayan düzenleme beklenir', async () => {
+    const job = { id: 'e1', downloadId: 'd1', title: 'x', status: 'running', progress: 0 } as const
+    const installAppUpdate = vi.fn()
+    const { installUpdate, followUpdate, store } = await load({ installAppUpdate })
+    store.setState({ update: { state: 'ready', version: '4.0.0' } })
+    installAppUpdate.mockImplementationOnce(async () => (store.setState({ edits: { e1: job } }), { ok: false }))
+    await installUpdate()
+    expect(store.getState().toasts.map((item) => item.text)).toEqual([t.update.afterEdits])
+    installAppUpdate.mockResolvedValue({ ok: true })
+    store.setState({ edits: {} })
+    followUpdate()
+    expect(installAppUpdate).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('tanılama', () => {
   const say = (result: Diagnostic, proxy = '') => explain(t, result, proxy)
   it('sorunsuz sonuçta iş ve düğme yoktur', () => {

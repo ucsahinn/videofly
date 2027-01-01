@@ -124,6 +124,34 @@ describe('gönderilmemiş düzeltmeler', () => {
   it('dolgu çıkıp sözcük sayısı değişince yeni sözcükler çıkarılan araya düşmez', () => {
     const sentences = captionSentences(words([['bir', 0, 1], ['ııı', 1, 5], ['iki.', 5, 6]]))
     const plan = cutPlan({ sentences, texts: ['bir tane ııı daha iki.'], cut: [], fillers: [sentences[0]![1]!], clip: undefined, duration: 6 })
-    expect(plan.words.map((w) => [w.text, w.start, w.end])).toEqual([['bir', 0, 0.5], ['tane', 0.5, 1], ['daha', 5, 5.5], ['iki.', 5.5, 6]])
+    expect(plan.words.map((w) => [w.text, w.start, w.end])).toEqual([['bir', 0, 1 / 3], ['tane', 1 / 3, 2 / 3], ['daha', 2 / 3, 1], ['iki.', 5, 6]])
+    const all = cutPlan({ sentences, texts: ['tek ııı çift üç dört.'], cut: [], fillers: [sentences[0]![1]!], clip: undefined, duration: 6 })
+    expect(all.words.map((w) => [w.text, w.start, w.end])).toEqual([['tek', 0, 0.5], ['çift', 0.5, 1], ['üç', 5, 5.5], ['dört.', 5.5, 6]])
+  })
+
+  it('aynı dolgu sesi iki kez geçiyorsa seçilen çıkar', () => {
+    const sentences = captionSentences(words([['ııı', 0, 1], ['ben', 1, 2], ['ııı', 2, 3], ['geldim.', 3, 4]]))
+    for (const text of ['ııı ben ııı geldim.', 'ııı ben ııı eve geldim.']) {
+      const plan = cutPlan({ sentences, texts: [text], cut: [], fillers: [sentences[0]![2]!], clip: undefined, duration: 4 })
+      expect(plan.words.slice(0, 2).map((w) => [w.text, w.start])).toEqual([['ııı', 0], ['ben', 1]])
+      expect(plan.words.at(-1)!.text).toBe('geldim.')
+    }
+  })
+
+  it('kesitin başını aşan cümleye eklenen sözcükler kaybolmaz', () => {
+    const sentences = captionSentences(words([['bir', 8, 9], ['iki', 9, 10], ['üç', 10, 11], ['dört', 11, 12]]))
+    const plan = cutPlan({ sentences, texts: ['bir iki üç dört beş altı'], cut: [], fillers: [], clip: { start: 10, end: 12 }, duration: 20 })
+    expect(plan.words.map((w) => w.text)).toEqual(['üç', 'dört', 'beş', 'altı'])
+  })
+
+  it('düzeltmeler ancak onları taşıyan iş başarıyla bitince silinir', () => {
+    const job = { id: 'e1', downloadId: 'a', title: 'x', progress: null }
+    useStore.setState({ edits: {}, reviews: { a: { ...kept, job: 'e1' } } })
+    applyEvent({ type: 'edit', job: { ...job, status: 'error' } })
+    applyEvent({ type: 'edit', job: { ...job, id: 'e2', status: 'done' } })
+    expect(useStore.getState().reviews.a).toBeDefined()
+    applyEvent({ type: 'edit', job: { ...job, status: 'done' } })
+    expect(useStore.getState().reviews.a).toBeUndefined()
+    useStore.setState({ edits: {} })
   })
 })

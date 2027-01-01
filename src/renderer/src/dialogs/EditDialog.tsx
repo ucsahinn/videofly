@@ -82,6 +82,8 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const cuttable = info.hasAudio
   const review = useCaptionDraft(id, request.clip, { editable: rules.transcribe && form.burn, duration: info.duration, kept: restored?.review })
   useEffect(() => {
+    // Yeni okuma bitene kadar eski düzeltmeler durur.
+    if (review.draft.status !== 'done') return
     useStore.setState((s) => ({ reviews: keepEdit(s.reviews, id, review.kept && { form, review: review.kept }) }))
   }, [form, review.draft])
   const shape: Shape = form.shape ?? '9:16'
@@ -98,8 +100,9 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     set({ output, ...(output === 'gif' && tooLong && { clip: { start, end: Math.min(total, start + GIF_SECONDS) } }) })
   }
 
-  const submit = () => (blocked ? undefined : run(() => api().edit(cutRequest(id, form, source, review.words, cuts)), true))
-  /** `spent`: saklanan düzeltmeler bu işe girdi. */
+  // Yazı düzeltmesi bu çıktıya girmiyorsa saklı kalır.
+  const submit = () => (blocked ? undefined : run(() => api().edit(cutRequest(id, form, source, review.words, cuts)), !!review.words || (!!cuts && !review.edited)))
+  /** `spent`: saklanan düzeltmeler bu işe girdi; iş başarıyla bitince silinir. */
   const run = async (start: () => ReturnType<VideoflyApi['edit']>, spent = false) => {
     if (sending) return
     setSending(true)
@@ -107,7 +110,12 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
       const result = await start()
       if (!result.ok) return setError(result.error.code)
       // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
-      useStore.setState((s) => ({ edits: { [result.value.id]: result.value, ...s.edits }, dialog: null, ...(spent && { reviews: keepEdit(s.reviews, id) }) }))
+      useStore.setState((s) => {
+        const edits = { [result.value.id]: result.value, ...s.edits }
+        const kept = s.reviews[id]
+        const over = edits[result.value.id]!.status === 'done'
+        return { edits, dialog: null, ...(spent && kept && { reviews: keepEdit(s.reviews, id, over ? undefined : { ...kept, job: result.value.id }) }) }
+      })
     } catch {
       setError('unknown')
     } finally {

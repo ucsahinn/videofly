@@ -45,13 +45,14 @@ try {
   step('trendler')
 
   await search('minecraft hayatta kalma')
-  await page.getByText(/aradığınız bütün sözcükler geçiyor/).waitFor()
-  step('sözcük raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
+  await button('Arama ilgisi').waitFor()
+  step('sözcük raporu', (await page.locator('.report > .stats').first().innerText()).replace(/\s+/g, ' '))
   await shot('8-sozcuk')
 
   await search(channel)
-  await page.locator('.videos .video:visible').first().waitFor()
-  step('kanal raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
+  await button('Kanalı izle').waitFor()
+  await page.locator('.cover-wall > li:visible').first().waitFor()
+  step('kanal raporu', (await page.locator('.report .stats').first().innerText()).replace(/\s+/g, ' '))
   await shot('1-kanal')
   await button('Kanalı izle').click()
   await button('İzlemeyi bırak').first().waitFor()
@@ -74,13 +75,16 @@ try {
     throw null
   }
 
-  const top = page.locator('.videos .video:visible').first()
+  const top = page.locator('.cover-wall > li:visible').first()
   const picked = await top.locator('h3').innerText()
-  await top.getByRole('button', { name: 'İncele' }).click()
+  await top.locator('h3 button').click()
   const refused = page.getByText('YouTube şu an doğrulama istiyor')
-  await page.locator('.video-hero').or(refused).first().waitFor()
-  if (await refused.count()) throw new Error('YouTube bu bağlantıdan doğrulama istiyor: biraz bekleyip yeniden deneyin')
-  step('video raporu', `${picked}: ${(await page.locator('.summary').first().innerText()).replace(/\s+/g, ' ')}`)
+  const arrived = async (locator) => {
+    await locator.first().or(refused.first()).first().waitFor()
+    if (await refused.count()) throw new Error('YouTube bu bağlantıdan doğrulama istiyor: biraz bekleyip yeniden deneyin')
+  }
+  await arrived(page.locator('.video-hero'))
+  step('video raporu', `${picked}: ${(await page.locator('.report .stats').first().innerText()).replace(/\s+/g, ' ')}`)
   for (let tries = 0; tries < 3 && (await page.getByText('bilgilerini şu an vermedi').count()); tries++) {
     step('YouTube eksik verdi, yeniden deneniyor')
     await sleep(8000)
@@ -89,10 +93,12 @@ try {
   }
   await shot('2-video')
 
-  await button('Dökümü getir').click()
+  await button('Yorumlar').click()
   await button('Yorumları getir').click()
-  await page.locator('.lines li').first().waitFor()
-  await page.locator('.comments li').first().waitFor()
+  await arrived(page.locator('.comments li'))
+  await button('Döküm').click()
+  await button('Dökümü getir').click()
+  await arrived(page.locator('.lines li'))
   const lines = await page.locator('.lines li').allInnerTexts()
   assert.deepEqual(lines.filter((l, i) => l === lines[i - 1]), [], 'döküm satırı yineleniyor')
   step('döküm ve yorumlar', `${await page.locator('.lines li').count()} satır, ${await page.locator('.comments li').count()} yorum`)
@@ -100,6 +106,7 @@ try {
   await shot('3-dokum')
 
   // Tek tık: anı indirir, bitince altyazılı dikey dosyayı kendisi yapar.
+  await button('En çok izlenen anlar').click()
   await page.getByRole('button', { name: /^Dikey kes/ }).first().click()
   let item
   for (const end = Date.now() + 240_000; Date.now() < end; await sleep(500)) {

@@ -207,7 +207,8 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
     }
     if (typed) setTitle(typed)
     useStore.setState({ trialCover: undefined, trialTitle: undefined })
-    if (flat) return openTool('trial')
+    // Video raporu kendi sekmesini açar; başlangıç ekranının aracı değişmez.
+    if (flat) return current ? undefined : openTool('trial')
     setOpen(true)
     requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }))
   }, [made, typed, flat])

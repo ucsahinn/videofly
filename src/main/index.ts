@@ -347,6 +347,7 @@ async function main(): Promise<void> {
           notifyUpdate(update)
         },
         log,
+        editing: () => editing.size > 0,
         flush: () => store.flush(),
         quit: () => app.quit()
       })

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Dialog } from '../components/Dialog'
 import { useT } from '../i18n'
-import { acceptUpdate } from '../store/actions'
+import { acceptUpdate, postponeUpdate } from '../store/actions'
 import { useStore } from '../store/store'
 
 /** Yeni sürüm sorusu; indirme arkada sürerken de sorulur. */
@@ -14,14 +14,18 @@ export function UpdateDialog({ onClose }: { onClose: () => void }) {
     if (gone) onClose()
   }, [gone])
   if (gone) return null
+  const later = () => {
+    postponeUpdate()
+    onClose()
+  }
   return (
     <Dialog
       title={t.update.ask(update.version ?? '')}
       size="small"
-      onClose={onClose}
+      onClose={later}
       footer={
         <>
-          <button type="button" className="button" data-autofocus onClick={onClose}>{t.update.later}</button>
+          <button type="button" className="button" data-autofocus onClick={later}>{t.update.later}</button>
           <button type="button" className="button is-primary" onClick={acceptUpdate}>{t.update.accept}</button>
         </>
       }
