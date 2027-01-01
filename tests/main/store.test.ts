@@ -37,7 +37,7 @@ describe('saklama', () => {
   })
   it('her ayar kaydedilir ve yeniden açılınca aynı döner', () => {
     const changed: Settings = {
-      language: 'en', theme: 'light', folder: 'D:\\Videolarım', subfolderPerSite: true, subfolderPerCollection: false,
+      language: 'en', theme: 'light', folder: 'D:\\Videolarım', subfolderPerSite: true, subfolderPerCollection: false, fileName: 'date-channel', keepHistory: false,
       preset: {
         kind: 'audio', quality: 720, compat: 'universal', audioFormat: 'opus',
         subtitles: { enabled: true, langs: ['de'], auto: true, embed: false }, audioLangs: ['en'],

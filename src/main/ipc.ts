@@ -18,6 +18,7 @@ import { parseHttpUrl, SITE_IDS } from './lib/urls'
 import type { Queue } from './queue'
 import type { Edits } from './edits'
 import type { Ideas } from './ideas'
+import type { Ranks } from './ranks'
 import type { SubtitleSearch } from './subtitle-search'
 import type { Research } from './research'
 import type { ShortcutService } from './shortcuts'
@@ -34,6 +35,7 @@ export interface IpcDeps {
   research: Research
   edits: Edits
   ideas: Ideas
+  ranks: Ranks
   subtitles: SubtitleSearch
   accounts: Accounts
   sites: SiteWindows
@@ -170,7 +172,16 @@ export function registerIpc(deps: IpcDeps): void {
   handle('trends', () => deps.research.trends())
   handle('researchNiche', (term) => deps.research.researchNiche(text(term, 200)))
   handle('keywordInterest', (term, geo) => deps.research.keywordInterest(text(term, 200), text(geo, 10)))
-  handle('searchRank', (url, terms) => deps.research.searchRank(text(url, 4000), ids(terms)))
+  handle('expandKeyword', (term) => deps.research.expandKeyword(text(term, 200)))
+  handle('searchRank', async (url, terms, title) => {
+    const link = text(url, 4000)
+    const result = await deps.research.searchRank(link, ids(terms))
+    if (result.ok) deps.ranks.record(link, typeof title === 'string' ? title : '', result.value)
+    return result
+  })
+  handle('rankTracks', () => ({ ok: true, value: deps.ranks.list() }))
+  handle('trackRank', (id, daily) => deps.ranks.track(text(id, 20), daily === true))
+  handle('removeRank', (id) => deps.ranks.remove(text(id, 20)))
   handle('showsAds', (url) => deps.research.showsAds(text(url, 4000)))
   handle('viewHistory', (id) => deps.research.viewHistory(text(id, 40)))
   handle('videoFrame', (id, at) => deps.research.videoFrame(text(id, 200), at))
@@ -217,6 +228,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('showEdit', (jobId) => deps.edits.showResult(jobId))
 
   handle('saveIdea', (video) => deps.ideas.save(video))
+  handle('updateIdea', (id, patch) => deps.ideas.update(text(id, 20), object(patch)))
   handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
   handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))
   handle('searchSubtitles', (query) => deps.subtitles.search(text(query, 200)))

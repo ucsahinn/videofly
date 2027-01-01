@@ -1,7 +1,7 @@
 /** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". */
 import { videoIdOf } from '../lib/discover'
 import { medianViews, withMultiples } from '@shared/insights'
-import type { AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
+import type { RankTrack, AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
 import { still } from './thumbs'
 
 const HOUR = 3_600_000
@@ -89,8 +89,9 @@ export function seedIdeas(name: string): Idea[] {
 type ResearchApi = Pick<
   VideoflyApi,
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
-  | 'editInfo' | 'edit' | 'transcribe' | 'cancelEdit' | 'showEdit' | 'splitChapters'
-  | 'saveIdea' | 'noteIdea' | 'removeIdea' | 'searchSubtitles'
+  | 'editInfo' | 'edit' | 'transcribe' | 'captionDraft' | 'captionWords' | 'cancelEdit' | 'showEdit' | 'splitChapters'
+  | 'expandKeyword' | 'rankTracks' | 'trackRank' | 'removeRank'
+  | 'saveIdea' | 'noteIdea' | 'updateIdea' | 'removeIdea' | 'searchSubtitles'
   | 'researchNiche' | 'keywordInterest' | 'searchRank' | 'showsAds' | 'viewHistory' | 'videoFrame' | 'saveImage'
 >
 
@@ -98,6 +99,13 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
   const name = params.get('scene') ?? 'busy'
   let watched = seedWatched(name)
   const jobs = new Map<string, EditJob>()
+  let tracks: RankTrack[] = [{
+    id: 'abcdefghijk', url: 'https://www.youtube.com/watch?v=abcdefghijk', title: 'Ormanda tek başıma kulübe kurdum', daily: true,
+    terms: [
+      { term: 'kulübe yapımı', points: [31, 24, 18, 19, 12, 9].map((position, i) => ({ at: Date.now() - (5 - i) * 24 * HOUR, position })) },
+      { term: 'ahşap ev', points: [null, null, 44].map((position, i) => ({ at: Date.now() - (2 - i) * 24 * HOUR, position })) }
+    ]
+  }]
   let abort: (() => void) | undefined
   let stopNiche: (() => void) | undefined
   let stopRank: (() => void) | undefined
@@ -206,6 +214,33 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     splitChapters: async (id, output) => {
       if (name === 'error') return fail('unknown')
       return start({ id: `j${Date.now()}`, downloadId: id, title: `Bölümler (${output.toUpperCase()})`, status: 'running', progress: 0 }, 'D:\\Bolumler')
+    },
+    captionDraft: async (id) => start({ id: `j${Date.now()}`, downloadId: id, title: 'Altyazı taslağı', status: 'running', progress: 0 }, ''),
+    captionWords: async () => ok('Ormanda tek başıma bir kulübe kurdum. Bu ilk gece çok soğuktu.'.split(' ').map((text, i) => ({ start: i * 0.5, end: i * 0.5 + 0.4, text }))),
+    expandKeyword: async (term) => {
+      await wait(name === 'slow' ? 4000 : 600)
+      if (name === 'error') return fail('network')
+      if (name === 'empty' || !term) return ok([])
+      return ok([
+        ...['nasıl yapılır', 'neden pahalı', 'kaç liraya çıkar'].map((s) => ({ term: `${term} ${s}`, group: 'question' as const })),
+        ...['ahşap', 'bahçe', 'çatı', 'doğa', 'ev', 'fiyat', 'izolasyon', 'plan', 'soba', 'zemin'].map((s) => ({ term: `${term} ${s}`, group: 'letter' as const }))
+      ])
+    },
+    rankTracks: async () => ok(name === 'empty' ? [] : tracks),
+    trackRank: async (id, daily) => {
+      tracks = tracks.map((t) => (t.id === id ? { ...t, daily } : t))
+      const track = tracks.find((t) => t.id === id)
+      return track ? ok(track) : fail('unknown')
+    },
+    removeRank: async (id) => {
+      tracks = tracks.filter((t) => t.id !== id)
+    },
+    updateIdea: async (id, patch) => {
+      const old = ideas.find((i) => i.id === id)
+      if (!old || name === 'error') return fail('unknown')
+      const idea: Idea = { ...old, stage: patch.stage === null ? undefined : patch.stage ?? old.stage, tags: patch.tags ?? old.tags }
+      keep(idea)
+      return ok(idea)
     },
     saveIdea: async (video) => {
       await wait(name === 'slow' ? 2000 : 150)

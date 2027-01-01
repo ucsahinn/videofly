@@ -5,7 +5,7 @@ import { isLangCode } from './engine/args'
 type Obj = Record<string, unknown>
 export const isObject = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-const AUDIO: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav']
+const AUDIO: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav', 'flac']
 
 const oneOf = <T>(values: readonly T[], v: unknown, fallback: T): T => (values.includes(v as T) ? (v as T) : fallback)
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback)
@@ -59,7 +59,7 @@ export function toProxy(v: unknown, fallback: string): string {
 export function defaultSettings(folder: string, language: 'tr' | 'en'): Settings {
   return {
     language, theme: 'system', folder,
-    subfolderPerSite: false, subfolderPerCollection: true,
+    subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true,
     preset: toPreset(DEFAULT_PRESET),
     concurrent: 3, speedLimitKBps: 0, proxy: '',
     watchClipboard: false, autoDownloadClipboard: false,
@@ -78,6 +78,8 @@ export function applySettings(current: Settings, patch: unknown): Settings {
     folder: absolutePath(p.folder) ? p.folder : current.folder,
     subfolderPerSite: bool(p.subfolderPerSite, current.subfolderPerSite),
     subfolderPerCollection: bool(p.subfolderPerCollection, current.subfolderPerCollection),
+    fileName: oneOf(['title', 'channel', 'date', 'date-channel'] as const, p.fileName, current.fileName),
+    keepHistory: bool(p.keepHistory, current.keepHistory),
     preset: p.preset === undefined ? current.preset : toPreset(p.preset, current.preset),
     concurrent: int(p.concurrent, 1, 8, current.concurrent),
     speedLimitKBps: int(p.speedLimitKBps, 0, 10_000_000, current.speedLimitKBps),

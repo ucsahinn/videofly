@@ -75,7 +75,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 const INITIAL: State = {
   downloads: {}, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
-    language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
+    language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
     closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true,
     autoUpdateApp: true,

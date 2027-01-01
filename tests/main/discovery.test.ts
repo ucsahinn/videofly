@@ -50,7 +50,7 @@ function make(options: { query?: Query; request?: WebRequest; suggestions?: stri
     onBreakout: () => undefined,
     log: (m) => logs.push(m),
     now: () => world.now,
-    pacing: { gapMs: 0 },
+    pacing: { gapMs: 0, suggestMs: 0 },
     query: async (_engines, o) => {
       targets.push(o.target)
       return (options.query ?? (async () => ({ channel_id: CHANNEL, entries: [] }) as unknown as RawInfo))(o.target, o.signal!)
@@ -64,6 +64,16 @@ const hang: Query = (_t, signal) => new Promise((_done, fail) => signal.addEvent
 const until = async (done: () => boolean) => {
   while (!done()) await new Promise((r) => setTimeout(r, 1))
 }
+
+describe('sözcük dalları', () => {
+  it('yinelenenleri ve sözcüğün kendisini atar, soruda çıkan soru kalır; yeni istek öncekini durdurur', async () => {
+    const { research } = make({ suggestions: ['Kulübe', 'kulübe nasıl yapılır', 'KULÜBE nasıl yapılır'] })
+    expect(await research.expandKeyword('kulübe')).toEqual({ ok: true, value: [{ term: 'kulübe nasıl yapılır', group: 'question' }] })
+    const first = research.expandKeyword('kulübe')
+    expect(await research.expandKeyword('')).toEqual(aborted)
+    expect(await first).toEqual(aborted)
+  })
+})
 
 describe('niş', () => {
   it('dallar yinelenmez ve en çok 6 öneri alınır', () => {

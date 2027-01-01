@@ -2,10 +2,10 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type {
-  AppEvent, ChannelResearch, KeywordInterest, KeywordResearch, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
+  AppEvent, ChannelResearch, KeywordIdea, KeywordInterest, KeywordResearch, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
   Result, Transcript, TranscriptLine, Trend, VideoResearch, WatchedChannel
 } from '@shared/types'
-import { measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
+import { fold, measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
 import { parseAds } from './ads'
 import { baseArgs, networkArgs } from './engine/args'
 import { INVISIBLE } from './engine/edit'
@@ -45,8 +45,8 @@ export interface ResearchDeps {
   pacing?: Partial<Pacing>
 }
 
-export interface Pacing { firstMs: number; everyMs: number; gapMs: number }
-const PACING: Pacing = { firstMs: 15_000, everyMs: 3_600_000, gapMs: 2_000 }
+export interface Pacing { firstMs: number; everyMs: number; gapMs: number; suggestMs: number }
+const PACING: Pacing = { firstMs: 15_000, everyMs: 3_600_000, gapMs: 2_000, suggestMs: 120 }
 
 const HOUR = 3_600_000
 const SAMPLE_GAP = HOUR / 2
@@ -180,6 +180,7 @@ export class Research {
   private current: AbortController | undefined
   private niche: AbortController | undefined
   private rank: AbortController | undefined
+  private expand: AbortController | undefined
   private readonly interest = new Map<string, KeywordInterest>()
   private readonly captions = new Map<string, Captions>()
   private readonly trendCache = new Map<string, { at: number; value: Trend[] }>()
@@ -593,6 +594,36 @@ export class Research {
     }
   }
 
+  async expandKeyword(input: string): Promise<Result<KeywordIdea[]>> {
+    this.expand?.abort()
+    const controller = (this.expand = new AbortController())
+    const term = input.trim().slice(0, 100)
+    if (!term) return cancelled
+    const signal = AbortSignal.any([controller.signal, this.quit.signal])
+    const turkish = this.settings.language === 'tr'
+    const queries = [
+      ...[...(turkish ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnopqrstuvwxyz')].map((c) => ({ query: `${term} ${c}`, group: 'letter' as const })),
+      ...(turkish ? ['nasıl', 'neden', 'nedir', 'kaç', 'hangi', 'ne zaman'].map((q) => `${term} ${q}`) : ['how', 'why', 'what is', 'when', 'which', 'can'].map((q) => `${q} ${term}`))
+        .map((query) => ({ query, group: 'question' as const }))
+    ]
+    const found = new Map<string, KeywordIdea>()
+    try {
+      // Sorular önce: aynı öneri iki kümede çıkarsa soru olarak kalır.
+      for (const { query, group } of queries.reverse()) {
+        check(signal)
+        for (const s of await this.suggestions(query, signal)) {
+          const key = fold(s)
+          if (key !== fold(term) && !found.has(key)) found.set(key, { term: s, group })
+        }
+        await this.pause(this.pacing.suggestMs, signal)
+      }
+      check(signal)
+      return { ok: true, value: [...found.values()] }
+    } catch (e) {
+      return signal.aborted ? cancelled : { ok: false, error: toFailure(e) }
+    }
+  }
+
   async keywordInterest(input: string, country: string): Promise<Result<KeywordInterest | null>> {
     const term = input.trim()
     const geo = country.trim().toUpperCase()
@@ -618,9 +649,13 @@ export class Research {
   }
 
   /** Okunamayan sözcük listede yer almaz: "bulunamadı" (null) ile karışmasın. */
-  async searchRank(input: string, words: string[]): Promise<Result<{ term: string; position: number | null }[]>> {
-    this.rank?.abort()
-    const controller = (this.rank = new AbortController())
+  async searchRank(input: string, words: string[], background = false): Promise<Result<{ term: string; position: number | null }[]>> {
+    // Günlük denetim, kullanıcının süren aramasını kesmez.
+    const controller = new AbortController()
+    if (!background) {
+      this.rank?.abort()
+      this.rank = controller
+    }
     const signal = AbortSignal.any([controller.signal, this.quit.signal])
     try {
       const url = videoUrl(input)

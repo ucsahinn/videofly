@@ -1,4 +1,4 @@
-import type { AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import type { AfterQueue, AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
 import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
 import { researchMock, seedIdeas, seedWatched } from './research'
@@ -226,7 +226,20 @@ export function createMockApi(search: string): VideoflyApi {
   // Ekran görüntüsü ve deneme için olay tetikleme.
   Object.assign(window, { vfMock: { emit } })
 
+  let after: AfterQueue = { action: 'none' }
   return {
+    reorder: async (ids, before) => {
+      const moved = downloads.filter((d) => ids.includes(d.id))
+      const rest = downloads.filter((d) => !ids.includes(d.id))
+      const at = before === null ? rest.length : rest.findIndex((d) => d.id === before)
+      downloads = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
+    },
+    setAfterQueue: async (action) => {
+      after = { action }
+      emit({ type: 'after-queue', after })
+      return { ok: true, value: after }
+    },
+    clearHistory: async () => 12,
     snapshot: async () => ({ downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)

@@ -6,7 +6,7 @@ const MB = 1024 * 1024
 const now = Date.now()
 
 export const settings: Settings = {
-  language: 'tr', theme: 'system', folder: FOLDER, subfolderPerSite: false, subfolderPerCollection: true, preset: DEFAULT_PRESET,
+  language: 'tr', theme: 'system', folder: FOLDER, subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
   concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
   closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true, autoUpdateApp: true,
   cookieSource: 'none', cookieFile: ''

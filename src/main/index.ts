@@ -20,6 +20,7 @@ import { onDomain, parseHttpUrl } from './lib/urls'
 import { clearLogs, createLogger, readLogs } from './log'
 import { Edits } from './edits'
 import { Ideas } from './ideas'
+import { Ranks } from './ranks'
 import { SubtitleSearch } from './subtitle-search'
 import { Research } from './research'
 import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
@@ -224,6 +225,10 @@ async function main(): Promise<void> {
     show: (path) => shell.showItemInFolder(path)
   })
   const ideas = new Ideas({ file: join(userData, 'ideas.json'), thumbs, emit, log })
+  const ranks = new Ranks({
+    file: join(userData, 'ranks.json'), log,
+    search: (url, terms) => research.searchRank(url, terms, true)
+  })
   const subtitles = new SubtitleSearch({
     engines, log,
     items: () => store.state.downloads,
@@ -360,7 +365,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, ideas, subtitles, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, ideas, ranks, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
@@ -396,6 +401,7 @@ async function main(): Promise<void> {
     queue.shutdown()
     edits.shutdown()
     research.stop()
+    ranks.stop()
     subtitles.stop()
     killAll()
     throttle.close()
@@ -412,6 +418,7 @@ async function main(): Promise<void> {
     subscriptions.stop()
     edits.shutdown()
     research.stop()
+    ranks.stop()
     subtitles.stop()
     clipboardWatcher.set(false)
     sites.closeAll()

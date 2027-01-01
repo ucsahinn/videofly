@@ -4,7 +4,7 @@
 export type Quality = 'best' | number
 /** max: kaynaktaki en iyi görüntü, codec fark etmez. universal: H.264 + AAC MP4, her cihazda açılır. */
 export type Compat = 'max' | 'universal'
-export type AudioFormat = 'original' | 'mp3' | 'm4a' | 'opus' | 'wav'
+export type AudioFormat = 'original' | 'mp3' | 'm4a' | 'opus' | 'wav' | 'flac'
 
 export interface Preset {
   kind: 'video' | 'audio'
@@ -18,6 +18,10 @@ export interface Preset {
   embedThumbnail: boolean
   saveThumbnail: boolean
   sponsorBlock: boolean
+  /** mkv: görüntü yeniden kodlanmadan MKV'ye konur. Yoksa auto. */
+  container?: 'auto' | 'mkv'
+  /** Canlı yayın, site izin veriyorsa baştan kaydedilir. */
+  liveFromStart?: boolean
 }
 
 export type Status =
@@ -154,7 +158,12 @@ export interface EditRequest {
   id: string
   clip?: Clip
   /** 9:16 (1080x1920). blur: tam görüntü, arkada bulanık dolgu. crop: ortadan (position 0-1, soldan sağa) kırpma. */
-  vertical?: { mode: 'blur' | 'crop'; position: number }
+  vertical?: { mode: 'blur' | 'crop'; position: number; /** Yoksa 9:16. 1:1 1080x1080, 4:5 1080x1350. */ shape?: '9:16' | '1:1' | '4:5' }
+  /** Açılışta ilk 4 saniye üstte duran yazı; en çok 80 karakter. */
+  headline?: string
+  /** Kullanıcının düzelttiği sözcükler: verilirse döküm yapılmaz. Zamanlar kaynak dosyanın saniyesi. */
+  words?: CaptionWord[]
+  captionLook?: { size: 's' | 'm' | 'l'; place: 'bottom' | 'middle' | 'top' }
   /** Dosyanın içindeki ya da yanındaki altyazıyı görüntüye işler. */
   burnSubtitles?: boolean
   /** Altyazı yoksa konuşmadan, uygulamayla gelen whisper.cpp ile bilgisayarda çıkarılır. burnSubtitles ile birlikte anlamlıdır. */
@@ -163,12 +172,15 @@ export interface EditRequest {
   captionStyle?: 'lines' | 'words'
   /** Uzun sessizlikleri atar. */
   cutSilence?: boolean
+  /** cutSilence için en kısa sessizlik, 0,3-3 saniye; yoksa bugünkü değer. */
+  silenceGap?: number
   /** Ses düzeyini -14 LUFS'a getirir. */
   loudness?: boolean
   /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
   output: 'mp4' | 'mp3' | 'gif'
 }
-export type EditSteps = Omit<EditRequest, 'id' | 'clip'>
+export interface CaptionWord { start: number; end: number; text: string }
+export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words'>
 export interface EditJob {
   id: string; downloadId: string; title: string
   status: 'running' | 'done' | 'error' | 'cancelled'
@@ -192,7 +204,12 @@ export interface AddRequest {
   /** İndirme bitince kendiliğinden uygulanacak düzenleme ("Dikey kes"). Altyazı bulunamazsa onsuz yapılır. */
   then?: EditSteps
 }
-export interface AddResult { added: string[]; duplicates: { url: string; existingId: string }[]; invalid: number }
+export interface AddResult { added: string[]; duplicates: { url: string; existingId: string }[]; invalid: number
+  /** Daha önce inmiş, listeden kaldırılmış bağlantılar: eklenmedi; kullanıcı isterse allowDuplicate ile eklenir. */
+  seen?: { url: string; title: string; at: number }[]
+}
+/** İndirmeler ve düzenlemeler bitince yapılacak iş; uygulama kapanınca none olur. at: geri sayımın bittiği an (ms). */
+export interface AfterQueue { action: 'none' | 'sleep' | 'shutdown'; at?: number }
 /** pausedSubscriptions: yedekte açık olan, burada kapalı eklenen takipler; kullanıcı onaylarsa açılır. */
 export interface ImportResult extends AddResult { pausedSubscriptions: string[] }
 
@@ -231,6 +248,10 @@ export interface Settings {
   folder: string
   subfolderPerSite: boolean
   subfolderPerCollection: boolean
+  /** Dosya adı: başlık; kanal - başlık; tarih başlık; tarih kanal - başlık. Bilinmeyen parça atlanır. */
+  fileName: 'title' | 'channel' | 'date' | 'date-channel'
+  /** İnen bağlantılar listeden kaldırılınca da hatırlanır. */
+  keepHistory: boolean
   preset: Preset
   concurrent: number // 1-8
   speedLimitKBps: number // 0: sınırsız
@@ -360,6 +381,21 @@ export interface Idea {
   views?: number; multiple?: number; publishedAt?: number
   savedAt: number
   note: string
+  stage?: IdeaStage
+  /** En çok 10. */
+  tags?: string[]
+}
+export type IdeaStage = 'idea' | 'writing' | 'filmed' | 'published'
+/** Sözcüğün arama kutusundaki harf ve soru dalları. */
+export interface KeywordIdea { term: string; group: 'letter' | 'question' }
+/** Videonun arama sırası geçmişi; position null: o gün ilk 50 sonuçta yoktu. */
+export interface RankTrack {
+  /** Video kimliği. */
+  id: string
+  url: string; title: string
+  /** Günde bir kendiliğinden denetlenir. */
+  daily: boolean
+  terms: { term: string; points: { at: number; position: number | null }[] }[]
 }
 /** İnmiş dosyanın altyazısında bulunan satır. */
 export interface SubtitleHit { downloadId: string; title: string; start: number; text: string }
@@ -405,6 +441,7 @@ export type AppEvent =
   | { type: 'duplicate'; url: string; existingId: string }
   | { type: 'clipboard-link'; url: string; site: string }
   /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
+  | { type: 'after-queue'; after: AfterQueue }
   | { type: 'window'; maximized: boolean }
   | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'research' | 'settings' }
 
@@ -421,6 +458,11 @@ export interface VideoflyApi {
   collection(id: string, retryFailed?: boolean): Promise<Result<CollectionAnalysis>>
   /** 'choose' satırı kaldırılır, yerine video satırları gelir. */
   chooseEntries(id: string, choice: CollectionChoice): Promise<Result<AddResult>>
+  /** Bekleyen indirmeleri verilen sıraya koyar: ids, before'dan önceye (null: sona) taşınır. */
+  reorder(ids: string[], before: string | null): Promise<void>
+  /** İş yoksa 'unavailable'. Geri sayım 60 saniyedir ve 'none' ile durur. */
+  setAfterQueue(action: AfterQueue['action']): Promise<Result<AfterQueue>>
+  clearHistory(): Promise<number>
   pause(ids: string[]): Promise<void>
   resume(ids: string[]): Promise<void>
   retry(ids: string[]): Promise<void>
@@ -438,10 +480,15 @@ export interface VideoflyApi {
   cancelEdit(jobId: string): Promise<void>
   /** Bitmiş indirmenin konuşmasını yanına SRT dosyası olarak yazar; ilerleme 'edit' olayıyla gelir. Var olan dosyanın üstüne yazmaz. */
   transcribe(id: string): Promise<Result<EditJob>>
+  /** Dosya yazmadan döküm çıkarır; iş bitince sözcükler captionWords ile alınır (son 5 iş bellekte). */
+  captionDraft(id: string, clip?: Clip): Promise<Result<EditJob>>
+  captionWords(jobId: string): Promise<Result<CaptionWord[]>>
   /** Aynı video yeniden kaydedilirse not korunur, sayılar yenilenir. En çok 500. */
   saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<Result<Idea>>
   noteIdea(id: string, note: string): Promise<void>
   removeIdea(id: string): Promise<void>
+  /** tags tümünün yerine geçer; stage null kaldırır. */
+  updateIdea(id: string, patch: { stage?: IdeaStage | null; tags?: string[] }): Promise<Result<Idea>>
   /** Biten indirmelerin yan ve gömülü altyazılarında arar; en çok 200 satır. */
   searchSubtitles(query: string): Promise<Result<SubtitleHit[]>>
   showEdit(jobId: string): Promise<Result<null>>
@@ -465,8 +512,15 @@ export interface VideoflyApi {
   researchNiche(term: string): Promise<Result<NicheResearch>>
   /** geo: iki harfli ülke ya da boş (dünya). Google vermezse null. */
   keywordInterest(term: string, geo: string): Promise<Result<KeywordInterest | null>>
+  /** Sözcüğün harf ve soru dalları, yinelenmeden; yaklaşık 35 kısa istek. Yeni istek öncekini, boş metin süreni durdurur. */
+  expandKeyword(term: string): Promise<Result<KeywordIdea[]>>
+  /** Sırasına bakılmış videolar; her searchRank sonucu buraya da yazılır. */
+  rankTracks(): Promise<Result<RankTrack[]>>
+  /** Günlük denetimi açar ya da kapatır; en çok 5 video. Video önce bir kez aranmış olmalı. */
+  trackRank(id: string, daily: boolean): Promise<Result<RankTrack>>
+  removeRank(id: string): Promise<void>
   /** Videonun her sözcükte ilk 50 sonuçtaki sırası; yoksa null. En çok 5 sözcük. */
-  searchRank(url: string, terms: string[]): Promise<Result<{ term: string; position: number | null }[]>>
+  searchRank(url: string, terms: string[], title?: string): Promise<Result<{ term: string; position: number | null }[]>>
   /** YouTube oturumsuz izleyiciye bu videoda reklam gösteriyor mu; anlaşılamazsa null. Kanalın kazandığını kanıtlamaz. */
   showsAds(url: string): Promise<Result<boolean | null>>
   /** İzlenen kanaldaki videonun kayıtlı izlenmeleri, eskiden yeniye. */

@@ -43,7 +43,7 @@ function make(options: { dir?: string; query?: (target: string, signal: AbortSig
     onBreakout: (v) => breakouts.push(v),
     log: () => undefined,
     now: () => world.now,
-    pacing: { gapMs: 0 },
+    pacing: { gapMs: 0, suggestMs: 0 },
     query: async (_engines, o) => (options.query ?? (async () => ({ channel_id: CHANNEL, channel: 'Kanal', entries: [] }) as unknown as RawInfo))(o.target, o.signal!)
   }
   const research = new Research(deps)

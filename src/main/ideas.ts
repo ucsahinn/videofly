@@ -1,7 +1,8 @@
 /** Fikirler: araştırmada kaydedilen videolar ve notları; kendi dosyasında, her alanı doğrulanarak saklanır. */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { AppEvent, Idea, Result } from '@shared/types'
+import type { AppEvent, Idea, IdeaStage, Result } from '@shared/types'
+import { fold } from '@shared/insights'
 import { parseHttpUrl, onDomain } from './lib/urls'
 import { isObject } from './settings'
 import { CHANNEL_ID, channelLink } from './store'
@@ -22,6 +23,19 @@ type Stored = Omit<Idea, 'thumb'>
 
 const str = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, max) : undefined)
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+
+const STAGES: readonly unknown[] = ['idea', 'writing', 'filmed', 'published'] satisfies IdeaStage[]
+const stageOf = (v: unknown): IdeaStage | undefined => (STAGES.includes(v) ? (v as IdeaStage) : undefined)
+/** Yalnız büyük-küçük harfi ayrı olan etiketler tek sayılır. */
+function tagsOf(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const tags = new Map<string, string>()
+  for (const raw of v) {
+    const tag = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, 40) : ''
+    if (tag && !tags.has(fold(tag)) && tags.size < 10) tags.set(fold(tag), tag)
+  }
+  return tags.size ? [...tags.values()] : undefined
+}
 
 /** Yalnız YouTube kanal adresi kalır. */
 function channelOf(v: unknown): string | undefined {
@@ -47,7 +61,8 @@ function toIdea(raw: unknown): Stored | undefined {
   }
   const optional = {
     author: str(raw.author, 200), channelUrl: channelOf(raw.channelUrl),
-    views: num(raw.views), multiple: num(raw.multiple), publishedAt: num(raw.publishedAt)
+    views: num(raw.views), multiple: num(raw.multiple), publishedAt: num(raw.publishedAt),
+    stage: stageOf(raw.stage), tags: tagsOf(raw.tags)
   }
   return { ...idea, ...Object.fromEntries(Object.entries(optional).filter(([, v]) => v !== undefined)) }
 }
@@ -118,6 +133,20 @@ export class Ideas {
     if (!this.persist()) {
       if (old) this.items.set(old.id, old)
       else this.items.delete(idea.id)
+      return { ok: false, error: { code: 'file_access', detail: 'Fikir kaydedilemedi' } }
+    }
+    return { ok: true, value: this.changed(idea) }
+  }
+
+  update(id: string, patch: Record<string, unknown>): Result<Idea> {
+    const old = this.items.get(id)
+    if (!old) return { ok: false, error: { code: 'unavailable', detail: 'Fikir bulunamadı' } }
+    const idea = { ...old }
+    if ('stage' in patch) idea.stage = stageOf(patch.stage)
+    if ('tags' in patch) idea.tags = tagsOf(patch.tags)
+    this.items.set(id, idea)
+    if (!this.persist()) {
+      this.items.set(id, old)
       return { ok: false, error: { code: 'file_access', detail: 'Fikir kaydedilemedi' } }
     }
     return { ok: true, value: this.changed(idea) }
