@@ -78,6 +78,17 @@ try {
   await shot('home')
   await button('Diğer işlemler').first().click()
   await page.getByRole('menuitem', { name: 'Düzenle', exact: true }).click()
+  // Oynatıcı gerçek dosyayı vf-media üstünden çalar: süre ilerler, atlama yerini bulur.
+  await page.waitForFunction(() => document.querySelector('.player video')?.readyState >= 2, undefined, { timeout: 20_000 })
+  const clock = () => page.locator('.player video').evaluate((v) => v.currentTime)
+  await page.locator('.player video').evaluate((v) => { v.currentTime = 4 })
+  await page.waitForFunction(() => { const v = document.querySelector('.player video'); return !v.seeking && Math.abs(v.currentTime - 4) < 0.1 })
+  const from = await clock()
+  await page.locator('.player-play').click()
+  await page.waitForFunction((t) => document.querySelector('.player video').currentTime > t + 0.3, from)
+  await page.locator('.player-play').click()
+  await page.locator('.tlx-strip:not([data-state])').waitFor({ timeout: 30_000 })
+  await shot('player')
   await page.locator('#edit-tab-shape').click()
   await page.getByLabel('Bulanık dolgu').check()
   await page.locator('#edit-tab-captions').click()
@@ -119,6 +130,32 @@ try {
   const vertical = files().find((f) => f.includes('klip') && f.includes('dikey'))
   assert.ok(vertical, files().join(', '))
   assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', join(downloads, vertical)], { encoding: 'utf8' }), /1080,1920/)
+  // Parçalar verilen sırayla ayrı dosyalara, sonra kayıpsız tek dosyaya.
+  const length = (f) => Number(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(downloads, f)], { encoding: 'utf8' }))
+  const render = async (request, count) => {
+    const before = new Set(files())
+    const job = await call('edit', { id: 'ornek', output: 'mp4', ...request })
+    assert.ok(job.ok, JSON.stringify(job))
+    const fresh = () => files().filter((f) => !before.has(f) && f.endsWith('.mp4') && !f.includes('.vf-'))
+    await until(() => fresh().length >= count && !files().some((f) => f.includes('.vf-')), 'parça dosyaları oluşmadı')
+    return fresh().sort()
+  }
+  const parts = [{ start: 4, end: 6 }, { start: 0, end: 1 }]
+  const apart = await render({ parts, separate: true }, 2)
+  assert.deepEqual(apart.map((f) => Math.round(length(f))), [2, 1], apart.join(', '))
+  const [whole] = await render({ parts, lossless: true }, 1)
+  assert.ok(length(whole) > 2.5, `${whole}: ${length(whole)}`)
+  // Saatli indirme saatinden önce başlamaz, saati gelince iner; verilen ad dosyaya yazılır.
+  const startAt = Date.now() + 4000
+  await call('add', { text: `http://127.0.0.1:${server.address().port}/saatli.mp4`, startAt, fileTitle: 'Gece videosu' })
+  const timed = async () => (await call('snapshot')).downloads.find((d) => d.url.endsWith('/saatli.mp4'))
+  await page.waitForTimeout(1500)
+  // Ad ve süre önceden öğrenilir; indirme başlamaz.
+  assert.ok(['queued', 'analyzing'].includes((await timed()).status), (await timed()).status)
+  const late = await until(async () => { const d = await timed(); return ['done', 'error'].includes(d.status) && d }, 'saatli indirme bitmedi')
+  assert.equal(late.status, 'done', JSON.stringify(late.error))
+  assert.ok(late.finishedAt >= startAt && late.filePath.includes('Gece videosu'), JSON.stringify(late))
+  await call('remove', [late.id], false)
   const frame = await call('videoFrame', 'ornek', 2)
   assert.match(frame.value ?? '', /^data:image\/jpeg;base64,/)
   await button('Diğer işlemler').first().click()

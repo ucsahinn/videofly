@@ -10,6 +10,13 @@
 - **Kaydedilenler** aşamalara ayrılmış bir pano oldu; kartlar sürüklenerek ya da menüden taşınır.
 - İndirilenler listede ya da ızgarada görünür, sekmeler sayılıdır. Ayarlarda arama yapılır.
 - **Düzenle** sekmeli, tam pencere bir düzenleyici; kapak yapıcıda kare şeridi ve YouTube'daki gerçek boy önizleme var.
+- **Instagram profili**: profil bağlantısını yapıştırınca videoları YouTube kanalındaki gibi listelenir; seçerek ya da toplu indirilir. Uygulama içinden Instagram girişi ister. Hesabınız kısıtlanmasın diye liste aralıklı gelir ve en çok 1.000 gönderiye bakılır.
+- **Düzenle'de oynatıcı ve zaman çizgisi**: kare şeridi, ses dalgası, sahne ve bölüm işaretleri, atılacak sessizlikler. Kesit uçları sürüklenir, çizgi yakınlaştırılır, klavyeyle kullanılır.
+- **Klip fikirleri**: uzun videonun en çok tekrar izlenen yerlerinden ve bölümlerinden 15-90 saniyelik adaylar; döküm varsa cümle sınırından kesilir.
+- **Saatli indirme ve dosya adı**: indirmeye saat verilir, dosyanın adı indirmeden önce yazılır. Videofly açık kalmalıdır; kapalıyken saati geçen iş açılışta başlar.
+- İzlenen kanal bildiriminin ölçütü seçilir: kaç kat, saatte kaç izlenme, başlıkta hangi sözcük. Abone geçmişi 7, 28, 90 gün ve tümü olarak, video işaretleriyle çizilir.
+- Video listelerinde yandan açılan süzgeçler (kat, izlenme, süre, yaş, sözcük), tek tıkla kaldırılan etiketler, üç kapak boyu ve "Gördüklerimi gizle".
+- Niş sonuçlarında kanalın örnek videoları, abone ve ortanca izlenme sınırları.
 - Araçlara yazdığınız taslaklar başka ekrana geçince silinmez (uygulama kapanınca silinir).
 
 ## 1.3.0

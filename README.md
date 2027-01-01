@@ -31,7 +31,7 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 ## Kullanım
 
 1. **Yapıştır.** Bağlantıyı kopyalayıp pencerede Ctrl+V'ye basın ya da bağlantıyı sürükleyip bırakın; indirme başlar. Tür, kalite ve klasör alanın altındaki düğmelerden seçilir. Alana bağlantı yerine sözcük yazarsanız YouTube'da arar.
-2. **Liste ve kanal.** Oynatma listesi ya da kanal bağlantısında "Tümünü indir", "MP3 olarak indir" ya da "Seç" çıkar. Kanallar Videolar, Shorts, Canlı yayınlar ve Oynatma listeleri sekmelerine ayrılır. Seçim penceresinde arama, sıralama, "son 10 / 25 / 50" ve Shift ile aralık seçimi vardır.
+2. **Liste ve kanal.** Oynatma listesi ya da kanal bağlantısında "Tümünü indir", "MP3 olarak indir" ya da "Seç" çıkar. Instagram profili de böyle listelenir (önce Ayarlar'dan Instagram'a giriş yapın). Kanallar Videolar, Shorts, Canlı yayınlar ve Oynatma listeleri sekmelerine ayrılır. Seçim penceresinde arama, sıralama, "son 10 / 25 / 50" ve Shift ile aralık seçimi vardır.
 3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
 4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
 5. **Takip.** "Takip" ekranına kanal ya da liste bağlantısı ekleyin. Videofly açıkken (tepside de olabilir) belirlediğiniz aralıkla bakar; varsayılan bir saattir.
@@ -59,11 +59,12 @@ Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağla
 
 ## Bilgisayardan ne çıkar
 
-Videofly'ın kendi sunucusu yoktur. Araştırma için istekler yalnız YouTube, Google ve TikTok'a gider:
+Videofly'ın kendi sunucusu yoktur. Araştırma ve listeleme için istekler yalnız YouTube, Google, TikTok ve Instagram'a gider:
 
-- **YouTube:** arama, kanal ve video bilgisi, döküm, yorum, arama sırası ve izlenen kanallar. "Her gün denetle" ve takipçi geçmişi uygulama açıkken kendiliğinden istek yapar.
+- **YouTube:** arama, kanal ve video bilgisi, döküm, yorum, arama sırası ve izlenen kanallar. "Her gün denetle" ve abone geçmişi uygulama açıkken kendiliğinden istek yapar.
 - **Google:** yazdığınız sözcükler arama önerisi ve Google Trends için gönderilir.
 - **TikTok:** yazdığınız hesabın video listesi.
+- **Instagram:** yapıştırdığınız profilin gönderi listesi, uygulama içinde açtığınız oturumla.
 
 İndirme ve giriş ilgili siteye, güncelleme GitHub'a, sponsorlu bölüm çıkarma açıksa SponsorBlock'a bağlanır.
 
@@ -110,6 +111,7 @@ Son üç komuttan önce `npm run engines` ve `npm run build` gerekir. Gerçek si
 
 - Yalnız indirme hakkınız olan içerik için kullanın ve sitelerin koşullarına uyun.
 - DRM korumalı içerik desteklenmez.
+- X, Facebook ve Reddit profillerinin tamamı indirilemez; gönderi bağlantısı gerekir. Instagram profili için uygulama içinden giriş gerekir ve en çok 1.000 gönderiye bakılır.
 - Yalnız Windows.
 - Uygulama imzasız derlenir; Windows SmartScreen uyarı gösterebilir.
 

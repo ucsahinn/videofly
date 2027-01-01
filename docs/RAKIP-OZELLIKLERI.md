@@ -47,6 +47,11 @@ Durum: **var**, **yok** (nedeniyle).
 | Rastgele yorumcu seçme | TubeBuddy | Yüklenen yorumlardan | var |
 | JSON dışa aktarma | NexLev | Araştırma listeleri ve yorumlar | var |
 | Hedef sözcük denetimi | TubeBuddy, vidIQ | Kurallı denetim | var |
+| Instagram profilinden toplu indirme | 4K Video Downloader | Uygulama içi girişle liste, seçerek ya da toplu | var |
+| Zaman çizgisi, ses dalgası, sessizlik işaretleri | Descript, CapCut | Düzenle | var |
+| Klip adayları | OpusClip, vidIQ | Tekrar izlenen yerler ve bölümler, puansız | var |
+| Bildirim ölçütü seçme | NexLev, vidIQ | İzlenen kanallar: kat, hız, sözcük | var |
+| Saatli indirme | IDM, 4K Video Downloader | İndirme seçenekleri | var |
 | Açıklama şablonları | TubeBuddy | Şablon; hesaba yazmaz | var |
 | Metin süresi, kapağa logo | TubeLab, TubeBuddy | Okuma süresi, logo katmanı | var |
 | Puan (SEO, başlık, "viral") | vidIQ, TubeBuddy, 1of10 | Açık ölçütü yok; yerine kurallı denetim ve kat | yok |
@@ -56,7 +61,7 @@ Durum: **var**, **yok** (nedeniyle).
 | Sahte takipçi puanı | HypeAuditor | Dışarıdan ancak tahmin edilir, uydurulmaz | yok |
 | Açıklamadaki kırık bağlantı denetimi | TubeBuddy | Rastgele sitelere istek göndermek gerekir | yok |
 | Shorts sekmesinden izlenme | NexLev, vidIQ | YouTube o sekmede vermiyor; yalnız akıştaki Shorts'ların izlenmesi gösterilir | yok |
-| Instagram araştırması | HypeAuditor | İndirme motoru profilin video listesini alamıyor | yok |
+| Instagram araştırması (sayılar, kıyas) | HypeAuditor | Giriş yapılmış hesapla sık istek hesabı kısıtlatır; yalnız indirmek için liste alınır | yok |
 | Kart görüntüsü alma | NexLev, Viewstats | Yerine metin ve CSV alınır; ekran görüntüsünü Windows alıyor | yok |
 | Özet, başlık fikri, yorum çözümleme, koç (yapay zekâ) | hepsi | Denendi: sığan model (2B) Türkçe yorumlarda yanlış bilgi verdi. Yerine kurallı denetim ve kanal verisinden öneriler | yok |
 | Sıfırdan yapay zekâ kapağı | NexLev, vidIQ, 1of10 | Görsel model kurulum sınırına (2 GB) sığmıyor | yok |
