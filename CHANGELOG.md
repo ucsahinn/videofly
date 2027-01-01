@@ -19,6 +19,7 @@
 - **YouTube Studio dosyası**: dışa aktardığınız CSV'den çok gösterilip az tıklanan videoları bulur; dosya bilgisayardan çıkmaz.
 - Video raporunda tanıtım, indirim kodu ve bağlantılar, reklam işareti, yorumlarda sık geçenler, bölüm taslağı ve kendi RPM değerinizle gelir hesabı. Yorumlar CSV olarak alınır.
 - İzlenen kanallarda videonun izlenme çizgisi ve kapak değişikliği görünür.
+- Kurulum dosyası 230 MB'tan 413 MB'a çıktı: konuşmayı yazıya çeviren model içinde gelir.
 - Yedekten gelen takipler kapalı eklenir; başlatılıp başlatılmayacağı sorulur. Başkasından aldığınız bir yedek kendiliğinden indirme başlatamaz.
 - **Takip süzgeci**: yeni videolar başlıktaki sözcüğe ve süreye göre seçilir; atlananların sayısı yazar.
 - **Bölümlere ayır**: Düzenle penceresinde her bölüm ayrı MP4 ya da MP3 olur.
