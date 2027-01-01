@@ -464,7 +464,7 @@ export const en: Dict = {
     }
   },
   cover: {
-    title: 'Make a cover', preview: 'Cover preview', moment: (at: string) => `Frame: ${at}`, file: 'Choose an image (PNG, JPEG or WebP)', fileInstead: 'Or choose an image from your computer',
+    title: 'Make a cover', preview: 'Cover preview', moment: (at: string) => `Frame: ${at}`, file: 'Choose an image (PNG, JPEG or WebP)', fileInstead: 'Or choose an image from your computer', backToFrame: 'Back to the video frame',
     line: (n: number) => `Text, line ${n}`, position: 'Text position',
     positions: ['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'],
     size: 'Text size', colour: 'Colour', colours: { white: 'White', black: 'Black', yellow: 'Yellow' }, style: 'Text style', styles: { outline: 'Outline', band: 'Solid band' },

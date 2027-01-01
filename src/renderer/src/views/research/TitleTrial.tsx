@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { VideoResearch } from '@shared/types'
+import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { readImage } from '../../lib/cover'
 import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
@@ -85,10 +86,8 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
 
   // Yalnız son seçilen dosya gösterilir.
   useEffect(() => () => void latest.current++, [])
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
+  const choose = async (file: File) => {
     const turn = ++latest.current
-    if (!file) return
     setBad(false)
     try {
       const url = await readImage(file)
@@ -125,8 +124,7 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
           <label htmlFor="trial-title">{s.field}</label>
           <input id="trial-title" className="input" type="text" maxLength={200} value={title} dir="auto" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
           <p className="hint">{s.chars(length)}{length > 100 && `. ${s.tooLong}`}</p>
-          <label htmlFor="trial-cover">{s.cover}</label>
-          <input id="trial-cover" type="file" accept={COVER_TYPES.join(',')} onChange={(e) => void choose(e)} />
+          <FilePick label={s.cover} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(file)} />
           {bad && <p className="hint" role="alert">{s.badFile}</p>}
           <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
           <p className="hint">{s.local}</p>

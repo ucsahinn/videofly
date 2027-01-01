@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState } from 'react'
+import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { parseStudio, STUDIO_BYTES, studioLists, type StudioData, type StudioRow } from '../../lib/studio'
@@ -14,9 +15,7 @@ export function Studio() {
   const [bad, setBad] = useState(false)
   const [all, setAll] = useState(false)
 
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
+  const choose = async (file: File) => {
     const parsed = file.size <= STUDIO_BYTES ? parseStudio(await file.text().catch(() => '')) : null
     setData(parsed ?? undefined)
     setBad(!parsed)
@@ -45,10 +44,7 @@ export function Studio() {
     <Fold title={w.title}>
       <p>{w.export}</p>
       <p className="hint">{w.local}</p>
-      <label className="rpm">
-        <span>{w.file}</span>
-        <input type="file" accept=".csv,text/csv" onChange={(e) => void choose(e)} />
-      </label>
+      <FilePick label={w.file} accept=".csv,text/csv" onPick={(file) => void choose(file)} />
       {bad && <p role="alert">{w.bad}</p>}
       {data && (
         <>

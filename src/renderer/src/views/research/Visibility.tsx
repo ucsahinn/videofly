@@ -4,6 +4,7 @@ import { api } from '../../api'
 import { useLang, useT } from '../../i18n'
 import { recentViews } from '../../lib/analysis'
 import { videoIdOf } from '../../lib/discover'
+import { recoverFocus } from '../../lib/focus'
 import { formatAgo } from '../../lib/format'
 import { compact, createSequencer } from '../../lib/research'
 import { Failed } from './Failed'
@@ -24,8 +25,11 @@ export function Visibility({ data }: { data: VideoResearch }) {
   const [ads, setAds] = useState<Ads>({ status: 'idle' })
   const [next] = useState(createSequencer)
 
+  useEffect(recoverFocus, [rank.status, ads.status])
+
   const search = async (event?: FormEvent) => {
     event?.preventDefault()
+    if (rank.status === 'loading') return
     const asked = [...new Set(terms.map((s) => s.trim()).filter(Boolean))]
     if (!asked.length) return
     const current = next()
@@ -57,7 +61,7 @@ export function Visibility({ data }: { data: VideoResearch }) {
             <input key={i} className="input" type="text" maxLength={200} value={term} aria-label={w.term(i + 1)} placeholder={w.term(i + 1)} autoComplete="off" onChange={(e) => setTerms(terms.map((old, j) => (j === i ? e.target.value : old)))} />
           ))}
         </div>
-        <button type="submit" className="button is-small" disabled={rank.status === 'loading' || !terms.some((s) => s.trim())}>{w.go}</button>
+        <button type="submit" className="button is-small" disabled={!terms.some((s) => s.trim())} aria-disabled={rank.status === 'loading' || undefined}>{w.go}</button>
       </form>
       {rank.status === 'loading' && (
         <div className="research-loading">

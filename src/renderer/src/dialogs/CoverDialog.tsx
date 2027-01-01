@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { FilePick } from '../components/FilePick'
 import { api } from '../api'
 import { Dialog } from '../components/Dialog'
 import { useLang, useT } from '../i18n'
@@ -93,9 +94,7 @@ export function CoverDialog({ id }: { id?: string }) {
     void document.fonts.load(`700 ${text.size}px ${font}`).then(draw, () => undefined)
   }, [image, text])
 
-  const choose = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
+  const choose = async (file: File) => {
     next()
     setSaved(undefined)
     try {
@@ -166,10 +165,12 @@ export function CoverDialog({ id }: { id?: string }) {
           <input type="range" min={0} max={Math.max(0, Math.floor(duration) - 1)} value={at} aria-valuetext={formatDuration(at)} onChange={(e) => { setSaved(undefined); setAt(Number(e.target.value)) }} />
         </label>
       )}
-      <label className="cover-field">
-        <span>{id ? c.fileInstead : c.file}</span>
-        <input type="file" accept={COVER_TYPES.join(',')} onChange={(e) => void choose(e)} />
-      </label>
+      <FilePick
+        label={id ? c.fileInstead : c.file}
+        accept={COVER_TYPES.join(',')}
+        clear={id ? { label: c.backToFrame, onClear: () => { next(); setSaved(undefined); setProblem(undefined); setLocal(undefined) } } : undefined}
+        onPick={(file) => void choose(file)}
+      />
       {text.lines.map((line, i) => (
         <label key={i} className="cover-field">
           <span>{c.line(i + 1)}</span>

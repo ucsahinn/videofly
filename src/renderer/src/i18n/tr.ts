@@ -476,7 +476,7 @@ export const tr = {
     }
   },
   cover: {
-    title: 'Kapak yap', preview: 'Kapak önizlemesi', moment: (at: string) => `Kare: ${at}`, file: 'Görsel seçin (PNG, JPEG ya da WebP)', fileInstead: 'Ya da bilgisayardan bir görsel seçin',
+    title: 'Kapak yap', preview: 'Kapak önizlemesi', moment: (at: string) => `Kare: ${at}`, file: 'Görsel seçin (PNG, JPEG ya da WebP)', fileInstead: 'Ya da bilgisayardan bir görsel seçin', backToFrame: 'Videonun karesine dön',
     line: (n: number) => `Yazı, ${n}. satır`, position: 'Yazının yeri',
     positions: ['Sol üst', 'Üst orta', 'Sağ üst', 'Sol orta', 'Orta', 'Sağ orta', 'Sol alt', 'Alt orta', 'Sağ alt'],
     size: 'Yazı boyutu', colour: 'Renk', colours: { white: 'Beyaz', black: 'Siyah', yellow: 'Sarı' }, style: 'Yazı biçimi', styles: { outline: 'Kenar çizgisi', band: 'Düz şerit' },

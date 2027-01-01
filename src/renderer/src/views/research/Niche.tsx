@@ -23,13 +23,16 @@ export function Niche() {
   useEffect(() => {
     if (!reveal) return
     useNiche.setState({ reveal: false })
-    requestAnimationFrame(() => root.current?.scrollIntoView({ block: 'start' }))
+    requestAnimationFrame(() => {
+      root.current?.scrollIntoView({ block: 'start' })
+      root.current?.querySelector('summary')?.focus({ preventScroll: true })
+    })
   }, [reveal])
   useEffect(recoverFocus, [loading])
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    void findNiche(field)
+    if (!loading) void findNiche(field)
   }
 
   const copy = () => {
@@ -43,7 +46,7 @@ export function Niche() {
         <p className="hint">{n.intro}</p>
         <form className="inline-form" onSubmit={submit}>
           <input className="input" type="text" maxLength={200} value={field} aria-label={n.field} placeholder={n.field} autoComplete="off" onChange={(e) => setField(e.target.value)} />
-          <button type="submit" className="button" disabled={!field.trim() || loading}>{n.go}</button>
+          <button type="submit" className="button" disabled={!field.trim()} aria-disabled={loading || undefined}>{n.go}</button>
         </form>
         {loading && (
           <div className="research-loading">

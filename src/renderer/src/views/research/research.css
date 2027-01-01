@@ -195,6 +195,13 @@
   overflow-wrap: anywhere;
 }
 
+.watch-body .watch-change {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .watch-body p[data-tone='error'] {
   color: var(--error);
 }
