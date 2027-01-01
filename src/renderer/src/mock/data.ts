@@ -1,4 +1,4 @@
-import { DEFAULT_PRESET, type Account, type CollectionEntry, type Download, type ErrorCode, type Settings, type SiteId, type Subscription } from '@shared/types'
+import { DEFAULT_PRESET, type Account, type CollectionEntry, type Download, type ErrorCode, type SavedChannel, type Settings, type SiteId, type Subscription } from '@shared/types'
 import { still } from './thumbs'
 
 export const FOLDER = 'C:\\Users\\Deniz\\Downloads\\Videofly'
@@ -211,5 +211,14 @@ export function subscriptions(name: string): Subscription[] {
     { ...base, id: 's2', url: 'https://www.youtube.com/playlist?list=a', title: 'Anadolu Yolculuğu, tüm bölümler', thumb: still(0), lastCheckedAt: now - 3 * 3600000, downloadedCount: 12, preset: { ...DEFAULT_PRESET, quality: 1080 }, folder: `${FOLDER}\\Gezi` },
     { ...base, id: 's3', url: 'https://vimeo.com/sahne', site: 'vimeo', title: 'Sahne Kayıtları 🎻', thumb: still(7), enabled: false, downloadedCount: 3, preset: audio },
     { ...base, kind: 'channel', sections: ['videos'], id: 's4', url: 'https://www.instagram.com/atolye', site: 'instagram', title: 'atolye.sohbetleri', downloadedCount: 0, lastCheckedAt: now - 26 * 3600000, error: { code: 'login_required', detail: '' } }
+  ]
+}
+
+export function seedSavedChannels(name: string): SavedChannel[] {
+  if (name === 'empty') return []
+  const day = 86_400_000
+  return [
+    { id: '@kuzeyatolyesi', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(3), followers: 48_200, medianViews: 91_000, savedAt: now - 2 * day, note: 'Açılışta sonucu gösteriyor, sonra başa dönüyor.', tags: ['kulübe', 'açılış'] },
+    { id: 'UCaaaaaaaaaaaaaaaaaaaaaa', url: 'https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa', title: 'Ege’de Yelken Günlüğü', thumb: still(1), medianViews: 12_400, savedAt: now - 40 * day, note: '' }
   ]
 }

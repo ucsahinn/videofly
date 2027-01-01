@@ -1,6 +1,6 @@
-import type { AfterQueue, AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
+import type { AfterQueue, AddRequest, AddResult, AppEvent, AppUpdate, CollectionAnalysis, Diagnostic, Download, Result, SavedChannel, Settings, Shortcuts, Subscription, VideoAnalysis, VideoflyApi } from '@shared/types'
 import { extractLinks } from '../lib/links'
-import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
+import { accounts as seedAccounts, channelEntries, entries, FOLDER, makeDownload, scene, seedSavedChannels, settings as seedSettings, subscriptions as seedSubscriptions, TITLES } from './data'
 import { researchMock, seedIdeas, seedWatched } from './research'
 import { still } from './thumbs'
 
@@ -240,7 +240,33 @@ export function createMockApi(search: string): VideoflyApi {
 
   // ?seen=ms: panodan ya da site penceresinden gelen, daha önce inmiş bağlantı.
   if (params.has('seen')) setTimeout(() => emit({ type: 'seen', url: 'https://www.youtube.com/watch?v=eski', title: 'Ormanda kulübe, ilk gece', at: Date.now() - 40 * 86_400_000 }), Number(params.get('seen')))
+  let savedChannels = seedSavedChannels(name)
+  const keepChannel = (item: SavedChannel) => {
+    savedChannels = savedChannels.some((c) => c.id === item.id) ? savedChannels.map((c) => (c.id === item.id ? item : c)) : [item, ...savedChannels]
+    emit({ type: 'saved-channel', item })
+    return ok(item)
+  }
+  const noChannel: Result<never> = { ok: false, error: { code: 'unknown', detail: 'mock' } }
   return {
+    saveChannel: async (channel) => {
+      if (name === 'error') return noChannel
+      const id = channel.url.slice(channel.url.lastIndexOf('/') + 1).toLowerCase()
+      return keepChannel(savedChannels.find((c) => c.id === id) ?? { ...channel, id, thumb: still(2), note: '', savedAt: Date.now() })
+    },
+    noteSavedChannel: async (id, note) => {
+      const old = savedChannels.find((c) => c.id === id)
+      if (name === 'error') throw new Error('mock')
+      if (old) keepChannel({ ...old, note })
+    },
+    updateSavedChannel: async (id, patch) => {
+      const old = savedChannels.find((c) => c.id === id)
+      return old && name !== 'error' ? keepChannel({ ...old, tags: patch.tags ?? old.tags }) : noChannel
+    },
+    removeSavedChannel: async (id) => {
+      savedChannels = savedChannels.filter((c) => c.id !== id)
+      emit({ type: 'saved-channel-removed', id })
+    },
+    restoreSavedChannel: async (channel) => keepChannel(channel),
     reorder: async (ids, before) => {
       const moved = downloads.filter((d) => ids.includes(d.id))
       const rest = downloads.filter((d) => !ids.includes(d.id))
@@ -254,7 +280,7 @@ export function createMockApi(search: string): VideoflyApi {
       return { ok: true, value: after }
     },
     clearHistory: async () => 12,
-    snapshot: async () => ({ after, downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
+    snapshot: async () => ({ after, downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), savedChannels, accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -365,7 +391,7 @@ export function createMockApi(search: string): VideoflyApi {
     // Dolgu sesleri ve duraklamalar olan döküm.
     captionWords: async () => ok([
       ['Ormanda', 0, 0.5], ['tek', 0.6, 0.9], ['başıma', 1, 1.5], ['ııı', 1.7, 2.4], ['kulübe', 2.6, 3.1], ['kurdum.', 3.2, 3.9],
-      ['Şey', 5.2, 5.6], ['bu', 6.4, 6.7], ['ilk', 6.8, 7.1], ['gece', 7.2, 7.7], ['çok', 7.8, 8.1], ['soğuktu.', 8.2, 9],
+      ['Şey', 5.2, 5.6], ['bu', 6, 6.3], ['bu', 6.4, 6.7], ['ilk', 6.8, 7.1], ['gece', 7.2, 7.7], ['çok', 7.8, 8.1], ['soğuktu.', 8.2, 9],
       ['Um,', 110, 110.6], ['sabah', 111, 111.5], ['ateş', 111.6, 112], ['yaktım.', 112.1, 113]
     ].map(([text, start, end]) => ({ text: String(text), start: Number(start), end: Number(end) }))),
     openSite: async (site) => {

@@ -23,6 +23,7 @@ import type { Ideas } from './ideas'
 import type { Ranks } from './ranks'
 import type { SubtitleSearch } from './subtitle-search'
 import type { Research } from './research'
+import type { SavedChannels } from './saved-channels'
 import type { ShortcutService } from './shortcuts'
 import { isObject, toPreset } from './settings'
 import { strings } from './strings'
@@ -38,6 +39,7 @@ export interface IpcDeps {
   edits: Edits
   media: Media
   ideas: Ideas
+  savedChannels: SavedChannels
   ranks: Ranks
   afterQueue: AfterQueueRunner
   subtitles: SubtitleSearch
@@ -118,6 +120,7 @@ export function registerIpc(deps: IpcDeps): void {
     subscriptions: store.state.subscriptions.map(toPublicSub),
     watched: deps.research.list(),
     ideas: deps.ideas.list(),
+    savedChannels: deps.savedChannels.list(),
     accounts: deps.accounts.list(),
     settings: store.state.settings,
     engine: deps.engine.get(),
@@ -251,6 +254,11 @@ export function registerIpc(deps: IpcDeps): void {
   handle('updateIdea', (id, patch) => deps.ideas.update(text(id, 20), object(patch)))
   handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
   handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))
+  handle('saveChannel', (channel) => deps.savedChannels.save(channel))
+  handle('updateSavedChannel', (id, patch) => deps.savedChannels.update(text(id, 200), object(patch)))
+  handle('noteSavedChannel', (id, note) => deps.savedChannels.note(text(id, 200), text(note, 2000)))
+  handle('removeSavedChannel', (id) => deps.savedChannels.remove(text(id, 200)))
+  handle('restoreSavedChannel', (channel) => deps.savedChannels.restore(channel))
   handle('searchSubtitles', (query) => deps.subtitles.search(text(query, 200)))
 
   handle('openSite', (id) => deps.sites.open(site(id)))
@@ -278,7 +286,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (target.canceled || !target.filePath) return { ok: true, value: null }
     try {
-      await exportData(store, links ? 'links' : 'backup', target.filePath, deps.ideas.list())
+      await exportData(store, links ? 'links' : 'backup', target.filePath, deps.ideas.list(), deps.savedChannels.list())
       return { ok: true, value: target.filePath }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -291,7 +299,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (!path) return { ok: true, value: null }
     try {
-      const value = await importData({ store, queue, emit: deps.emit, updateSettings: deps.updateSettings, ideas: deps.ideas }, path)
+      const value = await importData({ store, queue, emit: deps.emit, updateSettings: deps.updateSettings, ideas: deps.ideas, savedChannels: deps.savedChannels }, path)
       return { ok: true, value }
     } catch (e) {
       return { ok: false, error: toFailure(e) }

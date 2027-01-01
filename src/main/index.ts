@@ -27,6 +27,7 @@ import { Ideas } from './ideas'
 import { Ranks } from './ranks'
 import { SubtitleSearch } from './subtitle-search'
 import { Research } from './research'
+import { SavedChannels } from './saved-channels'
 import { Media, MEDIA_SCHEME } from './media'
 import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
@@ -261,6 +262,7 @@ async function main(): Promise<void> {
   })
   afterQueue = powerRunner
   const ideas = new Ideas({ file: join(userData, 'ideas.json'), thumbs, emit, log })
+  const savedChannels = new SavedChannels({ file: join(userData, 'saved-channels.json'), thumbs, emit, log })
   const ranks = new Ranks({
     file: join(userData, 'ranks.json'), log,
     search: (url, terms) => research.searchRank(url, terms, true)
@@ -406,7 +408,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, media, ideas, ranks, afterQueue: powerRunner, subtitles, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, media, ideas, savedChannels, ranks, afterQueue: powerRunner, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)

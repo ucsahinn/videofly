@@ -82,7 +82,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, drafts: [], drafting: [], reviews: {}, after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
+  downloads: {}, drafts: [], drafting: [], reviews: {}, after: { action: 'none' }, subscriptions: [], ideas: [], savedChannels: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -169,6 +169,14 @@ export function applyEvent(event: AppEvent): void {
     }
     case 'idea-removed':
       useStore.setState({ ideas: state.ideas.filter((i) => i.id !== event.id) })
+      break
+    case 'saved-channel': {
+      const exists = state.savedChannels.some((c) => c.id === event.item.id)
+      useStore.setState({ savedChannels: exists ? state.savedChannels.map((c) => (c.id === event.item.id ? event.item : c)) : [event.item, ...state.savedChannels] })
+      break
+    }
+    case 'saved-channel-removed':
+      useStore.setState({ savedChannels: state.savedChannels.filter((c) => c.id !== event.id) })
       break
     case 'watched-removed':
       useStore.setState({ watched: state.watched.filter((w) => w.id !== event.id) })

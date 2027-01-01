@@ -21,13 +21,15 @@ export interface IdeaDeps {
 /** Görselsiz kayıt: görsel adresi her seferinde kimlikten kurulur. */
 type Stored = Omit<Idea, 'thumb'>
 
-const str = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, max) : undefined)
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+export const str = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() ? v.slice(0, max) : undefined)
+export const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
+/** Takvimin dışına taşan an, tarihi yazıya çeviren her yeri düşürür. */
+export const dateOf = (v: unknown): number | undefined => (num(v) !== undefined && (v as number) <= 8.64e15 ? (v as number) : undefined)
 
 const STAGES: readonly unknown[] = ['idea', 'writing', 'filmed', 'published'] satisfies IdeaStage[]
 const stageOf = (v: unknown): IdeaStage | undefined => (STAGES.includes(v) ? (v as IdeaStage) : undefined)
 /** Yalnız büyük-küçük harfi ayrı olan etiketler tek sayılır. */
-function tagsOf(v: unknown): string[] | undefined {
+export function tagsOf(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined
   const tags = new Map<string, string>()
   for (const raw of v) {
@@ -38,7 +40,7 @@ function tagsOf(v: unknown): string[] | undefined {
 }
 
 /** Yalnız YouTube kanal adresi kalır. */
-function channelOf(v: unknown): string | undefined {
+export function channelOf(v: unknown): string | undefined {
   const url = typeof v === 'string' && v.length <= 300 ? parseHttpUrl(v) : null
   if (!url || !onDomain(url.hostname, 'youtube.com')) return undefined
   const [first, second] = url.pathname.split('/').filter(Boolean)
@@ -56,12 +58,12 @@ function toIdea(raw: unknown): Stored | undefined {
     id: raw.id,
     url: short ? `https://www.youtube.com/shorts/${raw.id}` : `https://www.youtube.com/watch?v=${raw.id}`,
     title,
-    savedAt: num(raw.savedAt) ?? Date.now(),
+    savedAt: dateOf(raw.savedAt) ?? Date.now(),
     note: typeof raw.note === 'string' ? raw.note.slice(0, NOTE_LIMIT) : ''
   }
   const optional = {
     author: str(raw.author, 200), channelUrl: channelOf(raw.channelUrl),
-    views: num(raw.views), multiple: num(raw.multiple), publishedAt: num(raw.publishedAt),
+    views: num(raw.views), multiple: num(raw.multiple), publishedAt: dateOf(raw.publishedAt),
     stage: stageOf(raw.stage), tags: tagsOf(raw.tags)
   }
   return { ...idea, ...Object.fromEntries(Object.entries(optional).filter(([, v]) => v !== undefined)) }

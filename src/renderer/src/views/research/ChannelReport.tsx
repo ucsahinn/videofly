@@ -4,10 +4,12 @@ import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shar
 import type { ChannelResearch, ResearchVideo } from '@shared/types'
 import { Menu } from '../../components/Menu'
 import { useLang, useT } from '../../i18n'
+import { useSavedText } from '../../i18n/savedChannels'
 import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { hashtags, mostUsed, postMedians, type Used } from '../../lib/insights'
 import { compact, fileName, multipleNumber, jsonText, percent, postCsv, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
-import { saveCsv, saveFile, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
+import { openTool, saveChannel, saveCsv, saveFile, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
+import { channelFrom, findSaved, useSavedView } from '../../lib/savedChannels'
 import { useStore } from '../../store/store'
 import { channelAudit, channelTopic } from '../../lib/analysis'
 import { findNiche, useNiche } from '../../store/niche'
@@ -37,6 +39,8 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   const [filter, setFilter] = useState(seen.get(data.url)?.filter ?? NO_RESULT_FILTER)
   useEffect(() => void seen.set(data.url, { tab, view: picked, sort, filter }), [data.url, tab, picked, sort, filter])
   const [adding, setAdding] = useState(false)
+  const s = useSavedText()
+  const saved = useStore((state) => findSaved(state.savedChannels, data.url))
   const tiktok = data.site === 'tiktok'
   const videos = data[tab]
   const listed = filterVideos(videos, filter, Date.now())
@@ -88,6 +92,11 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     await watchChannel(data.url)
     setAdding(false)
   }
+  const openSaved = () => {
+    useSavedView.setState({ kind: 'channels' })
+    openTool('saved')
+    showResearchStart()
+  }
   const topic = channelTopic(data.videos, data.title, lang)
   const similar = () => {
     useNiche.setState({ open: true, reveal: true })
@@ -125,6 +134,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
             ) : (
               <button type="button" className="button is-small is-primary" aria-disabled={adding || undefined} onClick={() => void watch()}>{t.research.watch}</button>
             )}
+            <button type="button" className="button is-small" onClick={() => (saved ? openSaved() : void saveChannel(channelFrom(data, watched)))}>{saved ? s.open : s.save}</button>
             {topic && <button type="button" className="button is-small" title={topic} onClick={similar}>{t.research.niche.similar}</button>}
           </div>
         )}

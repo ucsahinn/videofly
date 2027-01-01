@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
-import type { ImportResult, AppEvent, Group, Idea } from '@shared/types'
+import type { ImportResult, AppEvent, Group, Idea, SavedChannel } from '@shared/types'
 import { toSteps } from './edits'
 import { EngineError } from './engine/errors'
 import type { Ideas } from './ideas'
@@ -9,6 +9,7 @@ import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
 import { extractUrls, isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
+import type { SavedChannels } from './saved-channels'
 import { absolutePath, isObject, toClip, toCount, toFilter, toPreset } from './settings'
 import { migrateSub, toFileTitle, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
 
@@ -19,7 +20,7 @@ const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.f
 /** Yedekten kendiliğinden değişmemesi gereken ayarlar: ağ, dosya konumu, oturum ve Windows başlangıcı. */
 const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp', 'keepHistory']
 
-export async function exportData(store: Store, kind: 'links' | 'backup', file: string, ideas: Idea[] = []): Promise<void> {
+export async function exportData(store: Store, kind: 'links' | 'backup', file: string, ideas: Idea[] = [], channels: SavedChannel[] = []): Promise<void> {
   const { downloads, subscriptions, settings, watched } = store.state
   const content = kind === 'links'
     ? downloads.map((d) => d.url).join('\r\n')
@@ -30,6 +31,7 @@ export async function exportData(store: Store, kind: 'links' | 'backup', file: s
         watched: watched.map(({ id, title, addedAt }) => ({ id, title, addedAt })),
         // Görsel adresi kimlikten yeniden kurulur.
         ideas: ideas.map(({ thumb: _thumb, ...idea }) => idea),
+        savedChannels: channels.map(({ thumb: _thumb, ...channel }) => channel),
         // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
         downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand, then: d.status === 'done' ? undefined : d.then }))
       })
@@ -42,6 +44,7 @@ export interface ImportDeps {
   emit: (event: AppEvent) => void
   updateSettings: (patch: unknown) => unknown
   ideas?: Pick<Ideas, 'import'>
+  savedChannels?: Pick<SavedChannels, 'import'>
 }
 
 const key = (d: Pick<StoredDownload, 'url' | 'preset' | 'clip'>) => `${d.url}|${d.preset.kind}|${d.clip?.start ?? ''}-${d.clip?.end ?? ''}`
@@ -80,7 +83,7 @@ function toExpand(v: unknown, folderFrom: Folder): Expand | undefined {
 }
 
 /** İçe aktarılan dosya da güvenilmeyen girdidir; her alan yeniden doğrulanır. */
-export async function importData({ store, queue, emit, updateSettings, ideas }: ImportDeps, file: string): Promise<ImportResult> {
+export async function importData({ store, queue, emit, updateSettings, ideas, savedChannels }: ImportDeps, file: string): Promise<ImportResult> {
   if ((await stat(file)).size > 50_000_000) throw new Error('Dosya çok büyük')
   const text = await readFile(file, 'utf8')
   let data: unknown
@@ -182,6 +185,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
   }
   queue.restore(restored)
   ideas?.import(data.ideas)
+  savedChannels?.import(data.savedChannels)
   store.save()
   return result
 }

@@ -1,6 +1,7 @@
-import type { Idea, Research, ErrorCode } from '@shared/types'
+import type { ChannelSave, Idea, Research, ErrorCode, SavedChannel } from '@shared/types'
 import { create } from 'zustand'
 import { api } from '../api'
+import { savedChannelsText } from '../i18n/savedChannels'
 import { recoverFocus } from '../lib/focus'
 import type { Place } from '../lib/place'
 import { createSequencer } from '../lib/research'
@@ -164,6 +165,90 @@ export function removeIdea(idea: Idea): void {
   useStore.setState({
     dialog: { type: 'confirm', title: t.research.removeIdeaTitle, body: t.research.removeIdeaBody(idea.title), action: t.research.removeIdea, run: () => void run() }
   })
+}
+
+const CHANNEL_LIMIT = 500
+const channelText = () => savedChannelsText[useStore.getState().settings.language]
+/** Video ve kanal notu taslakları aynı sözlükte durur. */
+export const channelDraft = (id: string) => `channel:${id}`
+
+const putChannel = (item: SavedChannel) =>
+  useStore.setState((s) => ({ savedChannels: s.savedChannels.some((c) => c.id === item.id) ? s.savedChannels.map((c) => (c.id === item.id ? item : c)) : [item, ...s.savedChannels] }))
+
+export async function saveChannel(channel: ChannelSave): Promise<void> {
+  try {
+    const result = await api().saveChannel(channel)
+    if (!result.ok) {
+      if (useStore.getState().savedChannels.length >= CHANNEL_LIMIT) return void toast(channelText().limit)
+      return failed(result.error.code)
+    }
+    putChannel(result.value)
+    useStore.setState({ announcement: channelText().saved(result.value.title) })
+  } catch {
+    failed('unknown')
+  }
+}
+
+export async function commitChannelNote(id: string): Promise<boolean> {
+  const key = channelDraft(id)
+  const { noteDrafts, savedChannels } = useStore.getState()
+  const note = noteDrafts[key]
+  const channel = savedChannels.find((c) => c.id === id)
+  if (note === undefined || !channel) return false
+  try {
+    if (note !== channel.note) await api().noteSavedChannel(id, note)
+    useStore.setState((s) => {
+      const drafts = { ...s.noteDrafts }
+      if (drafts[key] === note) delete drafts[key]
+      return { noteDrafts: drafts, savedChannels: s.savedChannels.map((c) => (c.id === id ? { ...c, note } : c)) }
+    })
+    return note !== channel.note
+  } catch {
+    toast(dict().research.noteFailed)
+    return false
+  }
+}
+
+export async function tagChannel(id: string, tags: string[]): Promise<void> {
+  try {
+    const result = await api().updateSavedChannel(id, { tags })
+    if (!result.ok) return failed(result.error.code)
+    putChannel(result.value)
+  } catch {
+    failed('unknown')
+  }
+}
+
+/** Silinen kaydı, yazılmakta olan notuyla birlikte geri alınabilsin diye döndürür. */
+export async function removeChannel(channel: SavedChannel): Promise<SavedChannel | null> {
+  const removed = { ...channel, note: useStore.getState().noteDrafts[channelDraft(channel.id)] ?? channel.note }
+  try {
+    await api().removeSavedChannel(channel.id)
+    useStore.setState((s) => {
+      const drafts = { ...s.noteDrafts }
+      delete drafts[channelDraft(channel.id)]
+      return { noteDrafts: drafts, savedChannels: s.savedChannels.filter((c) => c.id !== channel.id) }
+    })
+    return removed
+  } catch {
+    failed('unknown')
+    return null
+  }
+}
+
+export async function restoreChannel(channel: SavedChannel): Promise<boolean> {
+  try {
+    const result = await api().restoreSavedChannel(channel)
+    if (!result.ok) {
+      failed(result.error.code)
+      return false
+    }
+    putChannel(result.value)
+    return true
+  } catch {
+    failed('unknown')
+    return false
+  }
 }
 
 function failed(code: ErrorCode): void {

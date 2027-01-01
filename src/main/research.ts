@@ -403,7 +403,7 @@ export class Research {
     const own = (v: ResearchVideo) => this.shown({ ...v, author: title, channelUrl: home })
     const videos = withMultiples(merged.slice(0, CHANNEL_MAX), this.now()).map(own)
     const shorts = withMultiples(feed?.shorts ?? [], this.now()).map(own)
-    return { type: 'channel', url: home, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts) }
+    return { type: 'channel', url: home, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts), followers: num(info.channel_follower_count) }
   }
 
   /** Hesap listesi tek istekte sayıları da verir; sabitlenen videolar başta geldiğinden tarihe göre dizilir. */

@@ -61,7 +61,7 @@ describe('fikirler', () => {
     await exportData(store, 'backup', backup, source.ideas.list())
     expect(readFileSync(backup, 'utf8')).not.toContain('mqdefault')
     const data = JSON.parse(readFileSync(backup, 'utf8'))
-    data.ideas.push({ id: '../../x', title: 'kötü' }, { id: 'bbbbbbbbbbb', title: 'b', url: 'https://www.youtube.com/shorts/x' }, 5)
+    data.ideas.push({ id: '../../x', title: 'kötü' }, { id: 'bbbbbbbbbbb', title: 'b', publishedAt: 1e300, url: 'https://www.youtube.com/shorts/x' }, 5)
     writeFileSync(backup, JSON.stringify(data))
     const to = make()
     to.ideas.save(video(undefined, { title: 'benim' }))
@@ -70,5 +70,7 @@ describe('fikirler', () => {
       ['benim', 'https://www.youtube.com/watch?v=abcdefghijk'],
       ['b', 'https://www.youtube.com/shorts/bbbbbbbbbbb']
     ])
+    // Takvim dışı an CSV'yi düşürürdü.
+    expect(to.ideas.list()[1]!.publishedAt).toBeUndefined()
   })
 })

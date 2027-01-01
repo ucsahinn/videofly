@@ -364,6 +364,8 @@ export interface ChannelResearch {
   url: string; title: string
   /** Yoksa YouTube. TikTok hesabı izlenemez ve takipçisi bilinmez; videolarında beğeni, yorum, paylaşım, kaydetme ve ses vardır. */
   site?: 'tiktok'
+  /** Rapor alınırken görülen abone sayısı; bilinmiyorsa yoktur. */
+  followers?: number
   /** En yeni önce, en çok 60 video. */
   videos: ResearchVideo[]
   /** En yeni Shorts (en çok 15, akıştan); YouTube Shorts sekmesinde izlenme vermiyor. */
@@ -442,6 +444,20 @@ export interface Idea {
   tags?: string[]
 }
 export type IdeaStage = 'idea' | 'writing' | 'filmed' | 'published'
+/** Kaydedilen kanal. İzlenmez: sayılar kaydedildiği andaki hâlidir ve kendiliğinden yenilenmez. */
+export interface SavedChannel {
+  /** Kanal kimliği (UC…) ya da küçük harfli @ad. */
+  id: string
+  url: string; title: string; thumb?: string
+  /** Görselin alındığı video. */
+  coverId?: string
+  followers?: number; medianViews?: number
+  savedAt: number
+  note: string
+  /** En çok 10. */
+  tags?: string[]
+}
+export type ChannelSave = Pick<SavedChannel, 'url' | 'title' | 'coverId' | 'followers' | 'medianViews'>
 /** Sözcüğün arama kutusundaki harf ve soru dalları. */
 export interface KeywordIdea { term: string; group: 'letter' | 'question' }
 /** Videonun arama sırası geçmişi; position null: o gün ilk 50 sonuçta yoktu. */
@@ -469,6 +485,7 @@ export interface WatchedChannel {
 export interface Snapshot {
   downloads: Download[]; subscriptions: Subscription[]; accounts: Account[]
   ideas: Idea[]
+  savedChannels: SavedChannel[]
   watched: WatchedChannel[]
   settings: Settings; engine: EngineStatus; appVersion: string; maximized: boolean
   shortcuts: Shortcuts | null
@@ -488,6 +505,8 @@ export type AppEvent =
   | { type: 'edit'; job: EditJob }
   | { type: 'idea'; item: Idea }
   | { type: 'idea-removed'; id: string }
+  | { type: 'saved-channel'; item: SavedChannel }
+  | { type: 'saved-channel-removed'; id: string }
   | { type: 'accounts'; accounts: Account[] }
   | { type: 'settings'; settings: Settings }
   | { type: 'engine'; engine: EngineStatus }
@@ -559,6 +578,14 @@ export interface VideoflyApi {
   removeIdea(id: string): Promise<void>
   /** tags tümünün yerine geçer; stage null kaldırır. */
   updateIdea(id: string, patch: { stage?: IdeaStage | null; tags?: string[] }): Promise<Result<Idea>>
+  /** Yalnız YouTube kanalı; ağ isteği yapmaz, izlemeye almaz. Kayıtlıysa eski kayıt olduğu gibi döner. En çok 500. */
+  saveChannel(channel: ChannelSave): Promise<Result<SavedChannel>>
+  noteSavedChannel(id: string, note: string): Promise<void>
+  /** tags tümünün yerine geçer. */
+  updateSavedChannel(id: string, patch: { tags?: string[] }): Promise<Result<SavedChannel>>
+  removeSavedChannel(id: string): Promise<void>
+  /** Silmeyi geri alır: kayıt anı, not ve etiket korunur. */
+  restoreSavedChannel(channel: SavedChannel): Promise<Result<SavedChannel>>
   /** Biten indirmelerin yan ve gömülü altyazılarında arar; en çok 200 satır. */
   searchSubtitles(query: string): Promise<Result<SubtitleHit[]>>
   showEdit(jobId: string): Promise<Result<null>>

@@ -1,23 +1,23 @@
 import type { Idea } from '@shared/types'
 import { Bookmark } from 'lucide-react'
 import { useEffect, useId, useState, type DragEvent } from 'react'
-import { create } from 'zustand'
 import { CommitInput, Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
+import { useSavedText } from '../../i18n/savedChannels'
 import { boardColumns } from '../../lib/board'
 import { filterIdeas, IDEA_STAGES, ideasCsv, ideaTagList, ideaTags, type IdeaStage } from '../../lib/discover'
 import { compact, fileName } from '../../lib/research'
+import { useSavedView } from '../../lib/savedChannels'
 import { add } from '../../store/actions'
 import { commitNote, draftNote, openTool, removeIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
 import { useStore } from '../../store/store'
+import { CoverBoard } from './CoverBoard'
 import { Multiple } from './parts'
+import { SavedChannels } from './SavedChannels'
 import { StartCards, ToolHead } from './ToolParts'
 import { ViewSwitch } from './ViewSwitch'
 import './saved.css'
-
-/** Araştırmadan dönünce görünüm değişmesin. */
-const useSavedView = create<{ view: 'board' | 'list' }>(() => ({ view: 'board' }))
 
 const DRAG = 'text/x-idea'
 
@@ -32,6 +32,9 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
   const [tag, setTag] = useState('')
   const [over, setOver] = useState<string>()
   const view = useSavedView((s) => s.view)
+  const kind = useSavedView((s) => s.kind)
+  const channels = useStore((s) => s.savedChannels)
+  const s = useSavedText()
   const t = useT()
   const lang = useLang()
   const w = t.research.savedPage
@@ -54,8 +57,16 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
 
   return (
     <section className="tool-page saved-page" aria-labelledby="ideas-heading">
-      <ToolHead id="ideas-heading" title={t.research.ideas} lead={w.lead} />
-      {!ideas.length ? (
+      <ToolHead id="ideas-heading" title={t.research.ideas} lead={kind === 'channels' ? s.lead : w.lead} />
+      <ViewSwitch<'videos' | 'channels'>
+        label={s.kind}
+        views={[{ key: 'videos', name: `${s.videos} (${ideas.length})` }, { key: 'channels', name: `${s.channels} (${channels.length})` }]}
+        value={kind}
+        onChange={(next) => useSavedView.setState({ kind: next })}
+      />
+      {kind === 'channels' ? (
+        <SavedChannels channels={channels} />
+      ) : !ideas.length ? (
         <>
           <div className="panel saved-empty">
             <Bookmark size={32} aria-hidden />
@@ -75,7 +86,7 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
       ) : (
         <>
           <div className="saved-bar">
-            <ViewSwitch<'board' | 'list'> label={w.view} views={[{ key: 'board', name: w.board }, { key: 'list', name: w.list }]} value={view} onChange={(next) => useSavedView.setState({ view: next })} />
+            <ViewSwitch<'board' | 'list' | 'covers'> label={w.view} views={[{ key: 'board', name: w.board }, { key: 'list', name: w.list }, { key: 'covers', name: s.covers }]} value={view} onChange={(next) => useSavedView.setState({ view: next })} />
             {view === 'list' && (
               <Select<IdeaStage | ''>
                 label={t.research.stageFilter}
@@ -96,7 +107,9 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
             <button type="button" className="button is-small" onClick={exportCsv}>{t.research.csv}</button>
           </div>
           {!listed.length && <p className="nothing">{t.research.noIdeas}</p>}
-          {view === 'board' ? (
+          {view === 'covers' ? (
+            <CoverBoard ideas={listed} tag={chosenTag} />
+          ) : view === 'board' ? (
             <>
               <p className="hint">{w.move}</p>
               <div className="board">
