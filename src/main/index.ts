@@ -16,6 +16,7 @@ import { createDiagnostics } from './diagnostics'
 import { AfterQueueRunner, runPowerAction } from './after-queue'
 import { History } from './history'
 import { registerIpc } from './ipc'
+import { REQUEST_LIMITS } from './instagram'
 import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
 import { retireTemp, sweep } from './lib/sweep'
@@ -187,6 +188,13 @@ async function main(): Promise<void> {
   throttle.setRate(settings().speedLimitKBps)
   const queue: Queue = new Queue({
     throttle,
+    instagram: {
+      signedIn: () => accounts.list().some((a) => a.site === 'instagram' && a.connected),
+      request: async (url, headers, signal) => {
+        const { status, data } = await fetchBuffer(url, { ...REQUEST_LIMITS, session: accounts.session, useSessionCookies: true, headers, signal, proxyAuth: proxy().auth })
+        return { status, body: data.toString('utf8') }
+      }
+    },
     store, engines, emit, thumbs, log,
     history: new History({ file: join(userData, 'history.json'), log }),
     cookies: accounts.lease,

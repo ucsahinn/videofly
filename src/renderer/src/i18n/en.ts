@@ -77,6 +77,8 @@ export const en: Dict = {
     playlist: (n) => `Playlist, ${num(n)} videos`,
     music: (n) => `Music list, ${num(n)} tracks`,
     channel: (n) => `Channel, ${num(n)} videos`,
+    profile: (n) => `Profile, ${num(n)} videos`,
+    partialList: 'The list is incomplete: only the videos that could be read are here.',
     all: 'Download all', mp3: 'Download as MP3', pick: 'Choose',
     sections: { videos: 'Videos', shorts: 'Shorts', streams: 'Live streams', playlists: 'Playlists' },
     whichTabs: 'What to download', tabs: 'Channel tabs', tabFailed: 'couldn’t load',

@@ -16,7 +16,7 @@ async function choose(item: Download, choice: CollectionChoice): Promise<void> {
 }
 
 type Counts = [Section, number][]
-interface Listing { counts: Counts; failed: Section[]; audioOnly: boolean }
+interface Listing { counts: Counts; failed: Section[]; audioOnly: boolean; partial: boolean }
 type Key = 'all' | 'mp3'
 
 /** Kanalın indirilebilir sekmeleri; satır sayısıyla aynı kaynaktan. Yeniden denerken eldeki sayılar kalır. */
@@ -33,8 +33,8 @@ function useListing(id: string) {
         if (!alive) return
         setLoading(false)
         if (!result.ok) return setError(result.error.code)
-        const { entries, failedSections, audioOnly } = result.value
-        setData({ counts: tabCounts(entries), failed: failedSections ?? [], audioOnly: !!audioOnly })
+        const { entries, failedSections, audioOnly, partial } = result.value
+        setData({ counts: tabCounts(entries), failed: failedSections ?? [], audioOnly: !!audioOnly, partial: !!partial })
       })
     return () => {
       alive = false
@@ -49,7 +49,7 @@ function useListing(id: string) {
 }
 
 /** Tek ve eksiksiz sekme: sorulacak bir şey yok. */
-const isPlain = (data: Listing) => data.counts.length === 1 && !data.failed.length
+const isPlain = (data: Listing) => data.counts.length === 1 && !data.failed.length && !data.partial
 
 /** 'choose' satırının üç yolu: hepsi, MP3 olarak hepsi, seçerek. */
 export function ChooseActions({ item, tab }: { item: Download; tab: number }) {
@@ -142,7 +142,7 @@ interface ChooserProps {
   onDone: () => void
 }
 
-function SectionChooser({ item, listing: { counts, failed }, choice, retrying, onRetry, onDone }: ChooserProps) {
+function SectionChooser({ item, listing: { counts, failed, partial }, choice, retrying, onRetry, onDone }: ChooserProps) {
   const t = useT()
   const [picked, setPicked] = useState<Set<Section>>(
     () => new Set<Section>(counts.some(([s]) => s === 'videos') ? ['videos'] : counts.slice(0, 1).map(([s]) => s))
@@ -180,6 +180,7 @@ function SectionChooser({ item, listing: { counts, failed }, choice, retrying, o
           )
         })}
       </fieldset>
+      {partial && <p role="status">{t.collection.partialList}</p>}
       {failed.length > 0 && (
         <button type="button" className="text-button popbox-retry" disabled={retrying} onClick={onRetry}>
           {t.row.retry}

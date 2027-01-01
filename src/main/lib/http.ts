@@ -15,6 +15,8 @@ export interface FetchOptions {
   signal?: AbortSignal
   /** Verilirse gövde bellekte toplanmaz, parça parça buraya yazılır. */
   sink?: (chunk: Buffer) => void
+  /** Oturum çerezleri yalnız istenirse gider (Instagram profil listesi). */
+  useSessionCookies?: boolean
   /** Süre sınırı bütün istek için değil, veri gelmeyen süre içindir (büyük indirme). */
   idle?: boolean
 }
@@ -28,7 +30,7 @@ export function fetchBuffer(url: string, options: FetchOptions): Promise<{ statu
       ...(options.session ? { session: options.session } : {}),
       ...(options.method ? { method: options.method } : {}),
       ...(options.priority ? { priority: options.priority } : {}),
-      useSessionCookies: false,
+      useSessionCookies: options.useSessionCookies === true,
       referrerPolicy: 'unsafe-url',
       ...(options.allowRedirect ? { redirect: 'manual' as const } : {})
     })

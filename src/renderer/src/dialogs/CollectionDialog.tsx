@@ -181,7 +181,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
   // Başlık bandı listenin bütününü anlatır; bilinmeyen süre yazılmaz.
   const whole = useMemo(() => totals(analysis.entries), [analysis])
   const wholeFacts = [
-    whole.videos ? (kind === 'channel' ? t.collection.channel : t.collection.playlist)(whole.videos) : '',
+    whole.videos ? (analysis.site === 'instagram' ? t.collection.profile : kind === 'channel' ? t.collection.channel : t.collection.playlist)(whole.videos) : '',
     whole.seconds ? (whole.partial ? t.collection.atLeast : t.collection.total)(formatTotal(whole.seconds, lang)) : ''
   ].filter(Boolean)
   const cover = analysis.entries.find((e) => e.thumb)?.thumb
@@ -252,6 +252,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
           <p>
             {analysis.author && analysis.author !== analysis.title && <bdi>{analysis.author}</bdi>}
             {wholeFacts.map((fact) => <span key={fact}>{fact}</span>)}
+            {analysis.partial && <span role="status">{t.collection.partialList}</span>}
           </p>
         </div>
         {sections.length > 0 && (

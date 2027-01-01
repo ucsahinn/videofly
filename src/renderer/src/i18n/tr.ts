@@ -92,6 +92,8 @@ export const tr = {
     playlist: (n: number) => `Oynatma listesi, ${num(n)} video`,
     music: (n: number) => `Müzik listesi, ${num(n)} parça`,
     channel: (n: number) => `Kanal, ${num(n)} video`,
+    profile: (n: number) => `Profil, ${num(n)} video`,
+    partialList: 'Liste yarım kaldı: yalnız alınabilen videolar burada.',
     all: 'Tümünü indir', mp3: 'MP3 olarak indir', pick: 'Seç',
     sections: { videos: 'Videolar', shorts: 'Shorts', streams: 'Canlı yayınlar', playlists: 'Oynatma listeleri' },
     whichTabs: 'Hangileri insin', tabs: 'Kanal sekmeleri', tabFailed: 'alınamadı',
@@ -368,9 +370,9 @@ export const tr = {
       none: 'Birden çok videoda yinelenen yok.', count: (n: number) => `${n} videoda`, copy: 'Kopyala', copied: 'Özet kopyalandı'
     },
     followerHistory: {
-      title: 'Takipçi geçmişi', chart: 'Zaman içinde takipçi sayısı', one: 'Takipçi geçmişi için en az iki günlük ölçüm gerekir.',
-      flat: (n: string) => `Ölçümler boyunca ${n} takipçide kaldı.`, change: (from: string, to: string) => `${from} takipçiden ${to} takipçiye.`,
-      rounds: 'YouTube takipçi sayısını yuvarlar; küçük değişimler görünmez.'
+      title: 'Abone geçmişi', chart: 'Zaman içinde abone sayısı', one: 'Abone geçmişi için en az iki günlük ölçüm gerekir.',
+      flat: (n: string) => `Ölçümler boyunca ${n} abonede kaldı.`, change: (from: string, to: string) => `${from} aboneden ${to} aboneye.`,
+      rounds: 'YouTube abone sayısını yuvarlar; küçük değişimler görünmez.'
     },
     rivals: {
       period: 'Dönem', periods: { '7d': 'Son 7 gün', '1m': 'Son 1 ay', '3m': 'Son 3 ay', '12m': 'Son 12 ay', '5y': 'Son 5 yıl' },
@@ -400,8 +402,8 @@ export const tr = {
     stage: 'Aşama', stageNone: 'Aşama seçilmedi', stageUnset: 'Seçilmedi', stages: { idea: 'Fikir', writing: 'Yazılıyor', filmed: 'Çekildi', published: 'Yayında' },
     tagsHint: 'Virgülle ayırın, en çok 10.', allStages: 'Tüm aşamalar', allTags: 'Tüm etiketler', stageFilter: 'Aşamaya göre süz', tagFilter: 'Etikete göre süz',
     noIdeas: 'Bu süzgece uyan kayıt yok.', ideaExtra: ['Aşama', 'Etiketler'],
-    sortBy: 'Sıralama', nicheSorts: { views: 'Ortanca izlenmeye göre', ratio: 'Takipçi başına izlenmeye göre' },
-    smallOnly: 'Küçük kanallar (10 binden az takipçi)', noSmall: 'Takipçisi 10 binden az kanal bulunamadı.', perFollower: (n: string) => `Takipçi başına ${n} izlenme`,
+    sortBy: 'Sıralama', nicheSorts: { views: 'Ortanca izlenmeye göre', ratio: 'Abone başına izlenmeye göre' },
+    smallOnly: 'Küçük kanallar (10 binden az abone)', noSmall: 'Abonesi 10 binden az kanal bulunamadı.', perFollower: (n: string) => `Abone başına ${n} izlenme`,
     paceTitle: 'Konuşma hızı', paceChart: 'Video boyunca dakikadaki sözcük sayısı', paceRange: (low: number, high: number) => `Dakikada ${low} ile ${high} sözcük arasında.`,
     hooks: {
       title: 'Açılışları karşılaştır', note: 'En yüksek katlı 3 videonun ilk 30 saniyesi yan yana gösterilir.', loading: (n: number, total: number) => `${total} videonun ${n}. dökümü alınıyor…`,
@@ -539,7 +541,7 @@ export const tr = {
     coverChanged: (title: string, ago: string) => `Kapak değişti (${ago}): ${title}`,
     niche: {
       views: 'Niş sonuçları', term: 'Sözcük', termMedian: 'Ortanca izlenme', termRecent: 'Son 30 günde yükleme',
-      statMedian: 'Ortanca izlenme', statRatio: 'Takipçi başına izlenme', statSeen: 'Aramalarda görülen video',
+      statMedian: 'Ortanca izlenme', statRatio: 'Abone başına izlenme', statSeen: 'Aramalarda görülen video',
       title: 'Niş bul', intro: 'Konuyu ve ona yakın aramaları tarar, sonuçlardaki kanalları toplar. En çok 7 arama yapılır, biraz sürer.',
       field: 'Konu', go: 'Ara', similar: 'Benzer kanalları bul',
       placeholder: 'Bir konu yazın, örneğin kulübe yapımı', examplesLabel: 'Örnek', examples: ['kulübe yapımı', 'ekşi maya ekmek', 'balkon bahçesi', 'retro oyunlar'],

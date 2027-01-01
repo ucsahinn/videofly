@@ -12,6 +12,7 @@ import { download, removeWorkDir, TEMP_DIR } from './engine/download'
 import { parseSteps } from './edits'
 import { EngineError, toFailure } from './engine/errors'
 import type { History } from './history'
+import { instagramProfile, listProfile, type ProfileSource } from './instagram'
 import { details } from './engine/entries'
 import { isBare, parseInfo, toEntry, type ParsedInfo, type RawInfo } from './engine/info'
 import type { Engines } from './engine/paths'
@@ -44,6 +45,8 @@ export interface QueueDeps {
   /** Takipten gelen video henüz yayınlanmamış ya da canlı. */
   onNotReady: (subscriptionId: string, videoId: string) => void
   throttle?: Pick<Throttle, 'route'>
+  /** Verilmezse Instagram profil bağlantısı da 'profile' hatasıdır. */
+  instagram?: ProfileSource
   trash: (file: string) => Promise<void>
   log: (message: string) => void
   pacing?: Partial<Pacing>
@@ -87,6 +90,9 @@ export interface EntryOptions {
 }
 
 const ANALYSIS_LIMIT = 3
+const PREVIEW_TTL = 90_000
+/** Profil listesini yeniden çekmek dakikalar sürer ve hesabı zorlar: önizleme daha uzun saklanır. */
+const PROFILE_TTL = 15 * 60_000
 const PROFILE = 'Profil sayfasının tamamı indirilemiyor'
 const REFRESH_WORKERS = 8
 /** Liste ayrıntıları: grup boyu, liste başına en çok girdi, saklanan kayıt. */
@@ -159,6 +165,7 @@ export class Queue {
   private preview?: { parsed: ParsedInfo; thumbs: [string, string][]; expires: number; timer: NodeJS.Timeout }
   private previewRequest = 0
   private searchController?: AbortController
+  private listing?: AbortController
   /** Düzenlemesi süren indirmeler: aynı iş ikinci kez başlamaz. */
   private following = new Set<string>()
   /** Bot denetimi uyarısı veren siteler. */
@@ -399,7 +406,7 @@ export class Queue {
         ...(startAt && { startAt }), ...(fileTitle && { fileTitle }),
         ...(known && { title: known.title, author: known.author, duration: known.duration, thumb: known.thumb })
       })
-      const profile = isProfileUrl(url)
+      const profile = isProfileUrl(url) && !this.listable(url)
       if (profile) Object.assign(item, { status: 'error', error: { code: 'profile', detail: PROFILE } })
       else byUrl.set(url, [...live, item])
       this.insert(item)
@@ -528,7 +535,8 @@ export class Queue {
   private fill(listUrl: string, entries: CollectionEntry[], owner?: string): void {
     this.filling?.controller.abort()
     this.filling = undefined
-    const bare = entries.filter(isBare).slice(0, FILL_MAX)
+    // Profil listesi kendi ayrıntısıyla gelir; yüzlerce ek istek hesabı kısıtlatır.
+    const bare = this.listable(listUrl) ? [] : entries.filter(isBare).slice(0, FILL_MAX)
     if (!bare.length || this.closing) return
     const controller = new AbortController()
     this.filling = { controller, owner }
@@ -650,6 +658,9 @@ export class Queue {
 
   /** Kanal bağlantısında sekmeler ayrı ayrı sorgulanır; her sorgu kendi çerez dosyasıyla. */
   private inspect(url: string, signal?: AbortSignal, limit?: number, register = this.deps.thumbs.register, sections?: Section[], tolerate?: boolean): Promise<ParsedInfo> {
+    if (this.listable(url)) {
+      return listProfile(this.deps.instagram!, url, register, signal ? AbortSignal.any([signal, this.quit.signal]) : this.quit.signal)
+    }
     if (isProfileUrl(url)) return Promise.reject(new EngineError('profile', PROFILE))
     const channel = channelRoot(url)
     if (!channel) return this.querySingle(url, signal, limit, register)
@@ -660,7 +671,14 @@ export class Queue {
   /** Tek seferlik bilgi sorgusu; sections yalnız kanallarda. */
   async lookup(rawUrl: string, limit?: number, sections?: Section[], tolerate?: boolean, register = this.deps.thumbs.register): Promise<ParsedInfo> {
     if (!parseHttpUrl(rawUrl)) throw new EngineError('unsupported', 'Geçersiz bağlantı')
-    return this.inspect(normalizeUrl(rawUrl).url, undefined, limit, register, sections, tolerate)
+    const { url } = normalizeUrl(rawUrl)
+    // Takip gibi dolaylı sorgular profil listesi çekmez.
+    if (isProfileUrl(url)) throw new EngineError('profile', PROFILE)
+    return this.inspect(url, undefined, limit, register, sections, tolerate)
+  }
+
+  private listable(url: string): boolean {
+    return !!this.deps.instagram && !!instagramProfile(url)
   }
 
   /** Satırın bağlantısını çözer; liste çıkarsa görsel kaynaklarını da saklar. */
@@ -689,14 +707,22 @@ export class Queue {
     const request = this.previewRequest
     try {
       const thumbs: [string, string][] = []
-      const parsed = await this.lookup(rawUrl, undefined, undefined, undefined, (source, referer) => {
+      const register = (source: string, referer: string) => {
         thumbs.push([source, referer])
         return this.deps.thumbs.register(source, referer)
-      })
+      }
+      const { url } = normalizeUrl(rawUrl)
+      const profile = this.listable(url)
+      // Yeni istek süren profil listelemesini bırakır.
+      this.listing?.abort()
+      this.listing = profile ? new AbortController() : undefined
+      const parsed = profile
+        ? await this.inspect(url, this.listing!.signal, undefined, register)
+        : await this.lookup(rawUrl, undefined, undefined, undefined, register)
       const { analysis } = parsed
       if (request === this.previewRequest && !parsed.live && !parsed.upcoming &&
         (analysis.type === 'video' || (analysis.entries.length && !analysis.failedSections?.length))) {
-        const ttl = 90_000
+        const ttl = profile ? PROFILE_TTL : PREVIEW_TTL
         const timer = setTimeout(() => this.invalidatePreview(), ttl)
         timer.unref?.()
         this.preview = { parsed, thumbs, expires: Date.now() + ttl, timer }
@@ -770,9 +796,11 @@ export class Queue {
     const failure = toFailure(e)
     item.speed = item.eta = undefined
     const attempts = item.attempts ?? 0
-    if (failure.code === 'bot_check') this.strike(item.site)
+    // Instagram toplu indirmede doğrulama istemez, 429 verir: aynı bekletme düzeni.
+    const slowed = failure.code === 'bot_check' || (failure.code === 'rate_limited' && item.site === 'instagram' && !!item.group)
+    if (slowed) this.strike(item.site)
     const tried = item.botRetried ?? 0
-    if (failure.code === 'bot_check' && tried < (item.group || item.expand ? BOT_RETRIES.length : 1)) {
+    if (slowed && tried < (item.group || item.expand ? BOT_RETRIES.length : 1)) {
       const wait = this.pacing.botRetryMs * BOT_RETRIES[tried]!
       item.botRetried = tried + 1
       this.later(item, wait)
@@ -863,7 +891,7 @@ export class Queue {
   }
 
   /**
-   * Toplu işlerde tempo: bot denetimi veren sitede tek iş ve artan bekleme, YouTube gruplarında küçük rastgele ara.
+   * Toplu işlerde tempo: bot denetimi veren sitede tek iş ve artan bekleme, YouTube ve Instagram gruplarında küçük rastgele ara.
    * Başlayabiliyorsa true; yerini ayırır.
    */
   private admit(item: StoredDownload): boolean {
@@ -879,7 +907,7 @@ export class Queue {
       }
     }
     const group = item.group?.id ?? (item.expand ? 'expand' : undefined)
-    const key = throttled ? `bot:${item.site}` : item.site === 'youtube' && group ? `batch:${group}` : undefined
+    const key = throttled ? `bot:${item.site}` : (item.site === 'youtube' || item.site === 'instagram') && group ? `batch:${group}` : undefined
     if (!key) return true
     const at = this.next.get(key) ?? 0
     if (at > now) {

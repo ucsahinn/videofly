@@ -137,6 +137,8 @@ export interface CollectionAnalysis {
   failedSections?: Section[]
   /** Yalnız ses sunan site (SoundCloud, Bandcamp): arayüz ses olarak önerir. */
   audioOnly?: boolean
+  /** Liste yarım kaldı (site isteği kesti ya da üst sınır): yalnız gelenler var. */
+  partial?: boolean
 }
 
 /** Bir listeden toplu indirme. */
