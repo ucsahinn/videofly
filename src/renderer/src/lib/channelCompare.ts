@@ -91,7 +91,9 @@ export interface Trend {
 export function subscriberTrend(channels: WatchedChannel[], range: Range, now: number): Trend | undefined {
   const start = range ? now - range * DAY : -Infinity
   const picked = channels.map((c) => {
-    const points = (c.followers ?? []).filter((p) => p.at >= start && p.count > 0)
+    // Tablonun "ölçüm az" dediği kanal burada da çizilmez; 7 günün bir günü 7 gün gibi görünmesin.
+    const known = subscriberChange(c.followers ?? [], range, now)
+    const points = known ? (c.followers ?? []).filter((p) => p.at >= start && p.count > 0) : []
     return { id: c.id, points: points.length > 1 ? points : [] }
   })
   const all = picked.flatMap((c) => c.points)

@@ -61,15 +61,20 @@ describe('kıyas hücreleri', () => {
 
 describe('abone çizgisi', () => {
   it('ilk ölçüme göre oran verir, uzun boşlukta böler, tek ölçümlü kanala çizgi çizmez', () => {
-    const a = channel({ id: 'a', followers: followers([20, 100], [19, 110], [2, 120], [1, 130]) })
+    const a = channel({ id: 'a', followers: followers([28, 100], [20, 100], [19, 110], [2, 120], [1, 130]) })
     const b = channel({ id: 'b', followers: followers([1, 50]) })
     const trend = subscriberTrend([a, b], 28, NOW)!
-    expect(trend.lines[0]!.parts).toHaveLength(2)
-    expect(trend.lines[0]!.parts[1]![1]!.ratio).toBeCloseTo(0.3)
+    expect(trend.lines[0]!.parts.length).toBeGreaterThan(1)
+    expect(trend.lines[0]!.parts.at(-1)!.at(-1)!.ratio).toBeCloseTo(0.3)
     expect(trend.lines[1]!.parts).toEqual([])
     expect(trend.low).toBe(0)
     expect(trend.high).toBeCloseTo(0.3)
     expect(subscriberTrend([b], 28, NOW)).toBeUndefined()
+    // Tablo "ölçüm az" derken grafik oran göstermez.
+    const fresh = channel({ followers: followers([13, 100], [1, 103]) })
+    expect(subscriberChange(fresh.followers!, 28, NOW)).toBeUndefined()
+    expect(subscriberTrend([fresh], 28, NOW)).toBeUndefined()
+    expect(subscriberTrend([fresh], 0, NOW)).toBeDefined()
   })
 })
 

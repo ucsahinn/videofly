@@ -120,7 +120,7 @@ type ResearchApi = Pick<
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
   | 'editInfo' | 'mediaTrack' | 'cancelTracks' | 'mediaUrl' | 'edit' | 'transcribe' | 'captionDraft' | 'captionWords' | 'cancelEdit' | 'showEdit' | 'splitChapters'
   | 'expandKeyword' | 'rankTracks' | 'trackRank' | 'removeRank'
-  | 'saveIdea' | 'noteIdea' | 'updateIdea' | 'removeIdea' | 'searchSubtitles'
+  | 'saveIdea' | 'noteIdea' | 'updateIdea' | 'removeIdea' | 'restoreIdea' | 'searchSubtitles'
   | 'nicheOutliers' | 'videoDetails' | 'compareInterest'
   | 'researchNiche' | 'keywordInterest' | 'searchRank' | 'showsAds' | 'viewHistory' | 'videoFrame' | 'saveImage'
 >
@@ -329,6 +329,11 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       if (name === 'error') throw new Error('mock')
       const old = ideas.find((i) => i.id === id)
       if (old) keep({ ...old, note })
+    },
+    restoreIdea: async (idea) => {
+      if (name === 'error') return fail('unknown')
+      keep(idea)
+      return ok(idea)
     },
     removeIdea: async (id) => {
       ideas = ideas.filter((i) => i.id !== id)

@@ -15,18 +15,29 @@ import { CoverWall } from './CoverWall'
 /** Boş sonucun nedeni: tek başına kaldırılınca sonuç getiren süzgeçler, düğmeleriyle. */
 export function Blocked({ found, clearAll }: { found: { name: string; back: string; remove: () => void }[]; clearAll: () => void }) {
   const m = map[useLang()]
+  const box = useRef<HTMLDivElement>(null)
+  /** Basılan düğme kalkar: odak ekranın başına değil, geri gelen sonuçların bölümüne gider. */
+  const act = (run: () => void) => {
+    const home = box.current?.parentElement
+    requestAnimationFrame(() => {
+      if (!home?.isConnected) return
+      if (home.tabIndex < 0) home.tabIndex = -1
+      home.focus({ preventScroll: true })
+    })
+    run()
+  }
   return (
-    <div className="nothing niche-blocked">
+    <div ref={box} className="nothing niche-blocked">
       <p role="status">{m.zeroed}</p>
       {found.map((f) => (
         <div key={f.name}>
           <p>{m.culprit(f.name, f.back)}</p>
-          <button type="button" className="button is-small" onClick={f.remove}>{m.remove(f.name)}</button>
+          <button type="button" className="button is-small" onClick={() => act(f.remove)}>{m.remove(f.name)}</button>
         </div>
       ))}
       {!found.length && <p>{m.several}</p>}
       {found.length !== 1 && (
-        <button type="button" className="button is-small" onClick={clearAll}>{m.removeAll}</button>
+        <button type="button" className="button is-small" onClick={() => act(clearAll)}>{m.removeAll}</button>
       )}
     </div>
   )

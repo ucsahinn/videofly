@@ -79,11 +79,11 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const [restored] = useState(() => useStore.getState().reviews[id])
   const wanted = initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null
   const item = useStore((s) => s.downloads[id])
-  // Konuşma okunmadan pencere kapansa da parça listesi durur.
-  const [keptParts, keepParts] = useKept<Part[] | undefined>(`parts-${id}`, undefined)
-  // Dışarıdan istenen kesit, saklanan parçaların da önüne geçer.
-  const [form, setForm] = useState<EditForm>(() => restored ? { ...restored.form, ...(wanted && { clip: wanted, parts: undefined }) } : { clip: wanted, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4', ...(!wanted && keptParts?.length && { parts: keptParts }) })
-  useEffect(() => keepParts(form.parts), [form.parts])
+  // Konuşma okunmadan pencere kapansa da seçimler durur.
+  const [kept, keep] = useKept<Partial<EditForm>>(`edit-${id}`, {})
+  // Dışarıdan istenen kesit, saklanan seçimlerin de önüne geçer.
+  const [form, setForm] = useState<EditForm>(() => restored ? { ...restored.form, ...(wanted && { clip: wanted, parts: undefined }) } : { clip: wanted, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4', ...(!wanted && kept) })
+  useEffect(() => keep(form), [form])
   const [error, setError] = useState<ErrorCode | null>(null)
   const [sending, setSending] = useState(false)
   const [tab, setTab] = useState<Tab>('cut')
@@ -203,6 +203,8 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     try {
       const result = await start()
       if (!result.ok) return setError(result.error.code)
+      // Dosya istendi: sonraki açılışta yalnız parçalar durur, eski seçimler gizlice sürmez.
+      keep({ parts: form.parts, separate: form.separate })
       // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
       useStore.setState((s) => {
         const edits = { [result.value.id]: result.value, ...s.edits }

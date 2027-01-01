@@ -40,6 +40,7 @@ const api: VideoflyApi = {
   captionDraft: call('captionDraft'),
   captionWords: call('captionWords'),
   removeIdea: call('removeIdea'),
+  restoreIdea: call('restoreIdea'),
   saveChannel: call('saveChannel'),
   noteSavedChannel: call('noteSavedChannel'),
   updateSavedChannel: call('updateSavedChannel'),

@@ -254,6 +254,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('updateIdea', (id, patch) => deps.ideas.update(text(id, 20), object(patch)))
   handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
   handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))
+  handle('restoreIdea', (idea) => deps.ideas.restore(idea))
   handle('saveChannel', (channel) => deps.savedChannels.save(channel))
   handle('updateSavedChannel', (id, patch) => deps.savedChannels.update(text(id, 200), object(patch)))
   handle('noteSavedChannel', (id, note) => deps.savedChannels.note(text(id, 200), text(note, 2000)))

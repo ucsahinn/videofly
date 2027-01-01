@@ -576,6 +576,8 @@ export interface VideoflyApi {
   saveIdea(video: Omit<Idea, 'savedAt' | 'note'>): Promise<Result<Idea>>
   noteIdea(id: string, note: string): Promise<void>
   removeIdea(id: string): Promise<void>
+  /** Silmeyi geri alır: kayıt anı, not, aşama ve etiket korunur. */
+  restoreIdea(idea: Idea): Promise<Result<Idea>>
   /** tags tümünün yerine geçer; stage null kaldırır. */
   updateIdea(id: string, patch: { stage?: IdeaStage | null; tags?: string[] }): Promise<Result<Idea>>
   /** Yalnız YouTube kanalı; ağ isteği yapmaz, izlemeye almaz. Kayıtlıysa eski kayıt olduğu gibi döner. En çok 500. */

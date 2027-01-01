@@ -1,6 +1,6 @@
 import type { Idea } from '@shared/types'
 import { Bookmark } from 'lucide-react'
-import { useEffect, useId, useState, type DragEvent } from 'react'
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { CommitInput, Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
@@ -10,7 +10,7 @@ import { filterIdeas, IDEA_STAGES, ideasCsv, ideaTagList, ideaTags, type IdeaSta
 import { compact, fileName } from '../../lib/research'
 import { useSavedView } from '../../lib/savedChannels'
 import { add } from '../../store/actions'
-import { commitNote, draftNote, openTool, removeIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
+import { commitNote, draftNote, openTool, removeIdea, restoreIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
 import { useStore } from '../../store/store'
 import { CoverBoard } from './CoverBoard'
 import { Multiple } from './parts'
@@ -31,6 +31,9 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
   const [stage, setStage] = useState<IdeaStage | ''>('')
   const [tag, setTag] = useState('')
   const [over, setOver] = useState<string>()
+  const [removed, setRemoved] = useState<Idea>()
+  const [status, setStatus] = useState('')
+  const undo = useRef<HTMLButtonElement>(null)
   const view = useSavedView((s) => s.view)
   const kind = useSavedView((s) => s.kind)
   const channels = useStore((s) => s.savedChannels)
@@ -48,6 +51,18 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
     const current = listed.map((idea) => ({ ...idea, note: noteDrafts[idea.id] ?? idea.note }))
     void saveCsv(fileName(t.research.ideas), ideasCsv(current, [...t.research.ideaHeaders, ...t.research.ideaExtra], lang, t.research.stages))
   }
+  const onRemoved = (idea: Idea) => {
+    setRemoved(idea)
+    setStatus(s.removed(idea.title))
+    requestAnimationFrame(() => undo.current?.focus())
+  }
+  const restore = async () => {
+    if (!removed || !(await restoreIdea(removed))) return
+    setRemoved(undefined)
+    setStatus(s.restored(removed.title))
+    const id = removed.id
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-idea="${CSS.escape(id)}"] .idea-stage button`)?.focus())
+  }
   const drag = (event: DragEvent, column: string) => {
     if (!event.dataTransfer.types.includes(DRAG)) return
     event.preventDefault()
@@ -64,6 +79,12 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
         value={kind}
         onChange={(next) => useSavedView.setState({ kind: next })}
       />
+      {kind === 'videos' && (
+        <div className="saved-undo">
+          <p role="status">{status}</p>
+          {removed && <button ref={undo} type="button" className="button is-small" onClick={() => void restore()}>{s.undo}</button>}
+        </div>
+      )}
       {kind === 'channels' ? (
         <SavedChannels channels={channels} />
       ) : !ideas.length ? (
@@ -138,7 +159,7 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
                       </h3>
                       <ul>
                         {column.ideas.map((idea) => (
-                          <SavedIdea key={idea.id} idea={idea} board />
+                          <SavedIdea key={idea.id} idea={idea} board onRemoved={onRemoved} />
                         ))}
                       </ul>
                     </section>
@@ -149,7 +170,7 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
           ) : (
             <ul className="idea-list">
               {listed.map((idea) => (
-                <SavedIdea key={idea.id} idea={idea} />
+                <SavedIdea key={idea.id} idea={idea} onRemoved={onRemoved} />
               ))}
             </ul>
           )}
@@ -159,7 +180,7 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
   )
 }
 
-function SavedIdea({ idea, board }: { idea: Idea; board?: boolean }) {
+function SavedIdea({ idea, board, onRemoved }: { idea: Idea; board?: boolean; onRemoved: (idea: Idea) => void }) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
@@ -233,7 +254,7 @@ function SavedIdea({ idea, board }: { idea: Idea; board?: boolean }) {
         <div className="idea-actions">
           <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(idea.url, true)}>{t.research.inspect}</button>
           <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={added || undefined} onClick={() => void get()}>{added ? t.search.added : t.search.get}</button>
-          <button type="button" className="text-button" aria-describedby={heading} onClick={() => removeIdea(idea)}>{t.research.removeIdea}</button>
+          <button type="button" className="text-button" aria-describedby={heading} onClick={() => removeIdea(idea, onRemoved)}>{t.research.removeIdea}</button>
         </div>
       </div>
     </li>

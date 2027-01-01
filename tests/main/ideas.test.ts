@@ -31,6 +31,19 @@ describe('fikirler', () => {
     expect(make(dir).ideas.list()).toEqual([])
   })
 
+  it('silinen kayıt aşaması, etiketi, notu ve tarihiyle geri gelir; yeniden kaydedilen ezilmez', () => {
+    const { ideas, dir } = make()
+    ideas.save(video())
+    ideas.update('abcdefghijk', { stage: 'idea', tags: ['a'] })
+    ideas.note('abcdefghijk', 'not')
+    const old = ideas.list()[0]!
+    ideas.remove(old.id)
+    expect(ideas.restore({ ...old, savedAt: 5 }).ok).toBe(true)
+    expect(make(dir).ideas.list()[0]).toMatchObject({ stage: 'idea', tags: ['a'], note: 'not', savedAt: 5 })
+    expect(ideas.restore({ ...old, note: 'başka' })).toMatchObject({ value: { note: 'not' } })
+    expect(ideas.restore({ id: '../x', title: 't' }).ok).toBe(false)
+  })
+
   it('yazılamayan not ve silme hata verir, eski hâl kalır', () => {
     const { ideas, file } = make()
     ideas.save(video())

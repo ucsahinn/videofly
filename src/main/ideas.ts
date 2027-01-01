@@ -177,6 +177,21 @@ export class Ideas {
     this.deps.emit({ type: 'idea-removed', id })
   }
 
+  /** Silmeyi geri alır; bu arada yeniden kaydedilen video ezilmez. */
+  restore(input: unknown): Result<Idea> {
+    const idea = toIdea(input)
+    if (!idea) return { ok: false, error: { code: 'unsupported', detail: 'geçersiz video' } }
+    const old = this.items.get(idea.id)
+    if (old) return { ok: true, value: this.shown(old) }
+    if (this.items.size >= IDEA_LIMIT) return { ok: false, error: { code: 'unsupported', detail: `En çok ${IDEA_LIMIT} fikir saklanır` } }
+    this.items.set(idea.id, idea)
+    if (!this.persist()) {
+      this.items.delete(idea.id)
+      return { ok: false, error: { code: 'file_access', detail: 'Fikir kaydedilemedi' } }
+    }
+    return { ok: true, value: this.changed(idea) }
+  }
+
   /** Yedekten: var olan kayıt ezilmez. */
   import(list: unknown): void {
     const added: Stored[] = []

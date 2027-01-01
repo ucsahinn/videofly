@@ -33,9 +33,18 @@ export function Parts({ parts, selected, strip, duration, length, separate, canU
   const dragged = useRef<number | null>(null)
   /** Taşıma ya da silmeden sonra odağın gideceği kart. */
   const next = useRef<number | null | undefined>(undefined)
+  const undo = useRef<HTMLButtonElement>(null)
+  const undoing = useRef(false)
   const [note, setNote] = useState('')
 
   useEffect(() => {
+    // Art arda geri alınabilsin: düğme durdukça odak onda kalır.
+    const stay = undoing.current && undo.current
+    undoing.current = false
+    if (stay) {
+      next.current = undefined
+      return stay.focus()
+    }
     const id = next.current
     if (id === undefined) return
     next.current = undefined
@@ -135,7 +144,8 @@ export function Parts({ parts, selected, strip, duration, length, separate, canU
           {t.parts.add}
         </button>
         {canUndo && (
-          <button type="button" className="button is-small" onClick={() => {
+          <button ref={undo} type="button" className="button is-small" onClick={() => {
+            undoing.current = true
             next.current = selected
             onUndo()
           }}>

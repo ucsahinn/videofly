@@ -150,12 +150,19 @@ export async function updateIdea(id: string, patch: Parameters<ReturnType<typeof
   }
 }
 
-export function removeIdea(idea: Idea): void {
+/** onRemoved: silinen kayıt, yazılmakta olan notuyla; geri almak için. */
+export function removeIdea(idea: Idea, onRemoved: (idea: Idea) => void): void {
   const t = dict()
   const run = async () => {
     try {
+      const removed = { ...idea, note: useStore.getState().noteDrafts[idea.id] ?? idea.note }
       await api().removeIdea(idea.id)
-      useStore.setState((s) => ({ ideas: s.ideas.filter((i) => i.id !== idea.id) }))
+      useStore.setState((s) => {
+        const drafts = { ...s.noteDrafts }
+        delete drafts[idea.id]
+        return { noteDrafts: drafts, ideas: s.ideas.filter((i) => i.id !== idea.id) }
+      })
+      onRemoved(removed)
     } catch {
       failed('unknown')
     }
@@ -165,6 +172,21 @@ export function removeIdea(idea: Idea): void {
   useStore.setState({
     dialog: { type: 'confirm', title: t.research.removeIdeaTitle, body: t.research.removeIdeaBody(idea.title), action: t.research.removeIdea, run: () => void run() }
   })
+}
+
+export async function restoreIdea(idea: Idea): Promise<boolean> {
+  try {
+    const result = await api().restoreIdea(idea)
+    if (!result.ok) {
+      failed(result.error.code)
+      return false
+    }
+    useStore.setState((s) => ({ ideas: [result.value, ...s.ideas.filter((i) => i.id !== idea.id)] }))
+    return true
+  } catch {
+    failed('unknown')
+    return false
+  }
 }
 
 const CHANNEL_LIMIT = 500
