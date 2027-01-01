@@ -39,14 +39,17 @@ export function Select<T extends string | number>({ value, options, onChange, la
   )
 }
 
-/** Yazarken değil, odaktan çıkınca ya da Enter ile kaydeder. */
-export function CommitInput({ value, onCommit, label, type = 'text', placeholder }: { value: string; onCommit: (value: string) => void; label: string; type?: 'text' | 'number'; placeholder?: string }) {
+/** Yazarken değil, odaktan çıkınca ya da Enter ile kaydeder. onCommit false dönerse kayıt olmamıştır: yazılan alanda kalır. */
+export function CommitInput({ value, onCommit, label, type = 'text', placeholder }: { value: string; onCommit: (value: string) => void | Promise<boolean>; label: string; type?: 'text' | 'number'; placeholder?: string }) {
   const [draft, setDraft] = useState(value)
   useEffect(() => setDraft(value), [value])
   const commit = () => {
     const next = draft.trim()
     setDraft(value)
-    if (next !== value) onCommit(next)
+    if (next === value) return
+    void Promise.resolve(onCommit(next)).then((saved) => {
+      if (saved === false) setDraft((now) => (now === value ? next : now))
+    })
   }
   return (
     <input

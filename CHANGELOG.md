@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayınlanmadı
+## 1.4.0
 
 - **Yeni arayüz**: bütün ekranlar yenilendi. Araçlar sol menüde, içerik pencereyi dolduruyor; açık ve koyu tema birlikte ele alındı.
 - **Genel bakış**: izlediğiniz bütün kanalların son 7 günü ve son 30 videosu tek çizimde. Kanal kıyası çubuklarla gösterilir, en iyisi işaretlenir.
@@ -24,6 +24,8 @@
 - Niş sonuçlarında kanalın örnek videoları, abone ve ortanca izlenme sınırları.
 - **Konu haritası**: nişteki hangi kanalın hangi konuda ne kadar izlendiği tek tabloda. "Siz nerede olurdunuz" abone ve ortanca izlenme sıranızı görülen kanallar arasında gösterir. Süzgeç sonucu sıfırlarsa hangisinin sıfırladığı yazar.
 - Araçlara yazdığınız taslaklar başka ekrana geçince silinmez (uygulama kapanınca silinir).
+- "Tamamlananları temizle" süren düzenlemeyi iptal etmez; işler bitince uyutma ve saatli indirme, kapalı bir site ya da ağ hatası yüzünden takılmaz; yedekten gelen ama bu bilgisayarda dosyası olmayan kayıt yeniden indirilebilir.
+- Seçenekler penceresinden vazgeçince yapıştırdığınız bağlantı, kayıt hatasında yazdığınız etiket silinmez; niş araması sürerken yeni konu aranabilir.
 
 ## 1.3.0
 

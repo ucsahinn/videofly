@@ -22,14 +22,15 @@ interface Props {
   error: { code: ErrorCode; detail: string }
   site: string
   onRetry: () => void
+  onClose?: () => void
 }
 
-export function AnalysisFailure({ title, error, site, onRetry }: Props) {
+export function AnalysisFailure({ title, error, site, onRetry, onClose }: Props) {
   const t = useT()
   const connected = useStore((s) => s.accounts.some((a) => a.site === site && a.connected))
   const connectable = canConnect(error.code, site)
   const message = failureText(t, error.code, site)
-  const close = () => useStore.setState({ dialog: null })
+  const close = onClose ?? (() => useStore.setState({ dialog: null }))
 
   // Bağlanınca kendiliğinden yeniden incelenir.
   const before = useRef(connected)

@@ -140,13 +140,18 @@ export async function commitNote(id: string): Promise<boolean> {
 }
 
 /** Başarısızsa eski değer durur; başarılıysa ana sürecin döndürdüğü kayıt yazılır. */
-export async function updateIdea(id: string, patch: Parameters<ReturnType<typeof api>['updateIdea']>[1]): Promise<void> {
+export async function updateIdea(id: string, patch: Parameters<ReturnType<typeof api>['updateIdea']>[1]): Promise<boolean> {
   try {
     const result = await api().updateIdea(id, patch)
-    if (!result.ok) return failed(result.error.code)
+    if (!result.ok) {
+      failed(result.error.code)
+      return false
+    }
     useStore.setState((s) => ({ ideas: s.ideas.map((i) => (i.id === id ? result.value : i)) }))
+    return true
   } catch {
     failed('unknown')
+    return false
   }
 }
 
@@ -231,13 +236,18 @@ export async function commitChannelNote(id: string): Promise<boolean> {
   }
 }
 
-export async function tagChannel(id: string, tags: string[]): Promise<void> {
+export async function tagChannel(id: string, tags: string[]): Promise<boolean> {
   try {
     const result = await api().updateSavedChannel(id, { tags })
-    if (!result.ok) return failed(result.error.code)
+    if (!result.ok) {
+      failed(result.error.code)
+      return false
+    }
     putChannel(result.value)
+    return true
   } catch {
     failed('unknown')
+    return false
   }
 }
 

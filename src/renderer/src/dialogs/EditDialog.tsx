@@ -413,6 +413,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const problem = error ? failureText(t, error)
     : cuttable && review.allCut ? t.edit.cutAll
     : cuttable && review.blocked ? t.edit.staleBlock
+    : review.emptied ? t.edit.reviewEmpty
     : idle === 'nothing' ? t.edit.nothing
     : idle === 'gifLength' ? t.edit.gifLength(GIF_SECONDS)
     : null

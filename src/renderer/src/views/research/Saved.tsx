@@ -238,7 +238,7 @@ function SavedIdea({ idea, board, onRemoved }: { idea: Idea; board?: boolean; on
           label={`${t.research.tags}: ${idea.title}`}
           placeholder={t.research.tags}
           value={(idea.tags ?? []).join(', ')}
-          onCommit={(text) => void updateIdea(idea.id, { tags: ideaTagList(text) })}
+          onCommit={(text) => updateIdea(idea.id, { tags: ideaTagList(text) })}
         />
         <textarea
           className="input idea-note"

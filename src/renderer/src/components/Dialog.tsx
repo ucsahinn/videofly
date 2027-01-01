@@ -84,7 +84,8 @@ export function Dialog({ title, onClose, children, footer, size = 'medium', subt
   }, [])
 
   return (
-    <div className="dialog-layer" onPointerDown={(event) => event.target === event.currentTarget && onClose()}>
+    // Açan düğmeye çift tıklanınca ikinci vuruş arka plana düşer; pencereyi kapatmaz.
+    <div className="dialog-layer" onMouseDown={(event) => event.target === event.currentTarget && event.detail < 2 && onClose()}>
       <dialog ref={ref} className={`dialog dialog-${size}`} aria-labelledby={heading}>
         <div className="dialog-box">
           <header className="dialog-head">

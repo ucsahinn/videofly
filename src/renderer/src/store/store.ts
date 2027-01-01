@@ -11,7 +11,8 @@ import { showResearchStart } from './research'
 export type View = 'downloads' | 'subscriptions' | 'research' | 'settings'
 
 export type Dialog =
-  | { type: 'options'; url: string; preset?: Preset; again?: boolean; clip?: Clip }
+  /** typed: bağlantı alandan alındı; vazgeçilirse oraya geri konur. */
+  | { type: 'options'; url: string; preset?: Preset; again?: boolean; clip?: Clip; typed?: boolean }
   | { type: 'edit'; id: string; clip?: Clip }
   | { type: 'collection'; id: string }
   | { type: 'collectionPreview'; analysis: CollectionAnalysis }

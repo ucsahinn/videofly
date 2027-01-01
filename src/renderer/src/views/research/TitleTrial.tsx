@@ -261,11 +261,19 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
     }
     measure()
     // Gizli panelde ölçü alınamaz; görünür olunca yeniden ölçülür.
-    const seen = new ResizeObserver(measure)
+    // Ölçü listenin boyunu değiştirir: aynı karede yapılırsa gözlemci döngü hatası verir.
+    let frame = 0
+    const seen = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    })
     for (const element of [region.current, list.current, mine.current]) if (element) seen.observe(element)
     // Yazı tipi sonradan yüklenirse kesim yeri kayar.
     void document.fonts.ready.then(measure)
-    return () => seen.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      seen.disconnect()
+    }
   }, [open, flat, title, size, order, found])
 
   // "Listede dene": kapak yapıcıdan görsel, yükleme denetiminden başlık gelir.

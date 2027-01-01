@@ -117,7 +117,7 @@ function ChannelCard({ channel, onRemove }: { channel: SavedChannel; onRemove: (
         label={`${t.research.tags}: ${channel.title}`}
         placeholder={t.research.tags}
         value={(channel.tags ?? []).join(', ')}
-        onCommit={(text) => void tagChannel(channel.id, ideaTagList(text))}
+        onCommit={(text) => tagChannel(channel.id, ideaTagList(text))}
       />
       <textarea
         className="input idea-note"

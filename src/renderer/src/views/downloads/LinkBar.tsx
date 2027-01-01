@@ -87,7 +87,7 @@ export function LinkBar() {
       const [url] = links.length ? links : await clipboardLinks()
       const state = useStore.getState()
       if (url && state.view === 'downloads' && state.field === value && !state.dialog) {
-        useStore.setState({ dialog: { type: 'options', url }, field: links.slice(1).join(' ') })
+        useStore.setState({ dialog: { type: 'options', url, typed: links.length > 0 }, field: links.slice(1).join(' ') })
       }
     } finally {
       setBusy(false)

@@ -152,7 +152,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, le
           <p className="row-warning">
             <Info size={14} aria-hidden />
             {item.warnings.map((warning) => (
-              <span key={warning}>{t.warnings[warning]}</span>
+              <span key={warning} title={t.warnings[warning]}>{t.warnings[warning]}</span>
             ))}
           </p>
         )}

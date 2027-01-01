@@ -21,6 +21,9 @@ import './options.css'
 
 type Request = Extract<DialogState, { type: 'options' }>
 const close = () => useStore.setState({ dialog: null })
+/** Vazgeçilince alandan alınan bağlantı yerine döner. */
+const giveUp = (request: Request) =>
+  useStore.setState((s) => ({ dialog: null, ...(request.typed && { field: [request.url, s.field].filter(Boolean).join(' ') }) }))
 
 export function OptionsDialog({ request }: { request: Request }) {
   const t = useT()
@@ -50,13 +53,13 @@ export function OptionsDialog({ request }: { request: Request }) {
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
   if (analysis) return <Form key={analysis.url} analysis={analysis} request={request} />
-  if (error) return <AnalysisFailure title={t.options.title} error={error} site={siteOfUrl(request.url)} onRetry={retry} />
+  if (error) return <AnalysisFailure title={t.options.title} error={error} site={siteOfUrl(request.url)} onRetry={retry} onClose={() => giveUp(request)} />
 
   return (
     <Dialog
       title={t.options.title}
-      onClose={close}
-      footer={<button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>}
+      onClose={() => giveUp(request)}
+      footer={<button type="button" className="button" onClick={() => giveUp(request)}>{t.confirm.cancel}</button>}
     >
       <div className="opt-loading" role="status">
         <Thumb state="busy" />
@@ -228,11 +231,11 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
     <Dialog
       title={t.options.title}
       size="large"
-      onClose={close}
+      onClose={() => giveUp(request)}
       footer={
         <>
           <p className="dialog-note" aria-live="polite">{summary}</p>
-          <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
+          <button type="button" className="button" onClick={() => giveUp(request)}>{t.confirm.cancel}</button>
           <button type="button" className="button is-primary" disabled={submitting || !!time.problem} onClick={() => void submit()}>
             {time.at !== null && !time.problem ? buttonText(time.at, time.now, lang) : t.options.download}
           </button>

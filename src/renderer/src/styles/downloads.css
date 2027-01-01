@@ -1290,6 +1290,17 @@ h2.toolbar-summary,
   font-size: 15px;
 }
 
+.list.is-grid .row-warning {
+  align-items: flex-start;
+}
+
+.list.is-grid .row-warning span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
 .list.is-grid .row-actions {
   min-width: 0;
   min-height: 34px;

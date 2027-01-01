@@ -54,9 +54,11 @@ export function Niche({ flat }: { flat?: boolean }) {
   }, [reveal, flat])
   useEffect(recoverFocus, [loading])
 
+  // Aynı arama sürerken yeniden başlatılmaz; yeni konu süren aramanın yerini alır.
+  const same = loading && field.trim() === term
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (!loading) void findNiche(field)
+    if (!same) void findNiche(field)
   }
 
   const content = (
@@ -64,7 +66,7 @@ export function Niche({ flat }: { flat?: boolean }) {
       <form className="research-form tool-bar niche-form" onSubmit={submit}>
         <Search size={20} aria-hidden />
         <input className="input" type="text" maxLength={200} value={field} aria-label={n.field} placeholder={n.placeholder} autoComplete="off" onChange={(e) => setField(e.target.value)} />
-        <button type="submit" className="button is-primary" disabled={!field.trim()} aria-disabled={loading || undefined}>{n.go}</button>
+        <button type="submit" className="button is-primary" disabled={!field.trim()} aria-disabled={same || undefined}>{n.go}</button>
       </form>
       {!result && !loading && <Examples label={n.examplesLabel} items={n.examples} onPick={(example) => void findNiche(example)} />}
       {loading && (
