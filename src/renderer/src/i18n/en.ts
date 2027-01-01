@@ -182,7 +182,8 @@ export const en: Dict = {
     subtitles: 'Subtitles', auto: 'automatic', dubs: 'Extra audio languages', dubsHint: 'The original audio always stays in the file.',
     allLanguages: (n) => `All languages (${n})`, searchLanguage: 'Search languages', noLanguage: 'No matching language.',
     folder: 'Folder', change: 'Change', download: 'Download', live: 'Live stream: recording continues until it ends.',
-    partOfList: 'This video is part of a list.', showList: 'Show the list'
+    partOfList: 'This video is part of a list.', showList: 'Show the list',
+    more: 'Subtitles, audio and compatibility', subCount: (n: number) => `${n} ${n === 1 ? 'subtitle' : 'subtitles'}`, dubCount: (n: number) => `${n} extra audio`, compatible: 'plays on any device'
   },
   subs: {
     operationFailed: 'The action could not be completed. Please try again.',
@@ -674,7 +675,7 @@ export const en: Dict = {
     }
   },
   cover: {
-    title: 'Make a cover', preview: 'Cover preview', moment: (at: string) => `Frame: ${at}`, file: 'Choose an image (PNG, JPEG or WebP)', fileInstead: 'Or choose an image from your computer', backToFrame: 'Back to the video frame',
+    title: 'Make a cover', frames: 'Frames from the video', realSize: 'Real size on YouTube', preview: 'Cover preview', moment: (at: string) => `Frame: ${at}`, file: 'Choose an image (PNG, JPEG or WebP)', fileInstead: 'Or choose an image from your computer', backToFrame: 'Back to the video frame',
     line: (n: number) => `Text, line ${n}`, position: 'Text position',
     positions: ['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'],
     size: 'Text size', colour: 'Colour', colours: { white: 'White', black: 'Black', yellow: 'Yellow' }, style: 'Text style', styles: { outline: 'Outline', band: 'Solid band' },

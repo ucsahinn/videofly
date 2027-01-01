@@ -6,7 +6,7 @@ import { errorText, useT } from '../../i18n'
 import { isTikTok } from '../../lib/insights'
 import { extractLinks } from '../../lib/links'
 import { canConnect } from '../../lib/sites'
-import { backResearch, cancelResearch, resetResearch, runResearch } from '../../store/research'
+import { backResearch, cancelResearch, resetResearch, runResearch, useTool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { ChannelReport } from './ChannelReport'
 import { Home } from './Home'
@@ -20,6 +20,7 @@ const places = new WeakMap<Research, { top: number; open: string | undefined }>(
 export function ResearchView() {
   const t = useT()
   const { field, query, loading, result, error, back } = useStore((s) => s.research)
+  const inTool = useTool((s) => s.tool !== 'feed') && !result && !loading && !error
   const input = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -75,7 +76,8 @@ export function ResearchView() {
       <div ref={scroller} className="scroller">
         <div className="column page">
           <h1 className="sr-only">{t.nav.research}</h1>
-          <form className="research-form" role="search" onSubmit={submit}>
+          {/* Araçların kendi giriş alanı var: iki arama kutusu üst üste durmasın. */}
+          <form className="research-form" role="search" hidden={inTool} onSubmit={submit}>
             <Search size={20} aria-hidden />
             <div className="research-field">
               <input

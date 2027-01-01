@@ -10,6 +10,7 @@ import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/ins
 import { compact, fileName, formatAge } from '../../lib/research'
 import { openTool } from '../../store/research'
 import { useStore } from '../../store/store'
+import { Examples, ToolHead } from './ToolParts'
 import './title.css'
 
 type Size = 'large' | 'phone' | 'rail' | 'tv'
@@ -98,9 +99,9 @@ function Variants({ title, cover, duration, tone, onTitle }: { title: string; co
 
   const all: Extra[] = [{ id: 0, title, cover }, ...extras]
   return (
-    <>
-      <h4>{s.title}</h4>
-      <p className="hint">{s.note}</p>
+    <div className="panel trial-variants">
+      <h3>{s.title}</h3>
+      <p className="panel-lead">{s.note}</p>
       <ul className="variants">
         {all.map((variant, i) => {
           const letter = LETTERS[i]!
@@ -135,7 +136,7 @@ function Variants({ title, cover, duration, tone, onTitle }: { title: string; co
       <button ref={add} type="button" className="button is-small" aria-disabled={extras.length >= 2 || undefined} onClick={() => extras.length < 2 && setExtras([...extras, { id: next.current++, title: '' }])}>{s.add}</button>
       {problem && <p className="hint" role="alert">{problem}</p>}
       <p className="hint" role="status">{status}</p>
-    </>
+    </div>
   )
 }
 
@@ -245,25 +246,30 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
 
   const body = (
     <>
-      <div className="tool-panes trial-panes" style={{ ['--tool-panes' as string]: '300px minmax(0, 1fr)' }}>
-        <div>
-          <div className="trial-fields">
+      <div className="split trial-panes">
+        <div className="panel trial-fields">
+          <div className="field-head">
             <label htmlFor="trial-title">{s.field}</label>
-            <input id="trial-title" className="input" type="text" maxLength={200} value={title} dir="auto" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
-            <p className="hint">{s.chars(length)}{length > 100 && `. ${s.tooLong}`}</p>
-            <label htmlFor="trial-duration">{s.duration}</label>
-            <input id="trial-duration" className="input" type="text" inputMode="numeric" maxLength={8} value={time} autoComplete="off" aria-invalid={(!!time.trim() && duration === undefined) || undefined} aria-describedby="trial-duration-note" onChange={(e) => setTime(e.target.value)} />
-            <p id="trial-duration-note" className="hint">{time.trim() && duration === undefined ? s.badDuration : s.durationNote}</p>
-            <FilePick label={s.cover} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(file)} />
-            {bad && <p className="hint" role="alert">{s.badFile}</p>}
-            <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
-            <p className="hint">{s.local}</p>
+            <span className={length > 100 ? 'is-warn' : undefined}>
+              {s.chars(length)}
+              {length > 100 && `. ${s.tooLong}`}
+            </span>
           </div>
+          <input id="trial-title" className="input" type="text" maxLength={200} value={title} dir="auto" autoComplete="off" placeholder={s.placeholder} onChange={(e) => setTitle(e.target.value)} />
+          {!title && <Examples label={s.examplesLabel} items={s.examples} onPick={setTitle} />}
+          <label htmlFor="trial-duration">{s.duration}</label>
+          <input id="trial-duration" className="input" type="text" inputMode="numeric" maxLength={8} value={time} autoComplete="off" aria-invalid={(!!time.trim() && duration === undefined) || undefined} aria-describedby="trial-duration-note" onChange={(e) => setTime(e.target.value)} />
+          <p id="trial-duration-note" className="hint">{time.trim() && duration === undefined ? s.badDuration : s.durationNote}</p>
+          <FilePick label={s.cover} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(file)} />
+          {bad && <p className="hint" role="alert">{s.badFile}</p>}
+          <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
+          <p className="hint">{s.local}</p>
+        </div>
+        <div className="panel split-stick trial-live">
           <div className="trial-controls">
-            {choice('trial-size', s.size, s.sizes, size, setSize, true)}
+            {choice('trial-size', s.size, s.sizes, size, setSize)}
             {choice('trial-tone', s.theme, s.themes, tone, setTone)}
           </div>
-          {!around.length && <p className="hint">{s.noNeighbours}</p>}
           {around.length > 0 && (
             <div className="research-actions">
               <button type="button" className="button is-small" onClick={() => { setOrder(shuffled(plain.map((v) => v.url))); setReveal(false) }}>{s.shuffle}</button>
@@ -273,8 +279,6 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
             </div>
           )}
           <p className="hint" role="status">{order && !reveal && s.shuffled}</p>
-        </div>
-        <div className="tool-live trial-live">
           {title && (
             <p className="cut" role="status">
               {cut === null ? s.fits : (<>{s.cut} <mark dir="auto">{title.slice(cut)}</mark></>)}
@@ -286,7 +290,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
                 <li key={video.url} data-mine={(video.url === 'mine' && marked) || undefined}>
                   <Thumbnail src={video.thumb} duration={video.duration} />
                   <div className="preview-text">
-                    <p className="preview-title" dir="auto" ref={video.url === 'mine' ? mine : undefined}>{video.title}</p>
+                    <p className="preview-title" dir="auto" data-empty={video.url === 'mine' ? s.placeholder : undefined} ref={video.url === 'mine' ? mine : undefined}>{video.title}</p>
                     <p className="preview-meta">
                       {video.url === 'mine' && marked && <span className="sr-only">{s.mine}</span>}
                       {video.author && <span>{video.author}</span>}
@@ -298,6 +302,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
               ))}
             </ul>
           </div>
+          {!around.length && <p className="hint">{s.noNeighbours}</p>}
         </div>
       </div>
       <Variants title={title} cover={cover} duration={duration} tone={tone} onTitle={setTitle} />
@@ -306,8 +311,8 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
 
   if (flat) {
     return (
-      <section ref={section} className="tool" aria-labelledby="trial-heading">
-        <h2 id="trial-heading">{s.title}</h2>
+      <section ref={section} className="tool-page" aria-labelledby="trial-heading">
+        <ToolHead id="trial-heading" title={s.title} lead={s.lead} />
         {body}
       </section>
     )

@@ -194,7 +194,8 @@ export const tr = {
     subtitles: 'Altyazılar', auto: 'otomatik', dubs: 'Ek ses dilleri', dubsHint: 'Özgün ses her zaman dosyada kalır.',
     allLanguages: (n: number) => `Tüm diller (${n})`, searchLanguage: 'Dil ara', noLanguage: 'Eşleşen dil yok.',
     folder: 'Klasör', change: 'Değiştir', download: 'İndir', live: 'Canlı yayın: yayın bitene kadar kayıt sürer.',
-    partOfList: 'Bu video bir listenin parçası.', showList: 'Listeyi göster'
+    partOfList: 'Bu video bir listenin parçası.', showList: 'Listeyi göster',
+    more: 'Altyazı, ses dili ve uyumluluk', subCount: (n: number) => `${n} altyazı`, dubCount: (n: number) => `${n} ek ses`, compatible: 'her cihazda açılır'
   },
   subs: {
     operationFailed: 'İşlem tamamlanamadı. Lütfen yeniden deneyin.',
@@ -685,7 +686,7 @@ export const tr = {
     }
   },
   cover: {
-    title: 'Kapak yap', preview: 'Kapak önizlemesi', moment: (at: string) => `Kare: ${at}`, file: 'Görsel seçin (PNG, JPEG ya da WebP)', fileInstead: 'Ya da bilgisayardan bir görsel seçin', backToFrame: 'Videonun karesine dön',
+    title: 'Kapak yap', frames: 'Videodan kareler', realSize: 'YouTube’da gerçek boyut', preview: 'Kapak önizlemesi', moment: (at: string) => `Kare: ${at}`, file: 'Görsel seçin (PNG, JPEG ya da WebP)', fileInstead: 'Ya da bilgisayardan bir görsel seçin', backToFrame: 'Videonun karesine dön',
     line: (n: number) => `Yazı, ${n}. satır`, position: 'Yazının yeri',
     positions: ['Sol üst', 'Üst orta', 'Sağ üst', 'Sol orta', 'Orta', 'Sağ orta', 'Sol alt', 'Alt orta', 'Sağ alt'],
     size: 'Yazı boyutu', colour: 'Renk', colours: { white: 'Beyaz', black: 'Siyah', yellow: 'Sarı' }, style: 'Yazı biçimi', styles: { outline: 'Kenar çizgisi', band: 'Düz şerit' },

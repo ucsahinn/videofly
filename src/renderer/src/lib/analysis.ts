@@ -219,6 +219,9 @@ export type DraftFinding =
   | { id: 'longTags'; length: number }
   | { id: 'repeatedTags'; tags: string[] }
 
+/** YouTube sınırı ayraç virgüllerini ve boşluklu etiketin tırnaklarını da sayar. */
+export const tagsLength = (tags: string[]): number => tags.reduce((sum, tag) => sum + [...tag].length + (tag.includes(' ') ? 2 : 0), Math.max(0, tags.length - 1))
+
 /** Yüklemeden önce yapıştırılan metne kurallar. Boş alan denetlenmez. */
 export function draftAudit(title: string, description: string, tags: string[]): DraftFinding[] {
   const found: DraftFinding[] = []
@@ -235,8 +238,7 @@ export function draftAudit(title: string, description: string, tags: string[]): 
     const links = description.match(/(https?:\/\/|www\.)\S+/gi)?.length
     if (links) found.push({ id: 'links', count: links })
   }
-  // YouTube sınırı ayraç virgüllerini ve boşluklu etiketin tırnaklarını da sayar.
-  const length = tags.reduce((sum, tag) => sum + [...tag].length + (tag.includes(' ') ? 2 : 0), Math.max(0, tags.length - 1))
+  const length = tagsLength(tags)
   if (length > YOUTUBE_TAGS_MAX) found.push({ id: 'longTags', length })
   const keys = tags.map(fold)
   const repeated = tags.filter((_, i) => keys.indexOf(keys[i]!) !== i)

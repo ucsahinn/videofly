@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { ErrorCode, NicheChannel, NicheOutliers, NicheResearch } from '@shared/types'
+import type { ErrorCode, NicheChannel, NicheOutliers, NicheResearch, ResearchVideo } from '@shared/types'
 import { create } from 'zustand'
 import { api } from '../../api'
 import { Select } from '../../components/controls'
@@ -11,6 +11,7 @@ import { saveCsv } from '../../store/research'
 import { Failed } from './Failed'
 import { CoverWall } from './CoverWall'
 import { ListViewSwitch, useListView, VideoRow } from './parts'
+import { Chips } from './ToolParts'
 
 const CHANNELS = 12
 
@@ -47,6 +48,12 @@ function cancel(): void {
   void api().nicheOutliers([]).catch(() => undefined)
 }
 
+/** Bu aramada getirilmiş patlayan videolar; kanal satırları katı buradan okur. */
+export function useOutlierVideos(niche: NicheResearch): ResearchVideo[] {
+  return useOutliers((s) => (s.of === niche ? s.result?.videos : undefined)) ?? NONE
+}
+const NONE: ResearchVideo[] = []
+
 export function Outliers({ niche, channels }: { niche: NicheResearch; channels: NicheChannel[] }) {
   const t = useT()
   const lang = useLang()
@@ -67,10 +74,11 @@ export function Outliers({ niche, channels }: { niche: NicheResearch; channels: 
   return (
     <div className="outliers">
       {!result && !loading && !error && urls.length > 0 && (
-        <>
-          <button type="button" className="button is-small" onClick={run}>{o.go}</button>
-          <p className="hint">{o.cost(urls.length)}</p>
-        </>
+        <div className="panel outliers-ask">
+          <p>{o.note}</p>
+          <button type="button" className="button is-primary" onClick={run}>{o.go}</button>
+          <p className="panel-lead">{o.cost(urls.length)}</p>
+        </div>
       )}
       {loading && (
         <div className="research-loading">
@@ -92,7 +100,7 @@ export function Outliers({ niche, channels }: { niche: NicheResearch; channels: 
           {result.videos.length ? (
             <>
               <div className="list-tools">
-                <Select label={o.min} value={state.min} onChange={(min) => useOutliers.setState({ min })} options={[2, 3, 5, 10].map((value) => ({ value, label: o.minOption(value) }))} />
+                <Chips label={o.min} value={state.min} onChange={(min) => useOutliers.setState({ min })} options={[2, 3, 5, 10].map((value) => ({ value, label: o.minOption(value) }))} />
                 <Select
                   label={o.rate}
                   value={state.rate}

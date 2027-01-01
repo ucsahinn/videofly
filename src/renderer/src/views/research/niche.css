@@ -1,66 +1,180 @@
-/* Niş sonuçları. Kanal bölümleri çizgiyle ayrılır; kart yoktur. */
-
-.niche-form .input {
-  max-width: 640px;
+/* Niş bul: kanal satırları solda kimlik ve sayılar, sağda o kanalın videoları. */
+.niche-basis {
+  margin-top: 12px;
 }
 
-.research-view .niche h2 {
-  margin-bottom: 4px;
-  font-size: 26px;
-  font-weight: 700;
+.niche-entry {
+  margin-top: 16px;
+}
+
+.niche-entry > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niche-entry li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+
+.niche-entry-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-entry-name svg {
+  flex: none;
+}
+
+.niche-entry li strong {
+  font: 700 26px/1.2 var(--font-title);
+}
+
+.niche-entry li p:not([class]) {
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.niche-entry-rule {
+  margin-top: auto;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.niche-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+}
+
+.niche-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.niche-count > p {
+  margin-right: auto;
+  color: var(--muted);
 }
 
 .niche-channels {
-  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .niche-channels > li {
-  padding: 24px 0;
-  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+@media (min-width: 1100px) {
+  .niche-channels > li {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+}
+
+.niche-who {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .niche-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  gap: 12px;
+}
+
+.niche-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--chip);
+  font: 700 19px/1 var(--font-title);
 }
 
 .research-view .niche-head h3 {
-  flex: 1 1 200px;
   min-width: 0;
-  font-size: 16px;
-  font-weight: 600;
+  font: 700 17px/1.3 var(--font-title);
   overflow-wrap: anywhere;
 }
 
-.niche-head > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.niche-who .stats[data-small] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+  margin: 0;
 }
 
-.niche-channels .stats {
-  margin: 12px 0;
+.niche-who .stats dt {
+  font-size: 12px;
+}
+
+.niche-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.niche-actions .button {
+  flex: 1;
 }
 
 .niche-covers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+  align-content: start;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.niche-covers > li {
+  min-width: 0;
 }
 
 .niche-covers .thumb {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
+}
+
+.niche-covers .thumb > .multiple {
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  font-size: 12.5px;
 }
 
 .niche-covers .cover-open {
@@ -72,38 +186,65 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  margin-top: 6px;
+  min-height: 24px;
+  margin-top: 8px;
   padding: 0;
   border: 0;
   background: none;
   color: var(--text);
-  font: inherit;
-  font-size: 13px;
+  font: 500 13px/1.4 var(--font-ui);
   text-align: start;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .niche-covers button:hover {
-  text-decoration: underline 2px var(--mark);
-  text-underline-offset: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.niche-covers button:focus-visible {
+  outline-offset: -2px;
+}
+
+.niche-covers p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.outliers-ask {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.niche .outliers > .list-tools {
+  justify-content: flex-start;
 }
 
 .niche-terms {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .niche-terms th,
 .niche-terms td {
-  padding: 8px 12px 8px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
   text-align: start;
-  vertical-align: baseline;
+  vertical-align: middle;
   overflow-wrap: anywhere;
 }
 
 .niche-terms thead th {
+  border-top: 0;
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
@@ -113,11 +254,29 @@
   font-weight: 500;
 }
 
-@media (max-width: 520px) {
+.niche-meter {
+  display: block;
+  max-width: 220px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--chip);
+}
+
+.niche-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--edge);
+}
+
+@media (max-width: 900px) {
   .niche-covers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
+@media (max-width: 520px) {
   /* Dar pencerede satırlar alt alta; sütun adı değerin yanında yazılır. */
   .niche-terms thead {
     position: absolute;
@@ -133,14 +292,9 @@
     display: block;
   }
 
-  .niche-terms tr {
-    padding: 8px 0;
-    border-bottom: 1px solid var(--line);
-  }
-
   .niche-terms th,
   .niche-terms td {
-    padding: 2px 0;
+    padding: 4px 16px;
     border: 0;
   }
 
@@ -153,8 +307,4 @@
     color: var(--muted);
     font-size: 13px;
   }
-}
-
-.niche-covers button:focus-visible {
-  outline-offset: -2px;
 }

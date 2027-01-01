@@ -17,7 +17,7 @@
 .compare-plot > svg {
   flex: 1;
   min-width: 0;
-  height: 160px;
+  height: 220px;
   border-bottom: 1px solid var(--edge);
 }
 
@@ -34,4 +34,142 @@
 .compare-chart figcaption {
   padding-left: calc(3ch + 8px);
   font-size: 13px;
+}
+
+/* Öneriler: sütunlara akan satırlar. */
+.research-view .branches.panel {
+  margin-top: 16px;
+}
+
+.branches .chips {
+  margin-top: 14px;
+}
+
+.branches .section-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.branches > .button {
+  margin-top: 16px;
+}
+
+.suggest-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggest-rows button {
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font: 400 14px/1.4 var(--font-ui);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.suggest-rows button:hover {
+  border-color: var(--edge);
+}
+
+.suggest-rows b {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.suggest-letters {
+  columns: 260px;
+  column-gap: 16px;
+  margin-top: 14px;
+}
+
+.suggest-letters > div {
+  break-inside: avoid;
+  margin-bottom: 14px;
+}
+
+.research-view .suggest-letters h4 {
+  margin: 0;
+  color: var(--muted);
+  font: 700 15px/1.3 var(--font-title);
+}
+
+.suggest-letters .suggest-rows {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 6px;
+}
+
+/* İlgi: büyük grafik, yanında yükselen aramalar. */
+.research-view .interest .panel {
+  margin-top: 16px;
+}
+
+.interest-direction {
+  margin-top: 12px;
+  font: 700 18px/1.4 var(--font-title);
+}
+
+.split.interest-split {
+  --split: minmax(0, 2fr) minmax(0, 1fr);
+  margin-top: 12px;
+}
+
+.interest-chart {
+  display: flex;
+  gap: 8px;
+}
+
+.interest-chart > .compare-scale {
+  height: 260px;
+}
+
+.interest-chart .heatmap {
+  flex: 1;
+  min-width: 0;
+}
+
+.research-view .interest-chart .heatmap svg {
+  height: 260px;
+}
+
+.research-view .interest h4 {
+  margin: 16px 0 8px;
+  font: 700 14px/1.3 var(--font-title);
+}
+
+.research-view .interest-split > div > h4:first-child {
+  margin-top: 0;
+}
+
+.interest ul.chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Dış bölüm yalnız taşıyıcı: yüzey içindeki panellerdedir. */
+.research-view .report section.interest {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.research-view .interest .research-filters {
+  margin-top: 14px;
+}
+
+.research-view .rivals .inline-form {
+  margin-top: 14px;
 }

@@ -4,26 +4,50 @@
   grid-template-columns: 1fr 1fr;
 }
 
-.trial-panes .trial-fields > label {
+.split.trial-panes {
+  --split: 360px minmax(0, 1fr);
+}
+
+.panel.trial-fields {
+  gap: 8px;
+}
+
+.trial-fields > label,
+.trial-fields > .field-head {
+  align-self: stretch;
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.research-view .trial-fields .input[type='text'] {
+  width: 100%;
+  max-width: none;
+}
+
+.trial-live .trial-controls {
+  gap: 12px 24px;
+  margin-bottom: 12px;
+}
+
+.trial-live .trial-controls legend {
+  margin-bottom: 6px;
+}
+
+.trial-live .cut {
+  margin: 0 0 8px;
+}
+
+.trial-variants {
   margin-top: 16px;
 }
 
-.trial-panes .trial-fields > label:first-child {
-  margin-top: 0;
+.trial-variants .variants {
+  margin-top: 14px;
 }
 
-.trial-panes .trial-fields > .button,
-.trial-panes .trial-fields > label ~ input[type='file'] {
-  margin-top: 8px;
-}
-
-.trial-panes .trial-controls {
-  gap: 16px;
-  margin-top: 24px;
-}
-
-.trial-panes .trial-controls legend {
-  margin-bottom: 8px;
+.preview-title[data-empty]:empty::before {
+  content: attr(data-empty);
+  color: var(--yt-muted);
 }
 
 .preview-frame {
@@ -213,77 +237,90 @@
   gap: 12px;
 }
 
-.draft-lines {
-  margin: 8px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.draft-lines li {
-  padding: 2px 0;
-}
-
 .draft-marks {
   margin: 8px 0;
   overflow-wrap: anywhere;
   user-select: text;
 }
 
+/* Yükleme öncesi: solda taslak, sağda denetim listesi. */
+.split.preflight-panes {
+  --split: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+
+.split.preflight-script {
+  --split: minmax(0, 1.15fr) minmax(0, 1fr);
+  margin-top: 16px;
+  align-items: stretch;
+}
+
+.panel.preflight-fields {
+  max-width: none;
+  margin: 0;
+  gap: 8px;
+}
+
+.preflight-fields > label,
+.preflight-fields > .field-head {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.field-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+}
+
+.field-head > span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.field-head > span.is-warn {
+  color: var(--warn);
+}
+
+.preflight-fields .input {
+  width: 100%;
+}
+
+.preflight-fields .chapter-draft {
+  max-width: none;
+}
+
+.preflight-fields > .button {
+  align-self: flex-start;
+}
+
 .preflight-fields .input.draft-wpm {
   width: 110px;
 }
 
-/* Araç panosu: solda form, sağda sonucu. */
-.tool-panes {
-  display: grid;
-  grid-template-columns: var(--tool-panes, minmax(0, 1fr) minmax(0, 1fr));
-  gap: 24px;
-  align-items: start;
+.check-rows .is-wait {
+  color: var(--muted);
 }
 
-.tool-panes > * {
-  min-width: 0;
+.script-time {
+  margin-top: 12px;
+  font: 700 44px/1.1 var(--font-title);
 }
 
-.tool-live {
-  position: sticky;
-  top: 0;
-}
-
-.preflight-panes .tool-live {
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
+@media (min-width: 1100px) {
+  .preflight-panes .preflight-live {
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+  }
 }
 
 .trial-live .trial-scroll {
-  max-height: calc(100vh - 260px);
   overflow: auto;
-  scrollbar-gutter: stable;
+  border-radius: 12px;
 }
 
 .trial-live .preview {
   transform-origin: 0 0;
-}
-
-.trial-live > :first-child {
-  margin-top: 0;
-}
-
-@media (max-width: 760px) {
-  .tool-panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tool-panes > :first-child {
-    max-width: 640px;
-  }
-
-  .tool-live {
-    position: static;
-  }
-
-  .preflight-panes .tool-live,
-  .trial-live .trial-scroll {
-    max-height: none;
-  }
 }

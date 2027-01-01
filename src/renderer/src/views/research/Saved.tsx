@@ -1,74 +1,159 @@
 import type { Idea } from '@shared/types'
-import { useEffect, useId, useState } from 'react'
+import { Bookmark } from 'lucide-react'
+import { useEffect, useId, useState, type DragEvent } from 'react'
+import { create } from 'zustand'
 import { CommitInput, Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
+import { boardColumns } from '../../lib/board'
 import { filterIdeas, IDEA_STAGES, ideasCsv, ideaTagList, ideaTags, type IdeaStage } from '../../lib/discover'
-import { compact, fileName, multipleNumber } from '../../lib/research'
+import { compact, fileName } from '../../lib/research'
 import { add } from '../../store/actions'
-import { commitNote, draftNote, removeIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
+import { commitNote, draftNote, openTool, removeIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
 import { useStore } from '../../store/store'
+import { Multiple } from './parts'
+import { StartCards, ToolHead } from './ToolParts'
+import { ViewSwitch } from './ViewSwitch'
+import './saved.css'
 
-/** Başlangıç ekranı uzamasın: önce bu kadarı görünür. */
-const IDEAS_SHOWN = 5
+/** Araştırmadan dönünce görünüm değişmesin. */
+const useSavedView = create<{ view: 'board' | 'list' }>(() => ({ view: 'board' }))
+
+const DRAG = 'text/x-idea'
+
+/** Kart başka sütunda yeniden kurulur: klavyedeki kullanıcı yerini kaybetmesin. */
+async function move(id: string, stage: IdeaStage | ''): Promise<void> {
+  await updateIdea(id, { stage: stage || null })
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-idea="${CSS.escape(id)}"] .idea-stage button`)?.focus())
+}
 
 export function Saved({ ideas }: { ideas: Idea[] }) {
-  const [all, setAll] = useState(false)
   const [stage, setStage] = useState<IdeaStage | ''>('')
   const [tag, setTag] = useState('')
+  const [over, setOver] = useState<string>()
+  const view = useSavedView((s) => s.view)
   const t = useT()
   const lang = useLang()
+  const w = t.research.savedPage
   const tags = ideaTags(ideas)
   // Süzülen etiket silinirse süzgeç de kalkar.
   const chosenTag = tags.includes(tag) ? tag : ''
-  const listed = filterIdeas(ideas, stage, chosenTag)
+  // Panoda aşama süzgeci yoktur: sütunlar zaten aşamadır.
+  const listed = filterIdeas(ideas, view === 'list' ? stage : '', chosenTag)
   const exportCsv = () => {
     const { noteDrafts } = useStore.getState()
     const current = listed.map((idea) => ({ ...idea, note: noteDrafts[idea.id] ?? idea.note }))
     void saveCsv(fileName(t.research.ideas), ideasCsv(current, [...t.research.ideaHeaders, ...t.research.ideaExtra], lang, t.research.stages))
   }
+  const drag = (event: DragEvent, column: string) => {
+    if (!event.dataTransfer.types.includes(DRAG)) return
+    event.preventDefault()
+    event.stopPropagation()
+    setOver(column)
+  }
+
   return (
-    <section aria-labelledby="ideas-heading">
-      <div className="section-head">
-        <h2 id="ideas-heading">{t.research.ideas}</h2>
-        <button type="button" className="text-button" onClick={exportCsv}>{t.research.csv}</button>
-      </div>
-      <div className="research-filters">
-        <Select<IdeaStage | ''>
-          label={t.research.stageFilter}
-          value={stage}
-          onChange={setStage}
-          options={[{ value: '', label: t.research.allStages }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
-        />
-        {tags.length > 0 && (
-          <Select
-            label={t.research.tagFilter}
-            value={chosenTag}
-            onChange={setTag}
-            options={[{ value: '', label: t.research.allTags }, ...tags.map((value) => ({ value, label: value }))]}
+    <section className="tool-page saved-page" aria-labelledby="ideas-heading">
+      <ToolHead id="ideas-heading" title={t.research.ideas} lead={w.lead} />
+      {!ideas.length ? (
+        <>
+          <div className="panel saved-empty">
+            <Bookmark size={32} aria-hidden />
+            <p>{w.empty}</p>
+            <button type="button" className="button is-primary" onClick={() => openTool('feed')}>{w.find}</button>
+          </div>
+          <StartCards
+            items={w.start.map((card, i) => ({
+              ...card,
+              visual:
+                i === 0 ? <span className="sk-row"><span className="sk-cover"><b>6×</b></span><span className="sk-cover" /></span>
+                : i === 1 ? <span className="sk-row">{[0, 1, 2].map((n) => <span key={n} className="sk-cover" />)}</span>
+                : <>{[0, 1, 2].map((n) => <span key={n} className="sk-row"><span className="sk-line" /></span>)}</>
+            }))}
           />
-        )}
-      </div>
-      {!listed.length && <p className="nothing">{t.research.noIdeas}</p>}
-      <ul className="ideas">
-        {(all ? listed : listed.slice(0, IDEAS_SHOWN)).map((idea) => (
-          <SavedIdea key={idea.id} idea={idea} />
-        ))}
-      </ul>
-      {listed.length > IDEAS_SHOWN && (
-        <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.research.showLess : t.research.showAll(listed.length)}</button>
+        </>
+      ) : (
+        <>
+          <div className="saved-bar">
+            <ViewSwitch<'board' | 'list'> label={w.view} views={[{ key: 'board', name: w.board }, { key: 'list', name: w.list }]} value={view} onChange={(next) => useSavedView.setState({ view: next })} />
+            {view === 'list' && (
+              <Select<IdeaStage | ''>
+                label={t.research.stageFilter}
+                value={stage}
+                onChange={setStage}
+                options={[{ value: '', label: t.research.allStages }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
+              />
+            )}
+            {tags.length > 0 && (
+              <Select
+                label={t.research.tagFilter}
+                value={chosenTag}
+                onChange={setTag}
+                options={[{ value: '', label: t.research.allTags }, ...tags.map((value) => ({ value, label: value }))]}
+              />
+            )}
+            <p className="saved-count">{w.count(listed.length)}</p>
+            <button type="button" className="button is-small" onClick={exportCsv}>{t.research.csv}</button>
+          </div>
+          {!listed.length && <p className="nothing">{t.research.noIdeas}</p>}
+          {view === 'board' ? (
+            <>
+              <p className="hint">{w.move}</p>
+              <div className="board">
+                {boardColumns(listed).map((column) => {
+                  const name = column.stage ? t.research.stages[column.stage] : t.research.stageNone
+                  const key = column.stage || 'none'
+                  return (
+                    <section
+                      key={key}
+                      className="board-column"
+                      aria-label={name}
+                      data-over={over === key || undefined}
+                      onDragEnter={(e) => drag(e, key)}
+                      onDragOver={(e) => drag(e, key)}
+                      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setOver(undefined)}
+                      onDrop={(e) => {
+                        const id = e.dataTransfer.getData(DRAG)
+                        if (!id) return
+                        drag(e, key)
+                        setOver(undefined)
+                        if (ideas.find((i) => i.id === id)?.stage !== (column.stage || undefined)) void updateIdea(id, { stage: column.stage || null })
+                      }}
+                    >
+                      <h3>
+                        {name} <span>{column.ideas.length}</span>
+                      </h3>
+                      <ul>
+                        {column.ideas.map((idea) => (
+                          <SavedIdea key={idea.id} idea={idea} board />
+                        ))}
+                      </ul>
+                    </section>
+                  )
+                })}
+              </div>
+            </>
+          ) : (
+            <ul className="idea-list">
+              {listed.map((idea) => (
+                <SavedIdea key={idea.id} idea={idea} />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   )
 }
 
-function SavedIdea({ idea }: { idea: Idea }) {
+function SavedIdea({ idea, board }: { idea: Idea; board?: boolean }) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
   const note = useStore((s) => s.noteDrafts[idea.id]) ?? idea.note
   const [added, setAdded] = useState(false)
   const [kept, setKept] = useState(false)
+  const Title = board ? 'h4' : 'h3'
 
   // Odaktaki alan ekrandan kalkınca ya da pencere kapanınca blur gelmez.
   useEffect(() => {
@@ -88,15 +173,39 @@ function SavedIdea({ idea }: { idea: Idea }) {
   }
 
   return (
-    <li className="feed-row">
-      <Thumb src={idea.thumb} state="done" />
-      <div className="watch-body">
-        <h3 id={heading} dir="auto">{idea.title}</h3>
+    <li className="idea-card" data-idea={idea.id}>
+      <div
+        className="idea-cover"
+        draggable={board || undefined}
+        onDragStart={(event) => {
+          event.dataTransfer.setData(DRAG, idea.id)
+          event.dataTransfer.effectAllowed = 'move'
+        }}
+      >
+        <Thumb src={idea.thumb} state="done">
+          <Multiple value={idea.multiple} />
+        </Thumb>
+      </div>
+      <div className="idea-body">
+        <Title id={heading} dir="auto">{idea.title}</Title>
         <p className="row-meta">
           {idea.author && <span>{idea.author}</span>}
           {idea.views !== undefined && <span>{t.collection.views(compact(idea.views, lang))}</span>}
-          {idea.multiple !== undefined && <span>{t.research.times(multipleNumber(idea.multiple, lang))}</span>}
         </p>
+        <div className="idea-stage">
+          <Select<IdeaStage | ''>
+            label={`${t.research.stage}: ${idea.title}`}
+            value={idea.stage ?? ''}
+            onChange={(value) => void (board ? move(idea.id, value) : updateIdea(idea.id, { stage: value || null }))}
+            options={[{ value: '', label: t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
+          />
+        </div>
+        <CommitInput
+          label={`${t.research.tags}: ${idea.title}`}
+          placeholder={t.research.tags}
+          value={(idea.tags ?? []).join(', ')}
+          onCommit={(text) => void updateIdea(idea.id, { tags: ideaTagList(text) })}
+        />
         <textarea
           className="input idea-note"
           rows={2}
@@ -108,21 +217,7 @@ function SavedIdea({ idea }: { idea: Idea }) {
           onBlur={() => void commitNote(idea.id).then((saved) => saved && setKept(true))}
         />
         <p className="hint" role="status">{kept && t.research.noteSaved}</p>
-        <div className="idea-meta">
-          <Select<IdeaStage | ''>
-            label={`${t.research.stage}: ${idea.title}`}
-            value={idea.stage ?? ''}
-            onChange={(value) => void updateIdea(idea.id, { stage: value || null })}
-            options={[{ value: '', label: t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
-          />
-          <CommitInput
-            label={`${t.research.tags}: ${idea.title}`}
-            placeholder={`${t.research.tags} (${t.research.tagsHint})`}
-            value={(idea.tags ?? []).join(', ')}
-            onCommit={(text) => void updateIdea(idea.id, { tags: ideaTagList(text) })}
-          />
-        </div>
-        <div className="watch-actions">
+        <div className="idea-actions">
           <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(idea.url, true)}>{t.research.inspect}</button>
           <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={added || undefined} onClick={() => void get()}>{added ? t.search.added : t.search.get}</button>
           <button type="button" className="text-button" aria-describedby={heading} onClick={() => removeIdea(idea)}>{t.research.removeIdea}</button>

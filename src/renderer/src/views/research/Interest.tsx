@@ -51,10 +51,10 @@ export function Interest({ term }: { term: string }) {
     items.length > 0 && (
       <>
         <h4>{heading}</h4>
-        <ul className="words">
+        <ul className="chips">
           {items.map((item) => (
             <li key={item}>
-              <button type="button" className="link" onClick={() => void runResearch(item, true)}>{item}</button>
+              <button type="button" className="chip" onClick={() => void runResearch(item, true)}>{item}</button>
             </li>
           ))}
         </ul>
@@ -62,9 +62,10 @@ export function Interest({ term }: { term: string }) {
     )
 
   return (
-    <section aria-labelledby="interest-heading">
+    <section className="interest" aria-labelledby="interest-heading">
+    <div className="panel">
       <h3 id="interest-heading">{w.title}</h3>
-      <p className="hint">{w.note}</p>
+      <p className="panel-lead">{w.note}</p>
       <div className="research-filters">
         <fieldset className="filters">
           <legend className="sr-only">{w.region}</legend>
@@ -88,12 +89,20 @@ export function Interest({ term }: { term: string }) {
       )}
       {!!value?.points.length && (
         <>
-          {direction && <p role="status">{w.directions[direction]}</p>}
-          <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={date(value.points[0]!.at)} to={date(value.points.at(-1)!.at)} />
-          {words(r.rising, rising)}
-          {words(w.related, related)}
+          {direction && <p className="interest-direction" role="status">{w.directions[direction]}</p>}
+          <div className="split interest-split">
+            <div className="interest-chart">
+              <span className="compare-scale" aria-hidden><span>{Math.max(...value.points.map((p) => p.value))}</span><span>0</span></span>
+              <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={date(value.points[0]!.at)} to={date(value.points.at(-1)!.at)} />
+            </div>
+            <div>
+              {words(r.rising, rising)}
+              {words(w.related, related)}
+            </div>
+          </div>
         </>
       )}
+    </div>
       <Rivals term={term} geo={geo} period={period} />
     </section>
   )
@@ -135,8 +144,8 @@ function Rivals({ term, geo, period }: { term: string; geo: string; period: Inte
   const summary = done?.points ? compareSummary(done.points, done.terms) : []
 
   return (
-    <div className="rivals">
-      <h4>{r.title}</h4>
+    <div className="rivals panel">
+      <h3>{r.title}</h3>
       <form className="inline-form" onSubmit={submit}>
         <input className="input" type="text" maxLength={420} value={field} aria-label={r.field} placeholder={r.field} autoComplete="off" onChange={(e) => { setField(e.target.value); setShort(false) }} />
         <button type="submit" className="button" aria-disabled={reply?.status === 'loading' || undefined}>{r.go}</button>

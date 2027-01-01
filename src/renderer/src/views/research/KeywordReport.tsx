@@ -4,7 +4,7 @@ import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER } from '../../lib/discover'
 import { keywordNumbers } from '../../lib/reports'
 import { compact, fileName, sortVideos, toCsv, type SortKey } from '../../lib/research'
-import { runResearch, saveCsv } from '../../store/research'
+import { saveCsv } from '../../store/research'
 import { Branches } from './Branches'
 import { Interest } from './Interest'
 import { Sponsors } from './Sponsors'
@@ -53,19 +53,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
       </ViewPanel>
 
       <ViewPanel shown={view === 'suggestions'}>
-        {data.suggestions.length > 0 && (
-          <section aria-labelledby="suggest-heading">
-            <h3 id="suggest-heading">{t.research.suggestions}</h3>
-            <ul className="words">
-              {data.suggestions.map((term) => (
-                <li key={term}>
-                  <button type="button" className="link" onClick={() => void runResearch(term, true)}>{term}</button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <Branches key={data.term} term={data.term} />
+        <Branches key={data.term} term={data.term} suggestions={data.suggestions} />
       </ViewPanel>
 
       <ViewPanel shown={view === 'interest'}>

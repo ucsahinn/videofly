@@ -1,13 +1,16 @@
 import type { RankTrack } from '@shared/types'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { useEffect } from 'react'
 import { Switch } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
 import { formatAgo } from '../../lib/format'
 import { rankMove, rankValues } from '../../lib/rank'
 import { recoverFocus } from '../../lib/focus'
-import { runResearch } from '../../store/research'
+import { openTool, runResearch } from '../../store/research'
 import { loadTracks, removeTrack, setDaily, useTracks } from '../../store/tracks'
 import { LineChart } from './LineChart'
+import { StartCards, ToolHead } from './ToolParts'
+import './tracks.css'
 
 /** Bir videonun her sözcük için son sırası ve değişimi; istenirse geçmiş çizgisi. */
 export function TrackCard({ track, charts, named }: { track: RankTrack; charts?: boolean; named?: boolean }) {
@@ -28,10 +31,16 @@ export function TrackCard({ track, charts, named }: { track: RankTrack; charts?:
           const move = rankMove(points)
           return (
             <li key={term}>
-              <span dir="auto">{term}</span>
-              <span>
-                {!last ? text.none : last.position === null ? t.research.rank.absent : t.research.rank.position(last.position)}
-                {move && <>, {move.kind === 'up' || move.kind === 'down' ? text[move.kind](move.by) : text[move.kind]}</>}
+              <span className="track-term" dir="auto">{term}</span>
+              <span className="track-rank">
+                <strong>{!last ? text.none : last.position === null ? t.research.rank.absent : t.research.rank.position(last.position)}</strong>
+                {move && (
+                  <span className="track-move" data-move={move.kind}>
+                    {(move.kind === 'up' || move.kind === 'entered') && <ArrowUp size={13} aria-hidden />}
+                    {(move.kind === 'down' || move.kind === 'left') && <ArrowDown size={13} aria-hidden />}
+                    {move.kind === 'up' || move.kind === 'down' ? text[move.kind](move.by) : text[move.kind]}
+                  </span>
+                )}
               </span>
               {charts && points.length > 1 && (
                 <LineChart invert values={rankValues(points)} label={text.chart(term)} from={day(points[0]!.at)} to={day(last!.at)} />
@@ -57,12 +66,36 @@ export function RankPanel() {
   useEffect(() => void loadTracks(), [])
   useEffect(recoverFocus, [list])
   return (
-    <section className="tool is-narrow" aria-labelledby="ranks-heading">
-      <h2 id="ranks-heading">{t.research.track.title}</h2>
-      {list.length ? <p className="hint">{t.research.track.dailyNote}</p> : <p className="nothing">{t.research.home.noTracks}</p>}
-      {list.map((track) => (
-        <TrackCard key={track.id} track={track} named />
-      ))}
+    <section className="tool-page tracks-page" aria-labelledby="ranks-heading">
+      <ToolHead id="ranks-heading" title={t.research.track.title} lead={t.research.track.lead} />
+      {list.length ? (
+        <>
+          <p className="hint">{t.research.track.dailyNote}</p>
+          <ul className="track-cards">
+            {list.map((track) => (
+              <li key={track.id} className="panel">
+                <TrackCard track={track} named charts />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <div className="panel track-empty">
+            <p className="nothing">{t.research.home.noTracks}</p>
+            <button type="button" className="button is-primary" onClick={() => openTool('feed')}>{t.research.track.findVideo}</button>
+          </div>
+          <StartCards
+            items={t.research.track.start.map((card, i) => ({
+              ...card,
+              visual:
+                i === 0 ? <span className="sk-row"><span className="sk-cover" /><span className="sk-line" /></span>
+                : i === 1 ? <>{[1, 2].map((n) => <span key={n} className="sk-row"><span className="sk-mark">{n}.</span><span className="sk-line" /></span>)}</>
+                : <svg viewBox="0 0 200 60" className="track-sketch"><polyline points="4,52 44,44 84,47 124,28 164,22 196,8" /></svg>
+            }))}
+          />
+        </>
+      )}
     </section>
   )
 }

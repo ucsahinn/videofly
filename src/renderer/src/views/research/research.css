@@ -914,3 +914,7 @@
 .research-view .select:hover {
   border-color: var(--edge);
 }
+
+.research-form[hidden] {
+  display: none;
+}
