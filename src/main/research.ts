@@ -646,23 +646,22 @@ export class Research {
     if (!term) return cancelled
     const signal = AbortSignal.any([controller.signal, this.quit.signal])
     const turkish = this.settings.language === 'tr'
+    const asks = turkish ? ['nasıl', 'neden', 'nedir', 'kaç', 'hangi', 'ne zaman'] : ['how', 'why', 'what is', 'when', 'which', 'can']
     const queries = [
-      ...[...(turkish ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnopqrstuvwxyz')].map((c) => ({ query: `${term} ${c}`, word: '' })),
-      ...(turkish ? ['nasıl', 'neden', 'nedir', 'kaç', 'hangi', 'ne zaman'].map((word) => ({ query: `${term} ${word}`, word }))
-        : ['how', 'why', 'what is', 'when', 'which', 'can'].map((word) => ({ query: `${word} ${term}`, word })))
+      ...[...(turkish ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnopqrstuvwxyz')].map((c) => `${term} ${c}`),
+      ...asks.map((word) => (turkish ? `${term} ${word}` : `${word} ${term}`))
     ]
     const found = new Map<string, KeywordIdea>()
     let failed = 0
     try {
-      // Sorular önce: aynı öneri iki kümede çıkarsa soru olarak kalır.
-      for (const { query, word } of queries.reverse()) {
+      for (const query of queries.reverse()) {
         check(signal)
         try {
           for (const s of await this.suggest(query, signal)) {
             const key = fold(s)
             if (key !== fold(term) && !found.has(key)) {
               // YouTube soru sözcüğünü bırakıp başka öneriler de verir: onlar soru değildir.
-              found.set(key, { term: s, group: word && key.includes(fold(word)) ? 'question' : 'letter' })
+              found.set(key, { term: s, group: asks.some((word) => ` ${key} `.includes(` ${fold(word)} `)) ? 'question' : 'letter' })
             }
           }
           failed = 0
