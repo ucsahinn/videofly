@@ -48,6 +48,7 @@ function Cover({ video }: { video: ResearchVideo }) {
       {video.author && <p className="cover-author" dir="auto">{video.author}</p>}
       <p className="row-meta">
         {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
+        {video.views !== undefined && !!video.multiple && <span>{t.research.usual(compact(video.views / video.multiple, lang))}</span>}
         {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
         {video.speeding && <span className="speeding">{t.research.speeding}</span>}
       </p>

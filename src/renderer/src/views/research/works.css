@@ -1,0 +1,208 @@
+/* Rapor panelleri: her soru kendi kutusunda, sayılar çizimle okunur. */
+.research-view .report .view-panel > .works {
+  padding: 0;
+  background: none;
+}
+
+.works-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.works-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.report .works .stats > div {
+  background: var(--surface);
+}
+
+.panel {
+  min-width: 0;
+  padding: 20px 22px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.research-view .report .panel > h4:first-child {
+  margin: 0 0 4px;
+  font: 600 16px/1.3 var(--font-title);
+}
+
+.works-wide {
+  grid-column: 1 / -1;
+}
+
+.word-bars {
+  display: grid;
+  grid-template-columns: max-content minmax(60px, 1fr) max-content max-content;
+  gap: 12px 14px;
+  margin-top: 14px;
+}
+
+.word-bars li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.word-bars li > :first-child {
+  max-width: 140px;
+  overflow-wrap: anywhere;
+}
+
+.word-bars small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.word-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--chip);
+}
+
+.word-track span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--edge);
+}
+
+.word-bars [data-high] .word-track span,
+.columns [data-high] .columns-bar {
+  background: var(--accent);
+}
+
+.columns {
+  display: flex;
+  gap: 8px;
+  height: 176px;
+  margin-top: 12px;
+}
+
+.columns li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Yükseklik yüzdesi sayı ve ad satırı düşüldükten sonra kalan yere göredir. */
+.columns-bar {
+  flex: 0 1 auto;
+  width: min(100%, 44px);
+  min-height: 2px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--edge);
+}
+
+.columns-count,
+.columns-label {
+  flex: none;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.columns-label {
+  color: var(--muted);
+}
+
+.sides {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+}
+
+.sides th,
+.sides td {
+  padding: 12px 8px 12px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.sides tr:last-child > * {
+  border-bottom: 0;
+}
+
+.sides th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sides tbody td {
+  font: 600 18px/1.3 var(--font-title);
+}
+
+/* Döküm: solda satırlar, sağda özet. */
+.two-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 24px 32px;
+  margin-top: 12px;
+}
+
+.two-sides > * {
+  min-width: 0;
+}
+
+.two-sides .research-search {
+  max-width: none;
+  margin-top: 0;
+}
+
+.two-sides .lines {
+  max-height: 560px;
+}
+
+.side-facts > h4:first-child,
+.side-facts > :first-child h4 {
+  margin-top: 0;
+}
+
+.comments {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.report .comments li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--chip);
+}
+
+.comment-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.comment-tools .filters {
+  margin: 0 auto 0 0;
+}
+
+@media (max-width: 1040px) {
+  .works-grid,
+  .two-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -11,26 +11,234 @@
   margin-top: 32px;
 }
 
-.feed-row {
+.trends ul {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trends h2.trends-title,
+.research-view .trends h2 {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font: 500 14px var(--font-ui);
+  letter-spacing: 0;
+}
+
+.word-chip {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  font-weight: 500;
+}
+
+.word-chip:hover {
+  border-color: var(--mark);
+}
+
+/* Kanal kartı */
+.channels {
+  display: flex;
+  flex-direction: column;
   gap: 16px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
+  margin-top: 16px;
 }
 
-.feed-row > .thumb {
-  flex: none;
-  width: 160px;
-  height: 90px;
+.channel {
+  display: grid;
+  grid-template-columns: minmax(300px, 2fr) minmax(0, 5fr);
+  gap: 16px 28px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
-.research-view .feed-row h3 {
+.channel-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.channel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.channel-head > div:last-child {
+  min-width: 0;
+}
+
+.channel-head .thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+
+.research-view .channel h3 {
+  overflow: hidden;
   font-size: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.research-view .feed-row .stats {
-  margin: 8px 0;
+.channel .stats[data-small] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 20px;
+  margin: 0;
+}
+
+.channel [data-tone='error'] {
+  font-size: 13px;
+}
+
+.channel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.strip button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  border-radius: 12px;
+  text-align: start;
+}
+
+.strip .thumb {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.strip .thumb > .multiple {
+  top: 8px;
+  left: 8px;
+  padding: 3px 7px;
+  font-size: 13px;
+}
+
+.strip strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 6px;
+  font: 600 14px/1.35 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.strip button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.strip small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.channel-foot {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 32px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.channel-foot > * {
+  margin: 0;
+}
+
+/* Başlangıç kutuları */
+.start {
+  padding: 32px 0 0;
+}
+
+.research-view .home .start h2 {
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.start > p {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.start ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin: 28px 0 16px;
+}
+
+.start li button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  min-height: 176px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: start;
+}
+
+.start li button:hover {
+  border-color: var(--mark);
+}
+
+.start li svg {
+  margin-bottom: auto;
+  color: var(--mark);
+}
+
+.start li strong {
+  font: 600 17px/1.3 var(--font-title);
+}
+
+.start li span {
+  color: var(--muted);
+}
+
+@media (max-width: 1180px) {
+  .channel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .channel .stats[data-small] {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .strip,
+  .channel .stats[data-small] {
+    grid-template-columns: 1fr 1fr;
+  }
 }
 
 .compare-list {
@@ -68,20 +276,6 @@
 }
 
 @media (max-width: 520px) {
-  .feed-row {
-    flex-direction: column;
-  }
-
-  .feed-row > .thumb {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 16 / 9;
-  }
-
-  .feed-row > .watch-body {
-    width: 100%;
-  }
-
   .feed .compare {
     display: none;
   }

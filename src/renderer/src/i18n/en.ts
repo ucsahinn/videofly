@@ -115,6 +115,7 @@ export const en: Dict = {
     copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteProfile: (site) => `${site} profile`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
   },
   list: {
+    asList: 'List view', asGrid: 'Grid view', layout: 'View', waiting: (n) => `${n.toLocaleString('en-US')} queued`,
     afterQueue: 'When finished', afterQueues: { none: 'Do nothing', sleep: 'Put the computer to sleep', shutdown: 'Shut down the computer' },
     afterWaiting: { sleep: 'The computer will sleep when the work is done.', shutdown: 'The computer will shut down when the work is done.' },
     countdown: { sleep: (n: number) => `The computer will sleep in ${n} seconds.`, shutdown: (n: number) => `The computer will shut down in ${n} seconds.` },
@@ -129,6 +130,7 @@ export const en: Dict = {
     clearDone: 'Clear completed', retryFailed: (n: number) => `Retry failed (${n})`, noMatch: 'No download matches.', reset: 'Remove the filter'
   },
   empty: {
+    action: 'Download the link on the clipboard',
     title: 'Download your first video',
     body: 'Copy a video link and press this shortcut in this window: Ctrl+V. The download starts right away.',
     more: 'With a playlist or channel link you choose what to download. You can also drag a link onto the window, or search YouTube from the field above.'
@@ -312,7 +314,7 @@ export const en: Dict = {
     rankRemove: { title: 'Stop tracking?', body: (title: string) => `The rank history collected for ${title} is deleted.` },
     home: {
       label: 'Research tools',
-      tools: { feed: 'Explore', niche: 'Find a niche', preflight: 'Before upload', trial: 'Title and cover', studio: 'Studio file', ranks: 'Rank tracking' },
+      tools: { feed: 'Explore', niche: 'Find a niche', preflight: 'Before upload', trial: 'Title and cover', studio: 'Studio file', ranks: 'Rank tracking', saved: 'Saved' },
       openNiche: 'Open the niche finder', median: 'Median views', perHour: 'Fastest video, per hour', fastest: 'Fastest video:',
       noTracks: 'No video is being rank tracked yet. Research a video and look up its search rank to start tracking it.'
     },
@@ -389,6 +391,15 @@ export const en: Dict = {
     median: (v: string) => `Median views ${v}.`, fastest: (v: string) => `Growing fastest, ${v} views an hour:`,
     renamed: (from: string, to: string) => `Title changed: ${from} → ${to}`,
     trends: 'Rising searches today',
+    bars: { title: (n: number) => `Last ${n} videos, oldest to newest`, median: (v: string) => `Median ${v}` },
+    usual: (v: string) => `usually ${v}`, exportAs: 'Export', recentVideos: 'Recent videos', changes: 'Changes', videos30: 'Videos in 30 days', followersNow: 'Subscribers',
+    start: {
+      title: 'What shall we research?', body: 'Type a channel, a video or a word. Or start here.',
+      channel: 'Inspect a channel', channelHint: 'Which videos took off and how often it uploads',
+      niche: 'Find a niche', nicheHint: 'Breakout videos from small channels on a topic',
+      title2: 'Try a title and cover', titleHint: 'How your video will look in the YouTube list',
+      check: 'Check before upload', checkHint: 'What is missing in the title, description and tags'
+    },
     times: (n: string) => `${n}×`,
     explainTitle: 'How is the multiple calculated?',
     explain: 'A video’s views are divided by the median views of the videos closest to it in date in the same list (up to 10 on each side). With fewer than 5 neighbours no number is given. Videos newer than three days are left out of other videos’ medians, and their own multiple can still rise. Shorts and videos are measured separately. This is Videofly’s own estimate, not a YouTube score.',
@@ -480,6 +491,9 @@ export const en: Dict = {
       revenueNote: 'YouTube does not publish earnings. The result is your RPM times the views, in the same currency as your RPM. View counts may be rounded.',
       revenueRecent: (n: number, v: string, atLeast: boolean) => `${atLeast ? 'At least ' : ''}${n} videos uploaded in the last 30 days, at their views today: ${v}.`,
       revenueMedian: (v: string) => `A median video: ${v}.`,
+      tileInterval: 'Between uploads', tileLength: 'Typical length', days: (n: string) => `${n} days`, hoursShort: (n: string) => `${n} hours`,
+      bestSide: (n: number) => `Best ${n} videos`, worstSide: (n: number) => `Weakest ${n} videos`, rowLength: 'Length', rowTitle: 'Title', characters: (n: number) => `${n} characters`,
+      key: 'The bar is the median multiple of the videos using the word.', columnKey: 'Column height is the number of videos. Yellow: median 2× or more.',
       copy: 'Copy report', copied: 'Report copied'
     },
     coverChanged: (title: string, ago: string) => `Cover changed (${ago}): ${title}`,

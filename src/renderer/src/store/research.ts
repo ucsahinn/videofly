@@ -8,7 +8,7 @@ import { dict, toast } from './actions'
 import { useNiche } from './niche'
 import { useStore, type ResearchState } from './store'
 
-export type Tool = 'feed' | 'niche' | 'preflight' | 'trial' | 'studio' | 'ranks'
+export type Tool = 'feed' | 'niche' | 'preflight' | 'trial' | 'studio' | 'ranks' | 'saved'
 
 /** Başlangıç sayfasında açık araç. asked: başka yerden istendi, odak da oraya taşınacak. */
 export const useTool = create<{ tool: Tool; asked: boolean }>(() => ({ tool: 'feed', asked: false }))

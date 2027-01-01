@@ -904,3 +904,13 @@
 .video-open:focus-visible {
   outline-offset: -2px;
 }
+
+.research-view .select {
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--chip);
+}
+
+.research-view .select:hover {
+  border-color: var(--edge);
+}

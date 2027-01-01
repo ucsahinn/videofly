@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Compass, FileChartColumn, Gem, Image as ImageIcon, ListChecks, Rss, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
+import { ArrowDownToLine, Bookmark, Compass, FileChartColumn, Gem, Image as ImageIcon, ListChecks, Rss, Settings, TrendingUp, type LucideIcon } from 'lucide-react'
 import { useLang, useT } from '../i18n'
 import { formatSpeed } from '../lib/format'
 import { setTool, showResearchStart, useTool, type Tool } from '../store/research'
@@ -21,7 +21,7 @@ function Mark() {
 }
 
 const TOOLS: [Tool, LucideIcon][] = [
-  ['feed', Compass], ['niche', Gem], ['preflight', ListChecks], ['trial', ImageIcon], ['studio', FileChartColumn], ['ranks', TrendingUp]
+  ['feed', Compass], ['niche', Gem], ['saved', Bookmark], ['preflight', ListChecks], ['trial', ImageIcon], ['studio', FileChartColumn], ['ranks', TrendingUp]
 ]
 
 const ACTIVE = ['downloading', 'processing', 'analyzing', 'queued']

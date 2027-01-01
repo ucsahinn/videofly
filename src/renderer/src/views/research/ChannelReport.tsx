@@ -1,6 +1,8 @@
+import { Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shared/insights'
 import type { ChannelResearch, ResearchVideo } from '@shared/types'
+import { Menu } from '../../components/Menu'
 import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { hashtags, mostUsed, postMedians, type Used } from '../../lib/insights'
@@ -13,6 +15,7 @@ import { Hooks } from './Hooks'
 import { ChannelAudit } from './Audit'
 import { Explain, VideoList } from './parts'
 import { Stats, type Stat } from './Stats'
+import { ViewBars } from './ViewBars'
 import { ViewPanel, ViewSwitch } from './ViewSwitch'
 import { Sponsors } from './Sponsors'
 import { WhatWorks } from './WhatWorks'
@@ -104,6 +107,17 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     <article className="report">
       <header className="report-head">
         <h2 tabIndex={-1} dir="auto">{data.title}</h2>
+        {data.shorts.length > 0 && (
+          <fieldset className="segmented research-switch">
+            <legend className="sr-only">{t.collection.tabs}</legend>
+            {(['videos', 'shorts'] as const).map((kind) => (
+              <label key={kind}>
+                <input type="radio" name="channel-tab" checked={tab === kind} onChange={() => setTab(kind)} />
+                <span>{t.collection.sections[kind]}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         {!tiktok && (
           <div className="report-actions">
             {watched ? (
@@ -116,22 +130,13 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
         )}
       </header>
 
-      <Stats items={stats} />
+      <div className="channel-summary">
+        <Stats items={stats} />
+        <ViewBars videos={videos} median={median} />
+      </div>
       {words.length > 0 && <p className="hint">{t.research.summaryWords(words.map((p) => `“${p.key}”`).join(', '))}</p>}
       {tiktok && videos.length > 0 && <p className="hint">{t.research.tiktok.engagement}</p>}
       <Explain tiktok={tiktok} />
-
-      {data.shorts.length > 0 && (
-        <fieldset className="segmented research-switch">
-          <legend className="sr-only">{t.collection.tabs}</legend>
-          {(['videos', 'shorts'] as const).map((kind) => (
-            <label key={kind}>
-              <input type="radio" name="channel-tab" checked={tab === kind} onChange={() => setTab(kind)} />
-              <span>{t.collection.sections[kind]}</span>
-            </label>
-          ))}
-        </fieldset>
-      )}
 
       {views.length > 1 && <ViewSwitch label={t.research.reportViews.label} views={views} value={view} onChange={setPicked} />}
       {views.map(({ key }) => (
@@ -147,8 +152,11 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
               empty={t.research.noVideos}
               actions={
                 <>
-                  <button type="button" className="button is-small" disabled={!listed.length} onClick={csv}>{t.research.csv}</button>
-                  <button type="button" className="button is-small" disabled={!listed.length} onClick={json}>{t.research.json}</button>
+                  {listed.length > 0 && (
+                    <Menu className="select" entries={[{ type: 'item', label: t.research.csv, onSelect: csv }, { type: 'item', label: t.research.json, onSelect: json }]}>
+                      <Download size={15} aria-hidden /> {t.research.exportAs}
+                    </Menu>
+                  )}
                 </>
               }
             />

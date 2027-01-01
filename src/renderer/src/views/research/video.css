@@ -116,3 +116,12 @@
 .report #rank-heading ~ form {
   margin-top: 8px;
 }
+
+.median-track,
+.median-track span {
+  border-radius: 4px;
+}
+
+.report .video-hero .thumb {
+  border-radius: var(--radius);
+}

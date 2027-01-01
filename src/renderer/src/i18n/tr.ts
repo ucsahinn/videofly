@@ -127,6 +127,7 @@ export const tr = {
     copied: 'Kopyalandı', held: (site: string) => `${site} yavaşlattı, birazdan sürecek`, siteProfile: (site: string) => `${site} profili`, siteVideo: (site: string) => `${site} videosu`, siteAudio: (site: string) => `${site} parçası`, progress: (title: string) => `${title}, indirme ilerlemesi`
   },
   list: {
+    asList: 'Liste görünümü', asGrid: 'Izgara görünümü', layout: 'Görünüm', waiting: (n: number) => `${num(n)} sırada`,
     afterQueue: 'Bitince', afterQueues: { none: 'Bir şey yapma', sleep: 'Bilgisayarı uyut', shutdown: 'Bilgisayarı kapat' },
     afterWaiting: { sleep: 'İşler bitince bilgisayar uyutulacak.', shutdown: 'İşler bitince bilgisayar kapatılacak.' },
     countdown: { sleep: (n: number) => `Bilgisayar ${n} saniye içinde uyutulacak.`, shutdown: (n: number) => `Bilgisayar ${n} saniye içinde kapatılacak.` },
@@ -135,12 +136,13 @@ export const tr = {
     subtitleLimit: (n: number) => `İlk ${n} satır gösteriliyor. Daha belirgin bir söz yazın.`,
     inSubtitles: 'Altyazılarda geçenler', searchingSubtitles: 'Altyazılarda aranıyor…', subtitlesFailed: 'Altyazılarda arama yapılamadı. Aramayı değiştirip yeniden deneyin.',
     search: 'Listede ara', filter: 'Filtrele', sort: 'Sırala', state: 'Durum', type: 'Tür',
-    all: 'Tümü', active: 'Devam eden', done: 'Tamamlanan', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
+    all: 'Tümü', active: 'Sürenler', done: 'Tamamlanan', failed: 'Hatalı', allTypes: 'Her tür', video: 'Video', audio: 'Ses',
     newest: 'En yeni', oldest: 'En eski', title: 'Ada göre', size: 'Boyuta göre',
     selected: (n: number) => `${n} seçili`, pause: 'Duraklat', resume: 'Sürdür', remove: 'Kaldır', deselect: 'Seçimi temizle',
     clearDone: 'Tamamlananları temizle', retryFailed: (n: number) => `Hatalıları yeniden dene (${num(n)})`, noMatch: 'Eşleşen indirme yok.', reset: 'Filtreyi kaldır'
   },
   empty: {
+    action: 'Panodaki bağlantıyı indir',
     title: 'İlk videonuzu indirin',
     body: 'Videonun bağlantısını kopyalayın ve bu pencerede şu kısayola basın: Ctrl+V. İndirme hemen başlar.',
     more: 'Oynatma listesi ya da kanal bağlantısında hangilerinin ineceğini siz seçersiniz. Bağlantıyı pencereye sürükleyip bırakabilir ya da üstteki alandan YouTube’da arayabilirsiniz.'
@@ -324,7 +326,7 @@ export const tr = {
     rankRemove: { title: 'Takip kaldırılsın mı?', body: (title: string) => `${title} için biriken sıra geçmişi silinir.` },
     home: {
       label: 'Araştırma araçları',
-      tools: { feed: 'Keşfet', niche: 'Niş bul', preflight: 'Yükleme öncesi', trial: 'Başlık ve kapak', studio: 'Studio dosyası', ranks: 'Sıra takibi' },
+      tools: { feed: 'Keşfet', niche: 'Niş bul', preflight: 'Yükleme öncesi', trial: 'Başlık ve kapak', studio: 'Studio dosyası', ranks: 'Sıra takibi', saved: 'Kaydedilenler' },
       openNiche: 'Niş bulmayı açın', median: 'Ortanca izlenme', perHour: 'En hızlı video, saatte', fastest: 'En hızlı video:',
       noTracks: 'Henüz sırası takip edilen video yok. Bir videoyu araştırıp arama sırasına baktığınızda takibe alabilirsiniz.'
     },
@@ -401,6 +403,15 @@ export const tr = {
     median: (v: string) => `Ortanca izlenme ${v}.`, fastest: (v: string) => `En hızlı büyüyen, saatte ${v} izlenme:`,
     renamed: (from: string, to: string) => `Başlık değişti: ${from} → ${to}`,
     trends: 'Bugün yükselen aramalar',
+    bars: { title: (n: number) => `Son ${n} video, eskiden yeniye`, median: (v: string) => `Ortanca ${v}` },
+    usual: (v: string) => `olağanı ${v}`, exportAs: 'Dışa aktar', recentVideos: 'Son videolar', changes: 'Değişenler', videos30: '30 günde video', followersNow: 'Abone',
+    start: {
+      title: 'Ne araştıralım?', body: 'Bir kanal, video ya da sözcük yazın. Ya da buradan başlayın.',
+      channel: 'Bir kanalı incele', channelHint: 'Hangi videosu neden tuttu, ne sıklıkla yüklüyor',
+      niche: 'Niş bul', nicheHint: 'Bir konuda küçük kanalların patlayan videoları',
+      title2: 'Başlık ve kapak dene', titleHint: 'Videonuz YouTube listesinde nasıl duracak',
+      check: 'Yüklemeden önce denetle', checkHint: 'Başlık, açıklama ve etiketlerdeki eksikler'
+    },
     times: (n: string) => `${n} kat`,
     explainTitle: 'Kat nasıl hesaplanır?',
     explain: 'Videonun izlenmesi, aynı listede ona en yakın tarihli videoların (her iki yandan en çok 10) ortanca izlenmesine bölünür. En az 5 komşu yoksa sayı verilmez. Üç günden yeni videolar başkalarının ölçüsüne katılmaz; kendi katları da daha yükselebilir. Shorts ve videolar ayrı ölçülür. Bu Videofly’ın kendi tahminidir; YouTube’un puanı değildir.',
@@ -492,6 +503,9 @@ export const tr = {
       revenueNote: 'YouTube kazancı yayınlamaz. Sonuç, yazdığınız RPM ile izlenmenin çarpımıdır ve RPM’inizle aynı para birimindedir. İzlenmeler yuvarlanmış olabilir.',
       revenueRecent: (n: number, v: string, atLeast: boolean) => `Son 30 günde yayınlanan ${atLeast ? 'en az ' : ''}${n} videonun bugünkü izlenmesiyle: ${v}.`,
       revenueMedian: (v: string) => `Ortanca bir videoda: ${v}.`,
+      tileInterval: 'İki yükleme arası', tileLength: 'Tipik süre', days: (n: string) => `${n} gün`, hoursShort: (n: string) => `${n} saat`,
+      bestSide: (n: number) => `En iyi ${n} video`, worstSide: (n: number) => `En zayıf ${n} video`, rowLength: 'Süre', rowTitle: 'Başlık', characters: (n: number) => `${n} karakter`,
+      key: 'Çubuk, sözcüğün geçtiği videoların ortanca katıdır.', columnKey: 'Sütun yüksekliği video sayısıdır. Sarı: ortanca 2 kat ve üstü.',
       copy: 'Raporu kopyala', copied: 'Rapor kopyalandı'
     },
     coverChanged: (title: string, ago: string) => `Kapak değişti (${ago}): ${title}`,

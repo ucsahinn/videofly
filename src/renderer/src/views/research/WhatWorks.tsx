@@ -9,9 +9,16 @@ import { extremes, markdown, parseRpm, publishHours, quarters, revenue, uploadFa
 import { compact, multipleNumber } from '../../lib/research'
 import { copyText } from '../../store/research'
 import { VideoRow } from './parts'
+import { Stats } from './Stats'
+import './works.css'
 
 /** İncele'den dönünce yazılan RPM yerinde kalsın. */
 const kept = new Map<string, string>()
+
+/** Pazartesiden başlar; 0 pazardır. */
+const WEEK = [1, 2, 3, 4, 5, 6, 0]
+
+interface Column { label: string; full: string; count: number; multiple?: number }
 
 export function WhatWorks({ data }: { data: ChannelResearch }) {
   const t = useT()
@@ -44,10 +51,6 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
     facts.recent !== undefined && t.research.summaryRecent(facts.recent, facts.atLeast, false),
     facts.length !== undefined && w.length(formatDuration(facts.length)),
     median !== undefined && t.research.summaryMedian(compact(median, lang), false)
-  ])
-  const shownFacts = list([
-    facts.interval !== undefined && factLines[0],
-    facts.length !== undefined && w.length(formatDuration(facts.length))
   ])
   const quarterLines = compare
     ? ([['best', compare.best], ['worst', compare.worst]] as const).map(([side, group]) =>
@@ -89,60 +92,97 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
     void copyText(text, w.copied)
   }
 
-  const lines = (heading: string, items: string[]) =>
-    items.length > 0 && (
-      <>
-        <h4>{heading}</h4>
-        <ul className="traces">
-          {items.map((item) => (
-            <li key={item} dir="auto">{item}</li>
-          ))}
-        </ul>
-      </>
-    )
-  const compactLines = (heading: string, items: string[]) =>
-    items.length > 0 && (
-      <>
-        <h4>{heading}</h4>
-        <ul className="slots">
-          {items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      </>
-    )
   const rows = (heading: string, items: ResearchVideo[]) => (
-    <>
+    <div className="panel">
       <h4>{heading}</h4>
       <ul className="videos">
         {items.map((video) => (
           <VideoRow key={video.id} video={video} />
         ))}
       </ul>
-    </>
+    </div>
+  )
+  const top = Math.max(1, ...words.map((row) => Math.max(row.multiple, row.rest)))
+  const dayColumns = days && WEEK.map((day) => {
+    const row = days.rows.find((r) => r.day === day)
+    return { label: new Date(2023, 0, 1 + day).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { weekday: 'short' }), full: dayName(day), count: row?.count ?? 0, multiple: row?.multiple }
+  })
+  const hourColumns = hours && Array.from({ length: 8 }, (_, i) => {
+    const row = hours.find((r) => r.from === i * 3)
+    return { label: String(i * 3).padStart(2, '0'), full: `${clock(i * 3)}-${clock(i * 3 + 3)}`, count: row?.count ?? 0, multiple: row?.multiple }
+  })
+  const columns = (heading: string, items: Column[]) => (
+    <div className="panel">
+      <h4>{heading}</h4>
+      <ul className="columns">
+        {items.map((item) => (
+          <li key={item.full} data-high={(item.multiple ?? 0) >= 2 || undefined} title={`${item.full}: ${detail(item)}`}>
+            <span className="sr-only">{item.full}: {detail(item)}</span>
+            <span aria-hidden className="columns-count">{item.count || ''}</span>
+            <span aria-hidden className="columns-bar" style={{ height: `${(item.count / Math.max(...items.map((c) => c.count))) * 100}%` }} />
+            <span aria-hidden className="columns-label">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 
   return (
     <section className="works" aria-labelledby="works-heading">
       <h3 id="works-heading" className="sr-only">{w.title}</h3>
-      <p className="hint">{w.note(videos.length)}</p>
-      {shownFacts.length > 0 && <p className="summary">{shownFacts.join(' ')}</p>}
-      <button type="button" className="button is-small" onClick={copy}>
-        <Copy size={15} aria-hidden /> {w.copy}
-      </button>
-      {lines(w.quarters, quarterLines)}
-      {lines(w.words, wordLines)}
-      {days && (
-        <>
-          {compactLines(w.weekdays, dayLines)}
-          {compactLines(w.hours, hourLines)}
-          <p className="hint">{w.weekdayNote(days.total, zone)}</p>
-        </>
+      <div className="works-head">
+        <p className="hint">{w.note(videos.length)}</p>
+        <button type="button" className="button is-small" onClick={copy}>
+          <Copy size={15} aria-hidden /> {w.copy}
+        </button>
+      </div>
+      <Stats
+        items={[
+          {
+            name: w.tileInterval,
+            value: facts.interval === undefined ? undefined : facts.interval < 1 ? w.hoursShort(formatNumber(facts.interval * 24, lang)) : w.days(formatNumber(facts.interval, lang, 1))
+          },
+          { name: w.tileLength, value: facts.length === undefined ? undefined : formatDuration(facts.length) }
+        ]}
+      />
+      <div className="works-grid">
+      {words.length > 0 && (
+        <div className="panel">
+          <h4>{w.words}</h4>
+          <p className="hint">{w.key}</p>
+          <ul className="word-bars">
+            {words.map((row) => (
+              <li key={row.word} data-high={row.multiple >= 2 || undefined}>
+                <span dir="auto">{row.word}</span>
+                <span aria-hidden className="word-track"><span style={{ width: `${(row.multiple / top) * 100}%` }} /></span>
+                <strong>{t.research.times(times(row.multiple))}</strong>
+                <small>{w.weekday(row.count)}</small>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
+      {compare && (
+        <div className="panel">
+          <h4>{w.quarters}</h4>
+          <table className="sides">
+            <thead><tr><td /><th scope="col">{w.bestSide(compare.best.count)}</th><th scope="col">{w.worstSide(compare.worst.count)}</th></tr></thead>
+            <tbody>
+              {compare.best.length !== undefined && compare.worst.length !== undefined && (
+                <tr><th scope="row">{w.rowLength}</th><td>{formatDuration(compare.best.length)}</td><td>{formatDuration(compare.worst.length)}</td></tr>
+              )}
+              <tr><th scope="row">{w.rowTitle}</th><td>{w.characters(compare.best.titleLength)}</td><td>{w.characters(compare.worst.titleLength)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {dayColumns && columns(w.weekdays, dayColumns)}
+      {hourColumns && columns(w.hours, hourColumns)}
+      {days && <p className="hint works-wide">{w.columnKey} {w.weekdayNote(days.total, zone)}</p>}
       {ends && rows(w.best, ends.best)}
       {ends && rows(w.worst, ends.worst)}
       {youtube && (
-        <>
+        <div className="panel works-wide">
           <h4>{w.revenue}</h4>
           <p className="hint">{w.revenueNote}</p>
           <label className="rpm">
@@ -164,8 +204,9 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
               <p key={line}>{line}</p>
             ))}
           </div>
-        </>
+        </div>
       )}
+      </div>
     </section>
   )
 }

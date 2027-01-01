@@ -1,21 +1,21 @@
 import { RankPanel } from './Tracks'
 import { Saved } from './Saved'
-import { RefreshCw } from 'lucide-react'
+import { Gem, Image as ImageIcon, ListChecks, RefreshCw, Tv, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
-import type { Idea, Trend, WatchedChannel } from '@shared/types'
+import type { Trend, WatchedChannel } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
 import { breakouts, compareChannels } from '../../lib/discover'
-import { formatAgo } from '../../lib/format'
+import { formatAgo, formatDuration } from '../../lib/format'
 import { compact } from '../../lib/research'
 import { findPlace, placeKeys } from '../../lib/place'
 import { checkWatched, home, openTool, runResearch, unwatchChannel, useTool, type Tool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Followers } from './Followers'
 import { CoverWall } from './CoverWall'
-import { Explain } from './parts'
+import { Explain, Multiple } from './parts'
 import { Niche } from './Niche'
 import { Preflight } from './Preflight'
 import { Studio } from './Studio'
@@ -24,7 +24,7 @@ import { TitleTrial } from './TitleTrial'
 import { ViewPanel } from './ViewSwitch'
 import './home.css'
 
-const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks']
+const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks', 'saved']
 
 const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]'
 
@@ -74,12 +74,13 @@ export function Home() {
   }, [asked])
 
   const panels: Record<Tool, ReactElement> = {
-    feed: <Feed watched={watched} ideas={ideas} />,
+    feed: <Feed watched={watched} />,
     niche: <Niche flat />,
     preflight: <Preflight flat />,
     trial: <TitleTrial flat />,
     studio: <Studio />,
-    ranks: <RankPanel />
+    ranks: <RankPanel />,
+    saved: <Saved ideas={ideas} />
   }
 
   return (
@@ -91,30 +92,60 @@ export function Home() {
   )
 }
 
-function Feed({ watched, ideas }: { watched: WatchedChannel[]; ideas: Idea[] }) {
+function Feed({ watched }: { watched: WatchedChannel[] }) {
   const t = useT()
   return (
     <div className="feed">
-      <Breakouts watched={watched} />
+      <Trends />
+      {!watched.length && <Start />}
+      {watched.length > 0 && <Breakouts watched={watched} />}
       {watched.length > 0 && <section aria-labelledby="watched-heading">
         <div className="section-head">
           <h2 id="watched-heading">{t.research.watched}</h2>
           {watched.length > 1 && (
-            <button type="button" className="text-button" onClick={() => void checkWatched()}>
+            <button type="button" className="button is-small" onClick={() => void checkWatched()}>
               <RefreshCw size={15} aria-hidden /> {t.subs.checkAll}
             </button>
           )}
         </div>
-        <ul className="watched">
+        <ul className="channels">
           {watched.map((channel) => (
             <Watched key={channel.id} channel={channel} />
           ))}
         </ul>
       </section>}
       {watched.length > 1 && <Comparison watched={watched} />}
-      {ideas.length > 0 && <Saved ideas={ideas} />}
-      <Trends />
     </div>
+  )
+}
+
+/** İzlenen kanal yokken: ne yapılabileceği, tek tıkla açılan kutularda. */
+function Start() {
+  const t = useT()
+  const s = t.research.start
+  const ways: [LucideIcon, string, string, () => void][] = [
+    [Tv, s.channel, s.channelHint, () => document.getElementById('research-field')?.focus()],
+    [Gem, s.niche, s.nicheHint, () => openTool('niche')],
+    [ImageIcon, s.title2, s.titleHint, () => openTool('trial')],
+    [ListChecks, s.check, s.checkHint, () => openTool('preflight')]
+  ]
+  return (
+    <section className="start" aria-labelledby="start-heading">
+      <h2 id="start-heading">{s.title}</h2>
+      <p>{s.body}</p>
+      <ul>
+        {ways.map(([Icon, name, hint, run]) => (
+          <li key={name}>
+            <button type="button" onClick={run}>
+              <Icon size={24} aria-hidden />
+              <strong>{name}</strong>
+              <span>{hint}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">{t.research.noWatched}</p>
+    </section>
   )
 }
 
@@ -125,16 +156,7 @@ function Breakouts({ watched }: { watched: WatchedChannel[] }) {
     <section aria-labelledby="breakouts-heading">
       <h2 id="breakouts-heading">{t.research.breakouts}</h2>
       {watched.some((w) => w.videos.some((v) => v.speeding)) && <Explain speeding />}
-      {videos.length ? (
-        <CoverWall videos={videos} />
-      ) : (
-        <>
-          <p className="nothing">{watched.length ? t.research.noBreakouts : t.research.noWatched}</p>
-          {!watched.length && (
-            <button type="button" className="button is-small" onClick={() => openTool('niche')}>{t.research.home.openNiche}</button>
-          )}
-        </>
-      )}
+      {videos.length ? <CoverWall videos={videos} /> : <p className="nothing">{t.research.noBreakouts}</p>}
     </section>
   )
 }
@@ -190,6 +212,10 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
   )
 }
 
+/** Şeritte duran son video sayısı. */
+const RECENT = 4
+
+/** Kanal kartı: solda kim ve kaç, sağda son videoları. */
 function Watched({ channel }: { channel: WatchedChannel }) {
   const t = useT()
   const lang = useLang()
@@ -205,49 +231,77 @@ function Watched({ channel }: { channel: WatchedChannel }) {
     .sort((a, b) => b.at - a.at)
     .slice(0, 3)
 
+  const { uploads, atLeast } = compareChannels([channel], Date.now())[0]!
+  const followers = channel.followers?.at(-1)?.count
+  const recent = channel.videos.filter((v) => !v.short).slice(0, RECENT)
+  const strip = recent.length ? recent : channel.videos.slice(0, RECENT)
+
   return (
-    <li className="feed-row" aria-busy={channel.checking}>
-      <Thumb src={channel.thumb ?? channel.videos[0]?.thumb} state="done" />
-      <div className="watch-body">
-        <h3 dir="auto">{channel.title}</h3>
+    <li className="channel" aria-busy={channel.checking}>
+      <div className="channel-main">
+        <div className="channel-head">
+          <Thumb src={channel.thumb ?? channel.videos[0]?.thumb} state="done" />
+          <div>
+            <h3 dir="auto">{channel.title}</h3>
+            <p className="watch-checked">
+              {channel.checking ? t.subs.checking : channel.checkedAt ? t.subs.checked(formatAgo(channel.checkedAt, lang)) : t.subs.never}
+            </p>
+          </div>
+        </div>
         <Stats
           small
           items={[
             { name: t.research.home.median, value: channel.medianViews === undefined ? undefined : compact(channel.medianViews, lang) },
-            { name: t.research.home.perHour, value: fastest && compact(fastest.perHour!, lang) }
+            { name: t.research.videos30, value: uploads === undefined ? undefined : atLeast ? t.research.atLeast(uploads) : uploads },
+            { name: t.research.home.perHour, value: fastest && compact(fastest.perHour!, lang) },
+            { name: t.research.followersNow, value: followers === undefined ? undefined : compact(followers, lang) }
           ]}
         />
-        {fastest && (
-          <p>
-            {t.research.home.fastest}{' '}
-            <button type="button" className="link" onClick={() => void runResearch(fastest.url, true)}>
-              <bdi>{fastest.title}</bdi>
-            </button>
-            {fastest.speeding && <> {t.research.speeding}</>}
-          </p>
-        )}
-        {renames.map((rename) => (
-          <p key={rename.key} className="watch-change">{t.research.renamed(rename.from, rename.to)}</p>
-        ))}
-        {covers.map((cover) => (
-          <p key={cover.key} className="watch-change">{t.research.coverChanged(cover.title, formatAgo(cover.at, lang))}</p>
-        ))}
         {channel.error && <p data-tone="error">{errorText(t, channel.error.code, 'youtube').what} {t.subs.retryNext}</p>}
-        <Followers channel={channel} />
-        <p className="watch-checked">
-          {channel.checking ? t.subs.checking : channel.checkedAt ? t.subs.checked(formatAgo(channel.checkedAt, lang)) : t.subs.never}
-        </p>
-        <div className="watch-actions">
+        <div className="channel-actions">
           <button type="button" className="button is-small" aria-label={`${t.research.openReport}: ${channel.title}`} onClick={() => void runResearch(channel.url)}>
             {t.research.openReport}
           </button>
-          <button type="button" className="text-button" aria-label={`${t.subs.check}: ${channel.title}`} aria-disabled={channel.checking || undefined} onClick={() => !channel.checking && void checkWatched(channel.id)}>
+          <button type="button" className="button is-small" aria-label={`${t.subs.check}: ${channel.title}`} aria-disabled={channel.checking || undefined} onClick={() => !channel.checking && void checkWatched(channel.id)}>
             {t.subs.check}
           </button>
           <button type="button" className="text-button" aria-label={`${t.research.unwatch}: ${channel.title}`} onClick={() => unwatchChannel(channel.id, channel.title)}>
             {t.research.unwatch}
           </button>
         </div>
+      </div>
+      {strip.length > 0 && (
+        <ul className="strip" aria-label={`${t.research.recentVideos}: ${channel.title}`}>
+          {strip.map((video) => (
+            <li key={video.id}>
+              <button type="button" data-open={video.url} onClick={() => void runResearch(video.url, true)}>
+                <Thumb src={video.thumb} state="done">
+                  {video.duration !== undefined && <span className="thumb-time">{formatDuration(video.duration)}</span>}
+                  <Multiple value={video.multiple} />
+                </Thumb>
+                <strong dir="auto">{video.title}</strong>
+                <small>
+                  {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
+                  {video.speeding && <span className="speeding">{t.research.speeding}</span>}
+                </small>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="channel-foot">
+        {(renames.length > 0 || covers.length > 0) && (
+          <details className="explain">
+            <summary>{t.research.changes} ({renames.length + covers.length})</summary>
+            {renames.map((rename) => (
+              <p key={rename.key}>{t.research.renamed(rename.from, rename.to)}</p>
+            ))}
+            {covers.map((cover) => (
+              <p key={cover.key}>{t.research.coverChanged(cover.title, formatAgo(cover.at, lang))}</p>
+            ))}
+          </details>
+        )}
+        <Followers channel={channel} />
       </div>
     </li>
   )
@@ -282,10 +336,10 @@ function Trends() {
   return (
     <section aria-labelledby="trends-heading" className="trends">
       <h2 id="trends-heading">{t.research.trends}</h2>
-      <ul className="words">
+      <ul>
         {trends.map((trend) => (
           <li key={trend.term}>
-            <button type="button" className="link" onClick={() => void runResearch(trend.term)}>{trend.term}</button>
+            <button type="button" className="word-chip" onClick={() => void runResearch(trend.term)}>{trend.term}</button>
           </li>
         ))}
       </ul>

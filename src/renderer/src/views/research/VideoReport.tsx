@@ -1,9 +1,10 @@
 import { LineChart } from './LineChart'
-import { Copy, ExternalLink, Search } from 'lucide-react'
+import { Copy, Download, ExternalLink, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
 import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
 import { api } from '../../api'
+import { Menu } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { chapterDraft, chapterProblem, chapterText, commentRepeats, videoAudit, withPhrase } from '../../lib/analysis'
@@ -25,6 +26,7 @@ import { TitleTrial } from './TitleTrial'
 import { ViewPanel, ViewSwitch } from './ViewSwitch'
 import { ViewLine, Visibility } from './Visibility'
 import './video.css'
+import './works.css'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -133,9 +135,9 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     { name: r.engagement, value: ratio === undefined ? undefined : percent(ratio, lang) },
     { name: r.likes, value: data.likes === undefined ? undefined : n(data.likes), note: likeRate === undefined ? undefined : r.perThousand(formatNumber(likeRate, lang, 1)) },
     { name: r.comments, value: data.comments === undefined ? undefined : n(data.comments), note: commentRate === undefined ? undefined : r.perThousand(formatNumber(commentRate, lang, 1)) },
-    { name: r.followers, value: data.followers === undefined ? undefined : compact(data.followers, lang) },
-    { name: r.published, value: data.publishedAt === undefined ? undefined : new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) }
+    { name: r.followers, value: data.followers === undefined ? undefined : compact(data.followers, lang) }
   ]
+  const published = data.publishedAt === undefined ? undefined : new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' })
   const shares = barShares(data.views, data.channelMedian)
   const bars = shares && [
     { key: 'video', name: r.thisVideo, share: shares.video, value: data.views! },
@@ -160,6 +162,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
                 ) : (
                   <bdi>{data.author}</bdi>
                 )}
+                {published && <span className="hint"> {published}</span>}
               </p>
             )}
             <Multiple value={data.multiple} />
@@ -174,6 +177,29 @@ export function VideoReport({ data }: { data: VideoResearch }) {
                 ))}
               </dl>
             )}
+            <div className="research-actions">
+              <button type="button" className="button is-primary" onClick={() => useStore.setState({ dialog: { type: 'options', url: data.url } })}>{t.search.get}</button>
+              <SaveIdea video={ideaFrom(data)} className="button" />
+              <button type="button" className="button" aria-disabled={copying || undefined} onClick={() => void copyPrompt()}>
+                <Copy size={15} aria-hidden /> {t.research.copyPrompt}
+              </button>
+              {similar && (
+                <button type="button" className="text-button" title={similar} onClick={() => void runResearch(similar, true)}>
+                  <Search size={15} aria-hidden /> {t.research.similar}
+                </button>
+              )}
+              {data.thumbUrl && (
+                <button type="button" className="text-button" onClick={() => void api().openExternal(data.thumbUrl!)}>
+                  <ExternalLink size={15} aria-hidden /> {t.research.cover}
+                </button>
+              )}
+              {data.channelUrl && (watched ? (
+                <button type="button" className="text-button" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
+              ) : (
+                <button type="button" className="text-button" onClick={() => void watchChannel(data.channelUrl!)}>{t.research.watch}</button>
+              ))}
+            </div>
+            <p className="hint">{t.research.promptNote}</p>
           </div>
         </div>
       </div>
@@ -185,30 +211,6 @@ export function VideoReport({ data }: { data: VideoResearch }) {
         </div>
       )}
       {data.multiple !== undefined && <Explain />}
-
-      <div className="research-actions">
-        <button type="button" className="button is-primary" onClick={() => useStore.setState({ dialog: { type: 'options', url: data.url } })}>{t.search.get}</button>
-        <SaveIdea video={ideaFrom(data)} className="button" />
-        <button type="button" className="button" aria-disabled={copying || undefined} onClick={() => void copyPrompt()}>
-          <Copy size={15} aria-hidden /> {t.research.copyPrompt}
-        </button>
-        {similar && (
-          <button type="button" className="text-button" title={similar} onClick={() => void runResearch(similar, true)}>
-            <Search size={15} aria-hidden /> {t.research.similar}
-          </button>
-        )}
-        {data.thumbUrl && (
-          <button type="button" className="text-button" onClick={() => void api().openExternal(data.thumbUrl!)}>
-            <ExternalLink size={15} aria-hidden /> {t.research.cover}
-          </button>
-        )}
-        {data.channelUrl && (watched ? (
-          <button type="button" className="text-button" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
-        ) : (
-          <button type="button" className="text-button" onClick={() => void watchChannel(data.channelUrl!)}>{t.research.watch}</button>
-        ))}
-      </div>
-      <p className="hint">{t.research.promptNote}</p>
 
       {watched && <ViewLine url={data.url} />}
 
@@ -383,49 +385,55 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
       {!!value?.lines.length && (
         <>
           {value.auto && <p className="hint">{t.research.autoTranscript}</p>}
-          {pace !== undefined && <p>{t.research.pace(formatNumber(pace, lang))}</p>}
-          {series && (
-            <>
-              <h4>{t.research.paceTitle}</h4>
-              <LineChart values={series.values} label={t.research.paceChart} from={formatDuration(0)} to={formatDuration(series.end)} />
-              <p className="hint">{t.research.paceRange(Math.min(...series.values), Math.max(...series.values))}</p>
-            </>
-          )}
-          {first && (
-            <>
-              <div className="section-head">
-                <h4>{t.research.hook}</h4>
-                <button type="button" className="text-button" onClick={() => void copyText(first, t.research.hookCopied)}>
-                  <Copy size={15} aria-hidden /> {t.research.copyHook}
+          <div className="two-sides">
+            <div>
+              <input className="input research-search" type="search" value={query} aria-label={t.research.searchTranscript} placeholder={t.research.searchTranscript} onChange={(e) => setQuery(e.target.value)} />
+              {!query.trim() && !all && <h4>{t.research.opening}</h4>}
+              {query.trim() && <p className="hint" role="status">{t.research.matches(lines.length)}</p>}
+              <ol className="lines">
+                {lines.map((line, i) => (
+                  <li key={`${line.start}-${i}`}>
+                    <button type="button" className="link" title={t.research.cutFrom} aria-label={`${t.research.cutFrom}: ${formatDuration(line.start)}`} onClick={() => cut(data.url, clipAt(line.start, data.duration))}>
+                      {formatDuration(line.start)}
+                    </button>
+                    <span dir="auto">{line.text}</span>
+                  </li>
+                ))}
+              </ol>
+              {!query.trim() && value.lines.length > opening(value.lines).length && (
+                <button type="button" className="text-button is-accent" aria-expanded={all} onClick={() => setAll(!all)}>
+                  {all ? t.research.onlyOpening : t.research.allTranscript}
                 </button>
+              )}
+            </div>
+            <div className="side-facts">
+              {pace !== undefined && <p>{t.research.pace(formatNumber(pace, lang))}</p>}
+              {series && (
+                <>
+                  <h4>{t.research.paceTitle}</h4>
+                  <LineChart values={series.values} label={t.research.paceChart} from={formatDuration(0)} to={formatDuration(series.end)} />
+                  <p className="hint">{t.research.paceRange(Math.min(...series.values), Math.max(...series.values))}</p>
+                </>
+              )}
+              {first && (
+                <>
+                  <div className="section-head">
+                    <h4>{t.research.hook}</h4>
+                    <button type="button" className="text-button" onClick={() => void copyText(first, t.research.hookCopied)}>
+                      <Copy size={15} aria-hidden /> {t.research.copyHook}
+                    </button>
+                  </div>
+                  <p className="hint">{t.research.hookNote}</p>
+                  <p className="hook" dir="auto">{first}</p>
+                </>
+              )}
+              <div className="research-actions">
+                <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'txt'), transcriptText(value.lines), t.research.fileSaved)}>{t.research.saveTxt}</button>
+                <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'srt'), toSrt(value.lines), t.research.fileSaved)}>{t.research.saveSrt}</button>
               </div>
-              <p className="hint">{t.research.hookNote}</p>
-              <p className="hook" dir="auto">{first}</p>
-            </>
-          )}
-          <div className="research-actions">
-            <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'txt'), transcriptText(value.lines), t.research.fileSaved)}>{t.research.saveTxt}</button>
-            <button type="button" className="button is-small" onClick={() => void saveFile(fileName(data.title, 'srt'), toSrt(value.lines), t.research.fileSaved)}>{t.research.saveSrt}</button>
+              <Chapters data={data} lines={value.lines} />
+            </div>
           </div>
-          <input className="input research-search" type="search" value={query} aria-label={t.research.searchTranscript} placeholder={t.research.searchTranscript} onChange={(e) => setQuery(e.target.value)} />
-          {!query.trim() && !all && <h4>{t.research.opening}</h4>}
-          {query.trim() && <p className="hint" role="status">{t.research.matches(lines.length)}</p>}
-          <ol className="lines">
-            {lines.map((line, i) => (
-              <li key={`${line.start}-${i}`}>
-                <button type="button" className="link" title={t.research.cutFrom} aria-label={`${t.research.cutFrom}: ${formatDuration(line.start)}`} onClick={() => cut(data.url, clipAt(line.start, data.duration))}>
-                  {formatDuration(line.start)}
-                </button>
-                <span dir="auto">{line.text}</span>
-              </li>
-            ))}
-          </ol>
-          <Chapters data={data} lines={value.lines} />
-          {!query.trim() && value.lines.length > opening(value.lines).length && (
-            <button type="button" className="text-button is-accent" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? t.research.onlyOpening : t.research.allTranscript}
-            </button>
-          )}
         </>
       )}
     </section>
@@ -484,15 +492,22 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
       {state.status === 'error' && <Failed code={state.code} retry={() => void fetch()} />}
       {state.status === 'done' && (
         <>
-          <fieldset className="filters">
-            <legend className="sr-only">{t.list.filter}</legend>
-            {(['all', 'questions', 'likes'] as const).map((id) => (
-              <label key={id} className="check">
-                <input type="radio" name="comment-filter" checked={filter === id} onChange={() => setFilter(id)} />
-                <span>{t.research.commentFilters[id]}</span>
-              </label>
-            ))}
-          </fieldset>
+          <div className="comment-tools">
+            <fieldset className="filters">
+              <legend className="sr-only">{t.list.filter}</legend>
+              {(['all', 'questions', 'likes'] as const).map((id) => (
+                <label key={id} className="check">
+                  <input type="radio" name="comment-filter" checked={filter === id} onChange={() => setFilter(id)} />
+                  <span>{t.research.commentFilters[id]}</span>
+                </label>
+              ))}
+            </fieldset>
+            {shown.length > 0 && (
+              <Menu className="select" entries={[{ type: 'item', label: t.research.commentCsv, onSelect: csv }, { type: 'item', label: t.research.commentJson, onSelect: json }]}>
+                <Download size={15} aria-hidden /> {t.research.exportAs}
+              </Menu>
+            )}
+          </div>
           {(repeats.length > 0 || questions > 0) && (
             <details className="explain">
               <summary>{t.research.repeats.title}</summary>
@@ -522,12 +537,6 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
               {t.research.repeats.filtered(phrase, shown.length)}{' '}
               <button type="button" className="text-button" onClick={() => setPhrase(undefined)}>{t.research.clearFilters}</button>
             </p>
-          )}
-          {shown.length > 0 && (
-            <div className="research-actions">
-              <button type="button" className="button is-small" onClick={csv}>{t.research.commentCsv}</button>
-              <button type="button" className="button is-small" onClick={json}>{t.research.commentJson}</button>
-            </div>
           )}
           {state.value.length > 0 && (authors.length ? (
             <div className="pick">

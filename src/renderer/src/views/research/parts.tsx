@@ -153,6 +153,7 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
         <p className="row-meta">
           {video.author && <span>{video.author}</span>}
           {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
+        {video.views !== undefined && !!video.multiple && <span>{t.research.usual(compact(video.views / video.multiple, lang))}</span>}
           {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
           {video.speeding && <span>{t.research.speeding}</span>}
         </p>
