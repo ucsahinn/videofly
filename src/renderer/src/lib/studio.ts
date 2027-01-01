@@ -62,7 +62,8 @@ const HEADERS: Record<StudioColumn | 'id', RegExp> = {
   id: /^(content|icerik)$/,
   title: /^(video title|video basligi)$/,
   views: /^(views|goruntuleme(ler| sayisi)?|izlenme(ler| sayisi)?)$/,
-  impressions: /^(impressions|gosterim(ler| sayisi)?)$/,
+  // Google yardımındaki yeni ad "Küçük resim gösterimleri"; eskisi "Gösterimler".
+  impressions: /^((thumbnail )?impressions|(kucuk resim )?gosterim(ler|leri| sayisi)?)$/,
   ctr: /(click-through rate|click through rate|tiklama orani)/,
   duration: /^(average view duration|ortalama (goruntuleme|izlenme) suresi)/
 }

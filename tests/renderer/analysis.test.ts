@@ -161,3 +161,11 @@ describe('yorumlar ve yayın saati', () => {
     ])
   })
 })
+
+describe('Studio sütun adları', () => {
+  it('Google yardımındaki adları da tanır', () => {
+    const csv = 'İçerik,Video başlığı,Görüntüleme sayısı,Küçük resim gösterimleri,Küçük resim gösterim tıklama oranı (%),Ortalama görüntüleme süresi\nabcdefghijk,Kulübe,1200,40000,"1,4",0:02:10'
+    expect(parseStudio(csv)).toMatchObject({ missing: [], rows: [{ title: 'Kulübe', views: 1200, impressions: 40000, ctr: 1.4, duration: 130 }] })
+    expect(parseStudio('Content,Video title,Views,Thumbnail impressions\nabcdefghijk,Cabin,1,2')!.rows[0]!.impressions).toBe(2)
+  })
+})
