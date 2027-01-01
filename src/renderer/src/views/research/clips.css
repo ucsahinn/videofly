@@ -1,0 +1,234 @@
+/* Klip fikirleri: dikey kartlar ve videodaki yerleri. */
+.clip-ideas > .hint {
+  max-width: 70ch;
+  margin-top: 6px;
+}
+
+.clip-transcript {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+
+.clip-lengths {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.clip-lengths legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Alttaki kartlara bakarken de yer ve toplu kesim görünür kalır. */
+.clip-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 20px;
+  margin: 12px -8px 0;
+  padding: 10px 8px;
+  /* Rapor bölümünün dolu panelinde durur. */
+  background: var(--surface);
+}
+
+.clip-map {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.clip-map div {
+  position: relative;
+  height: 14px;
+  margin-block: 6px 2px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--chip);
+}
+
+.clip-map div span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 3px;
+  border-inline: 1px solid var(--chip);
+  border-radius: 4px;
+  background: var(--edge);
+  transition: background-color var(--fast);
+}
+
+.clip-map div span[data-picked] {
+  background: var(--mark);
+}
+
+.clip-map div span[data-active] {
+  background: var(--text);
+}
+
+.clip-map p {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.clip-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.clip-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(188px, 1fr));
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clip-cards li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  transition: border-color var(--fast);
+  /* Klavyeyle gelinen kart yapışık çubuğun altında kalmasın. */
+  scroll-margin-top: 90px;
+}
+
+.clip-cards li:hover {
+  border-color: var(--edge);
+}
+
+.clip-cards li[data-picked] {
+  border-color: var(--mark);
+}
+
+.clip-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.clip-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Kapağın üstündekiler iki temada da koyu zeminde okunur. */
+.clip-pick,
+.clip-length {
+  position: absolute;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.82);
+  color: #fff;
+}
+
+.clip-pick {
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+
+.clip-length {
+  right: 8px;
+  bottom: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.clip-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+
+.research-view .report .clip-body h4 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 600 14.5px/1.35 var(--font-title);
+}
+
+.clip-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.clip-range {
+  font-weight: 600;
+}
+
+.clip-reason {
+  color: var(--muted);
+}
+
+.clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.clip-actions .button {
+  flex: 1;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.clip-link {
+  margin-left: -8px;
+}
+
+@media (max-width: 520px) {
+  .clip-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+/* Alçak pencerede kart bir ekrana sığsın. */
+@media (max-height: 640px) and (min-width: 521px) {
+  .clip-cards {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  }
+}

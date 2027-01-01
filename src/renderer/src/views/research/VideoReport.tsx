@@ -18,6 +18,7 @@ import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Findings } from './Audit'
+import { ClipIdeas } from './ClipIdeas'
 import { Failed } from './Failed'
 import { Heatmap } from './Heatmap'
 import { Explain, Multiple, SaveIdea } from './parts'
@@ -97,24 +98,29 @@ export function VideoReport({ data }: { data: VideoResearch }) {
   const range = (m: Clip): Clip => ({ start: Math.floor(m.start), end: Math.min(Math.ceil(m.end), Math.ceil(data.duration ?? m.end)) })
 
   // Kesit açık bir istektir: aynı videonun başka kesiti "zaten listede" sayılmaz.
-  const queue = async (key: string, clips: Clip[], vertical: boolean) => {
-    if (queued[key]) return
-    setQueued((q) => ({ ...q, [key]: true }))
+  const queue = async (key: string | string[], clips: Clip[], vertical: boolean, video = vertical) => {
+    const keys = [key].flat()
+    if (keys.some((k) => queued[k])) return
+    const mark = (list: string[], on: boolean) => setQueued((q) => ({ ...q, ...Object.fromEntries(list.map((k) => [k, on])) }))
+    mark(keys, true)
     let count = 0
-    for (const clip of clips) {
+    const failed: string[] = []
+    for (const [i, clip] of clips.entries()) {
       const result = await add({
         text: data.url,
         clip: range(clip),
         allowDuplicate: true,
+        ...(video && { preset: { ...useStore.getState().settings.preset, kind: 'video' as const } }),
         ...(vertical && {
-          preset: { ...useStore.getState().settings.preset, kind: 'video' as const },
           then: { output: 'mp4' as const, vertical: { mode: 'blur' as const, position: 0.5 }, burnSubtitles: true, transcribe: true, loudness: true }
         })
       })
       count += result.added.length
+      // Anahtar kesit başınaysa yalnız eklenemeyen yeniden denenebilir.
+      if (!result.added.length && keys.length === clips.length) failed.push(keys[i]!)
     }
     if (count) toast(vertical ? t.research.verticalQueued : t.research.momentsQueued(count))
-    if (count < clips.length) setQueued((q) => ({ ...q, [key]: false }))
+    if (count < clips.length) mark(keys.length === clips.length ? failed : keys, false)
   }
 
   const copyPrompt = async () => {
@@ -256,6 +262,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
           <p className="hint">{data.partial ? t.research.replayUnknown : t.research.noReplay}</p>
         )}
       </section>
+      <ClipIdeas data={data} transcript={transcript} queued={queued} onCut={(keys, clips, vertical) => queue(keys, clips, vertical, true)} />
       </ViewPanel>
 
       <ViewPanel shown={view === 'transcript'}>
