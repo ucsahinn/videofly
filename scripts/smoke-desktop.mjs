@@ -1,5 +1,5 @@
 // npm run build sonrasında, gerçek kullanıcı profiline girmeden pencere akışlarını denetle.
-// SPEECH=<konuşma.wav> verilirse konuşmadan altyazı da gerçek whisper ile sınanır.
+// SPEECH=<konuşma.wav> verilirse konuşmadan altyazı da gerçek whisper ile sınanır. APP=<Videofly.exe> paketlenmiş uygulamayı dener.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
@@ -52,7 +52,7 @@ const server = createServer((req, res) => {
   else createReadStream(source, { start, end }).on('error', () => res.destroy()).pipe(res)
 })
 await new Promise((done) => server.listen(0, '127.0.0.1', done))
-const app = await _electron.launch({ args: [root], env: { ...process.env, VIDEOFLY_USER_DATA: profile }, timeout: 35000 })
+const app = await _electron.launch({ ...(process.env.APP ? { executablePath: resolve(process.env.APP), args: [] } : { args: [root] }), env: { ...process.env, VIDEOFLY_USER_DATA: profile }, timeout: 35000 })
 try {
   const page = await app.firstWindow({ timeout: 15000 })
   page.setDefaultTimeout(6000)
