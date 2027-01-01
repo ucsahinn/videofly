@@ -64,7 +64,7 @@ npm run engines   # yt-dlp, Deno, FFmpeg, whisper.cpp ve konuşma modelini indir
 npm run dev
 ```
 
-`npm run engines` yt-dlp ve Deno'yu kendi GitHub sürümlerinden, FFmpeg'i [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) derlemesinden alır. whisper.cpp kendi GitHub sürümünden, model Hugging Face üzerinden gelir (yaklaşık 550 MB); yanındaki Visual C++ çalışma zamanı dosyaları kurulu Visual Studio Build Tools klasöründen kopyalanır.
+`npm run engines` yt-dlp ve Deno'yu kendi GitHub sürümlerinden, FFmpeg'i [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) derlemesinden alır. whisper.cpp kendi GitHub sürümünden, model Hugging Face üzerinden gelir (yaklaşık 190 MB); yanındaki Visual C++ çalışma zamanı dosyaları kurulu Visual Studio Build Tools klasöründen kopyalanır.
 
 | Komut | İş |
 | --- | --- |
