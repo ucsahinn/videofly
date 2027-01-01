@@ -1,14 +1,18 @@
-import { Check, Download, Search } from 'lucide-react'
-import { useEffect, useId } from 'react'
+import { Check, Download, Eye, Search } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
 import type { ResearchVideo } from '@shared/types'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
+import { homeText } from '../../i18n/home'
 import { ideaFrom } from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
 import { isTikTok, similarQuery } from '../../lib/insights'
+import { hourlyAverage, observedAt } from '../../lib/quickLook'
 import { compact, formatAge } from '../../lib/research'
 import { runResearch } from '../../store/research'
+import { useStore } from '../../store/store'
 import { markSeen, Multiple, SaveIdea, useListView } from './parts'
+import { QuickLook } from './QuickLook'
 import { useGet } from './useGet'
 import './wall.css'
 
@@ -33,6 +37,9 @@ function Cover({ video }: { video: ResearchVideo }) {
   const tiktok = isTikTok(video.url)
   const similar = tiktok ? '' : similarQuery(video.title, [], video.author, lang)
   const small = useListView((s) => s.size === 'small')
+  const [looking, setLooking] = useState(false)
+  const h = homeText[lang]
+  const hourly = useStore((s) => hourlyAverage(video, observedAt(s.watched, video.url, Date.now())))
   useEffect(() => {
     if (state === 'added') markSeen(video.url)
   }, [state, video.url])
@@ -52,6 +59,10 @@ function Cover({ video }: { video: ResearchVideo }) {
     <li>
       {/* Başlık aynı yere gider; kapak klavyede ikinci bir durak olmasın. */}
       {tiktok ? cover : <div className="cover-open" onClick={inspect}>{cover}</div>}
+      <button type="button" className="cover-quick" aria-label={h.quick.open} title={h.quick.open} aria-haspopup="dialog" aria-describedby={heading} onClick={() => setLooking(true)}>
+        <Eye size={16} aria-hidden />
+      </button>
+      {looking && <QuickLook video={video} state={state} get={get} onClose={() => setLooking(false)} />}
       {/* Kat rozeti kapağın sol altında; kanıtı hemen altında, tek satırda. */}
       {proof && <p className="cover-proof" title={proof}>{proof}</p>}
       <h3 id={heading} dir="auto">
@@ -60,6 +71,7 @@ function Cover({ video }: { video: ResearchVideo }) {
       {video.author && <p className="cover-author" dir="auto">{video.author}</p>}
       <p className="row-meta">
         {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
+        {hourly !== undefined && <span>{h.hourly(compact(hourly, lang))}</span>}
         {video.speeding && <span className="speeding">{t.research.speeding}</span>}
       </p>
       <div className="cover-actions">

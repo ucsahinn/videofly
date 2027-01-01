@@ -324,3 +324,38 @@
 .trial-live .preview {
   transform-origin: 0 0;
 }
+
+/* Rakip araması: sonuç, dizilişin hemen üstünde. */
+.rival-search {
+  margin-bottom: 12px;
+}
+
+.rival-search > label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.rival-search > div:not(.rival-wait) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.research-view .rival-search .input[type='text'] {
+  flex: 1;
+  width: auto;
+  min-width: 160px;
+}
+
+.rival-search .hint {
+  margin-top: 6px;
+}
+
+.rival-wait {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}

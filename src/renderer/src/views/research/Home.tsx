@@ -8,6 +8,7 @@ import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
 import { breakouts, compareChannels, isNew, overview } from '../../lib/discover'
+import { homeText } from '../../i18n/home'
 import { lastLook } from '../../lib/lastLook'
 import { formatAgo, formatDuration } from '../../lib/format'
 import { compact } from '../../lib/research'
@@ -15,6 +16,7 @@ import { findPlace, placeKeys } from '../../lib/place'
 import { checkWatched, home, openTool, runResearch, unwatchChannel, useTool, type Tool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Followers } from './Followers'
+import { ChannelCompare } from './ChannelCompare'
 import { CoverWall } from './CoverWall'
 import { Explain, Multiple } from './parts'
 import { Niche } from './Niche'
@@ -25,6 +27,7 @@ import { TitleTrial } from './TitleTrial'
 import { ViewBars } from './ViewBars'
 import { ViewPanel } from './ViewSwitch'
 import { WatchAlert, WatchAlertNote } from './WatchAlert'
+import { useWelcomeCard, Welcome } from './Welcome'
 import './works.css'
 import './home.css'
 
@@ -98,10 +101,12 @@ export function Home() {
 
 function Feed({ watched }: { watched: WatchedChannel[] }) {
   const t = useT()
+  const welcome = useWelcomeCard()
   return (
     <div className="feed">
+      {welcome && <Welcome state={welcome} />}
       <Trends />
-      {!watched.length && <Start />}
+      {!watched.length && !welcome && <Start />}
       {watched.length > 0 && <AllChannels watched={watched} />}
       {watched.length > 0 && <Breakouts watched={watched} />}
       {watched.length > 0 && <section aria-labelledby="watched-heading">
@@ -123,7 +128,7 @@ function Feed({ watched }: { watched: WatchedChannel[] }) {
           ))}
         </ul>
       </section>}
-      {watched.length > 1 && <Comparison watched={watched} />}
+      {watched.length > 1 && <ChannelCompare watched={watched} />}
     </div>
   )
 }
@@ -196,66 +201,6 @@ function Breakouts({ watched }: { watched: WatchedChannel[] }) {
   )
 }
 
-function Comparison({ watched }: { watched: WatchedChannel[] }) {
-  const t = useT()
-  const lang = useLang()
-  const count = (value: number | undefined) => (value === undefined ? t.research.unknown : compact(value, lang))
-  const channels = compareChannels(watched, Date.now())
-  const keys = ['median', 'uploads', 'perHour'] as const
-  const most = keys.map((key) => Math.max(0, ...channels.map((row) => row[key] ?? 0)))
-  // Kıyaslanacak ikinci değer yoksa en iyi de yoktur.
-  const compared = keys.map((key) => channels.filter((row) => row[key] !== undefined).length > 1)
-  const rows = channels.map((row) => ({
-    id: row.id,
-    title: row.title,
-    shares: keys.map((key, i) => (row[key] === undefined || !most[i] ? undefined : row[key]! / most[i]!)),
-    values: [count(row.median), row.uploads === undefined ? t.research.unknown : row.atLeast ? t.research.atLeast(row.uploads) : row.uploads, count(row.perHour)]
-  }))
-  return (
-    <section aria-labelledby="compare-heading">
-      <h2 id="compare-heading">{t.research.compare}</h2>
-      <p className="hint">{t.research.compareNote}</p>
-      <table className="compare panel" aria-labelledby="compare-heading">
-        <thead>
-          <tr>
-            {t.research.compareHeaders.map((header) => (
-              <th key={header} scope="col">{header}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.id}>
-              <th scope="row" dir="auto">{row.title}</th>
-              {row.values.map((value, i) => (
-                <td key={i} data-best={(compared[i] && row.shares[i] === 1) || undefined}>
-                  <span>{value}</span>
-                  {row.shares[i] !== undefined && <span aria-hidden className="word-track"><span style={{ width: `${row.shares[i]! * 100}%` }} /></span>}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <ul className="compare-list">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <h3 dir="auto">{row.title}</h3>
-            <dl>
-              {row.values.map((value, i) => (
-                <div key={i}>
-                  <dt>{t.research.compareHeaders[i + 1]}</dt>
-                  <dd data-best={(compared[i] && row.shares[i] === 1) || undefined}>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 /** Şeritte duran son video sayısı. */
 const RECENT = 4
 
@@ -317,6 +262,13 @@ function Watched({ channel }: { channel: WatchedChannel }) {
           </button>
         </div>
       </div>
+      {channel.checking && !strip.length && (
+        <div className="strip" aria-hidden>
+          {Array.from({ length: RECENT }, (_, i) => (
+            <span key={i} className="skeleton skeleton-cover" />
+          ))}
+        </div>
+      )}
       {strip.length > 0 && (
         <ul className="strip" aria-label={`${t.research.recentVideos}: ${channel.title}`}>
           {strip.map((video) => (
@@ -362,24 +314,35 @@ const seen: Partial<Record<string, Trend[]>> = {}
 function Trends() {
   const t = useT()
   const lang = useLang()
-  const [trends, setTrends] = useState<Trend[]>(() => seen[lang] ?? [])
+  const [trends, setTrends] = useState<Trend[] | undefined>(() => seen[lang])
 
   useEffect(() => {
     let alive = true
-    setTrends(seen[lang] ?? [])
+    setTrends(seen[lang])
     api()
       .trends()
       .then((result) => {
-        if (!result.ok) return
-        seen[lang] = result.value
-        if (alive) setTrends(result.value)
+        if (result.ok) seen[lang] = result.value
+        if (alive) setTrends(result.ok ? result.value : [])
       })
-      .catch(() => undefined)
+      .catch(() => alive && setTrends([]))
     return () => {
       alive = false
     }
   }, [lang])
 
+  if (!trends) {
+    return (
+      <section className="trends" aria-busy="true">
+        <p className="sr-only" role="status">{homeText[lang].loading}</p>
+        <div className="trends-wait" aria-hidden>
+          {[120, 150, 96, 132, 110].map((width) => (
+            <span key={width} className="skeleton" style={{ width }} />
+          ))}
+        </div>
+      </section>
+    )
+  }
   if (!trends.length) return null
   return (
     <section aria-labelledby="trends-heading" className="trends">

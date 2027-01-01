@@ -548,3 +548,98 @@
     column-gap: 8px;
   }
 }
+
+/* Hızlı ayrıntı düğmesi kapağın sağ üstünde; kat ve süre alttadır. */
+.cover-wall > li {
+  position: relative;
+}
+
+.cover-wall > li > .cover-quick {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.cover-wall > li > .cover-quick:hover {
+  border-color: var(--mark);
+}
+
+.quick-look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Alçak pencerede kapak küçülür: sayılar ve düğmeler de görünsün. */
+.quick-look .thumb {
+  flex: none;
+  align-self: center;
+  width: min(100%, 56vh);
+  height: auto;
+  border-radius: 12px;
+  aspect-ratio: 16 / 9;
+}
+
+.quick-look h3 {
+  margin-top: 6px;
+  font: 600 19px/1.3 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.quick-author {
+  color: var(--muted);
+}
+
+.quick-look .stats {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin: 6px 0;
+}
+
+/* Pencerenin zemini yüzey rengine yakın: kutular bir ton yukarıda. */
+.quick-look .stats > div {
+  background: var(--chip);
+}
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Yükleniyor yer tutucusu. */
+.skeleton {
+  display: block;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--chip);
+  animation: skeleton 1.2s ease-in-out infinite alternate;
+}
+
+.skeleton.skeleton-cover {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+@keyframes skeleton {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { VideoResearch } from '@shared/types'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import type { ResearchVideo, VideoResearch } from '@shared/types'
 import { api } from '../../api'
 import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
+import { homeText } from '../../i18n/home'
 import { exportCover, readImage } from '../../lib/cover'
 import { useKept } from '../../lib/kept'
 import { parseDuration } from '../../lib/draft'
@@ -12,7 +13,73 @@ import { compact, fileName, formatAge } from '../../lib/research'
 import { openTool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Examples, ToolHead } from './ToolParts'
+import { markSearched } from './Welcome'
 import './title.css'
+
+/** Dizilişe giren rakip kapağı sayısı. */
+const RIVALS = 11
+
+interface Found { term: string; videos: ResearchVideo[] }
+
+/** Ekrandan çıkmadan konu arar: raporun kullandığı çağrının aynısı, yalnız sonuç burada kalır. */
+function RivalSearch({ found, onFound }: { found?: Found; onFound: (next: Found | undefined) => void }) {
+  const s = homeText[useLang()].rivals
+  const [term, setTerm] = useState(found?.term ?? '')
+  const [searching, setSearching] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const turn = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
+
+  const stop = () => {
+    turn.current++
+    // Boş metin süren isteği durdurur; başka yerde yeni bir araştırma başladıysa ona dokunulmaz.
+    if (!useStore.getState().research.loading) void api().research('').catch(() => undefined)
+  }
+  const pending = useRef(false)
+  pending.current = searching
+  useEffect(() => () => void (pending.current && stop()), [])
+
+  const search = async (event: FormEvent) => {
+    event.preventDefault()
+    const query = term.trim()
+    if (!query) return input.current?.focus()
+    const mine = ++turn.current
+    setSearching(true)
+    setFailed(false)
+    const reply = await api().research(query).catch(() => undefined)
+    if (mine !== turn.current) return
+    setSearching(false)
+    if (reply?.ok) {
+      onFound({ term: query, videos: reply.value.type === 'video' ? [] : reply.value.videos.slice(0, RIVALS) })
+      markSearched()
+    } else if (reply?.error.detail !== 'aborted') setFailed(true)
+  }
+
+  return (
+    <form className="rival-search" role="search" onSubmit={(event) => void search(event)}>
+      <label htmlFor="rival-term">{s.field}</label>
+      <div>
+        <input ref={input} id="rival-term" className="input" type="text" maxLength={200} value={term} placeholder={s.placeholder} autoComplete="off" onChange={(e) => setTerm(e.target.value)} />
+        <button type="submit" className="button is-small" aria-disabled={searching || undefined} onClick={(e) => searching && e.preventDefault()}>{s.go}</button>
+        {searching && (
+          <button type="button" className="button is-small" onClick={() => { stop(); setSearching(false); input.current?.focus() }}>{s.stop}</button>
+        )}
+        {found && !searching && (
+          <button type="button" className="text-button" onClick={() => { onFound(undefined); setTerm(''); input.current?.focus() }}>{s.clear}</button>
+        )}
+      </div>
+      {failed && <p className="hint" role="alert">{s.failed}</p>}
+      <p className="hint" role="status">{searching ? s.searching : found && (found.videos.length ? s.showing(found.term, found.videos.length) : s.none(found.term))}</p>
+      {searching && (
+        <div className="rival-wait" aria-hidden>
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className="skeleton skeleton-cover" />
+          ))}
+        </div>
+      )}
+    </form>
+  )
+}
 
 type Size = 'large' | 'phone' | 'rail' | 'tv'
 type Tone = 'dark' | 'light'
@@ -169,7 +236,10 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
   const region = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
-  const around = neighbours(back, watched, ideas, 6).filter((v) => v.url !== current?.url).slice(0, 4)
+  const [found, setFound] = useKept<Found | undefined>(keep && `${keep}-rivals`, undefined)
+  // Aranan konunun kapakları varsa dizilişte yerel komşuların yerini alır.
+  const rivals: Neighbour[] | undefined = found?.videos.length ? found.videos.filter((v) => v.url !== current?.url) : undefined
+  const around: Neighbour[] = rivals ?? neighbours(back, watched, ideas, 6).filter((v) => v.url !== current?.url).slice(0, 4)
   const own: Neighbour = { url: 'mine', title, thumb: cover, author: current?.author ?? s.yourChannel, duration }
   const plain = [...around.slice(0, 2), own, ...around.slice(2)]
   const listed = order ? [...plain].sort((a, b) => order.indexOf(a.url) - order.indexOf(b.url)) : plain
@@ -196,7 +266,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
     // Yazı tipi sonradan yüklenirse kesim yeri kayar.
     void document.fonts.ready.then(measure)
     return () => seen.disconnect()
-  }, [open, flat, title, size, order])
+  }, [open, flat, title, size, order, found])
 
   // "Listede dene": kapak yapıcıdan görsel, yükleme denetiminden başlık gelir.
   const made = useStore((state) => state.trialCover)
@@ -273,6 +343,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
             {choice('trial-size', s.size, s.sizes, size, setSize)}
             {choice('trial-tone', s.theme, s.themes, tone, setTone)}
           </div>
+          <RivalSearch found={found} onFound={(next) => { setFound(next); setOrder(undefined) }} />
           {around.length > 0 && (
             <div className="research-actions">
               <button type="button" className="button is-small" onClick={() => { setOrder(shuffled(plain.map((v) => v.url))); setReveal(false) }}>{s.shuffle}</button>

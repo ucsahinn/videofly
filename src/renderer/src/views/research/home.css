@@ -241,50 +241,6 @@
   }
 }
 
-.compare-list {
-  display: none;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.compare-list li {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.compare-list h3 {
-  overflow-wrap: anywhere;
-}
-
-.compare-list dl {
-  margin: 4px 0 0;
-}
-
-.compare-list dl > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.compare-list dt {
-  color: var(--muted);
-}
-
-.compare-list dd {
-  margin: 0;
-}
-
-@media (max-width: 520px) {
-  .feed .compare {
-    display: none;
-  }
-
-  .compare-list {
-    display: block;
-  }
-}
-
 .overview {
   display: grid;
   grid-template-columns: minmax(260px, 2fr) minmax(0, 5fr);
@@ -300,34 +256,6 @@
   grid-template-columns: 1fr 1fr;
 }
 
-.feed table.compare {
-  display: table;
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.feed table.compare :is(th, td) {
-  padding: 14px 20px;
-}
-
-.feed .compare td {
-  width: 24%;
-}
-
-.feed .compare .word-track {
-  display: block;
-  height: 6px;
-  margin-top: 8px;
-}
-
-.feed .compare [data-best] > span:first-child {
-  font-weight: 700;
-}
-
-.feed .compare [data-best] .word-track span {
-  background: var(--accent);
-}
-
 @media (max-width: 1040px) {
   .overview {
     grid-template-columns: minmax(0, 1fr);
@@ -338,31 +266,8 @@
   }
 }
 
-@media (max-width: 520px) {
-  .feed table.compare {
-    display: none;
-  }
-}
-
-/* Birleşik kenarlıkta köşe yuvarlanmaz. */
-.feed table.compare.panel {
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.feed .compare.panel tbody tr:last-child > * {
-  border-bottom: 0;
-}
-
 .channel .channel-foot > * {
   margin: 0;
-}
-
-.compare-list [data-best] {
-  font-weight: 700;
 }
 
 /* Bildirim ölçütü */
@@ -634,4 +539,186 @@
   justify-content: space-between;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Kanal kıyası: dolu yüzeyde tablo ve tek grafik. */
+.compare-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin: 12px 0;
+}
+
+.compare-controls fieldset {
+  min-width: 0;
+  margin: 0;
+}
+
+.compare-controls .presets {
+  margin: 6px 0 0;
+}
+
+.compare-controls .word-chip {
+  max-width: 260px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.compare-controls .word-chip[aria-disabled] {
+  opacity: 0.5;
+}
+
+.compare-controls .segmented {
+  grid-template-columns: repeat(4, auto);
+}
+
+.panel.compare-scroll {
+  overflow-x: auto;
+  padding: 0;
+}
+
+.compare-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.compare-scroll :is(th, td) {
+  padding: 14px 16px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.compare-scroll tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.compare-scroll thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.compare-scroll tbody th {
+  font: 600 15px/1.4 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.compare-scroll tbody th svg {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.compare-scroll td strong {
+  display: block;
+  font: 700 22px/1.2 var(--font-title);
+}
+
+.compare-scroll td :is(span, small) {
+  display: block;
+  font-size: 13px;
+}
+
+.compare-scroll td small,
+.compare-scroll .few {
+  color: var(--muted);
+}
+
+.panel.compare-trend {
+  margin-top: 12px;
+}
+
+.compare-trend figure {
+  margin: 14px 0 8px;
+}
+
+.trend-chart .compare-scale {
+  width: 8ch;
+}
+
+.trend-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  padding-left: calc(8ch + 8px);
+  color: var(--muted);
+}
+
+.trend-zero {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.trend-chart .compare-line[data-dot] {
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+/* İlk açılış kartı */
+.welcome {
+  margin-bottom: 24px;
+}
+
+.welcome-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.welcome ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--chip);
+}
+
+.welcome li p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.welcome li .button {
+  margin-top: auto;
+  background: var(--bg);
+}
+
+.welcome-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--bg);
+  font: 700 14px/1 var(--font-title);
+}
+
+.welcome li[data-done] .welcome-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.welcome-done {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.trends-wait {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
