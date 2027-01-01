@@ -364,3 +364,274 @@
 .compare-list [data-best] {
   font-weight: 700;
 }
+
+/* Bildirim ölçütü */
+.alert-note {
+  margin-top: 6px;
+}
+
+.alert-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(300px, calc(100vw - 48px));
+  padding: 10px;
+}
+
+.alert-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.alert-field label {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.alert-field .input {
+  width: 100%;
+}
+
+.alert-field small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.alert-field small[data-tone='error'] {
+  color: var(--error);
+}
+
+.alert-sentence {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--chip);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.alert-off {
+  margin: 0;
+  color: var(--warn);
+  font-size: 12px;
+}
+
+.alert-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Takipçi çizgisi */
+.channel-foot > .followers[open] {
+  flex-basis: 100%;
+}
+
+.followers > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.follow {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.follow-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.follow figure {
+  margin: 0;
+  /* Soldaki sayılar için boşluk. */
+  padding-left: 56px;
+}
+
+.follow-plot {
+  position: relative;
+  height: 140px;
+  border-bottom: 1px solid var(--line);
+}
+
+.follow-scale {
+  position: absolute;
+  right: calc(100% + 12px);
+  translate: 0 -50%;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.follow-area {
+  position: absolute;
+  inset: 0;
+}
+
+.follow-area svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.follow-area polyline {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.follow-dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mark);
+  translate: -50% -50%;
+}
+
+.follow-marks {
+  position: relative;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.follow-marks > li {
+  position: absolute;
+  top: 4px;
+}
+
+.follow-marks > li[data-open-box] {
+  z-index: 5;
+}
+
+/* Açık işaretin günü çizgide de görünsün. */
+.follow-marks > li[data-open-box]::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  height: 144px;
+  border-left: 1px dashed var(--edge);
+  pointer-events: none;
+}
+
+.follow-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--chip);
+  font: 700 12px/1 var(--font-ui);
+  translate: -50% 0;
+  cursor: pointer;
+}
+
+.follow-marks > li[data-open-box] > .follow-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.follow-box {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 280px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+
+/* İşaretle kutu arasından geçerken kapanmasın. */
+.follow-box::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 6px;
+}
+
+.follow-when {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.follow-when span {
+  color: var(--muted);
+}
+
+.follow-box ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.follow-box li + li {
+  margin-top: 6px;
+}
+
+.follow-box li button {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.follow-box li button:hover bdi {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.follow-box .thumb {
+  width: 72px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+}
+
+.follow-box bdi {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.follow figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}

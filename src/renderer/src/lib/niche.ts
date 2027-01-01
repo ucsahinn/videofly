@@ -40,6 +40,17 @@ export function entryChecks(channels: NicheResearch['channels'], now: number): E
 export const underFollowers = <C extends { followers?: number }>(channels: C[], limit: number): C[] =>
   limit ? channels.filter((c) => c.followers !== undefined && c.followers < limit) : channels
 
+export interface ChannelLimits { minSubs?: number; maxSubs?: number; minViews?: number }
+
+/** Sınırlar dahildir. Bilinmeyen değer, o değere bakan sınırı geçemez. */
+export const limitChannels = <C extends { followers?: number; medianViews: number }>(channels: C[], { minSubs, maxSubs, minViews }: ChannelLimits): C[] =>
+  channels.filter(
+    (c) =>
+      (minSubs === undefined || (c.followers !== undefined && c.followers >= minSubs)) &&
+      (maxSubs === undefined || (c.followers !== undefined && c.followers <= maxSubs)) &&
+      (minViews === undefined || (c.medianViews > 0 && c.medianViews >= minViews))
+  )
+
 export interface Part { text: string; added: boolean }
 
 /** Öneride aranan sözcüğe eklenen kısım: ek almış sözcükte yalnız ek sayılır. */

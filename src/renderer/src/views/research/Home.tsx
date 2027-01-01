@@ -24,6 +24,7 @@ import { Stats } from './Stats'
 import { TitleTrial } from './TitleTrial'
 import { ViewBars } from './ViewBars'
 import { ViewPanel } from './ViewSwitch'
+import { WatchAlert, WatchAlertNote } from './WatchAlert'
 import './works.css'
 import './home.css'
 
@@ -106,12 +107,16 @@ function Feed({ watched }: { watched: WatchedChannel[] }) {
       {watched.length > 0 && <section aria-labelledby="watched-heading">
         <div className="section-head">
           <h2 id="watched-heading">{t.research.watched}</h2>
-          {watched.length > 1 && (
-            <button type="button" className="button is-small" onClick={() => void checkWatched()}>
-              <RefreshCw size={15} aria-hidden /> {t.subs.checkAll}
-            </button>
-          )}
+          <div>
+            <WatchAlert />
+            {watched.length > 1 && (
+              <button type="button" className="button is-small" onClick={() => void checkWatched()}>
+                <RefreshCw size={15} aria-hidden /> {t.subs.checkAll}
+              </button>
+            )}
+          </div>
         </div>
+        <WatchAlertNote />
         <ul className="channels">
           {watched.map((channel) => (
             <Watched key={channel.id} channel={channel} />

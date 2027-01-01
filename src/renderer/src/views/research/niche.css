@@ -60,6 +60,52 @@
   gap: 10px 32px;
 }
 
+.niche-limits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.niche-limit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 170px;
+}
+
+.niche-limit label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-limit small,
+.niche-limits > p {
+  color: var(--error);
+  font-size: 12px;
+}
+
+.niche-limits > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.niche-active {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niche-active .chip {
+  gap: 6px;
+  border-color: var(--text);
+}
+
 .niche-count {
   display: flex;
   flex-wrap: wrap;
@@ -83,25 +129,21 @@
 }
 
 .niche-channels > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
 }
 
-@media (min-width: 1100px) {
-  .niche-channels > li {
-    grid-template-columns: 300px minmax(0, 1fr);
-  }
-}
-
 .niche-who {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
 }
 
@@ -128,14 +170,14 @@
   overflow-wrap: anywhere;
 }
 
-.niche-who .stats[data-small] {
+.niche-channels .stats[data-small] {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px 16px;
   margin: 0;
 }
 
-.niche-who .stats dt {
+.niche-channels .stats dt {
   font-size: 12px;
 }
 
@@ -143,11 +185,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: auto;
-}
-
-.niche-actions .button {
-  flex: 1;
 }
 
 .niche-covers {
@@ -208,6 +245,9 @@
 }
 
 .niche-covers p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
   margin-top: 2px;
   color: var(--muted);
   font-size: 12px;
@@ -271,6 +311,7 @@
 }
 
 @media (max-width: 900px) {
+  .niche-channels .stats[data-small],
   .niche-covers {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

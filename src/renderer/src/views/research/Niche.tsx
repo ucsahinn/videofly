@@ -1,11 +1,12 @@
-import { Check, Copy, Search, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, type FormEvent } from 'react'
+import { Check, Copy, Search, TriangleAlert, X } from 'lucide-react'
+import { useEffect, useId, useRef, type FormEvent } from 'react'
 import { create } from 'zustand'
 import type { NicheChannel, NicheResearch, ResearchVideo } from '@shared/types'
 import { useLang, useT } from '../../i18n'
 import { nicheChannels, nicheCsv, viewsPerFollower, type NicheSort } from '../../lib/analysis'
 import { recoverFocus } from '../../lib/focus'
-import { entryChecks, underFollowers, type EntryCheck } from '../../lib/niche'
+import { parseCount } from '../../lib/followers'
+import { entryChecks, limitChannels, type EntryCheck } from '../../lib/niche'
 import { compact, fileName, multipleNumber } from '../../lib/research'
 import { useKept } from '../../lib/kept'
 import { cancelNiche, findNiche, useNiche } from '../../store/niche'
@@ -23,10 +24,13 @@ import './niche.css'
 
 type View = 'channels' | 'outliers' | 'terms'
 
-/** İncele'den dönünce görünüm, sıralama ve süzgeç yerinde kalsın. limit 0: her büyüklük. */
-const useNicheView = create<{ view: View; sort: NicheSort; limit: number }>(() => ({ view: 'channels', sort: 'views', limit: 0 }))
+type Limit = 'minSubs' | 'maxSubs' | 'minViews'
 
-const LIMITS = [0, 1_000, 10_000, 100_000]
+/** İncele'den dönünce görünüm, sıralama ve süzgeç yerinde kalsın. Sınırlar yazıldığı gibi durur; boş: sınır yok. */
+const useNicheView = create<{ view: View; sort: NicheSort } & Record<Limit, string>>(() => ({ view: 'channels', sort: 'views', minSubs: '', maxSubs: '', minViews: '' }))
+
+const LIMITS: Limit[] = ['minSubs', 'maxSubs', 'minViews']
+const PRESETS = ['', '1000', '10000', '100000']
 /** Bir kanal satırında yan yana duran en çok video. */
 const STRIP = 4
 
@@ -154,8 +158,15 @@ function Results({ result }: { result: NicheResearch }) {
   const t = useT()
   const lang = useLang()
   const n = t.research.niche
-  const { view, sort, limit } = useNicheView()
-  const channels = underFollowers(nicheChannels(result.channels, sort, false), limit)
+  const { view, sort, minSubs, maxSubs, minViews } = useNicheView()
+  const drafts = { minSubs, maxSubs, minViews }
+  // Okunamayan yazı sınır sayılmaz; alanın altında söylenir.
+  const limit = (text: string) => {
+    const value = parseCount(text)
+    return Number.isNaN(value) ? undefined : value
+  }
+  const limits = { minSubs: limit(minSubs), maxSubs: limit(maxSubs), minViews: limit(minViews) }
+  const channels = limitChannels(nicheChannels(result.channels, sort, false), limits)
   const listed = { ...result, channels }
   const outliers = useOutlierVideos(result)
   const checks = entryChecks(result.channels, Date.now())
@@ -178,12 +189,13 @@ function Results({ result }: { result: NicheResearch }) {
       />
       {view !== 'terms' && result.channels.length > 0 && (
         <div className="niche-filters">
-          <Chips shown label={n.subsFilter} value={limit} onChange={(next) => useNicheView.setState({ limit: next })} options={LIMITS.map((value) => ({ value, label: value ? n.subsUnder(compact(value, lang)) : n.subsAll }))} />
+          <Chips shown label={t.finds.niche.presets} value={maxSubs} onChange={(next) => useNicheView.setState({ maxSubs: next })} options={PRESETS.map((value) => ({ value, label: value ? t.finds.niche.upTo(compact(Number(value), lang)) : t.finds.niche.all }))} />
           {view === 'channels' && (
             <Chips<NicheSort> shown label={t.research.sortBy} value={sort} onChange={(next) => useNicheView.setState({ sort: next })} options={(['views', 'ratio'] as const).map((value) => ({ value, label: t.research.nicheSorts[value] }))} />
           )}
         </div>
       )}
+      {view !== 'terms' && result.channels.length > 0 && <Limits drafts={drafts} limits={limits} />}
       <ViewPanel shown={view === 'outliers'}>
         <Outliers niche={result} channels={channels} />
       </ViewPanel>
@@ -204,7 +216,7 @@ function Results({ result }: { result: NicheResearch }) {
             </ul>
           </>
         ) : (
-          <p className="nothing">{result.channels.length ? n.noUnder : n.none}</p>
+          <p className="nothing">{result.channels.length ? t.finds.niche.none : n.none}</p>
         )}
       </ViewPanel>
       <ViewPanel shown={view === 'terms'}>
@@ -241,6 +253,63 @@ function Results({ result }: { result: NicheResearch }) {
   )
 }
 
+/** Abone ve ortanca izlenme sınırları; etkin olanlar kaldırılabilir çiptir. */
+function Limits({ drafts, limits }: { drafts: Record<Limit, string>; limits: Partial<Record<Limit, number>> }) {
+  const t = useT()
+  const lang = useLang()
+  const f = t.finds.niche
+  const id = useId()
+  const crossed = limits.minSubs !== undefined && limits.maxSubs !== undefined && limits.minSubs > limits.maxSubs
+  const chip: Record<Limit, (v: string) => string> = { minSubs: f.chipMin, maxSubs: f.chipMax, minViews: f.chipViews }
+  const active = LIMITS.flatMap((key) => (limits[key] === undefined ? [] : [{ key, name: chip[key](compact(limits[key], lang)) }]))
+  return (
+    <div className="niche-limits">
+      {LIMITS.map((key) => {
+        const bad = Number.isNaN(parseCount(drafts[key]))
+        return (
+          <div key={key} className="niche-limit">
+            <label htmlFor={`${id}-${key}`}>{f[key]}</label>
+            <input
+              id={`${id}-${key}`}
+              className="input"
+              type="text"
+              inputMode="numeric"
+              maxLength={15}
+              autoComplete="off"
+              value={drafts[key]}
+              aria-invalid={bad || undefined}
+              aria-describedby={bad ? `${id}-${key}-bad` : undefined}
+              onChange={(event) => useNicheView.setState({ [key]: event.target.value })}
+            />
+            {bad && <small id={`${id}-${key}-bad`}>{f.bad}</small>}
+          </div>
+        )
+      })}
+      {active.length > 0 && (
+        <ul className="niche-active" aria-label={f.active}>
+          {active.map(({ key, name }) => (
+            <li key={key}>
+              <button
+                type="button"
+                className="chip"
+                aria-label={f.remove(name)}
+                onClick={() => {
+                  useNicheView.setState({ [key]: '' })
+                  // Çip kalkar; odak ait olduğu alana geçer.
+                  document.getElementById(`${id}-${key}`)?.focus()
+                }}
+              >
+                {name} <X size={14} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {crossed && <p role="alert">{f.crossed}</p>}
+    </div>
+  )
+}
+
 /** Patlayanlar getirildiyse önce onlar; kalan yer aramada görülen videolarla dolar. */
 function strip(channel: NicheChannel, outliers: ResearchVideo[]): ResearchVideo[] {
   const all = [...[...outliers].sort((a, b) => (b.multiple ?? 0) - (a.multiple ?? 0)), ...channel.videos]
@@ -251,6 +320,7 @@ function Channel({ channel, outliers }: { channel: NicheChannel; outliers: Resea
   const t = useT()
   const lang = useLang()
   const n = t.research.niche
+  const f = t.finds.niche
   const watched = useStore((s) => s.watched.some((w) => w.url === channel.url))
   const ratio = viewsPerFollower(channel)
   const videos = strip(channel, outliers)
@@ -261,15 +331,6 @@ function Channel({ channel, outliers }: { channel: NicheChannel; outliers: Resea
           <span className="niche-avatar" aria-hidden>{[...channel.title][0]}</span>
           <h3 dir="auto">{channel.title}</h3>
         </div>
-        <Stats
-          small
-          items={[
-            { name: n.statSubs, value: channel.followers === undefined ? undefined : compact(channel.followers, lang) },
-            { name: n.statMedian, value: channel.medianViews > 0 ? compact(channel.medianViews, lang) : undefined },
-            { name: n.statRatio, value: ratio !== undefined && ratio > 0 ? multipleNumber(ratio, lang) : undefined },
-            { name: n.statSeen, value: channel.videos.length }
-          ]}
-        />
         <div className="niche-actions">
           <button type="button" className="button is-small" data-open={channel.url} aria-label={`${t.research.openReport}: ${channel.title}`} onClick={() => void runResearch(channel.url, true)}>{t.research.openReport}</button>
           <button type="button" className="button is-small" aria-label={`${t.research.watch}: ${channel.title}`} aria-disabled={watched || undefined} onClick={() => !watched && void watchChannel(channel.url)}>
@@ -277,8 +338,17 @@ function Channel({ channel, outliers }: { channel: NicheChannel; outliers: Resea
           </button>
         </div>
       </div>
+      <Stats
+        small
+        items={[
+          { name: f.subs, value: channel.followers === undefined ? undefined : compact(channel.followers, lang) },
+          { name: f.median, value: channel.medianViews > 0 ? compact(channel.medianViews, lang) : undefined },
+          { name: f.seen, value: channel.videos.length },
+          { name: f.ratio, value: ratio !== undefined && ratio > 0 ? multipleNumber(ratio, lang) : undefined }
+        ]}
+      />
       {videos.length > 0 && (
-        <ul className="niche-covers">
+        <ul className="niche-covers" aria-label={f.videos(channel.title)}>
           {videos.map((video) => {
             const inspect = () => void runResearch(video.url, true)
             return (
@@ -292,7 +362,12 @@ function Channel({ channel, outliers }: { channel: NicheChannel; outliers: Resea
                 <button type="button" data-open={video.url} onClick={inspect}>
                   <bdi>{video.title}</bdi>
                 </button>
-                {video.views !== undefined && <p>{t.collection.views(compact(video.views, lang))}</p>}
+                {video.views !== undefined && (
+                  <p>
+                    <span>{t.collection.views(compact(video.views, lang))}</span>
+                    {!!video.multiple && <span>{t.research.usual(compact(video.views / video.multiple, lang))}</span>}
+                  </p>
+                )}
               </li>
             )
           })}
