@@ -46,13 +46,13 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 
 **Akılda kalacak tek şey:** ilerleme çubuğu yok. Videonun kendi görseli, indikçe soluktan soldan sağa renklenir. Bittiğinde satır tam renklidir. Geri kalan her şey sessizdir.
 
-- Renk: siyah, sarı, beyaz (kullanıcı kararı, 27.12.2026). Koyu tema zemin `#0A0A0A`, yüzey `#181818`, çizgi `#2E2E2E`, metin `#F7F7F7`, ikincil `#ABABAB`; vurgu sarı `#FFC542` (üstünde `#0A0A0A` metin). Açık tema zemin `#F3F3F3`, yüzey `#FFFFFF`, çizgi `#D9D9D9`, metin `#0A0A0A`, ikincil `#555555`. Başarı `#58CFA0`/`#0C6B48`, hata `#FF8A80`/`#B3261E`.
+- Renk: siyah, sarı, beyaz (kullanıcı kararı, 27.12.2026). Değerlerin tek yeri `styles/tokens.css`: koyu temada zemin `#0E0E0E`, menü `#080808`, yüzey `#1A1A1A`; vurgu sarı `#FFC542`. Sarı yalnız seçili olanı, birincil eylemi ve 2 katın üstünü gösterir.
 - Yazı: başlık ve öğe adları Bricolage Grotesque, arayüz Onest. Orantılı rakam kullanılır (Onest tabular "1" boşluk açıyor); canlı değerlerin titremesini en az genişlik önler.
-- Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar. Önizlemeli pencereler iki sütundur, 760 px altında teke iner; önizleme, ayar değiştirilirken ekranda kalır.
+- Yerleşim: solda 232 px menü (960 px altında 64 px simge şeridi), sağda pencereyi dolduran içerik. Her sayfa aynı sırayı izler: büyük giriş alanı, hazır seçim düğmeleri, süzgeçler, sonuç sayısı, içerik. İndirme tercihi cümle değil, simgeli seçim düğmeleridir.
 - Boş ekran bir davettir, servis logosu duvarı değil.
-- Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme, gradyan süs yok. Kart ızgarası yok; tek istisna kapak duvarıdır: yan yana duran video kapakları, altında başlık, kat ve eylemler. Duvardaki öğenin çerçevesi, zemini, gölgesi ve iç boşluğu olmaz. Kapaklar karşılaştırılan şeyin kendisidir.
-- Karşılaştırılan sayılar cümleye gömülmez; büyük değer, altında kısa adıyla, kutusuz yan yana durur. Bilinmeyen sayı için uydurma değer yazılmaz.
-- Araştır'ın araçları arama alanının altında hep görünür; araç kapalı başlık arkasına saklanmaz. Katlama yalnız açıklama ve ek ayar içindir.
+- Yüzeyler doludur: kart, panel ve sayı karosu zeminden açık renkle ayrılır, gölge ve gradyan yoktur. Kartta en büyük öğe kapaktır; kat rozeti kapağın üstünde, kanıtı ("82 B izlenme, olağanı 15,8 B") altında durur. Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme yok.
+- Karşılaştırılan sayılar cümleye gömülmez: büyük değer, altında kısa adı, kendi karosunda. Seri ve dağılım çubukla çizilir. Bilinmeyen sayı için uydurma değer yazılmaz, toplam puan verilmez.
+- Araştır'ın her aracı sol menüde kendi satırındadır; araç kapalı başlık arkasına saklanmaz. Katlama yalnız açıklama ve ek ayar içindir. Boş araç, ne çıkacağını örnekle gösterir.
 - Metin: düz Türkçe, fiille başlar. Hata ne olduğunu ve ne yapılacağını söyler.
 
 ## Listeler, kanallar ve müzik
