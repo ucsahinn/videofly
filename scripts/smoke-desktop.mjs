@@ -2,7 +2,7 @@
 // SPEECH=<konuşma.wav> verilirse konuşmadan altyazı da gerçek whisper ile sınanır.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { createReadStream, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
@@ -118,6 +118,13 @@ try {
   await page.getByRole('dialog').locator('canvas').waitFor()
   await page.waitForTimeout(1500)
   await shot('cover')
+  // Windows'un kaydetme penceresi sürülemez: yalnız o adım yanıtlanır, dosyayı uygulama yazar.
+  const jpeg = join(dir, 'kapak.jpg')
+  await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }) }, jpeg)
+  await button('JPEG olarak kaydet').click()
+  await until(() => existsSync(jpeg) && statSync(jpeg).size > 0, 'kapak kaydedilmedi')
+  assert.ok(statSync(jpeg).size < 2_000_000)
+  assert.match(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', jpeg], { encoding: 'utf8' }), /1280,720/)
   await page.keyboard.press('Escape')
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   if (process.env.SPEECH) {
@@ -132,7 +139,7 @@ try {
     execFileSync(bin('ffmpeg'), ['-v', 'error', '-ss', '6', '-i', join(downloads, captioned), '-frames:v', '1', '-vf', 'scale=540:-1', join(dir, 'konusma.png')])
   }
   await button('Araştır').click()
-  await page.getByText('Örnek fikir').first().waitFor()
+  await page.locator('.ideas').getByText('Örnek fikir').waitFor()
   await shot('research')
   await button('İndirilenler').click()
   await shot('list')

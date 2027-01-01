@@ -1,6 +1,6 @@
 # Sürüm notları
 
-## Yayınlanmadı
+## 1.3.0
 
 - **Araştır** sekmesi: YouTube kanalı, videosu ya da sözcük yazın. Hangi videonun kanalın yakın tarihli videolarına göre kaç kat izlendiğini, en çok tekrar izlenen anları, etiketleri, dökümü ve yorumları gösterir. Hesap ve anahtar istemez; katlar Videofly'ın kendi tahminidir.
 - "Bu anı kes" en çok tekrar izlenen bölümü, indirme penceresini o kesitle doldurarak açar.
