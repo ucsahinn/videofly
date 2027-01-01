@@ -122,3 +122,10 @@
     width: min(100%, max(320px, calc((100vh - 560px) * 16 / 9)));
   }
 }
+
+/* Yapışık önizleme, klavyeyle gelinen denetimin üstünü örtmesin. */
+@media (max-width: 760px) and (min-height: 641px) {
+  .cover-side :is(input, button, summary) {
+    scroll-margin-top: calc(max(180px, 100vh - 560px) + 130px);
+  }
+}

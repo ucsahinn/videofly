@@ -911,6 +911,23 @@ h2.toolbar-summary {
   display: none;
 }
 
+/* Düğmeler sığmayınca arama kutusu ezilmez: özet kendi satırına çıkar. */
+@media (max-width: 860px) {
+  .toolbar {
+    height: auto;
+    min-height: 52px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .toolbar-summary {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+}
+
 @media (max-width: 680px) {
   :root {
     --gutter: 12px;
@@ -949,20 +966,6 @@ h2.toolbar-summary {
     width: min(100%, 46ch);
   }
 
-  .toolbar {
-    height: auto;
-    min-height: 52px;
-    flex-wrap: wrap;
-    gap: 4px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-
-  .toolbar-summary {
-    flex: 1 1 100%;
-    margin-right: 0;
-  }
-
   .toolbar-search {
     width: min(160px, 40vw);
   }
@@ -976,6 +979,31 @@ h2.toolbar-summary {
   /* Üç parça sığmaz: kalan süre varken hız gizlenir. */
   .row[data-status='downloading'] .row-meta > span:nth-of-type(2):not(:last-of-type) {
     display: none;
+  }
+
+  /* Sığmayan parça kırpılmaz, bütünüyle gizlenir. */
+  .row .row-meta:not([data-tone]) {
+    flex-wrap: wrap;
+    height: 20px;
+    line-height: 20px;
+  }
+
+  .row .row-meta[data-tone] > span:first-of-type {
+    flex-shrink: 1;
+  }
+
+  /* Seçim düğmeleri kapağın yerini alır. */
+  .row[data-status='choose'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-block: 6px;
+  }
+
+  .row[data-status='choose'] > :first-child {
+    display: none;
+  }
+
+  .row[data-status='choose'] .row-body {
+    gap: 2px;
   }
 
   .linkbar-go {
