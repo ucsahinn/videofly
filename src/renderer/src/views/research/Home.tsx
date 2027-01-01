@@ -198,6 +198,8 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
   const channels = compareChannels(watched, Date.now())
   const keys = ['median', 'uploads', 'perHour'] as const
   const most = keys.map((key) => Math.max(0, ...channels.map((row) => row[key] ?? 0)))
+  // Kıyaslanacak ikinci değer yoksa en iyi de yoktur.
+  const compared = keys.map((key) => channels.filter((row) => row[key] !== undefined).length > 1)
   const rows = channels.map((row) => ({
     id: row.id,
     title: row.title,
@@ -221,7 +223,7 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
             <tr key={row.id}>
               <th scope="row" dir="auto">{row.title}</th>
               {row.values.map((value, i) => (
-                <td key={i} data-best={row.shares[i] === 1 || undefined}>
+                <td key={i} data-best={(compared[i] && row.shares[i] === 1) || undefined}>
                   <span>{value}</span>
                   {row.shares[i] !== undefined && <span aria-hidden className="word-track"><span style={{ width: `${row.shares[i]! * 100}%` }} /></span>}
                 </td>
@@ -238,7 +240,7 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
               {row.values.map((value, i) => (
                 <div key={i}>
                   <dt>{t.research.compareHeaders[i + 1]}</dt>
-                  <dd>{value}</dd>
+                  <dd data-best={(compared[i] && row.shares[i] === 1) || undefined}>{value}</dd>
                 </div>
               ))}
             </dl>

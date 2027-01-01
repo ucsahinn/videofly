@@ -1445,3 +1445,24 @@ h2.toolbar-summary,
   column-gap: 10px;
   max-height: 40px;
 }
+
+/* Dar kartta uyarı kesilmez, alt satıra geçer. */
+.list.is-grid .row-meta[data-tone] {
+  align-items: flex-start;
+  height: auto;
+  white-space: normal;
+}
+
+.list.is-grid .row-meta[data-tone] > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.list.is-grid .row-meta[data-tone] > span:first-of-type {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.list.is-grid .row-actions .button {
+  margin-right: 0;
+}

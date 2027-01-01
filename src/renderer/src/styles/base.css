@@ -238,6 +238,11 @@ kbd {
   background: var(--hover);
 }
 
+/* İpucu düğmesine göre yerleşir; yoksa pencereye göre çizilip görünmez. */
+:where([data-tip]) {
+  position: relative;
+}
+
 [data-tip]::after {
   content: attr(data-tip);
   position: absolute;
@@ -264,7 +269,9 @@ kbd {
   transition: opacity var(--fast) 400ms, visibility 0s 400ms;
 }
 
-.row-actions > :last-child[data-tip]::after {
+/* Pencerenin sağ kenarındakiler sola açılır, yoksa yazı kesilir. */
+.row-actions > :last-child[data-tip]::after,
+.toolbar-tools > :last-child [data-tip]::after {
   left: auto;
   right: 0;
   translate: none;

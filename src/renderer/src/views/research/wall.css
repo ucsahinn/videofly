@@ -424,3 +424,10 @@
 .strip button:hover .thumb img {
   scale: 1.04;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-open:hover .thumb img,
+  .strip button:hover .thumb img {
+    scale: none;
+  }
+}

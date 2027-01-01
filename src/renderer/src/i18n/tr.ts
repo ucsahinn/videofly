@@ -412,7 +412,7 @@ export const tr = {
     renamed: (from: string, to: string) => `Başlık değişti: ${from} → ${to}`,
     trends: 'Bugün yükselen aramalar',
     overview: { title: 'Genel bakış', week: '7 günde yeni video', views: 'Bu videoların izlenmesi', breakouts: '7 günde patlayan', perHour: 'En hızlı video, saatte' },
-    bars: { all: (n: number) => `Bütün kanalların son ${n} videosu, kendi kanalına göre`, usual: 'Kanalın olağanı', title: (n: number) => `Son ${n} video, eskiden yeniye`, median: (v: string) => `Ortanca ${v}` },
+    bars: { all: (n: number) => `Olağanı bilinen kanalların son ${n} videosu, kendi kanalına göre`, usual: 'Kanalın olağanı', title: (n: number) => `Son ${n} video, eskiden yeniye`, median: (v: string) => `Ortanca ${v}` },
     usual: (v: string) => `olağanı ${v}`, exportAs: 'Dışa aktar', recentVideos: 'Son videolar', changes: 'Değişenler', videos30: '30 günde video', followersNow: 'Abone',
     start: {
       title: 'Ne araştıralım?', body: 'Bir kanal, video ya da sözcük yazın. Ya da buradan başlayın.',

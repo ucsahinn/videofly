@@ -59,7 +59,10 @@ export function ResearchView() {
   const remember = (event: MouseEvent) => {
     const at = (event.target as Element).closest<HTMLElement>('button, .cover-open')
     if (!at || at.classList.contains('research-back')) return
-    const open = at.dataset.open ?? (at.classList.contains('cover-open') ? at.parentElement?.querySelector<HTMLElement>('[data-open]')?.dataset.open : undefined)
+    const title = at.classList.contains('cover-open') ? at.parentElement?.querySelector<HTMLElement>('[data-open]') : undefined
+    // Kapak odak almaz; Keşfet kalınan yeri odaktan okur.
+    title?.focus({ preventScroll: true })
+    const open = at.dataset.open ?? title?.dataset.open
     if (result) places.set(result, { top: scroller.current?.scrollTop ?? 0, open, bars: !!at.closest('.bars') })
   }
 

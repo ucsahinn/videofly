@@ -360,3 +360,7 @@
 .channel .channel-foot > * {
   margin: 0;
 }
+
+.compare-list [data-best] {
+  font-weight: 700;
+}
