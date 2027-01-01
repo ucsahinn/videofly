@@ -21,6 +21,9 @@ const keyOf = (url: string, kind: Preset['kind']) => `${kind} ${url}`
 function toEntry(raw: unknown): HistoryEntry | undefined {
   if (!isObject(raw) || typeof raw.url !== 'string' || raw.url.length > 4000 || !parseHttpUrl(raw.url)) return undefined
   const { url } = normalizeUrl(raw.url)
+  // Adresin içine yazılmış ad ve parola diskte kalmaz.
+  const parsed = parseHttpUrl(url)
+  if (parsed?.username || parsed?.password) return undefined
   return {
     url,
     title: typeof raw.title === 'string' && raw.title ? raw.title.slice(0, 300) : url,

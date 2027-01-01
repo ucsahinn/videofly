@@ -123,6 +123,7 @@ export function registerIpc(deps: IpcDeps): void {
     maximized: deps.window()?.isMaximized() ?? false,
     shortcuts: deps.shortcuts.status(),
     firstRun: deps.firstRun,
+    after: deps.afterQueue.get(),
     update: deps.update?.get() ?? null
   }))
   handle('analyze', (url) => queue.analyze(text(url, 4000)))
@@ -146,7 +147,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('reorder', (list, before) => queue.reorder(ids(list), typeof before === 'string' ? before : null))
   handle('setAfterQueue', (action) => deps.afterQueue.set(action as AfterQueue['action']))
   handle('clearHistory', () => queue.clearHistory())
-  handle('pause', (list) => queue.pause(ids(list)))
+  handle('pause', (list) => deps.afterQueue.paused(() => queue.pause(ids(list))))
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))
   handle('remove', (list, deleteFiles) => queue.remove(ids(list), deleteFiles === true))
@@ -176,7 +177,10 @@ export function registerIpc(deps: IpcDeps): void {
   handle('research', (value) => deps.research.research(text(value, 4000)))
   handle('trends', () => deps.research.trends())
   handle('researchNiche', (term) => deps.research.researchNiche(text(term, 200)))
-  handle('keywordInterest', (term, geo) => deps.research.keywordInterest(text(term, 200), text(geo, 10)))
+  handle('keywordInterest', (term, geo, period) => deps.research.keywordInterest(text(term, 200), text(geo, 10), period))
+  handle('compareInterest', (terms, geo, period) => deps.research.compareInterest(ids(terms), text(geo, 10), period))
+  handle('nicheOutliers', (channels) => deps.research.nicheOutliers(ids(channels)))
+  handle('videoDetails', (urls) => deps.research.videoDetails(ids(urls)))
   handle('expandKeyword', (term) => deps.research.expandKeyword(text(term, 200)))
   handle('searchRank', async (url, terms, title) => {
     const link = text(url, 4000)

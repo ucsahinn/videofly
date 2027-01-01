@@ -8,8 +8,9 @@ import { captionLayout, type CaptionLayout, clean, headlineAss, SHAPE_HEIGHT, se
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
   decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
-  plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, type Plan, type Range, type SourceInfo, type SubtitleSource
+  plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, without, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
+import { toClip } from './settings'
 import { FORMAT_GUARD } from './engine/args'
 import { EngineError, toFailure } from './engine/errors'
 import type { Engines } from './engine/paths'
@@ -114,6 +115,12 @@ export function parseEditRequest(raw: unknown): EditRequest {
     if (place !== 'bottom' && place !== 'middle' && place !== 'top') return invalid('captionLook')
     req.captionLook = { size, place }
   }
+  if (raw.drop !== undefined) {
+    const { drop } = raw
+    if (!Array.isArray(drop) || drop.length > 2000) return invalid('drop')
+    const ranges = Array.from(drop, (d: unknown) => toClip(d) ?? invalid('drop')).sort((a, b) => a.start - b.start)
+    if (ranges.length) req.drop = ranges
+  }
   if (gap !== undefined) {
     if (!finite(gap) || gap < 0.3 || gap > 3) return invalid('silenceGap')
     req.silenceGap = gap
@@ -132,7 +139,7 @@ export function parseEditRequest(raw: unknown): EditRequest {
 /** İndirme sonrası uygulanacak adımlar: kimlik, kesit ve sözcük taşımaz. */
 export function parseSteps(raw: unknown): EditSteps {
   if (!isObject(raw)) return invalid('then')
-  const { id: _id, clip: _clip, words: _words, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined, words: undefined })
+  const { id: _id, clip: _clip, words: _words, drop: _drop, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined, words: undefined, drop: undefined })
   return steps
 }
 
@@ -555,6 +562,7 @@ export class Edits {
         burned = false
       }
     }
+    let keep: Range[] = [{ start: 0, end: length }]
     if (req.cutSilence && source.hasAudio && length > 0) {
       const lines: string[] = []
       const found = await run(paths.ffmpeg, silenceArgs(file, clip, req.silenceGap), {
@@ -563,14 +571,21 @@ export class Edits {
       })
       stopped()
       if (found.code !== 0) throw editError(found.stderr)
-      let keep = keepRanges(parseSilences(lines.join('\n'), length), length)
-      if (source.video && visual) keep = snapRanges(keep, source.video.fps)
-      const kept = totalLength(keep)
-      // Baştan sona sessizse ya da atılacak bir şey yoksa kesilmez.
-      if (keep.length && kept < length - 0.05) {
-        plan.keep = keep
-        length = kept
-      }
+      const loud = keepRanges(parseSilences(lines.join('\n'), length), length)
+      // Baştan sona sessizse kesilmez.
+      if (loud.length) keep = loud
+    }
+    if (req.drop && length > 0) {
+      const from = clip?.start ?? 0
+      keep = without(keep, req.drop.map((d) => ({ start: d.start - from, end: d.end - from })))
+      if (!keep.length) throw new EngineError('unsupported', 'Videodan geriye bir şey kalmadı')
+    }
+    if (source.video && visual) keep = snapRanges(keep, source.video.fps)
+    const kept = totalLength(keep)
+    // Atılacak bir şey yoksa kesilmez.
+    if (keep.length && kept < length - 0.05) {
+      plan.keep = keep
+      length = kept
     }
     if (req.output === 'gif') length = Math.min(length || GIF_SECONDS, GIF_SECONDS)
     stopped()
@@ -584,7 +599,7 @@ export class Edits {
     await this.encode(task, plan, work, length, (fraction) => spent + fraction * (1 - spent))
 
     // Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok.
-    const label = ` (${labelOf({ ...req, burnSubtitles: burned, cutSilence: !!plan.keep, loudness: plan.loudness }, this.deps.language())})`
+    const label = ` (${labelOf({ ...req, burnSubtitles: burned, cutSilence: !!req.cutSilence && !!plan.keep, loudness: plan.loudness }, this.deps.language())})`
     const stem = basename(file, extname(file))
     const name = freeBaseName({ dir, title: `${truncate(stem, 140 - label.length)}${label}`, suffixes: [ext], exists: existsSync, join })
     const target = join(dir, name + ext)

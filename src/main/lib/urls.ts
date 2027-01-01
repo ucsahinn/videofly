@@ -95,12 +95,13 @@ export function extractUrls(text: string): { urls: string[]; invalid: number } {
   const found: string[] = []
   let invalid = 0
   const rest = text.replace(FULL, (match) => {
-    const s = trimTail(match)
+    // Hiçbir adres bu kadar uzun değildir; kuyruğu temizlemek de uzadıkça karesel yavaşlar.
+    const s = match.length > 4000 ? '' : trimTail(match)
     if (parseHttpUrl(s)) found.push(s)
     else invalid++
     return ' '
   })
-  for (const match of rest.match(BARE) ?? []) found.push(`https://${trimTail(match)}`)
+  for (const match of rest.match(BARE) ?? []) if (match.length <= 4000) found.push(`https://${trimTail(match)}`)
   const urls = [...new Set(found)]
   if (!urls.length && !invalid && text.trim()) invalid = 1
   return { urls, invalid }

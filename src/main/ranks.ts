@@ -48,6 +48,7 @@ export class Ranks {
   private items = new Map<string, RankTrack>()
   private readonly now: () => number
   private timer: ReturnType<typeof setInterval> | undefined
+  private first: ReturnType<typeof setTimeout> | undefined
   private running = false
   private stopped = false
 
@@ -68,12 +69,16 @@ export class Ranks {
     if (every) {
       this.timer = setInterval(() => void this.checkDue(), every)
       this.timer.unref()
+      // Uygulamayı kısa süre açan da ölçüm alsın; açılışın ilk işleri bitsin diye bir dakika sonra.
+      this.first = setTimeout(() => void this.checkDue(), 60_000)
+      this.first.unref()
     }
   }
 
   stop(): void {
     this.stopped = true
     clearInterval(this.timer)
+    clearTimeout(this.first)
   }
 
   list(): RankTrack[] {
@@ -139,9 +144,11 @@ export class Ranks {
     this.running = true
     try {
       for (const { id, url, terms } of this.list().filter((t) => t.daily)) {
-        const last = Math.max(...terms.map((t) => t.points.at(-1)!.at))
-        if (this.now() - last < 24 * HOUR) continue
-        const result = await this.deps.search(url, terms.slice(-5).map((t) => t.term))
+        const last = (t: RankTrack['terms'][number]) => t.points.at(-1)!.at
+        // Bir aramada en çok 5 sözcük: en eskiler önce, kalanlar sonraki turda.
+        const due = terms.filter((t) => this.now() - last(t) >= 24 * HOUR).sort((a, b) => last(a) - last(b)).slice(0, 5)
+        if (!due.length) continue
+        const result = await this.deps.search(url, due.map((t) => t.term))
         if (this.stopped) return
         if (!result.ok) return
         // Arama sürerken kaldırılmış ya da kapatılmış olabilir.

@@ -174,13 +174,15 @@ export interface EditRequest {
   cutSilence?: boolean
   /** cutSilence için en kısa sessizlik, 0,3-3 saniye; yoksa bugünkü değer. */
   silenceGap?: number
+  /** Videodan çıkarılacak bölümler (düzeltme ekranında silinen cümleler); kaynak dosyanın saniyesi. */
+  drop?: Clip[]
   /** Ses düzeyini -14 LUFS'a getirir. */
   loudness?: boolean
   /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
   output: 'mp4' | 'mp3' | 'gif'
 }
 export interface CaptionWord { start: number; end: number; text: string }
-export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words'>
+export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words' | 'drop'>
 export interface EditJob {
   id: string; downloadId: string; title: string
   status: 'running' | 'done' | 'error' | 'cancelled'
@@ -313,10 +315,14 @@ export interface ResearchVideo {
   renames?: { at: number; from: string }[]
   /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra kapağın değiştiği anlar. */
   coverChanges?: number[]
+  /** Yalnız TikTok listesinde. */
+  likes?: number; comments?: number; shares?: number; saves?: number; sound?: string
 }
 export interface ChannelResearch {
   type: 'channel'
   url: string; title: string
+  /** Yoksa YouTube. TikTok hesabı izlenemez ve takipçisi bilinmez; videolarında beğeni, yorum, paylaşım, kaydetme ve ses vardır. */
+  site?: 'tiktok'
   /** En yeni önce, en çok 60 video. */
   videos: ResearchVideo[]
   /** En yeni Shorts (en çok 15, akıştan); YouTube Shorts sekmesinde izlenme vermiyor. */
@@ -369,7 +375,16 @@ export interface NicheResearch {
   partial: boolean
 }
 /** Google Trends'in YouTube araması için göreli ilgisi: 100 dönemin en yüksek noktasıdır, arama sayısı değildir. */
-export interface KeywordInterest { geo: string; points: { at: number; value: number }[]; related: string[] }
+/** Kanalların son videolarından, kendi ortancasının en az iki katı izlenenler; katı büyük olan önce. */
+export interface NicheOutliers {
+  channels: { url: string; title: string; medianViews?: number; /** Son 90 gündeki haftalık video sayısı. */ perWeek?: number }[]
+  videos: ResearchVideo[]
+  /** YouTube durdurdu ya da bazı kanallar okunamadı. */
+  partial: boolean
+}
+export interface VideoDetail { url: string; title: string; author?: string; publishedAt?: number; views?: number; tags: string[]; description: string }
+export type InterestPeriod = '7d' | '1m' | '3m' | '12m' | '5y'
+export interface KeywordInterest { geo: string; points: { at: number; value: number }[]; related: string[]; /** Google'ın ayrı verdiği yükselen aramalar; related bunları da içerir. */ rising?: string[] }
 export type Research = ChannelResearch | VideoResearch | KeywordResearch
 
 /** İndirmeden izlenen kanal. */
@@ -405,6 +420,8 @@ export interface WatchedChannel {
   medianViews?: number
   /** Son denetimdeki en yeni videolar ve Shorts (en çok 15 + 15), yeniden eskiye. */
   videos: ResearchVideo[]
+  /** İzlemeye başlandıktan sonra günde en çok bir kez ölçülen takipçi sayısı (YouTube yuvarlar). */
+  followers?: { at: number; count: number }[]
   error?: { code: ErrorCode; detail: string }
 }
 
@@ -417,6 +434,7 @@ export interface Snapshot {
   update: AppUpdate | null
   /** Paketli uygulamanın ilk açılışı: arayüz kısayolu bir kez, sessizce önerir. */
   firstRun: boolean
+  after?: AfterQueue
 }
 
 export type AppEvent =
@@ -441,7 +459,10 @@ export type AppEvent =
   | { type: 'duplicate'; url: string; existingId: string }
   | { type: 'clipboard-link'; url: string; site: string }
   /** Tepsi menüsü ya da yakalama penceresi arayüzde bir görünüm açtırır. */
+  /** Başka görünümde ve boş listede de görünmeli: geri sayımın vazgeçme düğmesi buradadır. */
   | { type: 'after-queue'; after: AfterQueue }
+  /** Arayüz dışından (pano, site penceresi) gelen bağlantı daha önce inmiş ve listeden kaldırılmış; eklenmedi. */
+  | { type: 'seen'; url: string; title: string; at: number }
   | { type: 'window'; maximized: boolean }
   | { type: 'navigate'; view: 'downloads' | 'subscriptions' | 'research' | 'settings' }
 
@@ -511,7 +532,14 @@ export interface VideoflyApi {
   /** Konuyu arama önerileriyle dallandırıp arar; yeni istek öncekini iptal eder. */
   researchNiche(term: string): Promise<Result<NicheResearch>>
   /** geo: iki harfli ülke ya da boş (dünya). Google vermezse null. */
-  keywordInterest(term: string, geo: string): Promise<Result<KeywordInterest | null>>
+  /** period yoksa 12m. */
+  keywordInterest(term: string, geo: string, period?: InterestPeriod): Promise<Result<KeywordInterest | null>>
+  /** 2-5 sözcüğün birbirine göre ilgisi; values, terms sırasıyla 0-100. null: Google vermedi. */
+  compareInterest(terms: string[], geo: string, period?: InterestPeriod): Promise<Result<{ at: number; values: number[] }[] | null>>
+  /** En çok 12 YouTube kanalının son 30 videosu, kanal başına bir istek. Yeni istek öncekini, boş dizi süreni durdurur. */
+  nicheOutliers(channels: string[]): Promise<Result<NicheOutliers>>
+  /** En çok 10 YouTube videosunun etiketleri ve açıklaması, video başına bir istek; durdurma nicheOutliers gibi. */
+  videoDetails(urls: string[]): Promise<Result<{ videos: VideoDetail[]; partial: boolean }>>
   /** Sözcüğün harf ve soru dalları, yinelenmeden; yaklaşık 35 kısa istek. Yeni istek öncekini, boş metin süreni durdurur. */
   expandKeyword(term: string): Promise<Result<KeywordIdea[]>>
   /** Sırasına bakılmış videolar; her searchRank sonucu buraya da yazılır. */

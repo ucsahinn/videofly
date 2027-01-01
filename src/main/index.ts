@@ -243,7 +243,7 @@ async function main(): Promise<void> {
     run: (action) => runPowerAction(action, execFile),
     emit: (event) => {
       // Geri sayım tepside gizli kalmasın: vazgeçme düğmesi pencerede.
-      if (event.type === 'after-queue' && event.after.at !== undefined) navigate('downloads')
+      if (event.type === 'after-queue' && event.after.at !== undefined) show()
       emit(event)
     },
     log
@@ -272,6 +272,7 @@ async function main(): Promise<void> {
     let result = queue.add({ text: url })
     // Düğmeye basan kullanıcı, daha önce inip listeden kaldırılmış videoyu yeniden istiyordur.
     if (chosen && result.seen) result = queue.add({ text: url, allowDuplicate: true })
+    for (const s of result.seen ?? []) emit({ type: 'seen', ...s })
     for (const d of result.duplicates) emit({ type: 'duplicate', url: d.url, existingId: d.existingId })
     return result.added.length ? 'added' : result.duplicates.length || result.seen ? 'duplicate' : undefined
   }
@@ -416,7 +417,7 @@ async function main(): Promise<void> {
   updateTray = createTray(icon, {
     show,
     navigate,
-    pauseAll: () => void queue.pause(store.state.downloads.map((d) => d.id)),
+    pauseAll: () => void powerRunner.paused(() => queue.pause(store.state.downloads.map((d) => d.id))),
     resumeAll: () => queue.resume(store.state.downloads.map((d) => d.id)),
     quit: () => app.quit()
   })

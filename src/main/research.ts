@@ -2,8 +2,8 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type {
-  AppEvent, ChannelResearch, KeywordIdea, KeywordInterest, KeywordResearch, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
-  Result, Transcript, TranscriptLine, Trend, VideoResearch, WatchedChannel
+  AppEvent, ChannelResearch, KeywordIdea, InterestPeriod, KeywordInterest, KeywordResearch, NicheOutliers, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
+  Result, Transcript, TranscriptLine, Trend, VideoDetail, VideoResearch, WatchedChannel
 } from '@shared/types'
 import { fold, measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
 import { parseAds } from './ads'
@@ -21,7 +21,7 @@ import { branchSummary, branchTerms, groupChannels, type Branch } from './niche'
 import type { CookieLease } from './queue'
 import { isObject } from './settings'
 import { CHANNEL_ID, channelLink, WATCH_LIMIT, type Store, type StoredWatch } from './store'
-import { fetchInterest, type WebRequest } from './trends'
+import { fetchComparison, fetchInterest, isPeriod, type WebRequest } from './trends'
 
 export interface ResearchDeps {
   store: Store
@@ -64,9 +64,15 @@ const COVER_CHECKS = 3
 const RANK_TERMS = 5
 const WATCH_PAGE_MAX = 4_000_000
 const INTEREST_KEPT = 100
+const OUTLIER_CHANNELS = 12
+const OUTLIER_MULTIPLE = 2
+const DETAIL_VIDEOS = 10
+const DAY = 24 * HOUR
+const FOLLOWERS_KEPT = 730
 
 type Raw = RawInfo & {
   channel_id?: string; channel_url?: string; uploader_url?: string
+  repost_count?: number | null; save_count?: number | null; track?: string | null; thumbnails?: unknown
   like_count?: number | null; comment_count?: number | null; channel_follower_count?: number | null
   tags?: unknown; chapters?: unknown; heatmap?: unknown; comments?: unknown
   language?: string | null; width?: number | null; height?: number | null
@@ -84,6 +90,8 @@ interface ChannelData {
   /** Kapağın son görülen sürüm etiketi ve değiştiği anlar. */
   covers: Record<string, string>
   coverChanges: Record<string, number[]>
+  followers?: { at: number; count: number }[]
+  followersTried?: number
   /** Bildirilmiş (ya da ilk denetimde zaten patlamış) videolar. */
   broke: string[]
   primed: { videos?: boolean; shorts?: boolean }
@@ -114,6 +122,13 @@ function videoUrl(value: string): string | null {
   if (!parsed || knownSite(parsed.hostname) !== 'youtube') return null
   const { url } = normalizeUrl(value)
   return /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{6,}$/.test(url) ? url : null
+}
+
+/** TikTok hesap adresi; video bağlantısı değil. */
+function tiktokAccount(value: string): string | null {
+  const url = parseHttpUrl(value)
+  const name = url && knownSite(url.hostname) === 'tiktok' ? /^\/@([\w.]{1,40})\/?$/.exec(url.pathname)?.[1] : undefined
+  return name ? `https://www.tiktok.com/@${name}` : null
 }
 
 const isShortLink = (value: string) => !!parseHttpUrl(value)?.pathname.startsWith('/shorts/')
@@ -181,6 +196,8 @@ export class Research {
   private niche: AbortController | undefined
   private rank: AbortController | undefined
   private expand: AbortController | undefined
+  private outliers: AbortController | undefined
+  private details: AbortController | undefined
   private readonly interest = new Map<string, KeywordInterest>()
   private readonly captions = new Map<string, Captions>()
   private readonly trendCache = new Map<string, { at: number; value: Trend[] }>()
@@ -319,9 +336,11 @@ export class Research {
       else {
         const video = videoUrl(link)
         const channel = channelRoot(normalizeUrl(link).url)
-        if (video) value = await this.video(video, isShortLink(link), signal)
+        const account = tiktokAccount(link)
+        if (account) value = await this.tiktok(account, signal)
+        else if (video) value = await this.video(video, isShortLink(link), signal)
         else if (channel) value = await this.channel(channel.base, signal)
-        else throw new EngineError('unsupported', 'Yalnız YouTube kanalı ya da videosu')
+        else throw new EngineError('unsupported', 'Yalnız YouTube kanalı ya da videosu ve TikTok hesabı')
       }
       check(signal)
       return { ok: true, value }
@@ -362,6 +381,28 @@ export class Research {
     const videos = withMultiples(merged.slice(0, CHANNEL_MAX), this.now()).map(own)
     const shorts = withMultiples(feed?.shorts ?? [], this.now()).map(own)
     return { type: 'channel', url: home, title, videos, shorts, medianViews: medianViews(videos) ?? medianViews(shorts) }
+  }
+
+  /** Hesap listesi tek istekte sayıları da verir; sabitlenen videolar başta geldiğinden tarihe göre dizilir. */
+  private async tiktok(url: string, signal: AbortSignal): Promise<ChannelResearch> {
+    const info = await this.info(url, signal, CHANNEL_MAX)
+    const entries = (info.entries ?? []).flatMap((e) => (e ? [e as Raw] : []))
+    const title = entries.map((e) => str(e.channel)).find(Boolean) ?? url.split('@')[1]!
+    const listed = entries.flatMap((e): ResearchVideo[] => {
+      const id = str(e.id)
+      if (!id || !/^\d{5,25}$/.test(id)) return []
+      const date = entryDate(e)
+      const cover = list(e.thumbnails).map((t) => str(t.url)).find(Boolean) ?? str(e.thumbnail)
+      return [{
+        id, url: `${url}/video/${id}`, title: str(e.title) ?? id, duration: num(e.duration), author: title, channelUrl: url,
+        thumb: (cover && this.deps.thumbs.register(cover, 'https://www.tiktok.com/')) || undefined,
+        views: num(e.view_count), publishedAt: date === undefined ? undefined : date * 1000, exact: true,
+        likes: num(e.like_count), comments: num(e.comment_count), shares: num(e.repost_count), saves: num(e.save_count), sound: str(e.track)
+      }]
+    })
+    if (!listed.length) throw new EngineError('unavailable', 'Hesapta video görünmüyor')
+    const videos = withMultiples(listed.sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).slice(0, CHANNEL_MAX), this.now())
+    return { type: 'channel', site: 'tiktok', url, title, videos, shorts: [], medianViews: medianViews(videos) }
   }
 
   private remember(url: string, info: Raw): Captions {
@@ -436,13 +477,17 @@ export class Research {
     }
   }
 
-  private async suggestions(term: string, signal: AbortSignal): Promise<string[]> {
+  private async suggest(term: string, signal: AbortSignal): Promise<string[]> {
     const { language } = this.settings
     const gl = language === 'tr' ? 'TR' : 'US'
+    const url = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=${language}&gl=${gl}&oe=utf8&q=${encodeURIComponent(term)}`
+    const data: unknown = JSON.parse(await this.text(url, signal))
+    return Array.isArray(data) && Array.isArray(data[1]) ? data[1].filter((s): s is string => typeof s === 'string').slice(0, 20) : []
+  }
+
+  private async suggestions(term: string, signal: AbortSignal): Promise<string[]> {
     try {
-      const url = `https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=${language}&gl=${gl}&oe=utf8&q=${encodeURIComponent(term)}`
-      const data: unknown = JSON.parse(await this.text(url, signal))
-      return Array.isArray(data) && Array.isArray(data[1]) ? data[1].filter((s): s is string => typeof s === 'string').slice(0, 20) : []
+      return await this.suggest(term, signal)
     } catch {
       // Belgesiz uç: öneri yoksa arama yine gösterilir.
       return []
@@ -602,18 +647,31 @@ export class Research {
     const signal = AbortSignal.any([controller.signal, this.quit.signal])
     const turkish = this.settings.language === 'tr'
     const queries = [
-      ...[...(turkish ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnopqrstuvwxyz')].map((c) => ({ query: `${term} ${c}`, group: 'letter' as const })),
-      ...(turkish ? ['nasıl', 'neden', 'nedir', 'kaç', 'hangi', 'ne zaman'].map((q) => `${term} ${q}`) : ['how', 'why', 'what is', 'when', 'which', 'can'].map((q) => `${q} ${term}`))
-        .map((query) => ({ query, group: 'question' as const }))
+      ...[...(turkish ? 'abcçdefgğhıijklmnoöprsştuüvyz' : 'abcdefghijklmnopqrstuvwxyz')].map((c) => ({ query: `${term} ${c}`, word: '' })),
+      ...(turkish ? ['nasıl', 'neden', 'nedir', 'kaç', 'hangi', 'ne zaman'].map((word) => ({ query: `${term} ${word}`, word }))
+        : ['how', 'why', 'what is', 'when', 'which', 'can'].map((word) => ({ query: `${word} ${term}`, word })))
     ]
     const found = new Map<string, KeywordIdea>()
+    let failed = 0
     try {
       // Sorular önce: aynı öneri iki kümede çıkarsa soru olarak kalır.
-      for (const { query, group } of queries.reverse()) {
+      for (const { query, word } of queries.reverse()) {
         check(signal)
-        for (const s of await this.suggestions(query, signal)) {
-          const key = fold(s)
-          if (key !== fold(term) && !found.has(key)) found.set(key, { term: s, group })
+        try {
+          for (const s of await this.suggest(query, signal)) {
+            const key = fold(s)
+            if (key !== fold(term) && !found.has(key)) {
+              // YouTube soru sözcüğünü bırakıp başka öneriler de verir: onlar soru değildir.
+              found.set(key, { term: s, group: word && key.includes(fold(word)) ? 'question' : 'letter' })
+            }
+          }
+          failed = 0
+        } catch (e) {
+          check(signal)
+          // Google istekleri reddediyor ya da bağlantı yok: kalan onlarca istek boşuna gönderilmez.
+          if (++failed < 3) continue
+          if (found.size) break
+          throw e
         }
         await this.pause(this.pacing.suggestMs, signal)
       }
@@ -624,19 +682,115 @@ export class Research {
     }
   }
 
-  async keywordInterest(input: string, country: string): Promise<Result<KeywordInterest | null>> {
+  /** Sırayla ve aralıklı; okunamayan atlanır, YouTube reddederse kalanlar denenmez. */
+  private async each<T, R>(items: T[], signal: AbortSignal, read: (item: T) => Promise<R>): Promise<{ found: R[]; partial: boolean }> {
+    const found: R[] = []
+    let failure: unknown
+    for (const [i, item] of items.entries()) {
+      if (i) await this.pause(this.pacing.gapMs, signal)
+      check(signal)
+      try {
+        found.push(await this.inTurn(() => read(item)))
+      } catch (e) {
+        check(signal)
+        failure = e
+        this.deps.log(`araştırma isteği okunamadı: ${toFailure(e).code}`)
+        if (refused(e)) break
+      }
+    }
+    check(signal)
+    if (!found.length && failure) throw failure
+    return { found, partial: found.length < items.length }
+  }
+
+  async nicheOutliers(links: string[]): Promise<Result<NicheOutliers>> {
+    this.outliers?.abort()
+    const controller = (this.outliers = new AbortController())
+    if (!links.length) return cancelled
+    const signal = AbortSignal.any([controller.signal, this.quit.signal])
+    try {
+      const roots = [...new Set(links.slice(0, 200).flatMap((l) => channelRoot(normalizeUrl(l).url)?.base ?? []))].slice(0, OUTLIER_CHANNELS)
+      if (!roots.length) throw new EngineError('unsupported', 'Yalnız YouTube kanalı')
+      const { found, partial } = await this.each(roots, signal, async (url) => {
+        const { info, videos } = await this.tab(url, signal, PEER_MAX)
+        const title = info.channel ?? info.uploader ?? url
+        return { url, title, videos: withMultiples(videos, this.now()).map((v) => ({ ...v, author: title, channelUrl: url })) }
+      })
+      const perWeek = (videos: ResearchVideo[]) => {
+        const dates = videos.flatMap((v) => v.publishedAt ?? [])
+        if (!dates.length) return undefined
+        // Liste 90 günü doldurmuyorsa kapsadığı süreye bölünür.
+        const span = videos.length < PEER_MAX ? 90 * DAY : Math.min(90 * DAY, Math.max(DAY, this.now() - Math.min(...dates)))
+        return dates.filter((d) => this.now() - d <= 90 * DAY).length / (span / (7 * DAY))
+      }
+      return {
+        ok: true,
+        value: {
+          partial,
+          channels: found.map(({ url, title, videos }) => ({ url, title, medianViews: medianViews(videos), perWeek: perWeek(videos) })),
+          videos: found.flatMap((c) => c.videos).filter((v) => (v.multiple ?? 0) >= OUTLIER_MULTIPLE)
+            .sort((a, b) => b.multiple! - a.multiple!).map((v) => this.shown(v))
+        }
+      }
+    } catch (e) {
+      return signal.aborted ? cancelled : { ok: false, error: toFailure(e) }
+    }
+  }
+
+  async videoDetails(links: string[]): Promise<Result<{ videos: VideoDetail[]; partial: boolean }>> {
+    this.details?.abort()
+    const controller = (this.details = new AbortController())
+    if (!links.length) return cancelled
+    const signal = AbortSignal.any([controller.signal, this.quit.signal])
+    try {
+      const urls = [...new Set(links.slice(0, 200).flatMap((l) => videoUrl(l) ?? []))].slice(0, DETAIL_VIDEOS)
+      if (!urls.length) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
+      const { found, partial } = await this.each(urls, signal, async (url): Promise<VideoDetail> => {
+        const info = await this.info(url, signal)
+        const date = entryDate(info)
+        return {
+          url, title: info.title ?? url, author: info.channel ?? info.uploader, views: num(info.view_count),
+          publishedAt: date === undefined ? undefined : date * 1000,
+          tags: Array.isArray(info.tags) ? info.tags.filter((t): t is string => typeof t === 'string') : [],
+          description: info.description ?? ''
+        }
+      })
+      return { ok: true, value: { videos: found, partial } }
+    } catch (e) {
+      return signal.aborted ? cancelled : { ok: false, error: toFailure(e) }
+    }
+  }
+
+  async compareInterest(words: string[], country: string, span?: unknown): Promise<Result<{ at: number; values: number[] }[] | null>> {
+    const terms = [...new Map(words.map((w) => w.trim()).filter((w) => w && w.length <= 100).map((w) => [fold(w), w])).values()]
+    const geo = country.trim().toUpperCase()
+    const period = span ?? '12m'
+    if (terms.length < 2 || terms.length > 5 || !/^([A-Z]{2})?$/.test(geo) || !isPeriod(period)) {
+      return { ok: false, error: { code: 'unsupported', detail: 'geçersiz sözcük, ülke ya da süre' } }
+    }
+    try {
+      if (!this.deps.request) return { ok: true, value: null }
+      return { ok: true, value: await fetchComparison(this.deps.request, terms, { geo, period, language: this.settings.language, signal: this.quit.signal }) }
+    } catch (e) {
+      const failure = toFailure(e)
+      return { ok: false, error: { code: failure.code === 'unknown' ? 'network' : failure.code, detail: failure.detail } }
+    }
+  }
+
+  async keywordInterest(input: string, country: string, span?: unknown): Promise<Result<KeywordInterest | null>> {
     const term = input.trim()
     const geo = country.trim().toUpperCase()
-    if (!term || term.length > 100 || !/^([A-Z]{2})?$/.test(geo)) {
+    const period = span ?? '12m'
+    if (!term || term.length > 100 || !/^([A-Z]{2})?$/.test(geo) || !isPeriod(period)) {
       return { ok: false, error: { code: 'unsupported', detail: 'geçersiz sözcük ya da ülke' } }
     }
-    const key = `${geo}\n${term.toLocaleLowerCase('tr')}`
+    const key = `${geo}\n${period satisfies InterestPeriod}\n${term.toLocaleLowerCase('tr')}`
     const cached = this.interest.get(key)
     if (cached) return { ok: true, value: cached }
     const signal = this.quit.signal
     try {
       if (!this.deps.request) return { ok: true, value: null }
-      const found = await fetchInterest(this.deps.request, term, geo, this.settings.language, signal)
+      const found = await fetchInterest(this.deps.request, term, { geo, period, language: this.settings.language, signal })
       if (found?.complete) {
         this.interest.set(key, found.value)
         if (this.interest.size > INTEREST_KEPT) this.interest.delete(this.interest.keys().next().value!)
@@ -747,6 +901,10 @@ export class Research {
         covers: Object.fromEntries(Object.entries(isObject(raw.covers) ? raw.covers : {})
           .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length <= 400)),
         coverChanges: record<number>(raw.coverChanges, (at) => num(at) !== undefined),
+        followers: list(raw.followers).flatMap((f) => {
+          const at = num(f.at), count = num(f.count)
+          return at === undefined || count === undefined ? [] : [{ at, count }]
+        }).slice(-FOLLOWERS_KEPT),
         broke: Array.isArray(raw.broke) ? raw.broke.filter((v): v is string => typeof v === 'string') : [],
         primed: isObject(raw.primed) ? { videos: raw.primed.videos === true, shorts: raw.primed.shorts === true } : {}
       })
@@ -790,7 +948,8 @@ export class Research {
       id: channel.id, url: channel.url, title: channel.title, thumb: videos[0]?.thumb,
       addedAt: channel.addedAt, checkedAt: channel.checkedAt, checking: this.checking.has(channel.id),
       medianViews: medianViews(videos.filter((v) => !v.short)) ?? medianViews(videos),
-      videos, error: channel.error
+      videos, error: channel.error,
+      followers: this.data.get(channel.id)?.followers
     }
   }
 
@@ -927,6 +1086,7 @@ export class Research {
       data.covers = still(data.covers)
       data.coverChanges = still(data.coverChanges)
       await this.checkCovers(data, videos, at, signal)
+      await this.checkFollowers(data, feed.videos[0]?.id ?? feed.shorts[0]?.id, at, signal)
       if (signal.aborted || !this.watched.includes(channel)) return
       data.videos = videos
       data.samples = samples
@@ -956,6 +1116,18 @@ export class Research {
       if (signal.aborted) return
       channel.error = toFailure(e)
       channel.checkedAt = this.now()
+    }
+  }
+
+  /** Takipçi sayısı akışta yoktur: günde en çok bir kez en yeni videonun sayfasından okunur. */
+  private async checkFollowers(data: ChannelData, id: string | undefined, at: number, signal: AbortSignal): Promise<void> {
+    if (!id || at - (data.followers?.at(-1)?.at ?? 0) < DAY || at - (data.followersTried ?? 0) < DAY) return
+    data.followersTried = at
+    try {
+      const count = num((await this.inTurn(() => this.info(`https://www.youtube.com/watch?v=${id}`, signal))).channel_follower_count)
+      if (count !== undefined) data.followers = [...(data.followers ?? []), { at, count }].slice(-FOLLOWERS_KEPT)
+    } catch {
+      // Ek bilgidir: kanal denetimini düşürmez, yarın yeniden denenir.
     }
   }
 

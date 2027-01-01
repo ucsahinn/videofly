@@ -1,4 +1,4 @@
-import type { KeywordInterest } from '@shared/types'
+import type { InterestPeriod, KeywordInterest } from '@shared/types'
 import { EngineError } from './engine/errors'
 import { isObject } from './settings'
 
@@ -10,6 +10,8 @@ export type WebRequest = (url: string, options: {
   signal?: AbortSignal
 }) => Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }>
 
+const TIMES: Record<InterestPeriod, string> = { '7d': 'now 7-d', '1m': 'today 1-m', '3m': 'today 3-m', '12m': 'today 12-m', '5y': 'today 5-y' }
+export const isPeriod = (v: unknown): v is InterestPeriod => typeof v === 'string' && Object.hasOwn(TIMES, v)
 const HOST = 'trends.google.com'
 const MAX_BYTES = 2_000_000
 const POINTS_MAX = 600
@@ -44,46 +46,46 @@ export function parseExplore(body: string): { series: Widget; related?: Widget }
   return series ? { series, related: find('RELATED_QUERIES') } : null
 }
 
-export function parseTimeline(body: string): KeywordInterest['points'] | null {
+export function parseTimeline(body: string, count = 1): { at: number; values: number[] }[] | null {
   const data = parse(body)?.default
   const rows = isObject(data) ? data.timelineData : undefined
   if (!Array.isArray(rows) || rows.length > POINTS_MAX) return null
-  const points: KeywordInterest['points'] = []
+  const points: { at: number; values: number[] }[] = []
   for (const row of rows) {
     if (!isObject(row) || typeof row.time !== 'string' || !/^\d{1,11}$/.test(row.time) || !Array.isArray(row.value)) return null
-    const value: unknown = row.value[0]
-    if (typeof value !== 'number' || !(value >= 0 && value <= 100)) return null
-    points.push({ at: Number(row.time) * 1000, value })
+    const values: unknown[] = row.value.slice(0, count)
+    if (values.length !== count || !values.every((v): v is number => typeof v === 'number' && v >= 0 && v <= 100)) return null
+    points.push({ at: Number(row.time) * 1000, values })
   }
   return points
 }
 
 /** İlk liste en çok arananlar, ikincisi yükselenler. */
-export function parseRelated(body: string): string[] | null {
+export function parseRelated(body: string): { all: string[]; rising: string[] } | null {
   const data = parse(body)?.default
   const lists = isObject(data) ? data.rankedList : undefined
   if (!Array.isArray(lists)) return null
-  const terms: string[] = []
+  const terms: string[][] = []
   for (const list of lists) {
     const words = isObject(list) ? list.rankedKeyword : undefined
     if (!Array.isArray(words)) return null
+    const found: string[] = []
     for (const word of words) {
       if (!isObject(word) || typeof word.query !== 'string') return null
-      terms.push(word.query.slice(0, 100))
+      found.push(word.query.slice(0, 100))
     }
+    terms.push(found)
   }
-  return [...new Set(terms)].slice(0, RELATED_MAX)
+  const unique = (all: string[]) => [...new Set(all)].slice(0, RELATED_MAX)
+  return { all: unique(terms.flat()), rising: unique(terms[1] ?? []) }
 }
 
-/**
- * Google Trends'in belgesiz uçları: explore belirteç verir, widgetdata veriyi.
- * null: Google vermedi (429, biçim değişikliği). Ağ hatası fırlar.
- */
-export async function fetchInterest(
-  request: WebRequest, term: string, geo: string, language: string, signal: AbortSignal
-): Promise<Interest | null> {
+export interface Ask { geo: string; period: InterestPeriod; language: string; signal: AbortSignal }
+
+/** Tek çağrı boyunca süren oturum: explore belirteç verir, widgetdata veriyi. */
+function session(request: WebRequest, { language, signal }: Ask) {
   let cookie = ''
-  const get = async (path: string, params: Record<string, string>) => {
+  return async (path: string, params: Record<string, string>) => {
     const url = new URL(`https://${HOST}/trends/api/${path}`)
     for (const [k, v] of Object.entries({ hl: language, tz: '-180', ...params })) url.searchParams.set(k, v)
     const send = () => request(url.toString(), { headers: cookie ? { Cookie: cookie } : {}, maxBytes: MAX_BYTES, signal })
@@ -104,17 +106,35 @@ export async function fetchInterest(
       throw e
     }
   }
-  const body = await get('explore', {
-    req: JSON.stringify({ comparisonItem: [{ keyword: term, geo, time: 'today 12-m' }], category: 0, property: 'youtube' })
-  })
+}
+
+async function timeline(request: WebRequest, terms: string[], ask: Ask) {
+  const get = session(request, ask)
+  const comparisonItem = terms.map((keyword) => ({ keyword, geo: ask.geo, time: TIMES[ask.period] }))
+  const body = await get('explore', { req: JSON.stringify({ comparisonItem, category: 0, property: 'youtube' }) })
   const widgets = body === null ? null : parseExplore(body)
   if (!widgets) return null
   const widget = (path: string, w: Widget) => get(`widgetdata/${path}`, { req: JSON.stringify(w.request), token: w.token })
   const series = await widget('multiline', widgets.series)
-  const points = series === null ? null : parseTimeline(series)
-  if (!points) return null
+  const points = series === null ? null : parseTimeline(series, terms.length)
+  return points && { points, widgets, widget }
+}
+
+export async function fetchComparison(request: WebRequest, terms: string[], ask: Ask): Promise<{ at: number; values: number[] }[] | null> {
+  return (await timeline(request, terms, ask))?.points ?? null
+}
+
+/**
+ * Google Trends'in belgesiz uçları.
+ * null: Google vermedi (429, biçim değişikliği). Ağ hatası fırlar.
+ */
+export async function fetchInterest(request: WebRequest, term: string, ask: Ask): Promise<Interest | null> {
+  const found = await timeline(request, [term], ask)
+  if (!found) return null
+  const { widgets, widget } = found
+  const points = found.points.map(({ at, values }) => ({ at, value: values[0]! }))
   // İlgili aramalar ek bilgidir: alınamazsa grafik yine verilir.
   const extra = widgets.related ? await widget('relatedsearches', widgets.related).catch(() => null) : null
   const related = extra === null ? null : parseRelated(extra)
-  return { value: { geo, points, related: related ?? [] }, complete: related !== null }
+  return { value: { geo: ask.geo, points, related: related?.all ?? [], ...(related?.rising.length && { rising: related.rising }) }, complete: related !== null }
 }

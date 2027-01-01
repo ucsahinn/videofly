@@ -7,7 +7,7 @@ import { EngineError } from './engine/errors'
 import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
 import { withoutCredentials } from './lib/proxy'
-import { isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
+import { extractUrls, isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, isObject, toClip, toCount, toFilter, toPreset } from './settings'
 import { migrateSub, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
@@ -17,7 +17,7 @@ const num = (v: unknown): number | undefined => (typeof v === 'number' && Number
 const array = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isObject) : [])
 
 /** Yedekten kendiliğinden değişmemesi gereken ayarlar: ağ, dosya konumu, oturum ve Windows başlangıcı. */
-const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp']
+const PROTECTED = ['proxy', 'folder', 'cookieSource', 'cookieFile', 'launchAtLogin', 'watchClipboard', 'autoDownloadClipboard', 'autoUpdateEngine', 'autoUpdateApp', 'keepHistory']
 
 export async function exportData(store: Store, kind: 'links' | 'backup', file: string, ideas: Idea[] = []): Promise<void> {
   const { downloads, subscriptions, settings, watched } = store.state
@@ -92,7 +92,13 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
   const backup = isObject(data) && data.videofly === 1
   // Bozuk ya da yabancı bir "yedek" bağlantı listesi sayılıp indirme başlatmasın.
   if (!backup && extname(file).toLowerCase() !== '.txt') throw new EngineError('unsupported', 'Videofly yedeği değil')
-  if (!isObject(data) || !backup) return { ...(await queue.add({ text })), pausedSubscriptions: [] }
+  if (!isObject(data) || !backup) {
+    const { urls, invalid } = extractUrls(text)
+    // Başkasının listesi yerel ağdaki bir cihaza istek gönderemez.
+    const remote = urls.filter((url) => remoteUrl(url))
+    const result = remote.length ? await queue.add({ text: remote.join('\n') }) : { added: [], duplicates: [], invalid: 0 }
+    return { ...result, invalid: result.invalid + invalid + urls.length - remote.length, pausedSubscriptions: [] }
+  }
 
   if (isObject(data.settings)) {
     updateSettings(Object.fromEntries(Object.entries(data.settings).filter(([name]) => !PROTECTED.includes(name))))

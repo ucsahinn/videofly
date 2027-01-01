@@ -37,6 +37,7 @@ export class AfterQueueRunner {
   private action: AfterQueue['action'] = 'none'
   private at: number | undefined
   private timer: NodeJS.Timeout | undefined
+  private holding = false
 
   constructor(private readonly deps: AfterQueueDeps) {}
 
@@ -74,9 +75,21 @@ export class AfterQueueRunner {
     return { ok: true, value: this.get() }
   }
 
+  /** Kullanıcı her şeyi kendisi duraklattıysa iş bitmiş sayılmaz: sayım başlamaz, seçim kalkar. */
+  async paused(pause: () => void | Promise<void>): Promise<void> {
+    this.holding = true
+    try {
+      await pause()
+    } finally {
+      this.holding = false
+    }
+    if (this.action !== 'none' && !this.timer && !this.deps.busy()) this.set('none')
+    else this.update()
+  }
+
   /** İş durumu her değiştiğinde çağrılır. */
   update(): void {
-    if (this.action === 'none') return
+    if (this.action === 'none' || this.holding) return
     if (this.deps.busy()) {
       if (!this.timer) return
       this.cancel()

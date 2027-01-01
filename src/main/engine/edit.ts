@@ -166,7 +166,8 @@ export function uniqueSrt(text: string): string {
   let last: { start: number; body: string } | undefined
   const kept: string[] = []
   for (const block of text.replace(INVISIBLE, '').split(/\r?\n(?:[ \t]*\r?\n)+/)) {
-    const at = /(\d+):(\d\d):(\d\d)[,.](\d{3})\s*-->[^\n]*\n([\s\S]*)/.exec(block)
+    // Saat en çok 4 hane: sınırsız tekrar, art arda rakam dolu bozuk altyazıda uygulamayı dondurur.
+    const at = /(\d{1,4}):(\d\d):(\d\d)[,.](\d{3})\s*-->[^\n]*\n([\s\S]*)/.exec(block)
     if (!at) continue
     const start = Number(at[1]) * 3600 + Number(at[2]) * 60 + Number(at[3]) + Number(at[4]) / 1000
     const body = at[5]!.replace(/\s+/g, ' ').trim()
@@ -228,6 +229,16 @@ export function snapRanges(ranges: Range[], fps: number): Range[] {
     else out.push({ start, end })
   }
   return out
+}
+
+/** keep aralıklarından drop'takiler çıkarılır. */
+export function without(keep: Range[], drop: Range[]): Range[] {
+  let rest = keep
+  for (const d of drop) {
+    rest = rest.flatMap((r) => (d.end <= r.start || d.start >= r.end ? [r]
+      : [{ start: r.start, end: d.start }, { start: d.end, end: r.end }].filter((p) => p.end - p.start > 0.05)))
+  }
+  return rest
 }
 
 export const totalLength = (ranges: Range[]): number => ranges.reduce((sum, r) => sum + r.end - r.start, 0)

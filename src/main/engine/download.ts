@@ -40,7 +40,7 @@ export interface JobResult { files: string[]; extras: string[]; media: MediaInfo
 
 const SEP = '\t'
 const TEMPLATES = [
-  '--print', `before_dl:__vfdate__${SEP}%(upload_date|)s`,
+  '--print', `before_dl:__vfdate__${SEP}%(upload_date>%Y%m%d|)s`,
   '--print', `before_dl:__vfplan__${SEP}%(playlist_index|1)s${SEP}%(n_entries|1)s${SEP}%(format_id)s${SEP}%(filesize,filesize_approx|0)s${SEP}%(requested_formats.:.{format_id,filesize,filesize_approx})j`,
   '--print', `after_move:__vffile__${SEP}%(filepath)s`,
   '--progress-template', `download:__vfp__${SEP}%(info.playlist_index|1)s${SEP}%(info.format_id)s${SEP}%(progress.status)s${SEP}%(progress.downloaded_bytes|0)s${SEP}%(progress.total_bytes,progress.total_bytes_estimate|0)s${SEP}%(progress.speed|0)s${SEP}%(progress.eta|0)s`,

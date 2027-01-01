@@ -154,7 +154,7 @@ function google(override: (url: URL, cookie: string | undefined) => { status: nu
 }
 
 describe('ilgi', () => {
-  const value = { geo: 'TR', points: [{ at: 1_700_000_000_000, value: 42 }], related: ['a', 'b'] }
+  const value = { geo: 'TR', points: [{ at: 1_700_000_000_000, value: 42 }], related: ['a', 'b'], rising: ['a', 'b'] }
 
   it('veriyi ayrıştırır, yalnız NID çerezini kullanır, oturum boyunca saklar', async () => {
     const { calls, request } = google((_url, cookie) => (cookie ? undefined : { status: 429 }))
@@ -181,7 +181,7 @@ describe('ilgi', () => {
   it('ilgili aramalar alınamazsa grafik verilir ve sonuç saklanmaz', async () => {
     const { calls, request } = google((url) => (url.pathname.endsWith('relatedsearches') ? { status: 429 } : undefined))
     const { research } = make({ request })
-    expect(await research.keywordInterest('a', 'TR')).toEqual({ ok: true, value: { ...value, related: [] } })
+    expect(await research.keywordInterest('a', 'TR')).toEqual({ ok: true, value: { ...value, related: [], rising: undefined } })
     await research.keywordInterest('a', 'TR')
     expect(calls).toHaveLength(6)
   })

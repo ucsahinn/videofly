@@ -62,7 +62,7 @@ describe('toplu indirme', () => {
     ctx.store.state.settings.concurrent = 2
     ctx.queue.pump()
     await until(() => jobs.seen.length === 2)
-    expect(jobs.seen[0]).toMatchObject({ title: '02 V2', context: { album: { title: 'Liste', track: 2, total: 3, artist: 'Sanatçı' } } })
+    expect(jobs.seen[0]).toMatchObject({ title: 'V2', naming: { prefix: '02' }, context: { album: { title: 'Liste', track: 2, total: 3, artist: 'Sanatçı' } } })
   })
 
   it('biten parçalar m3u8 dosyasına liste sırasıyla yazılır', async () => {
