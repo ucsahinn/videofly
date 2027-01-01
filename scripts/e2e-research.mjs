@@ -50,14 +50,31 @@ try {
   await shot('8-sozcuk')
 
   await search(channel)
-  await page.locator('.videos .video').first().waitFor()
+  await page.locator('.videos .video:visible').first().waitFor()
   step('kanal raporu', (await page.locator('.summary').first().innerText()).replace(/\s+/g, ' '))
   await shot('1-kanal')
   await button('Kanalı izle').click()
   await button('İzlemeyi bırak').first().waitFor()
   step('kanal izlemede')
 
-  const top = page.locator('.videos .video').first()
+  // Arama ilgisi YouTube'dan değil Google Trends'ten gelir; vermezse null döner, hata değildir.
+  const call = (name, ...args) => page.evaluate(([n, a]) => window.videofly[n](...a), [name, args])
+  const interest = await call('keywordInterest', 'minecraft', 'TR')
+  assert.ok(interest.ok, JSON.stringify(interest))
+  step('arama ilgisi', interest.value ? `${interest.value.points.length} nokta, ${interest.value.related.length} ilgili arama` : 'Google vermedi')
+  const niche = await call('researchNiche', 'ahşap oyma')
+  assert.ok(niche.ok, JSON.stringify(niche))
+  step('niş', `${niche.value.branches.length} dal, ${niche.value.channels.length} kanal: ${niche.value.channels.slice(0, 4).map((c) => c.title).join(', ')}`)
+  const rank = await call('searchRank', (await call('research', channel)).value.videos[0].url, ['mrbeast'])
+  step('arama sırası', JSON.stringify(rank).slice(0, 200))
+  // Video sayfasını isteyen adımlar YouTube doğrulama istediğinde geçmez; ONLY=arama ile burada biter.
+  if (process.env.ONLY === 'arama') {
+    assert.deepEqual(errors, [])
+    console.log('GEÇTİ (yalnız arama)')
+    throw null
+  }
+
+  const top = page.locator('.videos .video:visible').first()
   const picked = await top.locator('h3').innerText()
   await top.getByRole('button', { name: 'İncele' }).click()
   const refused = page.getByText('YouTube şu an doğrulama istiyor')
@@ -109,9 +126,12 @@ try {
   assert.deepEqual(errors, [])
   console.log('GEÇTİ')
 } catch (e) {
-  failed = true
-  await shot('kaldi')
-  console.error('KALDI', e)
+  // null: ONLY ile erken bitiş.
+  failed = e !== null
+  if (failed) {
+    await shot('kaldi')
+    console.error('KALDI', e)
+  }
 } finally {
   await app.close().catch(() => undefined)
   await rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
