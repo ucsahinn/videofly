@@ -9,6 +9,9 @@ import { Engines } from '../../src/main/engine/paths'
 import { run } from '../../src/main/engine/run'
 import { Media, parseRange, type MediaSource } from '../../src/main/media'
 
+// Gerçek FFmpeg çalışır: yüklü bilgisayarda 5 saniyelik varsayılan sınır yetmez.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 })
+
 const served = vi.hoisted(() => ({ handler: undefined as ((request: Request) => Promise<Response>) | undefined }))
 vi.mock('electron', () => ({
   protocol: { handle: (_scheme: string, handler: (request: Request) => Promise<Response>) => void (served.handler = handler) }
