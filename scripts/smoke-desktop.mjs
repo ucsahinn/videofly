@@ -57,7 +57,10 @@ try {
   const page = await app.firstWindow({ timeout: 15000 })
   page.setDefaultTimeout(6000)
   const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
   page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()) })
   const button = (name) => page.getByRole('button', { name, exact: true })
   const shot = (name) => page.screenshot({ path: join(dir, name + '.png') })
@@ -137,6 +140,27 @@ try {
     assert.ok(edit.ok, JSON.stringify(edit))
     const captioned = await until(() => files().find((f) => f.startsWith('Konuşma İş (') && f.endsWith('.mp4')), 'altyazılı dikey video oluşmadı')
     execFileSync(bin('ffmpeg'), ['-v', 'error', '-ss', '6', '-i', join(downloads, captioned), '-frames:v', '1', '-vf', 'scale=540:-1', join(dir, 'konusma.png')])
+    // Düzeltme akışı: döküm dosya yazmadan alınır, bir cümlenin yarısı videodan çıkarılır, kalanı düzeltilip işlenir.
+    const draft = await call('captionDraft', 'konusma')
+    assert.ok(draft.ok, JSON.stringify(draft))
+    const words = await until(async () => {
+      const got = await call('captionWords', draft.value.id)
+      return got.ok && got.value
+    }, 'düzeltilecek döküm gelmedi')
+    const before = files().length
+    const half = Math.floor(words.length / 2)
+    const drop = [{ start: words[half].start, end: words.at(-1).end }]
+    const fixed = await call('edit', {
+      id: 'konusma', output: 'mp4', vertical: { mode: 'crop', position: 0.5, shape: '4:5' }, burnSubtitles: true, captionStyle: 'words', drop,
+      words: words.slice(0, half).map((w, i) => (i ? w : { ...w, text: 'Düzeltildi' }))
+    })
+    assert.ok(fixed.ok, JSON.stringify(fixed))
+    await until(() => files().filter((f) => !f.startsWith('.vf-')).length > before && !files().some((f) => f.startsWith('.vf-')), 'düzeltilmiş video oluşmadı')
+    const newest = files().filter((f) => f.startsWith('Konuşma İş (')).sort((a, b) => statSync(join(downloads, b)).mtimeMs - statSync(join(downloads, a)).mtimeMs)[0]
+    const seconds = (f) => Number(execFileSync(bin('ffprobe'), ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', join(downloads, f)], { encoding: 'utf8' }))
+    const removed = seconds('Konuşma İş.mp4') - seconds(newest)
+    assert.ok(Math.abs(removed - (drop[0].end - drop[0].start)) < 0.3, `çıkan süre ${removed}, istenen ${drop[0].end - drop[0].start}`)
+    console.log(`${words.length} sözcük düzeltmeye geldi, ${removed.toFixed(1)} saniye çıkarıldı: ${newest}`)
   }
   await button('Araştır').click()
   await page.locator('.ideas').getByText('Örnek fikir').waitFor()
@@ -177,6 +201,12 @@ try {
   await shot('follow')
   assert.deepEqual(errors, [])
   console.log('Desktop smoke OK', dir)
+} catch (e) {
+  // Düşen adımda ekranda ne olduğu görünsün.
+  const page = app.windows()[0]
+  await page?.screenshot({ path: join(dir, 'hata.png') }).catch(() => undefined)
+  console.error(`ekran: ${join(dir, 'hata.png')}`)
+  throw e
 } finally {
   await app.close()
   server.close()
