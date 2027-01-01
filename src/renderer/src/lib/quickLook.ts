@@ -11,11 +11,12 @@ export function hourlyAverage(video: Pick<ResearchVideo, 'views' | 'publishedAt'
   return value !== undefined && value >= 0.1 ? value : undefined
 }
 
-/** İzlenme sayısının okunduğu an: izlenen kanalda son denetim, yoksa şimdi. Eski sayı bugüne bölünmesin. */
-export function observedAt(watched: WatchedChannel[], url: string, now: number): number {
-  const channel = watched.find((w) => w.videos.some((v) => v.url === url))
-  return channel?.checkedAt ?? now
-}
+/**
+ * İzlenme sayısının okunduğu an: izlenen kanalda son denetim; eski sayı bugüne bölünmesin. İzlenmiyorsa yoktur.
+ * Şimdiki zaman burada üretilmez: depo seçicisi her okumada başka değer dönerse ekran sonsuz döngüye girer.
+ */
+export const observedAt = (watched: WatchedChannel[], url: string): number | undefined =>
+  watched.find((w) => w.videos.some((v) => v.url === url))?.checkedAt
 
 export interface WelcomeState {
   closed: boolean

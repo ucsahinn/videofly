@@ -83,8 +83,8 @@ describe('saatlik ortalama', () => {
 
   it('izlenen kanalda sayının okunduğu ana böler', () => {
     const watched = [channel({ checkedAt: ago(3), videos: [video(4, 1)] })]
-    expect(observedAt(watched, 'u4-1', NOW)).toBe(ago(3))
-    expect(observedAt(watched, 'başka', NOW)).toBe(NOW)
+    expect(observedAt(watched, 'u4-1')).toBe(ago(3))
+    expect(observedAt(watched, 'başka')).toBeUndefined()
   })
 })
 

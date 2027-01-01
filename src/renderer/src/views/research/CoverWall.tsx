@@ -39,7 +39,8 @@ function Cover({ video }: { video: ResearchVideo }) {
   const small = useListView((s) => s.size === 'small')
   const [looking, setLooking] = useState(false)
   const h = homeText[lang]
-  const hourly = useStore((s) => hourlyAverage(video, observedAt(s.watched, video.url, Date.now())))
+  const seenAt = useStore((s) => observedAt(s.watched, video.url))
+  const hourly = hourlyAverage(video, seenAt ?? Date.now())
   useEffect(() => {
     if (state === 'added') markSeen(video.url)
   }, [state, video.url])

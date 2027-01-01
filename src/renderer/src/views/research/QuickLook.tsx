@@ -22,7 +22,7 @@ export function QuickLook({ video, state, get, onClose }: { video: ResearchVideo
   const heading = useId()
   const watched = useStore((st) => st.watched)
   const tiktok = isTikTok(video.url)
-  const hourly = hourlyAverage(video, observedAt(watched, video.url, Date.now()))
+  const hourly = hourlyAverage(video, observedAt(watched, video.url) ?? Date.now())
   const published = video.publishedAt === undefined
     ? undefined
     : video.exact
