@@ -6,6 +6,8 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 
 ![Ana ekran](docs/gorseller/ana-ekran.png)
 
+![Keşfet ekranı](docs/gorseller/kesfet.png)
+
 ## Ne yapar
 
 - Video ya da yalnız ses (özgün, MP3, M4A, Opus, WAV, FLAC) indirir. Kalite "en yüksek" ya da 8K'dan 360p'ye bir üst sınır olabilir.
@@ -28,7 +30,7 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 
 ## Kullanım
 
-1. **Yapıştır.** Bağlantıyı kopyalayıp pencerede Ctrl+V'ye basın ya da bağlantıyı sürükleyip bırakın; indirme başlar. Tür, kalite ve klasör üstteki cümleden seçilir. Alana bağlantı yerine sözcük yazarsanız YouTube'da arar.
+1. **Yapıştır.** Bağlantıyı kopyalayıp pencerede Ctrl+V'ye basın ya da bağlantıyı sürükleyip bırakın; indirme başlar. Tür, kalite ve klasör alanın altındaki düğmelerden seçilir. Alana bağlantı yerine sözcük yazarsanız YouTube'da arar.
 2. **Liste ve kanal.** Oynatma listesi ya da kanal bağlantısında "Tümünü indir", "MP3 olarak indir" ya da "Seç" çıkar. Kanallar Videolar, Shorts, Canlı yayınlar ve Oynatma listeleri sekmelerine ayrılır. Seçim penceresinde arama, sıralama, "son 10 / 25 / 50" ve Shift ile aralık seçimi vardır.
 3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
 4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
@@ -48,7 +50,7 @@ Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağla
 
 ## Dosyalar nereye gider
 
-- Dosyalar varsayılan olarak İndirilenler klasörünün altındaki `Videofly` klasörüne kaydedilir. **Ayarlar → İndirme** bölümünden veya ana ekrandaki klasör adına tıklayarak değiştirebilirsiniz.
+- Dosyalar varsayılan olarak İndirilenler klasörünün altındaki `Videofly` klasörüne kaydedilir. **Ayarlar → İndirme** bölümünden veya ana ekrandaki klasör düğmesine tıklayarak değiştirebilirsiniz.
 - **Ayarlar → Biçim ve kalite** bölümünde video için görüntü kalitesini, ses için dosya biçimini seçin. Altyazı seçenekleri video modunda **Gelişmiş ayarlar** altındadır.
 - Listeler ve kanallar kendi alt klasörüne iner; her site için ayrı klasör isteğe bağlıdır.
 - Var olan dosyanın üzerine yazılmaz; ad çakışırsa yeni bir ad verilir.
