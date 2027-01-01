@@ -10,7 +10,6 @@ import { compact, createSequencer } from '../../lib/research'
 import { loadTracks, useTracks } from '../../store/tracks'
 import { TrackCard } from './Tracks'
 import { Failed } from './Failed'
-import { Fold } from './Fold'
 import { LineChart } from './LineChart'
 
 const TERMS = 5
@@ -59,7 +58,8 @@ export function Visibility({ data }: { data: VideoResearch }) {
   }
 
   return (
-    <Fold title={w.title}>
+    <section aria-labelledby="rank-heading">
+      <h3 id="rank-heading">{w.title}</h3>
       <p className="hint">{w.note}</p>
       <form onSubmit={(e) => void search(e)}>
         <div className="rank-terms">
@@ -104,7 +104,7 @@ export function Visibility({ data }: { data: VideoResearch }) {
       {ads.status === 'loading' && <p className="hint" role="status">{w.adsLoading}</p>}
       {ads.status === 'error' && <Failed code={ads.code} retry={() => void check()} />}
       {ads.status === 'done' && <p role="status">{ads.value === null ? w.adsUnknown : ads.value ? w.adsYes : w.adsNo}</p>}
-    </Fold>
+    </section>
   )
 }
 

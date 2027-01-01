@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import './video.css'
 
 /** Isı haritasıyla aynı görünümde tek çizgi. Sayılar yanındaki yazıda durur. */
 export function LineChart({ values, label, from, to, invert, fit }: {

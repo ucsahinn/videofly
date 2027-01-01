@@ -79,6 +79,21 @@ describe('güncelleme hazır bildirimi', () => {
     followUpdate()
     expect(useStore.getState().dialog).toBeNull()
   })
+  it('onaylanan sürüm açık pencereyi ve süren düzenlemeyi yarıda kesmez', () => {
+    const installAppUpdate = vi.fn().mockReturnValue(new Promise(() => undefined))
+    setApi({ installAppUpdate } as unknown as VideoflyApi)
+    const job = { id: 'e1', downloadId: 'd1', title: 'x', status: 'running', progress: 0.5 } as const
+    useStore.setState({ update: { state: 'ready', version: '3.0.0' }, edits: { e1: job } })
+    acceptUpdate()
+    expect(useStore.getState().toasts.at(-1)?.text).toBe(t.update.afterEdits)
+    useStore.setState({ edits: {}, dialog: { type: 'options', url: 'x' } })
+    followUpdate()
+    expect(installAppUpdate).not.toHaveBeenCalled()
+    // İş de pencere de bitti; sürüm bu arada geri çekilirse kurulmaz.
+    useStore.setState({ dialog: null, update: { state: 'idle' } })
+    followUpdate()
+    expect(installAppUpdate).not.toHaveBeenCalled()
+  })
   it('inerken onaylanan sürüm inince kurulur, inemezse söylenir', () => {
     const installAppUpdate = vi.fn().mockReturnValue(new Promise(() => undefined))
     setApi({ installAppUpdate } as unknown as VideoflyApi)

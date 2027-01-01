@@ -275,6 +275,25 @@ describe('uygulama güncellemesi', () => {
     expect(updater.get().state).toBe('ready')
   })
 
+  it('kullanıcının isteği arka plandaki denetime takılıp kaybolmaz', async () => {
+    const { updater } = await setup({ auto: false })
+    void updater.check(false)
+    await updater.check()
+    await updater.settled()
+    expect(updater.get().state).toBe('ready')
+  })
+
+  it('silinen kurulum dosyası arka planda yeniden indirilmez', async () => {
+    const { updater, dir, seen } = await setup()
+    await updater.check()
+    await updater.settled()
+    rmSync(join(dir, 'Videofly-Kurulum-1.1.0.exe'))
+    await updater.check(false)
+    await updater.settled()
+    expect(updater.get().state).toBe('available')
+    expect(seen.filter((s) => s.url === '/file')).toHaveLength(1)
+  })
+
   it('kapanışta indirme kesilir, yeni denetim yapılmaz', async () => {
     const { updater, dir, seen } = await setup()
     await updater.check()

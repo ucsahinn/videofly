@@ -108,9 +108,11 @@
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .cover-wall h3 button {
+  max-width: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -158,4 +160,8 @@
     grid-template-columns: 1fr 1fr;
     column-gap: 8px;
   }
+}
+
+.cover-wall .row-meta {
+  flex-wrap: wrap;
 }

@@ -1,0 +1,160 @@
+/* Niş sonuçları. Kanal bölümleri çizgiyle ayrılır; kart yoktur. */
+
+.niche-form .input {
+  max-width: 640px;
+}
+
+.research-view .niche h2 {
+  margin-bottom: 4px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.niche-channels {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niche-channels > li {
+  padding: 24px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.niche-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.research-view .niche-head h3 {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.niche-head > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.niche-channels .stats {
+  margin: 12px 0;
+}
+
+.niche-covers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niche-covers .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.niche-covers .cover-open {
+  cursor: pointer;
+}
+
+.niche-covers button {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.niche-covers button:hover {
+  text-decoration: underline 2px var(--mark);
+  text-underline-offset: 4px;
+}
+
+.niche-terms {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.niche-terms th,
+.niche-terms td {
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.niche-terms thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.niche-terms tbody th {
+  font-weight: 500;
+}
+
+@media (max-width: 520px) {
+  .niche-covers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Dar pencerede satırlar alt alta; sütun adı değerin yanında yazılır. */
+  .niche-terms thead {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .niche-terms tr,
+  .niche-terms th,
+  .niche-terms td {
+    display: block;
+  }
+
+  .niche-terms tr {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .niche-terms th,
+  .niche-terms td {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .niche-terms td:empty {
+    display: none;
+  }
+
+  .niche-terms td::before {
+    content: attr(data-name) ': ';
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.niche-covers button:focus-visible {
+  outline-offset: -2px;
+}

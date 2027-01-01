@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { CaptionWord, Download } from '@shared/types'
 import { makeDownload } from '../../src/renderer/src/mock/data'
-import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText } from '../../src/renderer/src/lib/captionEdit'
+import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText, cutRequest, keepEdit, type KeptEdit } from '../../src/renderer/src/lib/captionEdit'
 import { buildRows } from '../../src/renderer/src/lib/groups'
 import { visibleIds, type ListView } from '../../src/renderer/src/lib/list'
+import { applyEvent, useStore } from '../../src/renderer/src/store/store'
 import { queuedIds, queueMoves, reordered, type QueueStep } from '../../src/renderer/src/lib/queue'
 
 const view: ListView = { query: '', state: 'all', kind: 'all', sort: 'newest' }
@@ -100,5 +101,29 @@ describe('yazıdan keserek düzenleme', () => {
     const result = plan([], [all[1]!])
     expect(result.drop).toEqual([{ start: 2, end: 3 }])
     expect(result.words.map((w) => [w.text, w.start]).slice(0, 3)).toEqual([['Ormanda', 0], ['şey', 3.2], ['kurdum.', 3.6]])
+  })
+})
+
+describe('gönderilmemiş düzeltmeler', () => {
+  const form = { clip: null, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: 'gif' } as const
+  const source = { duration: 5, hasAudio: true, hasSubtitles: false, audioOnly: false }
+  const kept: KeptEdit = { form: { ...form }, review: { status: 'done', sentences: [], texts: [], cut: [0], listed: false, fillers: [] } }
+
+  it('indirme başına saklanır, indirme silinince gider', () => {
+    useStore.setState({ reviews: keepEdit(keepEdit({}, 'a', kept), 'b', kept) })
+    applyEvent({ type: 'download-removed', ids: ['a'] })
+    expect(Object.keys(useStore.getState().reviews)).toEqual(['b'])
+    expect(keepEdit(useStore.getState().reviews, 'b')).toEqual({})
+  })
+
+  it('altyazı işlenmeyen GIF de seçilen kesimleri gönderir', () => {
+    expect(cutRequest('a', { ...form }, source, undefined, [{ start: 1, end: 2 }])).toEqual({ id: 'a', output: 'gif', drop: [{ start: 1, end: 2 }] })
+    expect(cutRequest('a', { ...form }, { ...source, hasAudio: false }, undefined, [{ start: 1, end: 2 }]).drop).toBeUndefined()
+  })
+
+  it('dolgu çıkıp sözcük sayısı değişince yeni sözcükler çıkarılan araya düşmez', () => {
+    const sentences = captionSentences(words([['bir', 0, 1], ['ııı', 1, 5], ['iki.', 5, 6]]))
+    const plan = cutPlan({ sentences, texts: ['bir tane ııı daha iki.'], cut: [], fillers: [sentences[0]![1]!], clip: undefined, duration: 6 })
+    expect(plan.words.map((w) => [w.text, w.start, w.end])).toEqual([['bir', 0, 0.5], ['tane', 0.5, 1], ['daha', 5, 5.5], ['iki.', 5.5, 6]])
   })
 })

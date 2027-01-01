@@ -2,25 +2,12 @@ import type { CaptionWord, Clip } from '@shared/types'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { useLang, useT } from '../i18n'
-import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText } from '../lib/captionEdit'
+import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText, type Review } from '../lib/captionEdit'
 import { recoverFocus } from '../lib/focus'
 import { formatDuration, formatPercent } from '../lib/format'
 import { useStore } from '../store/store'
 
-interface Done {
-  status: 'done'
-  /** Okunan aralık; yoksa bütün video. */
-  read?: Clip
-  sentences: CaptionWord[][]
-  texts: string[]
-  /** Videodan çıkarılacak cümleler. */
-  cut: number[]
-  /** Dolgu sesi listesi açık. */
-  listed: boolean
-  fillers: CaptionWord[]
-}
-
-type Draft = { status: 'idle' } | { status: 'error' } | { status: 'reading'; read?: Clip; jobId?: string } | Done
+type Draft = { status: 'idle' } | { status: 'error' } | { status: 'reading'; read?: Clip; jobId?: string } | Review
 
 const drop = (jobId: string) => void api().cancelEdit(jobId).catch(() => undefined)
 
@@ -29,8 +16,8 @@ const drop = (jobId: string) => void api().cancelEdit(jobId).catch(() => undefin
  * yalnız yeni kesit okunan aralığın dışına çıkarsa kullanılmaz.
  * `editable`: düzeltilen yazı görüntüye işlenecek.
  */
-export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, duration }: { editable: boolean; duration: number }) {
-  const [draft, setDraft] = useState<Draft>({ status: 'idle' })
+export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, duration, kept }: { editable: boolean; duration: number; kept?: Review }) {
+  const [draft, setDraft] = useState<Draft>(kept ?? { status: 'idle' })
   const run = useRef(0)
   const pending = useRef<string | undefined>(undefined)
   const jobId = draft.status === 'reading' ? draft.jobId : undefined
@@ -92,7 +79,7 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
       })
   }, [job])
 
-  const patch = (next: (d: Done) => Partial<Done>) => setDraft((d) => (d.status === 'done' ? { ...d, ...next(d) } : d))
+  const patch = (next: (d: Review) => Partial<Review>) => setDraft((d) => (d.status === 'done' ? { ...d, ...next(d) } : d))
   const toggle = <T,>(list: T[], each: T) => (list.includes(each) ? list.filter((x) => x !== each) : [...list, each])
 
   const done = draft.status === 'done' ? draft : undefined
@@ -109,6 +96,11 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
   return {
     draft,
     editable,
+    /** Saklanmaya değer: bir düzeltme ya da kesim taşıyan döküm. */
+    kept: done && (edited || cutting) ? done : undefined,
+    discard: () => {
+      patch((d) => ({ texts: d.sentences.map(sentenceText), cut: [], fillers: [] }))
+    },
     progress: job?.progress ?? null,
     start,
     stop,
@@ -171,6 +163,11 @@ export function CaptionReview({ state }: { state: ReturnType<typeof useCaptionDr
       {draft.status === 'done' && !stale && (
         <>
           <p className="hint" role="status">{!state.visible.length ? e.reviewNone : editable ? e.reviewNote : e.cutNote}</p>
+          {state.changed && <button type="button" className="text-button" onClick={() => {
+            // Düğme kalkacak: odak önce panelde kalan ilk denetime geçer.
+            root.current?.querySelector<HTMLElement>('.button, input')?.focus()
+            state.discard()
+          }}>{e.discard}</button>}
           {state.emptied && <p className="hint" role="alert">{e.reviewEmpty}</p>}
           {state.visible.length > 0 && (
             <>

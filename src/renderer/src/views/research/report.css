@@ -1,0 +1,75 @@
+/* Kanal raporu. Ölçek: sayfa başlığı 26/700, bölüm 18/700, öğe 15/600, metin 14, açıklama 13. */
+
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.research-view .report-head h2 {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.research-view .report h4 {
+  margin: 24px 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Görünümün ilk öğesi, geçişin hemen altında durur. */
+.research-view .view-panel > section,
+.research-view .view-panel > .list-tools:first-child {
+  margin-top: 0;
+}
+
+/* Görünüm seçimi süzgeç düğmeleriyle aynı boyda, tek satırda. */
+.research-view .list-view {
+  display: flex;
+  width: auto;
+  margin: 0;
+  padding: 2px;
+}
+
+.research-view .list-view span {
+  padding: 4px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.research-view .list-tools {
+  justify-content: flex-start;
+}
+
+@media (max-width: 520px) {
+  .report-actions {
+    width: 100%;
+  }
+
+  /* Süzgeçler satıra ikişer dizilir. */
+  .research-view .list-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .research-view .list-tools > * {
+    min-width: 0;
+    max-width: 100%;
+    justify-self: stretch;
+  }
+
+  .research-view .list-view label {
+    flex: 1;
+  }
+}

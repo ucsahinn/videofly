@@ -279,6 +279,7 @@ export const tr = {
     ask: (v: string) => `Videofly ${v} çıktı. Yüklensin mi?`, accept: 'Şimdi yükle',
     askReady: 'Videofly kapanır ve yarım dakika içinde yeni sürümle açılır.',
     askDownloading: 'Yeni sürüm iner, ardından Videofly kapanıp kendiliğinden açılır. İnerken kullanmayı sürdürebilirsiniz.',
+    afterEdits: 'Süren düzenleme bitince Videofly kapanıp yeni sürümle açılır.',
     waiting: 'Yeni sürüm iniyor. Bitince Videofly kapanıp kendiliğinden açılır.',
     installing: 'Güncelleme başlıyor. Videofly birazdan kapanır ve yarım dakika içinde kendiliğinden açılır.',
     installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
@@ -305,12 +306,33 @@ export const tr = {
     update: { ok: 'Videofly güncel', warn: 'Videofly için yeni sürüm var', fail: 'Güncelleme denetlenemedi', next: 'Güncelleme bölümüne bakın.' }
   },
   research: {
+    reportViews: { label: 'Rapor bölümü', videos: 'Videolar', works: 'Ne tutuyor', audit: 'Denetim', hooks: 'Açılışlar', sponsors: 'Sponsorlar' },
+    reportStats: {
+      views: 'ortanca izlenme', recent: (shorts: boolean) => `son 30 günde ${shorts ? 'Shorts' : 'video'}`, atLeast: (n: number) => `en az ${n}`,
+      bestLength: (band: string) => `en iyi süre: ${band}`, sample: (n: number) => `${n} videonun ortancası`,
+      likes: 'ortanca beğeni', comments: 'ortanca yorum', shares: 'ortanca paylaşım', saves: 'ortanca kaydetme', engagement: 'ortanca etkileşim'
+    },
+    report: {
+      switch: 'Rapor görünümü', thisVideo: 'Bu video', channelMedian: 'Kanal ortancası',
+      views: 'İzlenme', perHour: 'Saatlik ortalama izlenme', engagement: 'Etkileşim oranı', likes: 'Beğeni', comments: 'Yorum', followers: 'Abone', published: 'Yayın tarihi',
+      perThousand: (n: string) => `1000 izlenmede ${n}`,
+      viewNames: { moments: 'En çok izlenen anlar', transcript: 'Döküm', comments: 'Yorumlar', tags: 'Etiket ve açıklama', audit: 'Denetim', rank: 'Sıra ve reklam', title: 'Başlık dene' },
+      noTags: 'Bu videoda etiket ve açıklama yok.', tagsUnknown: 'Etiket ve açıklama şu an alınamadı.',
+      results: 'İncelenen sonuç', channels: 'Farklı kanal', median: 'Ortanca izlenme', fresh: 'Son bir yılda yayınlanan', exact: 'Bütün sözcükleri geçen başlık',
+      keywordViews: { results: 'Sonuçlar', suggestions: 'Öneriler', interest: 'Arama ilgisi', sponsors: 'Sponsorlar' }
+    },
     rankRemove: { title: 'Takip kaldırılsın mı?', body: (title: string) => `${title} için biriken sıra geçmişi silinir.` },
+    home: {
+      label: 'Araştırma araçları',
+      tools: { feed: 'Akış', niche: 'Niş bul', preflight: 'Yükleme öncesi', trial: 'Başlık ve kapak', studio: 'Studio dosyası', ranks: 'Sıra takibi' },
+      openNiche: 'Niş bulmayı açın', median: 'Ortanca izlenme', perHour: 'En hızlı video, saatte', fastest: 'En hızlı video:',
+      noTracks: 'Henüz sırası takip edilen video yok. Bir videoyu araştırıp arama sırasına baktığınızda takibe alabilirsiniz.'
+    },
     tiktokHint: 'TikTok hesap bağlantısı da araştırılır.',
     tiktok: {
       explain: 'Videonun izlenmesi, aynı hesabın ona en yakın tarihli videolarının (her iki yandan en çok 10) ortanca izlenmesine bölünür. En az 5 komşu yoksa sayı verilmez. Bu Videofly’ın kendi tahminidir; TikTok’un puanı değildir.',
       engagement: 'Etkileşim; beğeni, yorum, paylaşım ve kaydetme toplamının izlenmeye oranıdır. Biri bilinmiyorsa hesaplanmaz.',
-      medians: 'Video başına ortanca', likes: (n: string) => `${n} beğeni`, comments: (n: string) => `${n} yorum`, shares: (n: string) => `${n} paylaşım`,
+      likes: (n: string) => `${n} beğeni`, comments: (n: string) => `${n} yorum`, shares: (n: string) => `${n} paylaşım`,
       saves: (n: string) => `${n} kaydetme`, rate: (p: string) => `${p} etkileşim`,
       sounds: 'En çok kullanılan sesler', hashtags: 'En çok kullanılan etiketler', none: 'Birden çok videoda yinelenen yok.',
       used: (count: number) => `${count} videoda`, median: (v: string) => `ortanca ${v} izlenme`, fromTitles: 'Etiketler video başlıklarından okunur.',
@@ -371,7 +393,7 @@ export const tr = {
     },
     pick: { go: 'Rastgele yorumcu seç', again: 'Yeniden seç', result: (name: string) => `Seçilen: ${name}`, note: (n: number) => `Yalnız yüklenen yorumlardaki ${n} kişi arasından, kişi başına bir hakla. Kanal sahibi katılmaz.`, none: 'Seçilecek kimse yok.' },
     json: 'JSON olarak kaydet', commentJson: 'Yorumları JSON olarak kaydet', jsonSaved: 'JSON kaydedildi',
-    field: 'Kanal ya da video bağlantısı, ya da sözcük', placeholder: 'Kanal, video bağlantısı ya da sözcük yazın', go: 'Araştır', clear: 'Araştırmayı temizle',
+    field: 'Kanal ya da video bağlantısı, ya da sözcük', placeholder: 'Kanal, TikTok hesabı, video bağlantısı ya da sözcük yazın', go: 'Araştır', clear: 'Araştırmayı temizle',
     drop: 'Bırakın, araştırmaya başlasın', loading: 'Araştırılıyor…', ready: 'Araştırma sonucu hazır', back: 'Geri', inspect: 'İncele',
     watched: 'İzlenen kanallar', noWatched: 'Henüz kanal izlemiyorsunuz. Bir kanalı araştırıp “Kanalı izle” düğmesine basın; video indirmeden yeni videolarını ve hızlarını görürsünüz.',
     watch: 'Kanalı izle', unwatch: 'İzlemeyi bırak', openReport: 'Raporu aç', watchLimit: 'En çok 25 kanal izlenebilir. Birini bırakıp yeniden deneyin.', watching: (title: string) => `${title} izleniyor`,
@@ -474,11 +496,13 @@ export const tr = {
     },
     coverChanged: (title: string, ago: string) => `Kapak değişti (${ago}): ${title}`,
     niche: {
+      views: 'Niş sonuçları', term: 'Sözcük', termMedian: 'Ortanca izlenme', termRecent: 'Son 30 günde yükleme',
+      statMedian: 'ortanca izlenme', statRatio: 'takipçi başına izlenme', statSeen: 'aramalarda görülen video',
       title: 'Niş bul', intro: 'Konuyu ve ona yakın aramaları tarar, sonuçlardaki kanalları toplar. En çok 7 arama yapılır, biraz sürer.',
       field: 'Konu', go: 'Ara', similar: 'Benzer kanalları bul',
       loading: (term: string) => `“${term}” için aramalar yapılıyor, bu bir dakikayı bulabilir…`,
       basis: (channels: number, videos: number) => `Yalnız bu aramalarda görülen ${videos} sonuca dayanır. Bulunan kanal sayısı ${channels}.`,
-      partial: 'Dalların bir kısmı okunamadı, sonuç eksik olabilir.', branches: 'Aranan dallar', channels: 'Kanallar', none: 'Bu aramalarda kanal bulunamadı.',
+      partial: 'Dalların bir kısmı okunamadı, sonuç eksik olabilir.', branches: 'Aranan sözcükler', channels: 'Kanallar', none: 'Bu aramalarda kanal bulunamadı.',
       median: (v: string) => `Ortanca izlenme ${v}`, recent: (n: number) => `Son 30 günde ${n} yükleme`,
       seen: (n: number) => `Aramalarda ${n} videosu görüldü`, best: 'En çok izlenen:', watched: 'İzleniyor',
       copy: 'Listeyi kopyala', copied: 'Liste kopyalandı',
@@ -615,7 +639,7 @@ export const tr = {
     captionSize: 'Yazı boyu', captionSizes: { s: 'Küçük', m: 'Orta', l: 'Büyük' },
     captionPlace: 'Yazının yeri', captionPlaces: { bottom: 'Altta', middle: 'Ortada', top: 'Üstte' },
     gap: 'En kısa sessizlik', gapDefault: 'Varsayılan', gapValue: (n: string) => `${n} saniye`,
-    sections: { range: 'Kesit ve bölümler', captions: 'Altyazı', sound: 'Ses' }, blurNote: 'Yaklaşık görünüm.', framePlain: 'Videodan bir kare', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
+    sections: { range: 'Kesit ve bölümler', captions: 'Altyazı', sound: 'Ses' }, blurNote: 'Yaklaşık görünüm.', discard: 'Düzeltmeleri sil', framePlain: 'Videodan bir kare', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
     review: 'Yazıyı gözden geçir', reviewing: 'Konuşma okunuyor…', reviewFailed: 'Yazı çıkarılamadı. Yeniden deneyin.', reviewCancel: 'Okumayı durdur',
     reviewNote: 'Yanlış duyulan sözcükleri düzeltin. Boş bıraktığınız cümle yazılmaz.', sentence: (time: string) => `${time} anındaki cümle`,
     reviewEmpty: 'Tüm cümleler boş. En az bir cümle yazın ya da altyazıyı kapatın.',

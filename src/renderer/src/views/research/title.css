@@ -1,7 +1,29 @@
 /* Başlık denemesi, varyantlar ve yükleme öncesi taslak. */
 .trial-controls .segmented.is-wrap {
-  display: flex;
-  flex-wrap: wrap;
+  flex-basis: 100%;
+  grid-template-columns: 1fr 1fr;
+}
+
+.trial-panes .trial-fields > label {
+  margin-top: 16px;
+}
+
+.trial-panes .trial-fields > label:first-child {
+  margin-top: 0;
+}
+
+.trial-panes .trial-fields > .button,
+.trial-panes .trial-fields > label ~ input[type='file'] {
+  margin-top: 8px;
+}
+
+.trial-panes .trial-controls {
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.trial-panes .trial-controls legend {
+  margin-bottom: 8px;
 }
 
 .preview-frame {

@@ -35,7 +35,8 @@ function cancel(): void {
   void api().videoDetails([]).catch(() => undefined)
 }
 
-export function Sponsors({ videos, name }: { videos: { url: string }[]; name: string }) {
+/** flat: kendi görünümündeyse katlanmaz. */
+export function Sponsors({ videos, name, flat }: { videos: { url: string }[]; name: string; flat?: boolean }) {
   const t = useT()
   const s = t.research.sponsors
   const urls = videos.slice(0, READ).map((v) => v.url)
@@ -67,8 +68,8 @@ export function Sponsors({ videos, name }: { videos: { url: string }[]; name: st
     void copyText(text, s.copied)
   }
 
-  return (
-    <Fold title={s.title} open={state.open} onToggle={(open) => open !== useSponsors.getState().open && useSponsors.setState({ open })}>
+  const body = (
+    <>
       {!result && !loading && !error && (
         <>
           <p className="hint">{s.cost(urls.length)}</p>
@@ -125,6 +126,16 @@ export function Sponsors({ videos, name }: { videos: { url: string }[]; name: st
           )}
         </>
       )}
+    </>
+  )
+  return flat ? (
+    <section aria-label={s.title}>
+      <h3 className="sr-only">{s.title}</h3>
+      {body}
+    </section>
+  ) : (
+    <Fold title={s.title} open={state.open} onToggle={(open) => open !== useSponsors.getState().open && useSponsors.setState({ open })}>
+      {body}
     </Fold>
   )
 }

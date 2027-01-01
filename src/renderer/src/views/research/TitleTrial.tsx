@@ -8,6 +8,7 @@ import { parseDuration } from '../../lib/draft'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
 import { compact, fileName, formatAge } from '../../lib/research'
+import { openTool } from '../../store/research'
 import { useStore } from '../../store/store'
 import './title.css'
 
@@ -205,10 +206,11 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
       setCover(made)
     }
     if (typed) setTitle(typed)
-    setOpen(true)
     useStore.setState({ trialCover: undefined, trialTitle: undefined })
+    if (flat) return openTool('trial')
+    setOpen(true)
     requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }))
-  }, [made, typed])
+  }, [made, typed, flat])
 
   // Yalnız son seçilen dosya gösterilir.
   useEffect(() => () => void latest.current++, [])

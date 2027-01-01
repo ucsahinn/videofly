@@ -121,6 +121,8 @@ export class AppUpdater {
   private downloading: Promise<void> | undefined
   private ready: { file: string; sha256: string; version: string } | undefined
   private installing = false
+  /** Süren denetimi kullanıcı mı istedi. */
+  private asked = false
   private lastCheck = 0
   private failed: { version: string; at: number } | undefined
   private readonly stopped = new AbortController()
@@ -159,7 +161,12 @@ export class AppUpdater {
   /** Yeni sürüm varsa indirmeyi de başlatır; indirme bitmeden döner. */
   check(manual = true): Promise<Result<AppUpdate>> {
     if (this.stopped.signal.aborted || this.installing || this.downloading) return Promise.resolve({ ok: true, value: this.state })
-    this.checking ??= this.look(manual).finally(() => (this.checking = undefined))
+    // Arka plandaki denetim indirmeden bitebilir: kullanıcının isteği onun ardından kendi denetimini yapar.
+    if (this.checking && manual && !this.asked) return this.checking.then(() => this.check(true))
+    if (!this.checking) {
+      this.asked = manual
+      this.checking = this.look(manual).finally(() => (this.checking = undefined))
+    }
     return this.checking
   }
 
@@ -184,6 +191,8 @@ export class AppUpdater {
         this.set({ state: 'ready', version: release.version, notes: release.notes, checkedAt })
       } else {
         const info = { version: release.version, notes: release.notes, checkedAt }
+        // İnen dosyayı antivirüs silmiş olabilir: arka planda saat başı yeniden indirilmez.
+        if (this.ready?.version === release.version) this.failed = { version: release.version, at: checkedAt }
         this.ready = undefined
         const file = join(this.deps.dir, `Videofly-Kurulum-${release.version}.exe`)
         // Önceki açılışta indirilmiş dosya yeniden indirilmez.

@@ -267,6 +267,7 @@ export const en: Dict = {
     ask: (v) => `Videofly ${v} is out. Install it?`, accept: 'Install now',
     askReady: 'Videofly closes and reopens with the new version within half a minute.',
     askDownloading: 'The new version downloads first, then Videofly closes and reopens by itself. You can keep using it meanwhile.',
+    afterEdits: 'When the running edit finishes, Videofly closes and reopens with the new version.',
     waiting: 'The new version is downloading. Videofly will then close and reopen by itself.',
     installing: 'The update is starting. Videofly will close shortly and reopen by itself within half a minute.',
     installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
@@ -293,12 +294,33 @@ export const en: Dict = {
     update: { ok: 'Videofly is up to date', warn: 'A new Videofly version is available', fail: 'Could not check for updates', next: 'See the Updates section.' }
   },
   research: {
+    reportViews: { label: 'Report section', videos: 'Videos', works: 'What works', audit: 'Checks', hooks: 'Openings', sponsors: 'Sponsors' },
+    reportStats: {
+      views: 'median views', recent: (shorts: boolean) => `${shorts ? 'Shorts' : 'videos'} in the last 30 days`, atLeast: (n: number) => `${n}+`,
+      bestLength: (band: string) => `best length: ${band}`, sample: (n: number) => `median of ${n} videos`,
+      likes: 'median likes', comments: 'median comments', shares: 'median shares', saves: 'median saves', engagement: 'median engagement'
+    },
+    report: {
+      switch: 'Report view', thisVideo: 'This video', channelMedian: 'Channel median',
+      views: 'Views', perHour: 'Average views per hour', engagement: 'Engagement rate', likes: 'Likes', comments: 'Comments', followers: 'Subscribers', published: 'Published',
+      perThousand: (n: string) => `${n} per 1,000 views`,
+      viewNames: { moments: 'Most replayed', transcript: 'Transcript', comments: 'Comments', tags: 'Tags and description', audit: 'Checks', rank: 'Rank and ads', title: 'Title trial' },
+      noTags: 'This video has no tags or description.', tagsUnknown: 'Tags and description could not be fetched right now.',
+      results: 'Results read', channels: 'Distinct channels', median: 'Median views', fresh: 'Published in the last year', exact: 'Titles with all words',
+      keywordViews: { results: 'Results', suggestions: 'Suggestions', interest: 'Search interest', sponsors: 'Sponsors' }
+    },
     rankRemove: { title: 'Stop tracking?', body: (title: string) => `The rank history collected for ${title} is deleted.` },
+    home: {
+      label: 'Research tools',
+      tools: { feed: 'Feed', niche: 'Find a niche', preflight: 'Before upload', trial: 'Title and cover', studio: 'Studio file', ranks: 'Rank tracking' },
+      openNiche: 'Open the niche finder', median: 'Median views', perHour: 'Fastest video, per hour', fastest: 'Fastest video:',
+      noTracks: 'No video is being rank tracked yet. Research a video and look up its search rank to start tracking it.'
+    },
     tiktokHint: 'A TikTok account link works too.',
     tiktok: {
       explain: 'The views of a video are divided by the median views of the same account’s videos closest to it in date (up to 10 on each side). With fewer than 5 neighbours no number is given. This is Videofly’s own estimate, not a TikTok score.',
       engagement: 'Engagement is likes, comments, shares and saves together, divided by views. If one of them is unknown it is not calculated.',
-      medians: 'Median per video', likes: (n: string) => `${n} likes`, comments: (n: string) => `${n} comments`, shares: (n: string) => `${n} shares`,
+      likes: (n: string) => `${n} likes`, comments: (n: string) => `${n} comments`, shares: (n: string) => `${n} shares`,
       saves: (n: string) => `${n} saves`, rate: (p: string) => `${p} engagement`,
       sounds: 'Most used sounds', hashtags: 'Most used hashtags', none: 'Nothing is repeated in more than one video.',
       used: (count: number) => `in ${count} videos`, median: (v: string) => `median ${v} views`, fromTitles: 'Hashtags are read from the video titles.',
@@ -359,7 +381,7 @@ export const en: Dict = {
     },
     pick: { go: 'Pick a random commenter', again: 'Pick again', result: (name: string) => `Picked: ${name}`, note: (n: number) => `Only among the ${n} people in the loaded comments, one entry each. The channel owner is excluded.`, none: 'There is nobody to pick.' },
     json: 'Save as JSON', commentJson: 'Save comments as JSON', jsonSaved: 'JSON saved',
-    field: 'Channel or video link, or words', placeholder: 'Type a channel, a video link or words', go: 'Research', clear: 'Clear research',
+    field: 'Channel or video link, or words', placeholder: 'Type a channel, TikTok account, video link or words', go: 'Research', clear: 'Clear research',
     drop: 'Drop to research', loading: 'Researching…', ready: 'Research result is ready', back: 'Back', inspect: 'Inspect',
     watched: 'Watched channels', noWatched: 'You are not watching any channel yet. Research a channel and press “Watch channel” to see its new videos and their pace without downloading.',
     watch: 'Watch channel', unwatch: 'Stop watching', openReport: 'Open report', watchLimit: 'You can watch up to 25 channels. Stop watching one and try again.', watching: (title: string) => `Watching ${title}`,
@@ -462,11 +484,13 @@ export const en: Dict = {
     },
     coverChanged: (title: string, ago: string) => `Cover changed (${ago}): ${title}`,
     niche: {
+      views: 'Niche results', term: 'Words', termMedian: 'Median views', termRecent: 'Uploads in the last 30 days',
+      statMedian: 'median views', statRatio: 'views per follower', statSeen: 'videos seen in searches',
       title: 'Find a niche', intro: 'Searches the topic and searches close to it, then collects the channels in the results. Up to 7 searches, so it takes a while.',
       field: 'Topic', go: 'Search', similar: 'Find similar channels',
       loading: (term: string) => `Searching for “${term}”, this can take up to a minute…`,
       basis: (channels: number, videos: number) => `Based only on the ${videos} results seen in these searches. Channels found: ${channels}.`,
-      partial: 'Some branches could not be read, so the result may be incomplete.', branches: 'Searched branches', channels: 'Channels', none: 'No channels were found in these searches.',
+      partial: 'Some branches could not be read, so the result may be incomplete.', branches: 'Searched words', channels: 'Channels', none: 'No channels were found in these searches.',
       median: (v: string) => `Median views ${v}`, recent: (n: number) => `Uploads in the last 30 days: ${n}`,
       seen: (n: number) => `Videos seen in the searches: ${n}`, best: 'Most viewed:', watched: 'Watching',
       copy: 'Copy list', copied: 'List copied',
@@ -603,7 +627,7 @@ export const en: Dict = {
     captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
     captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },
     gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} seconds`,
-    sections: { range: 'Range and chapters', captions: 'Captions', sound: 'Sound' }, blurNote: 'Approximate view.', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
+    sections: { range: 'Range and chapters', captions: 'Captions', sound: 'Sound' }, blurNote: 'Approximate view.', discard: 'Discard changes', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
     review: 'Review the text', reviewing: 'Reading the speech…', reviewFailed: 'Could not get the text. Try again.', reviewCancel: 'Stop reading',
     reviewNote: 'Correct the words heard wrong. A sentence you leave empty is not written.', sentence: (time: string) => `Sentence at ${time}`,
     reviewEmpty: 'Every sentence is empty. Write at least one or turn subtitles off.',

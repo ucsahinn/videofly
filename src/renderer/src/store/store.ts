@@ -1,3 +1,4 @@
+import { keepEdit, type KeptEdit } from '../lib/captionEdit'
 import { create } from 'zustand'
 import type { AfterQueue, AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis, Clip, EditJob, Research } from '@shared/types'
 import { DEFAULT_PRESET } from '@shared/types'
@@ -50,6 +51,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   drafts: string[]
   /** Yanıtı beklenen taslak istekleri; o sırada gelen iş düzenleme şeridinde listelenmez. */
   drafting: { downloadId: string; known: string[] }[]
+  /** Gönderilmemiş döküm düzeltmeleri ve kesimleri, indirme başına. */
+  reviews: Record<string, KeptEdit>
   /** Kuyruk bitince yapılacak olan. */
   after: AfterQueue
   view: View
@@ -79,7 +82,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, drafts: [], drafting: [], after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
+  downloads: {}, drafts: [], drafting: [], reviews: {}, after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -134,10 +137,14 @@ export function applyEvent(event: AppEvent): void {
       break
     case 'download-removed': {
       const downloads = { ...state.downloads }
-      for (const id of event.ids) delete downloads[id]
+      let reviews = state.reviews
+      for (const id of event.ids) {
+        delete downloads[id]
+        reviews = keepEdit(reviews, id)
+      }
       const ids = new Set([...state.selection.ids].filter((id) => downloads[id]))
       const anchor = state.selection.anchor
-      useStore.setState({ downloads, selection: { ids, anchor: anchor && (anchor.startsWith('g:') || downloads[anchor]) ? anchor : null } })
+      useStore.setState({ downloads, reviews, selection: { ids, anchor: anchor && (anchor.startsWith('g:') || downloads[anchor]) ? anchor : null } })
       break
     }
     case 'subscription': {

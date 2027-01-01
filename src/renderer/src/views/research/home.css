@@ -1,0 +1,96 @@
+/* Araştır başlangıç sayfası: akış ve araç panelleri. */
+.research-view .home h2 {
+  font-size: 18px;
+}
+
+.home .tool.is-narrow {
+  max-width: 640px;
+}
+
+.home .view-switch {
+  margin: 16px 0 24px;
+}
+
+.feed > section + section {
+  margin-top: 32px;
+}
+
+.feed-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.feed-row > .thumb {
+  flex: none;
+  width: 160px;
+  height: 90px;
+}
+
+.research-view .feed-row h3 {
+  font-size: 18px;
+}
+
+.research-view .feed-row .stats {
+  margin: 8px 0;
+}
+
+.compare-list {
+  display: none;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.compare-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.compare-list h3 {
+  overflow-wrap: anywhere;
+}
+
+.compare-list dl {
+  margin: 4px 0 0;
+}
+
+.compare-list dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.compare-list dt {
+  color: var(--muted);
+}
+
+.compare-list dd {
+  margin: 0;
+}
+
+@media (max-width: 520px) {
+  .feed-row {
+    flex-direction: column;
+  }
+
+  .feed-row > .thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .feed-row > .watch-body {
+    width: 100%;
+  }
+
+  .feed .compare {
+    display: none;
+  }
+
+  .compare-list {
+    display: block;
+  }
+}

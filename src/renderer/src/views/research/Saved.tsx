@@ -88,7 +88,7 @@ function SavedIdea({ idea }: { idea: Idea }) {
   }
 
   return (
-    <li className="watch">
+    <li className="feed-row">
       <Thumb src={idea.thumb} state="done" />
       <div className="watch-body">
         <h3 id={heading} dir="auto">{idea.title}</h3>

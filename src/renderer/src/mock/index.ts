@@ -234,6 +234,7 @@ export function createMockApi(search: string): VideoflyApi {
 
   // ?after=wait|count: yeniden yüklemede süren seçim ve geri sayım.
   const seeded = params.get('after')
+  let editFailed = 0
   const research = researchMock(params, emit, () => settings.language, (id) => downloads.find((d) => d.id === id)?.title ?? id)
   let after: AfterQueue = seeded ? { action: 'sleep', ...(seeded === 'count' && { at: Date.now() + 60_000 }) } : { action: 'none' }
 
@@ -352,6 +353,8 @@ export function createMockApi(search: string): VideoflyApi {
     ...research,
     // ?frame=fail: önizleme karesi alınamaz.
     videoFrame: async (id, at) => (params.get('frame') === 'fail' ? { ok: false, error: { code: 'unknown', detail: '' } } : research.videoFrame(id, at)),
+    // ?editfail=once: düzenleme bilgisi ilk açılışta alınamaz (geliştirme modu iki kez sorar), yeniden denemede gelir.
+    editInfo: async (id) => (params.get('editfail') === 'once' && editFailed++ < 2 ? ({ ok: false, error: { code: 'unknown', detail: '' } }) : research.editInfo(id)),
     // ?draft=ms: taslak yanıtı gecikir; yanıttan önce durdurma denenir.
     captionDraft: async (id, clip) => {
       const reply = await research.captionDraft(id, clip)

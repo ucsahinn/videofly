@@ -8,7 +8,6 @@ import { recoverFocus } from '../../lib/focus'
 import { runResearch } from '../../store/research'
 import { CompareChart } from './CompareChart'
 import { Failed } from './Failed'
-import { Fold } from './Fold'
 import { LineChart } from './LineChart'
 
 type Reply<T> = { status: 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -63,7 +62,8 @@ export function Interest({ term }: { term: string }) {
     )
 
   return (
-    <Fold title={w.title}>
+    <section aria-labelledby="interest-heading">
+      <h3 id="interest-heading">{w.title}</h3>
       <p className="hint">{w.note}</p>
       <div className="research-filters">
         <fieldset className="filters">
@@ -95,7 +95,7 @@ export function Interest({ term }: { term: string }) {
         </>
       )}
       <Rivals term={term} geo={geo} period={period} />
-    </Fold>
+    </section>
   )
 }
 

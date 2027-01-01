@@ -1,6 +1,7 @@
 import { CircleArrowUp, Settings } from 'lucide-react'
 import { api } from '../api'
 import { useT } from '../i18n'
+import { acceptUpdate } from '../store/actions'
 import { useStore, type View } from '../store/store'
 
 /** build/icon-small.svg ile aynı çizim. */
@@ -22,7 +23,7 @@ export function TitleBar() {
   const maximized = useStore((s) => s.maximized)
   const go = (next: View) => useStore.setState({ view: next })
   const ready = useStore((s) => s.update?.state === 'ready')
-  const offered = useStore((s) => (['available', 'downloading', 'ready'].includes(s.update?.state ?? '') ? s.update?.version : undefined))
+  const offered = useStore((s) => (['available', 'downloading', 'ready', 'error'].includes(s.update?.state ?? '') ? s.update?.version : undefined))
   const toggleSettings = () =>
     useStore.setState(view === 'settings' ? { view: 'downloads' } : { view: 'settings', settingsSection: ready ? 'update' : null })
 
@@ -41,7 +42,7 @@ export function TitleBar() {
       </nav>
       <div className="titlebar-end">
         {offered && (
-          <button type="button" className="update-button" aria-label={t.update.openOffer(offered)} title={t.update.openOffer(offered)} onClick={() => useStore.setState({ dialog: { type: 'update' } })}>
+          <button type="button" className="update-button" aria-label={t.update.openOffer(offered)} title={t.update.openOffer(offered)} onClick={() => (useStore.getState().update?.state === 'error' ? acceptUpdate() : useStore.setState({ dialog: { type: 'update' } }))}>
             <CircleArrowUp size={16} aria-hidden />
             <span>{t.update.offer}</span>
           </button>

@@ -1,0 +1,37 @@
+/* Sözcük raporu ve karşılaştırma grafiği. */
+.research-view .report .keyword-term {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.keyword-tools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.compare-plot {
+  display: flex;
+  gap: 8px;
+}
+
+.compare-plot > svg {
+  flex: 1;
+  min-width: 0;
+  height: 160px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.compare-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 3ch;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: end;
+}
+
+.compare-chart figcaption {
+  padding-left: calc(3ch + 8px);
+  font-size: 13px;
+}

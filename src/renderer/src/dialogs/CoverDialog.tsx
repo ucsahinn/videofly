@@ -119,6 +119,8 @@ export function CoverDialog({ id }: { id?: string }) {
       setLoading(false)
       setProblem(undefined)
     } catch {
+      // Beklenen kare yanıtı da geçersiz sayıldı: pencere yüklenir halde kalmasın.
+      setLoading(false)
       setProblem('file')
     }
   }

@@ -1,0 +1,118 @@
+/* Video raporu ve çizgi grafikler. */
+.research-view .report section {
+  margin-top: 32px;
+}
+
+.research-view .report .view-panel > section:first-child,
+.research-view .report .view-panel > section:first-child > .sr-only + * {
+  margin-top: 0;
+}
+
+.research-view .report h3 {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.research-view .report h4 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.research-view .report .view-panel > .tool > h2 {
+  font-size: 18px;
+}
+
+.video-report-top {
+  container-type: inline-size;
+}
+
+.report .video-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(300px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.report .video-hero .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.research-view .report .video-hero h2 {
+  margin-bottom: 4px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.report .video-head > .multiple {
+  display: block;
+  margin-top: 12px;
+  font: 700 40px/1.1 var(--font-title);
+}
+
+.median-bars {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 8px 12px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.median-bars > div {
+  display: contents;
+}
+
+.median-bars dt {
+  color: var(--muted);
+}
+
+.median-bars dd {
+  margin: 0;
+}
+
+.median-track {
+  align-self: center;
+  height: 8px;
+}
+
+.median-track span {
+  display: block;
+  height: 100%;
+  background: var(--edge);
+}
+
+[data-bar='video'] .median-track span {
+  background: var(--mark);
+}
+
+@container (max-width: 699px) {
+  .report .video-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+.research-view .heatmap.is-replay svg {
+  height: 120px;
+}
+
+.research-view .heatmap figcaption {
+  font-size: 13px;
+}
+
+.report .description {
+  max-width: 70ch;
+  margin-top: 8px;
+}
+
+.report .tags {
+  max-width: 70ch;
+  margin-top: 8px;
+}
+
+/* Açıklama satırı sözcük kutularına yapışmasın. */
+.report #rank-heading ~ form {
+  margin-top: 8px;
+}

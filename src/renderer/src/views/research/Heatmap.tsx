@@ -15,7 +15,7 @@ export function Heatmap({ data, moments }: { data: VideoResearch; moments: { sta
   const label = [t.research.curve, ...moments.map((m) => `${formatDuration(m.start)} - ${formatDuration(m.end)}`)].join('. ')
 
   return (
-    <figure className="heatmap">
+    <figure className="heatmap is-replay">
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img" aria-labelledby={title}>
         <title id={title}>{label}</title>
         {moments.map((m) => (

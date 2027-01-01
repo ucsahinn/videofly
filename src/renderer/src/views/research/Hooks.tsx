@@ -47,7 +47,7 @@ export function Hooks({ videos }: { videos: ResearchVideo[] }) {
 
   return (
     <section className="hooks" aria-labelledby="hooks-heading">
-      <h3 id="hooks-heading">{text.title}</h3>
+      <h3 id="hooks-heading" className="sr-only">{text.title}</h3>
       <p className="hint">{text.note}</p>
       {!step && <button type="button" className="button is-small" onClick={() => void start()}>{text.title}</button>}
       {step > 0 && (

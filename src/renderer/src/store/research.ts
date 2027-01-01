@@ -1,9 +1,33 @@
 import type { Idea, Research, ErrorCode } from '@shared/types'
+import { create } from 'zustand'
 import { api } from '../api'
 import { recoverFocus } from '../lib/focus'
+import type { Place } from '../lib/place'
 import { createSequencer } from '../lib/research'
 import { dict, toast } from './actions'
+import { useNiche } from './niche'
 import { useStore, type ResearchState } from './store'
+
+export type Tool = 'feed' | 'niche' | 'preflight' | 'trial' | 'studio' | 'ranks'
+
+/** Başlangıç sayfasında açık araç. asked: başka yerden istendi, odak da oraya taşınacak. */
+export const useTool = create<{ tool: Tool; asked: boolean }>(() => ({ tool: 'feed', asked: false }))
+
+/** Rapora giderken başlangıç sayfasında kalınan yer. */
+export const home: { place?: Place } = {}
+
+export function setTool(tool: Tool): void {
+  useTool.setState({ tool })
+}
+
+export function openTool(tool: Tool): void {
+  setTool(tool)
+  useTool.setState({ asked: true })
+}
+
+useNiche.subscribe((state, before) => {
+  if (state.reveal && !before.reveal) openTool('niche')
+})
 
 const next = createSequencer()
 const set = (patch: Partial<ResearchState>) => useStore.setState((s) => ({ research: { ...s.research, ...patch } }))
@@ -63,6 +87,9 @@ export function showResearchStart(): void {
   stop()
   const back = research.result ? [...research.back, research.result].slice(-10) : research.back
   set({ ...EMPTY_RESEARCH, back })
+  // Bildirimle gelinince akış baştan açılır; bir araç ayrıca istendiyse o kalır.
+  home.place = undefined
+  if (!useTool.getState().asked) setTool('feed')
   if (stopped) {
     const t = dict().research
     toast(t.stopped(stopped), {

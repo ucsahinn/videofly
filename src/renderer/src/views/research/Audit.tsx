@@ -43,7 +43,13 @@ export function ChannelAudit({ found }: { found: ChannelFinding[] }) {
     fact: f.id === 'irregular' ? w.irregular.fact(f.count, f.total, formatNumber(f.typical, lang, 1)) : w[f.id].fact(f.count, f.total),
     action: w[f.id].action
   }))
-  return <Audit items={items} />
+  // Kanal raporunda bu kendi görünümüdür; katlanmaz.
+  return (
+    <section aria-label={w.title}>
+      <p className="hint">{w.note}</p>
+      <Findings items={items} />
+    </section>
+  )
 }
 
 export function VideoAudit({ found, captions }: { found: VideoFinding[]; captions: boolean | undefined }) {

@@ -1,8 +1,8 @@
-import { RankFold } from './Tracks'
+import { RankPanel } from './Tracks'
 import { Saved } from './Saved'
 import { RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { Trend, WatchedChannel } from '@shared/types'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import type { Idea, Trend, WatchedChannel } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
@@ -10,29 +10,95 @@ import { recoverFocus } from '../../lib/focus'
 import { breakouts, compareChannels } from '../../lib/discover'
 import { formatAgo } from '../../lib/format'
 import { compact } from '../../lib/research'
-import { checkWatched, runResearch, unwatchChannel } from '../../store/research'
+import { findPlace, placeKeys } from '../../lib/place'
+import { checkWatched, home, openTool, runResearch, setTool, unwatchChannel, useTool, type Tool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Followers } from './Followers'
-import { Explain, VideoRow } from './parts'
+import { CoverWall } from './CoverWall'
+import { Explain } from './parts'
 import { Niche } from './Niche'
 import { Preflight } from './Preflight'
 import { Studio } from './Studio'
+import { Stats } from './Stats'
 import { TitleTrial } from './TitleTrial'
+import { ViewPanel, ViewSwitch } from './ViewSwitch'
+import './home.css'
+
+const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks']
+
+const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]'
 
 export function Home() {
   const t = useT()
   const watched = useStore((s) => s.watched)
   const ideas = useStore((s) => s.ideas)
+  const { tool, asked } = useTool()
+  const root = useRef<HTMLDivElement>(null)
   useEffect(recoverFocus, [watched, ideas])
+
+  // Rapordan dönünce kaydırma ve odak bırakıldığı yere gelir.
+  useLayoutEffect(() => {
+    const node = root.current!
+    const scroller = node.closest<HTMLElement>('.scroller')
+    const elements = () => [...node.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    const place = home.place
+    if (place && !useTool.getState().asked) {
+      if (scroller) scroller.scrollTop = place.top
+      if (!document.activeElement || document.activeElement === document.body) {
+        const all = elements()
+        all[findPlace(placeKeys(all), place)]?.focus({ preventScroll: true })
+      }
+    }
+    return () => {
+      const all = elements()
+      const at = all.indexOf(document.activeElement as HTMLElement)
+      const keys = placeKeys(all)
+      home.place = { top: scroller?.scrollTop ?? 0, key: keys[at], nth: keys.slice(0, at).filter((key) => key === keys[at]).length }
+    }
+  }, [])
+
+  // Başka yerden istenen araç: seçicisi görünür yere gelir, odak aracın başlığına geçer.
+  useEffect(() => {
+    if (!asked) return
+    useTool.setState({ asked: false })
+    requestAnimationFrame(() => {
+      const panel = root.current?.querySelector<HTMLElement>(':scope > .view-panel:not([hidden])')
+      const target = panel?.querySelector<HTMLElement>('h2')
+      if (!target) return
+      root.current?.querySelector(':scope > .view-switch')?.scrollIntoView({ block: 'start' })
+      if (!target.hasAttribute('tabindex')) {
+        target.tabIndex = -1
+        target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
+      }
+      target.focus({ preventScroll: true })
+    })
+  }, [asked])
+
+  const panels: Record<Tool, ReactElement> = {
+    feed: <Feed watched={watched} ideas={ideas} />,
+    niche: <Niche flat />,
+    preflight: <Preflight flat />,
+    trial: <TitleTrial flat />,
+    studio: <Studio />,
+    ranks: <RankPanel />
+  }
+
   return (
-    <>
+    <div ref={root} className="home">
       <p className="hint">{t.research.tiktokHint}</p>
+      <ViewSwitch label={t.research.home.label} views={TOOLS.map((key) => ({ key, name: t.research.home.tools[key] }))} value={tool} onChange={setTool} />
+      {TOOLS.map((key) => (
+        <ViewPanel key={key} shown={key === tool}>{panels[key]}</ViewPanel>
+      ))}
+    </div>
+  )
+}
+
+function Feed({ watched, ideas }: { watched: WatchedChannel[]; ideas: Idea[] }) {
+  const t = useT()
+  return (
+    <div className="feed">
       <Breakouts watched={watched} />
-      <Niche />
-      <Preflight />
-      <TitleTrial />
-      <Studio />
-      <RankFold />
       {watched.length > 0 && <section aria-labelledby="watched-heading">
         <div className="section-head">
           <h2 id="watched-heading">{t.research.watched}</h2>
@@ -51,7 +117,7 @@ export function Home() {
       {watched.length > 1 && <Comparison watched={watched} />}
       {ideas.length > 0 && <Saved ideas={ideas} />}
       <Trends />
-    </>
+    </div>
   )
 }
 
@@ -63,13 +129,14 @@ function Breakouts({ watched }: { watched: WatchedChannel[] }) {
       <h2 id="breakouts-heading">{t.research.breakouts}</h2>
       {watched.some((w) => w.videos.some((v) => v.speeding)) && <Explain speeding />}
       {videos.length ? (
-        <ul className="videos">
-          {videos.map((video) => (
-            <VideoRow key={video.url} video={video} />
-          ))}
-        </ul>
+        <CoverWall videos={videos} />
       ) : (
-        <p className="nothing">{watched.length ? t.research.noBreakouts : t.research.noWatched}</p>
+        <>
+          <p className="nothing">{watched.length ? t.research.noBreakouts : t.research.noWatched}</p>
+          {!watched.length && (
+            <button type="button" className="button is-small" onClick={() => openTool('niche')}>{t.research.home.openNiche}</button>
+          )}
+        </>
       )}
     </section>
   )
@@ -79,6 +146,11 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
   const t = useT()
   const lang = useLang()
   const count = (value: number | undefined) => (value === undefined ? t.research.unknown : compact(value, lang))
+  const rows = compareChannels(watched, Date.now()).map((row) => ({
+    id: row.id,
+    title: row.title,
+    values: [count(row.median), row.uploads === undefined ? t.research.unknown : row.atLeast ? t.research.atLeast(row.uploads) : row.uploads, count(row.perHour)]
+  }))
   return (
     <section aria-labelledby="compare-heading">
       <h2 id="compare-heading">{t.research.compare}</h2>
@@ -92,16 +164,31 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
           </tr>
         </thead>
         <tbody>
-          {compareChannels(watched, Date.now()).map((row) => (
+          {rows.map((row) => (
             <tr key={row.id}>
               <th scope="row" dir="auto">{row.title}</th>
-              <td>{count(row.median)}</td>
-              <td>{row.uploads === undefined ? t.research.unknown : row.atLeast ? t.research.atLeast(row.uploads) : row.uploads}</td>
-              <td>{count(row.perHour)}</td>
+              {row.values.map((value, i) => (
+                <td key={i}>{value}</td>
+              ))}
             </tr>
           ))}
         </tbody>
       </table>
+      <ul className="compare-list">
+        {rows.map((row) => (
+          <li key={row.id}>
+            <h3 dir="auto">{row.title}</h3>
+            <dl>
+              {row.values.map((value, i) => (
+                <div key={i}>
+                  <dt>{t.research.compareHeaders[i + 1]}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -122,14 +209,20 @@ function Watched({ channel }: { channel: WatchedChannel }) {
     .slice(0, 3)
 
   return (
-    <li className="watch" aria-busy={channel.checking}>
+    <li className="feed-row" aria-busy={channel.checking}>
       <Thumb src={channel.thumb ?? channel.videos[0]?.thumb} state="done" />
       <div className="watch-body">
         <h3 dir="auto">{channel.title}</h3>
-        {channel.medianViews !== undefined && <p>{t.research.median(compact(channel.medianViews, lang))}</p>}
+        <Stats
+          small
+          items={[
+            { name: t.research.home.median, value: channel.medianViews === undefined ? undefined : compact(channel.medianViews, lang) },
+            { name: t.research.home.perHour, value: fastest && compact(fastest.perHour!, lang) }
+          ]}
+        />
         {fastest && (
           <p>
-            {t.research.fastest(compact(fastest.perHour!, lang))}{' '}
+            {t.research.home.fastest}{' '}
             <button type="button" className="link" onClick={() => void runResearch(fastest.url, true)}>
               <bdi>{fastest.title}</bdi>
             </button>
@@ -163,18 +256,25 @@ function Watched({ channel }: { channel: WatchedChannel }) {
   )
 }
 
+/** Son gelen liste: rapordan dönünce sayfa aynı boyda çizilsin. */
+const seen: Partial<Record<string, Trend[]>> = {}
+
 /** Alınamazsa bölüm hiç görünmez: başlangıç ekranı hata göstermez. */
 function Trends() {
   const t = useT()
   const lang = useLang()
-  const [trends, setTrends] = useState<Trend[]>([])
+  const [trends, setTrends] = useState<Trend[]>(() => seen[lang] ?? [])
 
   useEffect(() => {
     let alive = true
-    setTrends([])
+    setTrends(seen[lang] ?? [])
     api()
       .trends()
-      .then((result) => alive && result.ok && setTrends(result.value))
+      .then((result) => {
+        if (!result.ok) return
+        seen[lang] = result.value
+        if (alive) setTrends(result.value)
+      })
       .catch(() => undefined)
     return () => {
       alive = false

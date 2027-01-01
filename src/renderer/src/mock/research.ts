@@ -1,4 +1,4 @@
-/** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". */
+/** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". ?none=1: patlayan video ve sponsor izi yok. */
 import { videoIdOf } from '../lib/discover'
 import { fold, medianViews, withMultiples } from '@shared/insights'
 import type { RankTrack, AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
@@ -241,7 +241,7 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       return ok({
         partial: channels.length > 3,
         channels: channels.slice(0, 12).map((url, i) => ({ url, title: `Kanal ${i + 1}`, medianViews: 12_000 * (i + 1), perWeek: 0.5 + i })),
-        videos: name === 'empty' ? [] : videos(12).map((v, i) => ({ ...v, multiple: 9.4 - i * 0.6, author: `Kanal ${(i % channels.slice(0, 12).length) + 1}`, channelUrl: channels[i % channels.slice(0, 12).length] }))
+        videos: name === 'empty' || params.has('none') ? [] : videos(12).map((v, i) => ({ ...v, multiple: 9.4 - i * 0.6, author: `Kanal ${(i % channels.slice(0, 12).length) + 1}`, channelUrl: channels[i % channels.slice(0, 12).length] }))
       })
     },
     videoDetails: async (urls) => {
@@ -252,8 +252,8 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         partial: false,
         videos: urls.slice(0, 10).map((url, i) => ({
           url, title: `Ormanda ${i + 1}. gece`, author: 'Kuzey Atölyesi', views: 40_000 * (i + 1), publishedAt: Date.now() - i * 240 * HOUR,
-          tags: name === 'empty' ? [] : ['kulübe', 'orman', ...(i % 2 ? ['kamp'] : ['ahşap'])],
-          description: name === 'empty' ? '' : i % 3 ? '#kulübe #doğa\nYeni video her pazar.' : 'Bu video Ornek Alet sponsorluğundadır: https://ornekalet.com/kuzey\n#kulübe #işbirliği'
+          tags: name === 'empty' || params.has('none') ? [] : ['kulübe', 'orman', ...(i % 2 ? ['kamp'] : ['ahşap'])],
+          description: name === 'empty' || params.has('none') ? '' : i % 3 ? '#kulübe #doğa\nYeni video her pazar.' : 'Bu video Ornek Alet sponsorluğundadır: https://ornekalet.com/kuzey\n#kulübe #işbirliği'
         }))
       })
     },

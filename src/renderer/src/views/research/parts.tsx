@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, type ReactNode } from 'react'
+import { create } from 'zustand'
 import type { Idea, ResearchVideo } from '@shared/types'
 import { Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
@@ -9,9 +10,10 @@ import { filterable, ideaFrom, NO_RESULT_FILTER, type ResultFilter } from '../..
 import { formatDuration } from '../../lib/format'
 import { isTikTok, postEngagement } from '../../lib/insights'
 import { compact, formatAge, multipleNumber, percent, sortVideos, type SortKey } from '../../lib/research'
-import { add } from '../../store/actions'
 import { runResearch, saveIdea } from '../../store/research'
 import { useStore } from '../../store/store'
+import { CoverWall } from './CoverWall'
+import { useGet } from './useGet'
 
 /** Ekrandaki tek vurgulu öğe: yalnız 2 katın üstü renklenir; ölçü yoksa hiçbir şey yazılmaz. */
 export function Multiple({ value }: { value?: number }) {
@@ -47,8 +49,29 @@ export function SaveIdea({ video, className, describedBy }: { video: Omit<Idea, 
   )
 }
 
+/** Kapak duvarı ya da liste: oturum boyunca bütün video listelerinde aynı seçim geçer. */
+export const useListView = create<{ view: 'wall' | 'list' }>(() => ({ view: 'wall' }))
+
+export function ListViewSwitch() {
+  const t = useT()
+  const o = t.research.outliers
+  const view = useListView((s) => s.view)
+  const name = useId()
+  return (
+    <fieldset className="segmented list-view">
+      <legend className="sr-only">{o.view}</legend>
+      {(['wall', 'list'] as const).map((kind) => (
+        <label key={kind}>
+          <input type="radio" name={name} checked={view === kind} onChange={() => useListView.setState({ view: kind })} />
+          <span>{o[kind]}</span>
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 /** Süzgeç durumu rapordadır: CSV de listelenenleri yazar. */
-export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empty }: {
+export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empty, actions }: {
   videos: ResearchVideo[]
   listed: ResearchVideo[]
   filter: ResultFilter
@@ -56,8 +79,11 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   sort: SortKey
   onSort: (key: SortKey) => void
   empty: string
+  /** Araç satırının sonuna eklenen düğmeler (CSV, JSON). */
+  actions?: ReactNode
 }) {
   const t = useT()
+  const view = useListView((s) => s.view)
   if (!videos.length) return <p className="nothing">{empty}</p>
   const has = filterable(videos)
   const select = <K extends keyof ResultFilter>(key: K, values: ResultFilter[K][]) =>
@@ -81,9 +107,13 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
           onChange={onSort}
           options={(['multiple', 'views', 'newest'] as const).map((value) => ({ value, label: t.research.sorts[value] }))}
         />
+        <ListViewSwitch />
+        {actions}
       </div>
       <p className="hint" role="status">{t.research.listed(listed.length, videos.length)}</p>
-      {listed.length ? (
+      {listed.length && view === 'wall' ? (
+        <CoverWall videos={sortVideos(listed, sort)} />
+      ) : listed.length ? (
         <ul className="videos">
           {sortVideos(listed, sort).map((video) => (
             <VideoRow key={video.id} video={video} />
@@ -99,20 +129,13 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   )
 }
 
-/** TikTok satırında kaydetme ve inceleme yoktur: ikisi de yalnız YouTube videosu içindir. */
+/** Başlık incelemeyi açar. TikTok satırında kaydetme ve inceleme yoktur: ikisi de yalnız YouTube videosu içindir. */
 export function VideoRow({ video }: { video: ResearchVideo }) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
-  const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle')
+  const { state, get } = useGet(video.url)
   const tiktok = isTikTok(video.url)
-
-  async function get() {
-    if (state !== 'idle') return
-    setState('adding')
-    const result = await add({ text: video.url })
-    setState(result.added.length ? 'added' : 'idle')
-  }
 
   return (
     <li className="video">
@@ -120,7 +143,13 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
         {video.duration !== undefined && <span className="thumb-time">{formatDuration(video.duration)}</span>}
       </Thumb>
       <div className="video-body">
-        <h3 id={heading} dir="auto">{video.title}</h3>
+        <h3 id={heading} dir="auto">
+          {tiktok ? video.title : (
+            <button type="button" className="video-open" data-open={video.url} onClick={() => void runResearch(video.url, true)}>
+              {video.title}
+            </button>
+          )}
+        </h3>
         <p className="row-meta">
           {video.author && <span>{video.author}</span>}
           {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
@@ -128,21 +157,14 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
           {video.speeding && <span>{t.research.speeding}</span>}
         </p>
         {tiktok && <PostNumbers video={video} />}
+        <div className="video-actions">
+          <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>
+            {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
+          </button>
+          {!tiktok && <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />}
+        </div>
       </div>
       <Multiple value={video.multiple} />
-      <div className="video-actions">
-        <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>
-          {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
-        </button>
-        {!tiktok && (
-          <>
-            <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />
-            <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(video.url, true)}>
-              {t.research.inspect}
-            </button>
-          </>
-        )}
-      </div>
     </li>
   )
 }

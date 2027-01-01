@@ -109,9 +109,17 @@ export async function checkUpdate(): Promise<void> {
 
 let installing = false
 
+/** Düzenleme ve döküm kapanışta yarıda kesilir, indirme gibi kaldığı yerden sürmez. */
+export const editsRunning = (s: ReturnType<typeof useStore.getState>): boolean => s.drafting.length > 0 || Object.values(s.edits).some((job) => job.status === 'running')
+
 /** Dosyanın yeniden doğrulanması ve kurulumun açılması saniyeler sürer: tıklama hemen karşılık bulur. */
 export async function installUpdate(): Promise<void> {
   if (installing) return
+  const now = useStore.getState()
+  if (editsRunning(now)) {
+    accepted = now.update?.version
+    return void toast(dict().update.afterEdits)
+  }
   installing = true
   const starting = dict().update.installing
   toast(starting, { sticky: true })
@@ -136,9 +144,12 @@ let accepted: string | undefined
 export function followUpdate(): void {
   const { update, dialog } = useStore.getState()
   if (!update) return
+  const busy = !!dialog || editsRunning(useStore.getState())
   const { state, version } = update
   if (accepted) {
     if (state === 'ready') {
+      // Açık pencerede yazılan ya da süren düzenleme yarıda kesilmez.
+      if (busy) return
       accepted = undefined
       void installUpdate()
     } else if (state === 'error' || state === 'idle') {
@@ -160,7 +171,7 @@ export function acceptUpdate(): void {
   if (update?.state === 'ready') return void installUpdate()
   accepted = update?.version
   toast(dict().update.waiting)
-  if (update?.state === 'available') void checkUpdate()
+  if (update?.state === 'available' || update?.state === 'error') void checkUpdate()
 }
 
 /** İlerleme diğer düzenleme işleriyle aynı şeritte görünür. */

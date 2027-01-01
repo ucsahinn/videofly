@@ -4,6 +4,7 @@ import { api } from '../api'
 import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { errorText, useLang, useT } from '../i18n'
+import { cutRequest, keepEdit } from '../lib/captionEdit'
 import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, HEADLINE_LIMIT, type CaptionLook, type EditForm, type EditSource, type Shape } from '../lib/research'
 import { useStore } from '../store/store'
 import { CaptionReview, useCaptionDraft } from './CaptionReview'
@@ -63,7 +64,10 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const lang = useLang()
   const source: EditSource = { duration: info.duration, hasAudio: info.hasAudio, hasSubtitles: info.hasSubtitles, audioOnly }
   const total = Math.floor(info.duration)
-  const [form, setForm] = useState<EditForm>({ clip: initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
+  // Kapatılan pencerenin düzeltmeleri geri gelir; başka bir yerden istenen kesit onun önüne geçer.
+  const [restored] = useState(() => useStore.getState().reviews[id])
+  const wanted = initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null
+  const [form, setForm] = useState<EditForm>(() => restored ? { ...restored.form, ...(wanted && { clip: wanted }) } : { clip: wanted, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
   const [error, setError] = useState<ErrorCode | null>(null)
   const [sending, setSending] = useState(false)
   const set = (patch: Partial<EditForm>) => {
@@ -74,9 +78,12 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const block = editBlock(form, source)
   const note = burnNote(form, source)
   const request = editRequest(id, form, source)
-  // Kesme için konuşma, altyazı işlenmese de ve MP3 çıktıda da okunur.
-  const cuttable = info.hasAudio && (form.output !== 'gif' || form.burn)
-  const review = useCaptionDraft(id, request.clip, { editable: rules.transcribe && form.burn, duration: info.duration })
+  // Kesme için konuşma, altyazı işlenmese de ve MP3 ya da GIF çıktıda da okunur.
+  const cuttable = info.hasAudio
+  const review = useCaptionDraft(id, request.clip, { editable: rules.transcribe && form.burn, duration: info.duration, kept: restored?.review })
+  useEffect(() => {
+    useStore.setState((s) => ({ reviews: keepEdit(s.reviews, id, review.kept && { form, review: review.kept }) }))
+  }, [form, review.draft])
   const shape: Shape = form.shape ?? '9:16'
   const cuts = cuttable ? review.drop : undefined
   // Yalnız cümle çıkarmak da bir işlemdir.
@@ -91,15 +98,16 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     set({ output, ...(output === 'gif' && tooLong && { clip: { start, end: Math.min(total, start + GIF_SECONDS) } }) })
   }
 
-  const submit = () => (blocked ? undefined : run(() => api().edit({ ...editRequest(id, form, source, review.words), ...(cuts && { drop: cuts }) })))
-  const run = async (start: () => ReturnType<VideoflyApi['edit']>) => {
+  const submit = () => (blocked ? undefined : run(() => api().edit(cutRequest(id, form, source, review.words, cuts)), true))
+  /** `spent`: saklanan düzeltmeler bu işe girdi. */
+  const run = async (start: () => ReturnType<VideoflyApi['edit']>, spent = false) => {
     if (sending) return
     setSending(true)
     try {
       const result = await start()
       if (!result.ok) return setError(result.error.code)
       // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
-      useStore.setState((s) => ({ edits: { [result.value.id]: result.value, ...s.edits }, dialog: null }))
+      useStore.setState((s) => ({ edits: { [result.value.id]: result.value, ...s.edits }, dialog: null, ...(spent && { reviews: keepEdit(s.reviews, id) }) }))
     } catch {
       setError('unknown')
     } finally {

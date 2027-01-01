@@ -7,6 +7,8 @@
 }
 
 .edit-preview {
+  /* Yapışık önizlemenin üstünden kayan ayarlar görünmesin. */
+  box-shadow: 0 -24px 0 var(--bg);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -32,6 +34,10 @@
   width: min(100%, calc(var(--preview-h) * var(--ratio)));
   aspect-ratio: var(--ratio);
   background: var(--surface);
+}
+
+.crop-frame:has(> p) {
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .crop-frame img {
@@ -247,5 +253,12 @@
 @media (max-width: 760px) {
   .crop-preview {
     --preview-h: 180px;
+  }
+}
+
+/* Yapışık önizleme, klavyeyle gelinen denetimin üstünü örtmesin. */
+@media (max-width: 760px) and (min-height: 641px) {
+  .edit-settings :is(input, button, textarea) {
+    scroll-margin-top: 310px;
   }
 }

@@ -42,7 +42,7 @@ function Cover({ video }: { video: ResearchVideo }) {
       {/* Başlık aynı yere gider; kapak klavyede ikinci bir durak olmasın. */}
       {tiktok ? cover : <div className="cover-open" onClick={inspect}>{cover}</div>}
       <h3 id={heading} dir="auto">
-        {tiktok ? video.title : <button type="button" onClick={inspect}>{video.title}</button>}
+        {tiktok ? video.title : <button type="button" data-open={video.url} onClick={inspect}>{video.title}</button>}
       </h3>
       <Multiple value={video.multiple} />
       <p className="row-meta">

@@ -1,5 +1,6 @@
 /** Döküm sözcüklerini cümle cümle düzeltme. */
-import type { CaptionWord, Clip } from '@shared/types'
+import type { CaptionWord, Clip, EditRequest } from '@shared/types'
+import { editRequest, type EditForm, type EditSource } from './research'
 
 const PAUSE = 1
 const LIMIT = 24
@@ -21,14 +22,67 @@ export function captionSentences(words: CaptionWord[]): CaptionWord[][] {
 
 export const sentenceText = (words: CaptionWord[]): string => words.map((w) => w.text).join(' ')
 
+/** Bitmiş döküm ve üstündeki düzeltmeler. */
+export interface Review {
+  status: 'done'
+  /** Okunan aralık; yoksa bütün video. */
+  read?: Clip
+  sentences: CaptionWord[][]
+  texts: string[]
+  /** Videodan çıkarılacak cümleler. */
+  cut: number[]
+  /** Dolgu sesi listesi açık. */
+  listed: boolean
+  fillers: CaptionWord[]
+}
+
+/** Pencere kapansa da kaybolmayan düzenleme. */
+export interface KeptEdit { form: EditForm; review: Review }
+
+/** Verilmezse indirmenin saklanan düzenlemesi silinir. */
+export function keepEdit(all: Record<string, KeptEdit>, id: string, kept?: KeptEdit): Record<string, KeptEdit> {
+  const { [id]: _old, ...rest } = all
+  return kept ? { ...rest, [id]: kept } : rest
+}
+
+/** Seçilen kesimler her çıktıda (GIF dahil) isteğe girer; konuşma yoksa seçilecek bir şey de yoktur. */
+export function cutRequest(id: string, form: EditForm, source: EditSource, words?: CaptionWord[], drop?: Clip[]): EditRequest {
+  return { ...editRequest(id, form, source, words), ...(source.hasAudio && drop?.length && { drop }) }
+}
+
+/** Yeni sözcükler yalnız kalan aralıklara dağıtılır; hiçbiri çıkarılan karelerle birlikte kaybolmaz. */
+function spread(tokens: string[], from: number, to: number, drop: Clip[]): CaptionWord[] {
+  const kept: Clip[] = []
+  let at = from
+  for (const d of drop) {
+    if (d.end <= at || d.start >= to) continue
+    if (d.start > at) kept.push({ start: at, end: d.start })
+    at = d.end
+  }
+  if (at < to) kept.push({ start: at, end: to })
+  const total = kept.reduce((sum, r) => sum + r.end - r.start, 0)
+  if (!total) return []
+  const slot = total / tokens.length
+  let passed = 0
+  let next = 0
+  return kept.flatMap((range, i) => {
+    passed += range.end - range.start
+    // Ortası bu aralığa düşen sözcükler; aralığın içinde eşit bölünür.
+    const count = i === kept.length - 1 ? tokens.length - next : Math.max(0, Math.round(passed / slot) - next)
+    const mine = tokens.slice(next, next + count)
+    next += count
+    const step = (range.end - range.start) / mine.length
+    return mine.map((text, n) => ({ start: range.start + n * step, end: range.start + (n + 1) * step, text }))
+  })
+}
+
 /** Sözcük sayısı aynıysa zamanlar korunur; değiştiyse cümlenin süresi eşit bölünür; boşsa cümle atılır. */
-export function editSentence(words: CaptionWord[], text: string): CaptionWord[] {
+export function editSentence(words: CaptionWord[], text: string, drop: Clip[] = []): CaptionWord[] {
   const tokens = text.trim().split(/\s+/).filter(Boolean)
   if (tokens.length === words.length) return words.map((w, i) => ({ ...w, text: tokens[i]! }))
   const first = words[0]
   if (!first || !tokens.length) return []
-  const step = (words.at(-1)!.end - first.start) / tokens.length
-  return tokens.map((token, i) => ({ start: first.start + i * step, end: first.start + (i + 1) * step, text: token }))
+  return spread(tokens, first.start, words.at(-1)!.end, drop)
 }
 
 /** Okunan aralık (yoksa bütün video) istenen kesiti kapsıyor mu. */
@@ -112,7 +166,7 @@ export function cutPlan({ sentences, texts, cut, fillers, clip, duration }: {
       const at = tokens.findIndex((token) => bare(token) === bare(word.text))
       if (at >= 0) tokens.splice(at, 1)
     }
-    return editSentence(sentence.filter((w) => !chosen.has(w)), tokens.join(' ')).filter((w) => !clip || within(w, clip))
+    return editSentence(sentence.filter((w) => !chosen.has(w)), tokens.join(' '), drop).filter((w) => !clip || within(w, clip))
   })
   const removed = drop.reduce((sum, r) => sum + r.end - r.start, 0)
   const all = drop.length > 0 && ((visible.length > 0 && visible.every((i) => cut.includes(i))) || bounds.end - bounds.start - removed < 1)

@@ -9,7 +9,7 @@ import { siteName, useT } from './i18n'
 import { recoverFocus, trackFocus } from './lib/focus'
 import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, offerList, offerShortcut, followUpdate, queueDuplicate, queueSeen, removeItems, takeText, toast } from './store/actions'
+import { add, dict, editsRunning, offerList, offerShortcut, followUpdate, queueDuplicate, queueSeen, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
 import { AfterQueueNotice } from './views/downloads/AfterQueueChoice'
 import { DownloadsView } from './views/downloads/DownloadsView'
@@ -161,7 +161,8 @@ export function App() {
   const updateState = useStore((s) => s.update?.state)
   const updateVersion = useStore((s) => s.update?.version)
   const free = useStore((s) => !s.dialog)
-  useEffect(followUpdate, [updateState, updateVersion, free])
+  const editing = useStore(editsRunning)
+  useEffect(followUpdate, [updateState, updateVersion, free, editing])
 
   return (
     <div className="app">

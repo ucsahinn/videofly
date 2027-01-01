@@ -3,7 +3,6 @@ import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { parseStudio, STUDIO_BYTES, studioLists, type StudioData, type StudioRow } from '../../lib/studio'
-import { Fold } from './Fold'
 
 const SHOWN = 10
 
@@ -41,7 +40,8 @@ export function Studio() {
   const lists = data && studioLists(data.rows)
 
   return (
-    <Fold title={w.title}>
+    <section className="tool is-narrow" aria-labelledby="studio-heading">
+      <h2 id="studio-heading">{w.title}</h2>
       <p>{w.export}</p>
       <p className="hint">{w.local}</p>
       <FilePick label={w.file} accept=".csv,text/csv" onPick={(file) => void choose(file)} />
@@ -53,19 +53,19 @@ export function Studio() {
           {lists && (
             <>
               <p className="hint">{w.medians(number(Math.round(lists.impressions)), formatNumber(lists.ctr, lang, 1))}</p>
-              <h4>{w.weakCover}</h4>
+              <h3>{w.weakCover}</h3>
               {lists.weakCover.length ? rows(lists.weakCover) : <p className="hint">{w.noRows}</p>}
-              <h4>{w.underShown}</h4>
+              <h3>{w.underShown}</h3>
               {lists.underShown.length ? rows(lists.underShown) : <p className="hint">{w.noRows}</p>}
             </>
           )}
-          <h4>{w.all}</h4>
+          <h3>{w.all}</h3>
           {rows(all ? data.rows : data.rows.slice(0, SHOWN))}
           {data.rows.length > SHOWN && (
             <button type="button" className="text-button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t.research.showLess : t.research.showAll(data.rows.length)}</button>
           )}
         </>
       )}
-    </Fold>
+    </section>
   )
 }

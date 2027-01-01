@@ -10,19 +10,16 @@ import { compact, multipleNumber } from '../../lib/research'
 import { copyText } from '../../store/research'
 import { VideoRow } from './parts'
 
-/** İncele'den dönünce bölüm açık, yazılan RPM yerinde kalsın. */
-const kept = new Map<string, { open: boolean; rpm: string }>()
+/** İncele'den dönünce yazılan RPM yerinde kalsın. */
+const kept = new Map<string, string>()
 
 export function WhatWorks({ data }: { data: ChannelResearch }) {
   const t = useT()
   const lang = useLang()
   const w = t.research.works
-  const [state, setState] = useState(() => kept.get(data.url) ?? { open: false, rpm: '' })
-  const update = (patch: Partial<typeof state>) => {
-    const next = { ...state, ...patch }
-    kept.set(data.url, next)
-    setState(next)
-  }
+  const [typed, setTyped] = useState(() => kept.get(data.url) ?? '')
+  // TikTok izlenmeyi RPM ile ödemez: gelir hesabı yalnız YouTube içindir.
+  const youtube = data.site !== 'tiktok'
   const [now] = useState(Date.now)
   const videos = data.videos
 
@@ -33,7 +30,7 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
   const days = weekdays(videos, now)
   const hours = publishHours(videos, now)
   const ends = extremes(videos, now)
-  const rpm = parseRpm(state.rpm)
+  const rpm = youtube ? parseRpm(typed) : undefined
   const money = rpm === undefined ? undefined : revenue(videos, rpm, now)
 
   const times = (value: number) => multipleNumber(value, lang)
@@ -47,6 +44,10 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
     facts.recent !== undefined && t.research.summaryRecent(facts.recent, facts.atLeast, false),
     facts.length !== undefined && w.length(formatDuration(facts.length)),
     median !== undefined && t.research.summaryMedian(compact(median, lang), false)
+  ])
+  const shownFacts = list([
+    facts.interval !== undefined && factLines[0],
+    facts.length !== undefined && w.length(formatDuration(facts.length))
   ])
   const quarterLines = compare
     ? ([['best', compare.best], ['worst', compare.worst]] as const).map(([side, group]) =>
@@ -83,7 +84,7 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
       { heading: w.hours, lines: hourLines },
       { heading: w.best, lines: ends?.best.map(row) ?? [] },
       { heading: w.worst, lines: ends?.worst.map(row) ?? [] },
-      { heading: w.revenue, lines: moneyLines.length ? [`${w.rpm}: ${state.rpm.trim()}`, ...moneyLines, w.revenueNote] : [] }
+      { heading: w.revenue, lines: moneyLines.length ? [`${w.rpm}: ${typed.trim()}`, ...moneyLines, w.revenueNote] : [] }
     ])
     void copyText(text, w.copied)
   }
@@ -122,49 +123,49 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
   )
 
   return (
-    <section className="fold" aria-labelledby="works-heading">
-      <details open={state.open} onToggle={(e) => e.currentTarget.open !== state.open && update({ open: e.currentTarget.open })}>
-        <summary>
-          <h3 id="works-heading">{w.title}</h3>
-        </summary>
-        <p className="hint">{w.note(videos.length)}</p>
-        {factLines.length > 0 && <p className="summary">{factLines.join(' ')}</p>}
-        <button type="button" className="button is-small" onClick={copy}>
-          <Copy size={15} aria-hidden /> {w.copy}
-        </button>
-        {lines(w.quarters, quarterLines)}
-        {lines(w.words, wordLines)}
-        {days && (
-          <>
-            {compactLines(w.weekdays, dayLines)}
-            {compactLines(w.hours, hourLines)}
-            <p className="hint">{w.weekdayNote(days.total, zone)}</p>
-          </>
-        )}
-        {ends && rows(w.best, ends.best)}
-        {ends && rows(w.worst, ends.worst)}
-        <h4>{w.revenue}</h4>
-        <p className="hint">{w.revenueNote}</p>
-        <label className="rpm">
-          <span>{w.rpm}</span>
-          <input
-            className="input"
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            maxLength={12}
-            value={state.rpm}
-            aria-invalid={(!!state.rpm.trim() && rpm === undefined) || undefined}
-            onChange={(e) => update({ rpm: e.target.value })}
-          />
-        </label>
-        <div role="status">
-          {!!state.rpm.trim() && rpm === undefined && <p className="hint">{w.rpmInvalid}</p>}
-          {moneyLines.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-      </details>
+    <section className="works" aria-labelledby="works-heading">
+      <h3 id="works-heading" className="sr-only">{w.title}</h3>
+      <p className="hint">{w.note(videos.length)}</p>
+      {shownFacts.length > 0 && <p className="summary">{shownFacts.join(' ')}</p>}
+      <button type="button" className="button is-small" onClick={copy}>
+        <Copy size={15} aria-hidden /> {w.copy}
+      </button>
+      {lines(w.quarters, quarterLines)}
+      {lines(w.words, wordLines)}
+      {days && (
+        <>
+          {compactLines(w.weekdays, dayLines)}
+          {compactLines(w.hours, hourLines)}
+          <p className="hint">{w.weekdayNote(days.total, zone)}</p>
+        </>
+      )}
+      {ends && rows(w.best, ends.best)}
+      {ends && rows(w.worst, ends.worst)}
+      {youtube && (
+        <>
+          <h4>{w.revenue}</h4>
+          <p className="hint">{w.revenueNote}</p>
+          <label className="rpm">
+            <span>{w.rpm}</span>
+            <input
+              className="input"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              maxLength={12}
+              value={typed}
+              aria-invalid={(!!typed.trim() && rpm === undefined) || undefined}
+              onChange={(e) => { kept.set(data.url, e.target.value); setTyped(e.target.value) }}
+            />
+          </label>
+          <div role="status">
+            {!!typed.trim() && rpm === undefined && <p className="hint">{w.rpmInvalid}</p>}
+            {moneyLines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   )
 }

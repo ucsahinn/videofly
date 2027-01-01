@@ -1,8 +1,9 @@
 import { ArrowLeft, Search, X } from 'lucide-react'
-import { useEffect, useRef, type FormEvent } from 'react'
-import type { ErrorCode } from '@shared/types'
+import { useEffect, useRef, type FormEvent, type MouseEvent } from 'react'
+import type { ErrorCode, Research } from '@shared/types'
 import { api } from '../../api'
 import { errorText, useT } from '../../i18n'
+import { isTikTok } from '../../lib/insights'
 import { extractLinks } from '../../lib/links'
 import { canConnect } from '../../lib/sites'
 import { backResearch, cancelResearch, resetResearch, runResearch } from '../../store/research'
@@ -13,11 +14,16 @@ import { KeywordReport } from './KeywordReport'
 import { VideoReport } from './VideoReport'
 import './research.css'
 
+/** Bir rapordan ayrılırken bakılan yer; "Geri" ile dönünce oraya gidilir. Başlangıç sayfası kendi yerini tutar (Home). */
+const places = new WeakMap<Research, { top: number; open: string | undefined }>()
+
 export function ResearchView() {
   const t = useT()
   const { field, query, loading, result, error, back } = useStore((s) => s.research)
   const input = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const returning = useRef(false)
   const setField = (value: string) => useStore.setState((s) => ({ research: { ...s.research, field: value } }))
 
   // Basılan düğme ekrandan kalktıysa odak raporun başlığına, yoksa alana gider.
@@ -29,9 +35,35 @@ export function ResearchView() {
     }
     if (loading) return
     if (result) useStore.setState({ announcement: t.research.ready })
+    const place = returning.current ? result && places.get(result) : undefined
+    returning.current = false
+    if (place) {
+      requestAnimationFrame(() => {
+        const same = place.open === undefined ? [] : [...(body.current?.querySelectorAll<HTMLElement>(`[data-open="${CSS.escape(place.open)}"]`) ?? [])]
+        const target = same.find((el) => el.offsetParent) ?? body.current?.querySelector<HTMLElement>('h2[tabindex]') ?? input.current
+        target?.focus({ preventScroll: true })
+        if (scroller.current) scroller.current.scrollTop = place.top
+      })
+      return
+    }
     if (document.activeElement && document.activeElement !== document.body) return
-    ;(body.current?.querySelector<HTMLElement>('h2[tabindex]') ?? input.current)?.focus()
+    // Gizli araç panelindeki başlık odak alamaz.
+    const heading = [...(body.current?.querySelectorAll<HTMLElement>('h2[tabindex]') ?? [])].find((el) => !el.closest('[hidden]'))
+    ;(heading ?? input.current)?.focus()
   }, [loading, result, error])
+
+  // Kapağa tıklamak da başlığına tıklamak sayılır.
+  const remember = (event: MouseEvent) => {
+    const at = (event.target as Element).closest<HTMLElement>('button, .cover-open')
+    if (!at || at.classList.contains('research-back')) return
+    const open = at.dataset.open ?? (at.classList.contains('cover-open') ? at.parentElement?.querySelector<HTMLElement>('[data-open]')?.dataset.open : undefined)
+    if (result) places.set(result, { top: scroller.current?.scrollTop ?? 0, open })
+  }
+
+  const goBack = () => {
+    returning.current = true
+    backResearch()
+  }
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -40,7 +72,7 @@ export function ResearchView() {
 
   return (
     <main className="view research-view">
-      <div className="scroller">
+      <div ref={scroller} className="scroller">
         <div className="column page">
           <h1 className="sr-only">{t.nav.research}</h1>
           <form className="research-form" role="search" onSubmit={submit}>
@@ -72,16 +104,16 @@ export function ResearchView() {
             </button>
           </form>
 
-          <div ref={body} aria-busy={loading}>
-            {back.length > 0 && !loading && (
-              <button type="button" className="text-button research-back" onClick={backResearch}>
+          <div ref={body} aria-busy={loading} onClickCapture={remember}>
+            {(back.length > 0 || result || error) && !loading && (
+              <button type="button" className="text-button research-back" onClick={goBack}>
                 <ArrowLeft size={15} aria-hidden /> {t.research.back}
               </button>
             )}
             {loading ? (
               <div className="research-loading">
                 <p role="status">{t.research.loading}</p>
-                <button type="button" className="button is-small" onClick={cancelResearch}>{t.confirm.cancel}</button>
+                <button type="button" className="button is-small" onClick={() => { returning.current = true; cancelResearch() }}>{t.confirm.cancel}</button>
               </div>
             ) : error ? (
               <Failure code={error.code} query={query} />
@@ -103,14 +135,16 @@ export function ResearchView() {
 
 function Failure({ code, query }: { code: ErrorCode; query: string }) {
   const t = useT()
-  const message = code === 'unsupported' ? t.research.unsupported : code === 'unknown' ? t.analysis.unknown : errorText(t, code, 'youtube')
+  // TikTok araması YouTube'a bağlanmayı önermez.
+  const site = isTikTok(extractLinks(query)[0] ?? query) ? 'tiktok' : 'youtube'
+  const message = code === 'unsupported' ? t.research.unsupported : code === 'unknown' ? t.analysis.unknown : errorText(t, code, site)
   return (
     <div className="research-failure">
       <p role="alert">
         {message.what} {message.next}
       </p>
       <button type="button" className="button is-small" onClick={() => void runResearch(query, 'keep')}>{t.update.retry}</button>
-      {canConnect(code, 'youtube') && (
+      {site === 'youtube' && canConnect(code, 'youtube') && (
         <button type="button" className="button is-small is-outline" onClick={() => void api().openSite('youtube')}>{t.row.connectShort('YouTube')}</button>
       )}
     </div>

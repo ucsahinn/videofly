@@ -1,5 +1,5 @@
 import type { RankTrack } from '@shared/types'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Switch } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
 import { formatAgo } from '../../lib/format'
@@ -7,7 +7,6 @@ import { rankMove, rankValues } from '../../lib/rank'
 import { recoverFocus } from '../../lib/focus'
 import { runResearch } from '../../store/research'
 import { loadTracks, removeTrack, setDaily, useTracks } from '../../store/tracks'
-import { Fold } from './Fold'
 import { LineChart } from './LineChart'
 
 /** Bir videonun her sözcük için son sırası ve değişimi; istenirse geçmiş çizgisi. */
@@ -52,19 +51,18 @@ export function TrackCard({ track, charts, named }: { track: RankTrack; charts?:
   )
 }
 
-export function RankFold() {
+export function RankPanel() {
   const t = useT()
   const list = useTracks((s) => s.list)
-  const [open, setOpen] = useState(false)
   useEffect(() => void loadTracks(), [])
   useEffect(recoverFocus, [list])
-  if (!list.length) return null
   return (
-    <Fold title={t.research.track.title} open={open} onToggle={setOpen}>
-      <p className="hint">{t.research.track.dailyNote}</p>
+    <section className="tool is-narrow" aria-labelledby="ranks-heading">
+      <h2 id="ranks-heading">{t.research.track.title}</h2>
+      {list.length ? <p className="hint">{t.research.track.dailyNote}</p> : <p className="nothing">{t.research.home.noTracks}</p>}
       {list.map((track) => (
         <TrackCard key={track.id} track={track} named />
       ))}
-    </Fold>
+    </section>
   )
 }

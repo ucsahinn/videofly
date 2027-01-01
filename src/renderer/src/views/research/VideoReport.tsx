@@ -8,6 +8,7 @@ import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { chapterDraft, chapterProblem, chapterText, commentRepeats, videoAudit, withPhrase } from '../../lib/analysis'
 import { ideaFrom } from '../../lib/discover'
+import { barShares, perThousand } from '../../lib/reports'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
@@ -15,12 +16,15 @@ import { hook, paceSeries, promo, similarQuery, wordsPerMinute } from '../../lib
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
-import { VideoAudit } from './Audit'
+import { Findings } from './Audit'
 import { Failed } from './Failed'
 import { Heatmap } from './Heatmap'
 import { Explain, Multiple, SaveIdea } from './parts'
+import { Stats, type Stat } from './Stats'
 import { TitleTrial } from './TitleTrial'
+import { ViewPanel, ViewSwitch } from './ViewSwitch'
 import { ViewLine, Visibility } from './Visibility'
+import './video.css'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -50,6 +54,9 @@ function useLazy<T>(load: () => Promise<Result<T>>) {
   return { state, fetch }
 }
 
+const VIEWS = ['moments', 'transcript', 'comments', 'tags', 'audit', 'rank', 'title'] as const
+type View = (typeof VIEWS)[number]
+
 const cut = (url: string, clip: Clip) => useStore.setState({ dialog: { type: 'options', url, clip, again: true } })
 
 export function VideoReport({ data }: { data: VideoResearch }) {
@@ -59,6 +66,12 @@ export function VideoReport({ data }: { data: VideoResearch }) {
   const transcript = useLazy<Transcript | null>(() => api().researchTranscript(data.url))
   const comments = useLazy<ResearchComment[]>(() => api().researchComments(data.url))
   const [copying, setCopying] = useState(false)
+  const [view, setView] = useState<View>('moments')
+  // "Listede dene" başka yerden gelir: deneme görünümü açılmalı.
+  const trial = useStore((s) => !!(s.trialCover || s.trialTitle))
+  useEffect(() => {
+    if (trial) setView('title')
+  }, [trial])
 
   const perHour = averagePerHour(data.views, data.publishedAt, Date.now())
   const ratio = engagement(data)
@@ -111,27 +124,60 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     setCopying(false)
   }
 
+  const r = t.research.report
+  const likeRate = perThousand(data.likes, data.views)
+  const commentRate = perThousand(data.comments, data.views)
+  const stats: Stat[] = [
+    { name: r.views, value: data.views === undefined ? undefined : n(data.views) },
+    { name: r.perHour, value: perHour === undefined ? undefined : n(Math.round(perHour)) },
+    { name: r.engagement, value: ratio === undefined ? undefined : percent(ratio, lang) },
+    { name: r.likes, value: data.likes === undefined ? undefined : n(data.likes), note: likeRate === undefined ? undefined : r.perThousand(formatNumber(likeRate, lang, 1)) },
+    { name: r.comments, value: data.comments === undefined ? undefined : n(data.comments), note: commentRate === undefined ? undefined : r.perThousand(formatNumber(commentRate, lang, 1)) },
+    { name: r.followers, value: data.followers === undefined ? undefined : compact(data.followers, lang) },
+    { name: r.published, value: data.publishedAt === undefined ? undefined : new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric' }) }
+  ]
+  const shares = barShares(data.views, data.channelMedian)
+  const bars = shares && [
+    { key: 'video', name: r.thisVideo, share: shares.video, value: data.views! },
+    { key: 'median', name: r.channelMedian, share: shares.median, value: data.channelMedian! }
+  ]
+  const found = videoAudit(data, captions)
+  const audit = t.research.audit
+
   return (
-    <article>
-      <div className="video-hero">
-        <Thumb src={data.thumb} state="done">
-          {data.duration !== undefined && <span className="thumb-time">{formatDuration(data.duration)}</span>}
-        </Thumb>
-        <div>
-          <h2 tabIndex={-1} dir="auto">{data.title}</h2>
-          {data.author && (
-            <p>
-              {data.channelUrl ? (
-                <button type="button" className="link" onClick={() => void runResearch(data.channelUrl!, true)}><bdi>{data.author}</bdi></button>
-              ) : (
-                <bdi>{data.author}</bdi>
-              )}
-            </p>
-          )}
-          <Multiple value={data.multiple} />
+    <article className="report">
+      <div className="video-report-top">
+        <div className="video-hero">
+          <Thumb src={data.thumb} state="done">
+            {data.duration !== undefined && <span className="thumb-time">{formatDuration(data.duration)}</span>}
+          </Thumb>
+          <div className="video-head">
+            <h2 tabIndex={-1} dir="auto">{data.title}</h2>
+            {data.author && (
+              <p>
+                {data.channelUrl ? (
+                  <button type="button" className="link" onClick={() => void runResearch(data.channelUrl!, true)}><bdi>{data.author}</bdi></button>
+                ) : (
+                  <bdi>{data.author}</bdi>
+                )}
+              </p>
+            )}
+            <Multiple value={data.multiple} />
+            {bars && (
+              <dl className="median-bars">
+                {bars.map((bar) => (
+                  <div key={bar.key} data-bar={bar.key}>
+                    <dt>{bar.name}</dt>
+                    <dd className="median-track" aria-hidden><span style={{ width: `${bar.share * 100}%` }} /></dd>
+                    <dd>{compact(bar.value, lang)}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
         </div>
       </div>
-      <p className="summary">{numbers.join(' ')}</p>
+      <Stats items={stats} />
       {data.partial && (
         <div className="research-failure">
           <p role="status">{t.research.partial}</p>
@@ -142,32 +188,35 @@ export function VideoReport({ data }: { data: VideoResearch }) {
 
       <div className="research-actions">
         <button type="button" className="button is-primary" onClick={() => useStore.setState({ dialog: { type: 'options', url: data.url } })}>{t.search.get}</button>
+        <SaveIdea video={ideaFrom(data)} className="button" />
         <button type="button" className="button" aria-disabled={copying || undefined} onClick={() => void copyPrompt()}>
           <Copy size={15} aria-hidden /> {t.research.copyPrompt}
         </button>
-        <SaveIdea video={ideaFrom(data)} className="button" />
         {similar && (
-          <button type="button" className="button" title={similar} onClick={() => void runResearch(similar, true)}>
+          <button type="button" className="text-button" title={similar} onClick={() => void runResearch(similar, true)}>
             <Search size={15} aria-hidden /> {t.research.similar}
           </button>
         )}
         {data.thumbUrl && (
-          <button type="button" className="button" onClick={() => void api().openExternal(data.thumbUrl!)}>
+          <button type="button" className="text-button" onClick={() => void api().openExternal(data.thumbUrl!)}>
             <ExternalLink size={15} aria-hidden /> {t.research.cover}
           </button>
         )}
         {data.channelUrl && (watched ? (
-          <button type="button" className="button" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
+          <button type="button" className="text-button" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
         ) : (
-          <button type="button" className="button" onClick={() => void watchChannel(data.channelUrl!)}>{t.research.watch}</button>
+          <button type="button" className="text-button" onClick={() => void watchChannel(data.channelUrl!)}>{t.research.watch}</button>
         ))}
       </div>
       <p className="hint">{t.research.promptNote}</p>
 
       {watched && <ViewLine url={data.url} />}
 
+      <ViewSwitch<View> label={r.switch} views={VIEWS.map((key) => ({ key, name: r.viewNames[key] }))} value={view} onChange={setView} />
+
+      <ViewPanel shown={view === 'moments'}>
       <section aria-labelledby="replay-heading">
-        <h3 id="replay-heading">{t.research.replay}</h3>
+        <h3 id="replay-heading" className="sr-only">{t.research.replay}</h3>
         {data.heatmap.length ? (
           <>
             <Heatmap data={data} moments={moments} />
@@ -205,33 +254,52 @@ export function VideoReport({ data }: { data: VideoResearch }) {
           <p className="hint">{data.partial ? t.research.replayUnknown : t.research.noReplay}</p>
         )}
       </section>
+      </ViewPanel>
 
-      {data.tags.length > 0 && (
-        <section aria-labelledby="tags-heading">
-          <div className="section-head">
-            <h3 id="tags-heading">{t.research.tags}</h3>
-            <button type="button" className="text-button" onClick={() => void copyText(data.tags.join(', '), t.row.copied)}>
-              <Copy size={15} aria-hidden /> {t.research.copyTags}
-            </button>
-          </div>
-          <p className="tags" dir="auto">{data.tags.join(', ')}</p>
+      <ViewPanel shown={view === 'transcript'}>
+        <TranscriptSection data={data} transcript={transcript} />
+      </ViewPanel>
+      <ViewPanel shown={view === 'comments'}>
+        <CommentSection title={data.title} comments={comments} />
+      </ViewPanel>
+
+      <ViewPanel shown={view === 'tags'}>
+        {data.tags.length > 0 && (
+          <section aria-labelledby="tags-heading">
+            <div className="section-head">
+              <h3 id="tags-heading">{t.research.tags}</h3>
+              <button type="button" className="text-button" onClick={() => void copyText(data.tags.join(', '), t.row.copied)}>
+                <Copy size={15} aria-hidden /> {t.research.copyTags}
+              </button>
+            </div>
+            <p className="tags" dir="auto">{data.tags.join(', ')}</p>
+          </section>
+        )}
+        {data.description && (
+          <section aria-labelledby="description-heading">
+            <h3 id="description-heading">{t.research.description}</h3>
+            <p className="description" dir="auto">{data.description}</p>
+          </section>
+        )}
+        {!data.tags.length && !data.description && <p className="nothing">{data.partial ? r.tagsUnknown : r.noTags}</p>}
+        {(data.description || !data.partial) && <PromoSection description={data.description} />}
+      </ViewPanel>
+
+      <ViewPanel shown={view === 'audit'}>
+        <section aria-labelledby="audit-heading">
+          <h3 id="audit-heading" className="sr-only">{audit.title}</h3>
+          <p className="hint">{audit.note}</p>
+          <Findings items={found.map((id) => ({ id, fact: audit[id].fact, action: audit[id].action }))} />
+          {captions === undefined && <p className="hint">{audit.captionsUnknown}</p>}
         </section>
-      )}
+      </ViewPanel>
 
-      {data.description && (
-        <details className="explain">
-          <summary>{t.research.description}</summary>
-          <p className="description" dir="auto">{data.description}</p>
-        </details>
-      )}
-
-      {(data.description || !data.partial) && <PromoSection description={data.description} />}
-
-      <TranscriptSection data={data} transcript={transcript} />
-      <CommentSection title={data.title} comments={comments} />
-      <VideoAudit found={videoAudit(data, captions)} captions={captions} />
-      <Visibility data={data} />
-      <TitleTrial current={data} />
+      <ViewPanel shown={view === 'rank'}>
+        <Visibility data={data} />
+      </ViewPanel>
+      <ViewPanel shown={view === 'title'}>
+        <TitleTrial current={data} flat />
+      </ViewPanel>
     </article>
   )
 }
