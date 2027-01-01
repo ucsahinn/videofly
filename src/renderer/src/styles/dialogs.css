@@ -36,33 +36,57 @@
   width: 960px;
 }
 
-/* Önizlemeli pencere: ayar değişirken görüntü ekranda kalır. */
-.dialog-panes {
-  display: grid;
-  grid-template-columns: var(--panes, 420px minmax(0, 1fr));
-  gap: 24px;
-  align-items: start;
+/* Düzenleyici pencereyi neredeyse doldurur; kaydırma kendi bölmelerinde. */
+.dialog-full {
+  width: calc(100vw - 32px);
+  max-width: 1720px;
+  max-height: calc(100vh - 68px);
 }
 
-.dialog-preview {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.dialog-full .dialog-box {
+  height: calc(100vh - 70px);
+  max-height: none;
+}
+
+.dialog-full .dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialog-full .dialog-head {
+  padding-block: 8px;
+  padding-left: 18px;
+}
+
+.dialog-full .dialog-foot {
+  padding: 10px 16px;
+}
+
+.dialog-head p {
+  flex: 1;
   min-width: 0;
-  background: var(--bg);
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-@media (max-width: 760px) {
-  .dialog-panes {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.dialog-full .dialog-note {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* Alçak ve dar pencerede yapışan görüntü ayarlara yer bırakmaz. */
-@media (max-width: 760px) and (max-height: 640px) {
-  .dialog-preview {
-    position: static;
-  }
+.dialog-full .dialog-note strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dialog-full .dialog-note span {
+  font-size: 13px;
 }
 
 .dialog-box {
@@ -80,6 +104,9 @@
 }
 
 .dialog-head h2 {
+  flex: none;
+  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   font-size: 20px;
   white-space: nowrap;
@@ -118,58 +145,6 @@
 
 .hint {
   font-size: 13px;
-}
-
-/* Kaydırılsa da ne indirildiği görünür. */
-.options-hero {
-  position: sticky;
-  top: -4px;
-  z-index: 2;
-  display: flex;
-  gap: 20px;
-  margin: -4px 0 8px;
-  padding: 4px 0 12px;
-  background: var(--bg);
-}
-
-.options-hero .thumb {
-  width: 208px;
-  align-self: flex-start;
-}
-
-.options-hero > div:last-child {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.options-hero h3 {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  font-size: 18px;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.options-hero.is-loading {
-  align-items: center;
-}
-
-.options-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 28px;
-}
-
-.options-columns > div {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
 }
 
 .segmented {
@@ -211,37 +186,6 @@
   outline-offset: 2px;
 }
 
-.qualities label {
-  display: grid;
-  grid-template-columns: 18px 52px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 9px;
-  cursor: pointer;
-}
-
-.qualities label:hover {
-  background: var(--hover);
-}
-
-.qualities label:has(:checked) {
-  background: var(--selected);
-}
-
-.qualities strong {
-  font: 600 15px var(--font-title);
-}
-
-.qualities span {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
-.qualities span:last-child {
-  text-align: right;
-}
-
 .check {
   display: flex;
   align-items: center;
@@ -249,46 +193,9 @@
   padding: 0 10px;
 }
 
-.check-note {
-  padding: 0 10px;
-}
-
 .check.is-flush {
   padding: 0;
   font-weight: 600;
-}
-
-.field-line {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-weight: 600;
-}
-
-.field-line .select,
-.field-line .hint {
-  font-weight: 400;
-}
-
-.field-line.is-spread {
-  justify-content: space-between;
-  flex-wrap: nowrap;
-}
-
-.folder-line {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.folder-line bdi {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 400;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .chips {
@@ -491,8 +398,8 @@
 .picker {
   display: flex;
   flex-direction: column;
-  height: min(560px, calc(100vh - 296px));
-  min-height: 232px;
+  flex: 1;
+  min-height: 200px;
 }
 
 .picker-tools {
@@ -527,7 +434,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 60px;
+  height: 70px;
   padding: 0 10px;
   /* Yan yana seçili satırlar arasında 2px kalır. */
   border-block: 1px solid transparent;
@@ -568,8 +475,8 @@
 
 .entry img,
 .entry-blank {
-  width: 80px;
-  height: 45px;
+  width: 96px;
+  height: 54px;
   flex: none;
   object-fit: cover;
   border-radius: 6px;
@@ -594,49 +501,6 @@
   gap: 12px;
   color: var(--muted);
   font-size: 12.5px;
-}
-
-@media (max-width: 860px) {
-  .options-hero .thumb {
-    width: 128px;
-  }
-
-}
-
-/* Kısa pencerede başlık tek satıra iner. */
-@media (max-height: 820px) {
-  .options-hero:not(.is-loading) {
-    align-items: center;
-    gap: 12px;
-  }
-
-  .options-hero:not(.is-loading) .thumb {
-    width: 72px;
-    border-radius: 6px;
-    align-self: center;
-  }
-
-  .options-hero:not(.is-loading) .thumb-time {
-    display: none;
-  }
-
-  .options-hero:not(.is-loading) > div:last-child {
-    gap: 0;
-  }
-
-  .options-hero h3 {
-    display: block;
-    font-size: 15px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-}
-
-@media (max-width: 699px) {
-  .options-columns {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
 }
 
 @media (max-width: 520px) {
@@ -672,19 +536,23 @@
   }
 }
 
-/* Açık tema: beyaz diyalog; seçili kalite zemin yerine çerçeveyle ayrılır. */
-:root[data-theme='light'] .dialog,
-:root[data-theme='light'] .dialog-preview,
-:root[data-theme='light'] .options-hero {
+.dialog-message[role='alert'] p:first-child {
+  font-weight: 600;
+}
+
+.dialog .update-notes.update-ask {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+/* Açık tema: beyaz diyalog. */
+:root[data-theme='light'] .dialog {
   background: #fff;
 }
 
 :root[data-theme='light'] .segmented {
   background: var(--bg);
-}
-
-:root[data-theme='light'] .qualities label:has(:checked) {
-  box-shadow: inset 0 0 0 1.5px var(--focus);
 }
 
 /* Toplu seçim */
@@ -918,8 +786,7 @@
   }
 
   .picker {
-    height: calc(100vh - 280px);
-    min-height: 160px;
+    min-height: 150px;
   }
 
   .picker-quick {

@@ -9,11 +9,15 @@ import { COVER_TYPES } from '../lib/insights'
 import { createSequencer, fileName } from '../lib/research'
 import { showResearchStart } from '../store/research'
 import { useStore } from '../store/store'
+import { Tiles } from './Tiles'
+import './tiles.css'
 import './cover.css'
 
 const close = () => useStore.setState({ dialog: null })
 /** Kaydırıcı sürüklenirken her adımda kare istenmez. */
 const FRAME_DELAY = 250
+/** Şeritteki kare sayısı; her biri ayrı istek olduğu için az. */
+const STRIP = 8
 
 export function CoverDialog({ id }: { id?: string }) {
   const t = useT()
@@ -42,6 +46,8 @@ export function CoverDialog({ id }: { id?: string }) {
     setPlace((old) => ({ ...old, ...patch }))
   }
   const canvas = useRef<HTMLCanvasElement>(null)
+  const [mini, setMini] = useState<string>()
+  const [strip, setStrip] = useState<{ at: number; src: string }[]>([])
   const [next] = useState(createSequencer)
   const set = (patch: Partial<CoverText>) => {
     setSaved(undefined)
@@ -57,6 +63,23 @@ export function CoverDialog({ id }: { id?: string }) {
       .editInfo(id)
       .then((r) => alive && r.ok && setDuration(r.value.duration))
       .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [id, duration])
+
+  // Şerit kareleri sırayla istenir: aynı anda sekiz ffmpeg açılmaz. Alınamayan an şeritte yer almaz.
+  useEffect(() => {
+    if (!id || !duration) return
+    let alive = true
+    setStrip([])
+    void (async () => {
+      for (const each of new Set(Array.from({ length: STRIP }, (_, i) => Math.floor(((i + 0.5) * duration) / STRIP)))) {
+        const r = await api().videoFrame(id, each).catch(() => null)
+        if (!alive) return
+        if (r?.ok) setStrip((old) => [...old, { at: each, src: r.value }])
+      }
+    })()
     return () => {
       alive = false
     }
@@ -98,13 +121,23 @@ export function CoverDialog({ id }: { id?: string }) {
   useEffect(() => {
     const context = canvas.current?.getContext('2d')
     if (!context) return
-    if (!image) return context.clearRect(0, 0, COVER_W, COVER_H)
+    if (!image) {
+      setMini(undefined)
+      return context.clearRect(0, 0, COVER_W, COVER_H)
+    }
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font-title').trim() || 'sans-serif'
     const draw = () => {
       drawCover(context, image, text, font)
-      if (!logo) return
-      const at = layerRect(logo.width, logo.height, place)
-      context.drawImage(logo, at.x, at.y, at.width, at.height)
+      if (logo) {
+        const at = layerRect(logo.width, logo.height, place)
+        context.drawImage(logo, at.x, at.y, at.width, at.height)
+      }
+      // Küçük önizleme: YouTube'daki boyutun iki katı, keskin ekranda da net.
+      const small = document.createElement('canvas')
+      small.width = 336
+      small.height = 189
+      small.getContext('2d')?.drawImage(context.canvas, 0, 0, small.width, small.height)
+      setMini(small.toDataURL('image/jpeg', 0.85))
     }
     draw()
     // Başlık yazı tipi ilk çizimden sonra yüklenebilir.
@@ -202,23 +235,16 @@ export function CoverDialog({ id }: { id?: string }) {
     useStore.setState({ view: 'research' })
   }
 
-  const radios = <V extends string>(name: string, legend: string, values: Record<V, string>, value: V, onChange: (next: V) => void) => (
-    <fieldset className="cover-radios">
-      <legend>{legend}</legend>
-      {(Object.keys(values) as V[]).map((key) => (
-        <label key={key} className="check">
-          <input type="radio" name={name} checked={value === key} onChange={() => onChange(key)} />
-          <span>{values[key]}</span>
-        </label>
-      ))}
-    </fieldset>
-  )
-  const colours = Object.fromEntries((Object.keys(COLOURS) as Colour[]).map((k) => [k, c.colours[k]])) as Record<Colour, string>
+  const pickMoment = (value: number) => {
+    setSaved(undefined)
+    setAt(value)
+  }
 
   return (
     <Dialog
       title={c.title}
-      size="wide"
+      subtitle={item?.title}
+      size="full"
       onClose={close}
       footer={
         <>
@@ -230,23 +256,36 @@ export function CoverDialog({ id }: { id?: string }) {
         </>
       }
     >
-      <div className="dialog-panes cover-panes">
-        <div className="dialog-preview">
-          <canvas
-            ref={canvas}
-            className="cover-canvas"
-            width={COVER_W}
-            height={COVER_H}
-            role="img"
-            aria-label={logo ? `${c.preview}. ${c.layer.keys}` : c.preview}
-            tabIndex={logo ? 0 : undefined}
-            onKeyDown={nudge}
-          />
+      <div className="studio">
+        <div className="studio-stage">
+          <div className="cover-screen">
+            <canvas
+              ref={canvas}
+              className="cover-canvas"
+              width={COVER_W}
+              height={COVER_H}
+              role="img"
+              aria-label={logo ? `${c.preview}. ${c.layer.keys}` : c.preview}
+              tabIndex={logo ? 0 : undefined}
+              onKeyDown={nudge}
+            />
+          </div>
           {id && !local && duration !== undefined && (
-            <label className="cover-field">
-              <span>{c.moment(formatDuration(at))}</span>
-              <input type="range" min={0} max={Math.max(0, Math.floor(duration) - 1)} value={at} aria-valuetext={formatDuration(at)} onChange={(e) => { setSaved(undefined); setAt(Number(e.target.value)) }} />
-            </label>
+            <>
+              {strip.length > 0 && (
+                <div className="cover-strip" role="group" aria-label={c.frames}>
+                  {strip.map((frame) => (
+                    <button key={frame.at} type="button" aria-pressed={at === frame.at} aria-label={c.moment(formatDuration(frame.at))} onClick={() => pickMoment(frame.at)}>
+                      <img src={frame.src} alt="" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="cover-moment">
+                <span>{c.moment(formatDuration(at))}</span>
+                <input type="range" min={0} max={Math.max(0, Math.floor(duration) - 1)} value={at} aria-valuetext={formatDuration(at)} onChange={(e) => pickMoment(Number(e.target.value))} />
+              </label>
+            </>
           )}
           <FilePick
             label={id ? c.fileInstead : c.file}
@@ -255,30 +294,42 @@ export function CoverDialog({ id }: { id?: string }) {
             onPick={(file) => void choose(file)}
           />
         </div>
-        <div className="cover-side">
+        <div className="studio-side">
+          {mini && (
+            <figure className="cover-youtube">
+              <figcaption>{c.realSize}</figcaption>
+              <div>
+                <span>
+                  <img src={mini} width={168} height={94} alt="" />
+                  {!!duration && <small>{formatDuration(Math.floor(duration))}</small>}
+                </span>
+                {item && <p dir="auto">{item.title}</p>}
+              </div>
+            </figure>
+          )}
           {text.lines.map((line, i) => (
             <label key={i} className="cover-field">
               <span>{c.line(i + 1)}</span>
               <input className="input" type="text" maxLength={60} value={line} dir="auto" autoComplete="off" onChange={(e) => set({ lines: text.lines.map((l, j) => (j === i ? e.target.value : l)) })} />
             </label>
           ))}
-          <div className="cover-options">
-            <fieldset className="cover-radios">
-              <legend>{c.position}</legend>
-              <div className="cover-grid">
-                {c.positions.map((name, i) => (
-                  <input key={name} type="radio" name="cover-position" aria-label={name} title={name} checked={text.position === i} onChange={() => set({ position: i as Position })} />
-                ))}
-              </div>
-            </fieldset>
-            <div className="cover-looks">
-              {radios('cover-colour', c.colour, colours, text.colour, (colour) => set({ colour }))}
-              {radios('cover-style', c.style, c.styles, text.style, (style) => set({ style }))}
-            </div>
-          </div>
           <label className="cover-field">
             <span>{c.size}</span>
             <input type="range" min={60} max={200} step={5} value={text.size} onChange={(e) => set({ size: Number(e.target.value) })} />
+          </label>
+          <fieldset className="cover-place">
+            <legend>{c.position}</legend>
+            <div className="cover-grid">
+              {c.positions.map((name, i) => (
+                <input key={name} type="radio" name="cover-position" aria-label={name} title={name} checked={text.position === i} onChange={() => set({ position: i as Position })} />
+              ))}
+            </div>
+          </fieldset>
+          <Tiles name="cover-colour" legend={c.colour} values={Object.keys(COLOURS) as Colour[]} value={text.colour} label={(v) => c.colours[v]} onChange={(colour) => set({ colour })} art={(v) => <span className="cover-swatch" style={{ background: COLOURS[v] }} />} />
+          <Tiles name="cover-style" legend={c.style} values={['outline', 'band'] as const} value={text.style} label={(v) => c.styles[v]} onChange={(style) => set({ style })} art={(v) => <span className="cover-sample" data-style={v}>Aa</span>} />
+          <label className="check cover-mirror">
+            <input type="checkbox" checked={text.mirror} onChange={(e) => set({ mirror: e.target.checked })} />
+            <span>{c.mirror}</span>
           </label>
           <details className="cover-layer">
             <summary>{c.layer.title}</summary>
@@ -301,13 +352,9 @@ export function CoverDialog({ id }: { id?: string }) {
               </>
             )}
           </details>
-          <label className="check">
-            <input type="checkbox" checked={text.mirror} onChange={(e) => set({ mirror: e.target.checked })} />
-            <span>{c.mirror}</span>
-          </label>
-          <div className="cover-style">
-            <button type="button" className="text-button" onClick={keepStyle}>{c.keep.save}</button>
-            <button type="button" className="text-button" onClick={applyStyle}>{c.keep.apply}</button>
+          <div className="cover-keep">
+            <button type="button" className="button is-small" onClick={keepStyle}>{c.keep.save}</button>
+            <button type="button" className="button is-small" onClick={applyStyle}>{c.keep.apply}</button>
             <p className="hint" role={styleNote === 'failed' ? 'alert' : 'status'}>{styleNote ? c.keep[styleNote] : c.keep.note}</p>
           </div>
         </div>

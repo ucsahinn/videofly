@@ -8,7 +8,9 @@ interface Props {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
-  size?: 'small' | 'medium' | 'large' | 'wide'
+  size?: 'small' | 'medium' | 'large' | 'wide' | 'full'
+  /** Başlığın yanında hangi dosyayla uğraşıldığı. */
+  subtitle?: string
 }
 
 /** İletişim kutusu açıkken erişilemeyen her şey; pencere düğmeleri ve bildirimler açık kalır. */
@@ -38,7 +40,7 @@ function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {
   ring[at < 0 ? (event.shiftKey ? ring.length - 1 : 0) : (at + step + ring.length) % ring.length]!.focus()
 }
 
-export function Dialog({ title, onClose, children, footer, size = 'medium' }: Props) {
+export function Dialog({ title, onClose, children, footer, size = 'medium', subtitle }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const t = useT()
@@ -87,6 +89,7 @@ export function Dialog({ title, onClose, children, footer, size = 'medium' }: Pr
         <div className="dialog-box">
           <header className="dialog-head">
             <h2 id={heading}>{title}</h2>
+            {subtitle && <p dir="auto">{subtitle}</p>}
             <button type="button" className="icon-button" aria-label={t.options.close} onClick={onClose}>
               <X size={18} />
             </button>

@@ -705,7 +705,7 @@ export const tr = {
     captionSize: 'Yazı boyu', captionSizes: { s: 'Küçük', m: 'Orta', l: 'Büyük' },
     captionPlace: 'Yazının yeri', captionPlaces: { bottom: 'Altta', middle: 'Ortada', top: 'Üstte' },
     gap: 'En kısa sessizlik', gapDefault: 'Varsayılan', gapValue: (n: string) => `${n} saniye`,
-    sections: { range: 'Kesit ve bölümler', captions: 'Altyazı', sound: 'Ses' }, blurNote: 'Yaklaşık görünüm.', discard: 'Düzeltmeleri sil', framePlain: 'Videodan bir kare', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
+    blurNote: 'Yaklaşık görünüm.', discard: 'Düzeltmeleri sil', framePlain: 'Videodan bir kare', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
     review: 'Yazıyı gözden geçir', reviewing: 'Konuşma okunuyor…', reviewFailed: 'Yazı çıkarılamadı. Yeniden deneyin.', reviewCancel: 'Okumayı durdur',
     reviewNote: 'Yanlış duyulan sözcükleri düzeltin. Boş bıraktığınız cümle yazılmaz.', sentence: (time: string) => `${time} anındaki cümle`,
     reviewEmpty: 'Tüm cümleler boş. En az bir cümle yazın ya da altyazıyı kapatın.',

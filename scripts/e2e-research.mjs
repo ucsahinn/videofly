@@ -35,12 +35,14 @@ try {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   page.on('pageerror', (e) => errors.push(String(e)))
   const button = (name) => page.getByRole('button', { name, exact: true })
+  // Sol menü: inen varken düğmenin adına sayı eklenir, başlığı değişmez.
+  const menu = (name) => page.locator('.sidebar').getByTitle(name, { exact: true })
   const search = async (text) => {
     await page.locator('#research-field').fill(text)
     await button('Araştır').last().click()
   }
 
-  await button('Araştır').first().click()
+  await menu('Keşfet').click()
   await page.getByText('Bugün yükselen aramalar').waitFor()
   step('trendler')
 
@@ -116,7 +118,7 @@ try {
   assert.equal(item?.status, 'done', JSON.stringify(item))
   assert.ok(item.thenDone, 'düzenleme sonuçlanmadı')
   step('kesit indi ve düzenlendi', JSON.stringify(item.media))
-  await button('İndirilenler').first().click()
+  await menu('İndirilenler').click()
   await page.getByText('Dosya hazır', { exact: true }).waitFor()
   await shot('6-bitti')
   const made = (await readdir(folder, { recursive: true })).find((n) => n.endsWith('(dikey).mp4'))
@@ -126,8 +128,7 @@ try {
   step('dikey dosya', `${item.warnings?.length ? `uyarı ${JSON.stringify(item.warnings)} ` : ''}${probe.replace(/\s+/g, ' ')}`)
   if (process.env.SHOTS) execFileSync(join(root, 'resources/bin/ffmpeg.exe'), ['-y', '-v', 'error', '-ss', '5', '-i', join(folder, made), '-frames:v', '1', join(process.env.SHOTS, '7-kare.png')])
 
-  await button('Araştır').first().click()
-  await button('Araştırmayı temizle').click()
+  await menu('Keşfet').click()
   await page.getByRole('heading', { name: 'İzlenen kanallar' }).waitFor()
   await shot('9-izlenen')
   assert.deepEqual(errors, [])

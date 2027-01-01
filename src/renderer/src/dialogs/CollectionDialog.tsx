@@ -15,6 +15,7 @@ import { AUDIO_FORMATS, audioLabel, qualityChoices, qualityLabel } from '../lib/
 import { add, dict, reportAdd, toast, whenChoosable } from '../store/actions'
 import { useStore } from '../store/store'
 import { AnalysisFailure } from './AnalysisFailure'
+import './collection.css'
 
 const close = () => useStore.setState({ dialog: null })
 
@@ -177,10 +178,18 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
 
   const duration = sum.seconds ? (sum.partial ? t.collection.atLeast : t.collection.total)(formatTotal(sum.seconds, lang)) : ''
 
+  // Başlık bandı listenin bütününü anlatır; bilinmeyen süre yazılmaz.
+  const whole = useMemo(() => totals(analysis.entries), [analysis])
+  const wholeFacts = [
+    whole.videos ? (kind === 'channel' ? t.collection.channel : t.collection.playlist)(whole.videos) : '',
+    whole.seconds ? (whole.partial ? t.collection.atLeast : t.collection.total)(formatTotal(whole.seconds, lang)) : ''
+  ].filter(Boolean)
+  const cover = analysis.entries.find((e) => e.thumb)?.thumb
+
   return (
     <Dialog
       title={analysis.title}
-      size="large"
+      size="wide"
       onClose={close}
       footer={
         <div className="picker-foot">
@@ -236,6 +245,15 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
       }
     >
       <div className="picker">
+        <div className="picker-head">
+          <span className="picker-cover">
+            <Still src={cover} fallback={<span className="entry-blank"><ListVideo size={22} aria-hidden /></span>} />
+          </span>
+          <p>
+            {analysis.author && analysis.author !== analysis.title && <bdi>{analysis.author}</bdi>}
+            {wholeFacts.map((fact) => <span key={fact}>{fact}</span>)}
+          </p>
+        </div>
         {sections.length > 0 && (
           <div className="section-bar">
             <div
@@ -308,6 +326,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
           label={section ? t.collection.sections[section] : analysis.title}
           shorts={section === 'shorts'}
           entries={shown}
+          kind={kind}
           picked={picked}
           resetKey={`${query} ${sort}`}
           onChange={setPicked}
@@ -318,13 +337,14 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
 }
 
 const GAP = 8
-const LIST_ROW = 60
+const LIST_ROW = 70
 /** Dikey karenin altındaki iki satırlık başlık. */
 const CAPTION = 40
 
 interface EntriesProps {
   label: string
   shorts: boolean
+  kind: CollectionAnalysis['kind']
   entries: CollectionEntry[]
   picked: ReadonlySet<string>
   resetKey: string
@@ -332,7 +352,7 @@ interface EntriesProps {
 }
 
 /** Sanal liste; Shorts için dikey kareli ızgara. Aynı seçim kuralları ikisinde de geçerli. */
-function Entries({ label, shorts, entries, picked, resetKey, onChange }: EntriesProps) {
+function Entries({ label, shorts, kind, entries, picked, resetKey, onChange }: EntriesProps) {
   const t = useT()
   const lang = useLang()
   const [active, setActive] = useState(0)
@@ -421,8 +441,9 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
           const index = first + i
           const on = picked.has(entry.id)
           const isList = sectionOf(entry) === 'playlists'
+          const length = !isList && entry.duration !== undefined ? formatDuration(entry.duration) : ''
           const facts = [
-            !isList && entry.duration !== undefined ? formatDuration(entry.duration) : '',
+            !shorts && kind === 'playlist' ? (entry.author ?? '') : '',
             isList && entry.count !== undefined ? t.collection.listCount(entry.count) : '',
             !shorts && entry.views !== undefined ? t.collection.views(new Intl.NumberFormat(lang, { notation: 'compact', maximumFractionDigits: 1 }).format(entry.views)) : ''
           ].filter(Boolean)
@@ -452,7 +473,7 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
                   <span className="short-still">
                     <Still src={entry.thumb} fallback={<span className="entry-blank" />} />
                     <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
-                    {!!facts.length && <span className="thumb-time">{facts[0]}</span>}
+                    {!!(length || facts.length) && <span className="thumb-time">{length || facts[0]}</span>}
                     {entry.alreadyDownloaded && <span className="thumb-time short-have" aria-hidden title={t.collection.downloaded}>{t.collection.saved}</span>}
                   </span>
                   {isUnnamed(entry.title, entry.url, entry.id) ? <span className="entry-unnamed">{t.collection.unnamed}</span> : <bdi>{entry.title}</bdi>}
@@ -461,7 +482,10 @@ function Entries({ label, shorts, entries, picked, resetKey, onChange }: Entries
               ) : (
                 <>
                   <span className="entry-box">{on && <Check size={14} strokeWidth={3} />}</span>
-                  <Still src={entry.thumb} width={80} height={45} fallback={<span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>} />
+                  <span className="entry-still">
+                    <Still src={entry.thumb} width={96} height={54} fallback={<span className="entry-blank">{isList && <ListVideo size={18} aria-hidden />}</span>} />
+                    {length && <span className="thumb-time">{length}</span>}
+                  </span>
                   <span className="entry-text">
                     {isUnnamed(entry.title, entry.url, entry.id) ? <span className="entry-unnamed">{t.collection.unnamed}</span> : <bdi>{entry.title}</bdi>}
                     <small>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Clip, Preset, Quality, Result, VideoAnalysis, VideoOption } from '@shared/types'
 import { api } from '../api'
-import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
 import { Thumb } from '../components/Thumb'
 import { siteName, useLang, useT } from '../i18n'
@@ -14,6 +13,9 @@ import { useStore, type Dialog as DialogState } from '../store/store'
 import { AnalysisFailure } from './AnalysisFailure'
 import { ClipRange } from './ClipRange'
 import { LanguagePicker } from './LanguagePicker'
+import { Tiles } from './Tiles'
+import './tiles.css'
+import './options.css'
 
 type Request = Extract<DialogState, { type: 'options' }>
 const close = () => useStore.setState({ dialog: null })
@@ -54,7 +56,7 @@ export function OptionsDialog({ request }: { request: Request }) {
       onClose={close}
       footer={<button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>}
     >
-      <div className="options-hero is-loading" role="status">
+      <div className="opt-loading" role="status">
         <Thumb state="busy" />
         <p>{t.options.loading}</p>
       </div>
@@ -126,6 +128,13 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
     }
   }
 
+  // Katlı bölümde neyin seçili olduğu kapalıyken de okunur.
+  const extras = preset.kind === 'video' && [
+    chosenSubs.length ? t.options.subCount(chosenSubs.length) : '',
+    preset.audioLangs.length && analysis.audioTracks.length ? t.options.dubCount(preset.audioLangs.length) : '',
+    preset.compat === 'universal' ? t.options.compatible : ''
+  ].filter(Boolean).join(', ')
+
   return (
     <Dialog
       title={t.options.title}
@@ -139,30 +148,30 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
         </>
       }
     >
-      <div className="options-hero">
-        <Thumb src={analysis.thumb} state="done" range={clip && duration ? [clip.start / duration, clip.end / duration] : undefined}>
-          {analysis.duration !== undefined && <span className="thumb-time">{formatDuration(analysis.duration)}</span>}
-        </Thumb>
-        <div>
-          <h3 dir="auto">{analysis.title}</h3>
-          <p className="row-meta">
-            {analysis.author && <span>{analysis.author}</span>}
-            <span>{siteName(analysis.site)}</span>
-          </p>
-          {analysis.isLive && <p className="hint">{t.options.live}</p>}
-          {analysis.listUrl && (
-            <p className="hint">
-              {t.options.partOfList}{' '}
-              <button type="button" className="text-button is-accent" onClick={() => useStore.setState({ dialog: { type: 'options', url: analysis.listUrl ?? analysis.url } })}>
-                {t.options.showList}
-              </button>
+      <div className="opt">
+        <div className="opt-video">
+          <Thumb src={analysis.thumb} state="done" range={clip && duration ? [clip.start / duration, clip.end / duration] : undefined}>
+            {analysis.duration !== undefined && <span className="thumb-time">{formatDuration(analysis.duration)}</span>}
+          </Thumb>
+          <div>
+            <h3 dir="auto">{analysis.title}</h3>
+            <p className="row-meta">
+              {analysis.author && <span>{analysis.author}</span>}
+              <span>{siteName(analysis.site)}</span>
             </p>
-          )}
+            {analysis.isLive && <p className="hint">{t.options.live}</p>}
+            {analysis.listUrl && (
+              <p className="hint">
+                {t.options.partOfList}{' '}
+                <button type="button" className="text-button is-accent" onClick={() => useStore.setState({ dialog: { type: 'options', url: analysis.listUrl ?? analysis.url } })}>
+                  {t.options.showList}
+                </button>
+              </p>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className="options-columns">
-        <div>
+        <div className="opt-choices">
           <fieldset className="segmented">
             <legend className="sr-only">{t.options.kind}</legend>
             {(['video', 'audio'] as const).map((kind) => (
@@ -174,36 +183,30 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
           </fieldset>
 
           {preset.kind === 'video' ? (
-            <>
-              <fieldset className="qualities">
-                <legend>{t.options.quality}</legend>
+            <fieldset className="tiles opt-qualities">
+              <legend>{t.options.quality}</legend>
+              <div>
                 {qualities.map(({ option, quality }, i) => (
-                  <label key={option.height}>
+                  <label key={option.height} className="tile">
                     <input type="radio" name="quality" checked={picked === i} onChange={() => set({ quality })} />
-                    <strong>{heightLabel(option.height)}</strong>
-                    <span>{[option.fps ? `${Math.round(option.fps)} fps` : '', option.hdr ? 'HDR' : '', codecLabel(option.codec)].filter(Boolean).join(', ')}</span>
-                    <span>{option.bytes ? sizeText(option.bytes) : ''}</span>
+                    <span className="tile-face">
+                      <strong>{heightLabel(option.height)}</strong>
+                      <small>{[option.fps ? `${Math.round(option.fps)} fps` : '', option.hdr ? 'HDR' : '', codecLabel(option.codec)].filter(Boolean).join(', ')}</small>
+                      {!!option.bytes && <small className="opt-size">{sizeText(option.bytes)}</small>}
+                    </span>
                   </label>
                 ))}
-              </fieldset>
-              <label className="check">
-                <input type="checkbox" checked={preset.compat === 'universal'} onChange={(e) => set({ compat: e.target.checked ? 'universal' : 'max' })} />
-                <span>{t.options.universal}</span>
-              </label>
-              {preset.compat === 'universal' && <p className="hint check-note" role="status">{t.options.universalNote}</p>}
-            </>
+              </div>
+            </fieldset>
           ) : (
-            <div className="field-line">
-              <span>{t.options.audioFormat}</span>
-              <Select label={t.options.audioFormat} value={preset.audioFormat} options={AUDIO_FORMATS.map((f) => ({ value: f, label: audioLabel(f, lang) }))} onChange={(audioFormat) => set({ audioFormat })} />
-              {!!analysis.audioBytes && <span className="hint">{sizeText(analysis.audioBytes)}</span>}
-            </div>
+            <>
+              <Tiles name="audio-format" legend={t.options.audioFormat} values={AUDIO_FORMATS} value={preset.audioFormat} label={(f) => audioLabel(f, lang)} onChange={(audioFormat) => set({ audioFormat })} />
+              {!!analysis.audioBytes && <p className="hint">{sizeText(analysis.audioBytes)}</p>}
+            </>
           )}
-        </div>
 
-        <div>
           {!!analysis.duration && !analysis.isLive && (
-            <div>
+            <div className="opt-box">
               <label className="check is-flush">
                 <input type="checkbox" checked={!!clip} onChange={(e) => setClip(e.target.checked ? { start: 0, end: Math.round(analysis.duration ?? 0) } : null)} />
                 <span>{t.options.clip}</span>
@@ -211,14 +214,31 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
               {clip && <ClipRange duration={Math.round(analysis.duration)} clip={clip} onChange={setClip} />}
             </div>
           )}
-          {preset.kind === 'video' && analysis.subtitles.length > 0 && (
-            <LanguagePicker title={t.options.subtitles} options={analysis.subtitles} selected={chosenSubs} onToggle={toggleSub} preferred={settings.preset.subtitles.langs} originals={originals} human />
+
+          {preset.kind === 'video' && (
+            <details className="opt-box opt-more">
+              <summary>
+                <span>{t.options.more}</span>
+                {extras && <small>{extras}</small>}
+              </summary>
+              <div>
+                <label className="check">
+                  <input type="checkbox" checked={preset.compat === 'universal'} onChange={(e) => set({ compat: e.target.checked ? 'universal' : 'max' })} />
+                  <span>{t.options.universal}</span>
+                </label>
+                {preset.compat === 'universal' && <p className="hint" role="status">{t.options.universalNote}</p>}
+                {analysis.subtitles.length > 0 && (
+                  <LanguagePicker title={t.options.subtitles} options={analysis.subtitles} selected={chosenSubs} onToggle={toggleSub} preferred={settings.preset.subtitles.langs} originals={originals} human />
+                )}
+                {analysis.audioTracks.length > 0 && (
+                  <LanguagePicker title={t.options.dubs} options={analysis.audioTracks} selected={preset.audioLangs} onToggle={toggleDub} preferred={settings.preset.audioLangs} originals={originals} hint={t.options.dubsHint} />
+                )}
+              </div>
+            </details>
           )}
-          {preset.kind === 'video' && analysis.audioTracks.length > 0 && (
-            <LanguagePicker title={t.options.dubs} options={analysis.audioTracks} selected={preset.audioLangs} onToggle={toggleDub} preferred={settings.preset.audioLangs} originals={originals} hint={t.options.dubsHint} />
-          )}
-          <div className="field-line is-spread">
-            <span className="folder-line">
+
+          <div className="opt-folder">
+            <span>
               {t.options.folder}
               <bdi>{folder}</bdi>
             </span>

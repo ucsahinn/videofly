@@ -694,7 +694,7 @@ export const en: Dict = {
     captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
     captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },
     gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} seconds`,
-    sections: { range: 'Range and chapters', captions: 'Captions', sound: 'Sound' }, blurNote: 'Approximate view.', discard: 'Discard changes', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
+    blurNote: 'Approximate view.', discard: 'Discard changes', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
     review: 'Review the text', reviewing: 'Reading the speech…', reviewFailed: 'Could not get the text. Try again.', reviewCancel: 'Stop reading',
     reviewNote: 'Correct the words heard wrong. A sentence you leave empty is not written.', sentence: (time: string) => `Sentence at ${time}`,
     reviewEmpty: 'Every sentence is empty. Write at least one or turn subtitles off.',
