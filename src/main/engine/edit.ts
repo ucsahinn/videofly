@@ -32,7 +32,10 @@ export interface SourceInfo {
     /** "30000/1001" biçiminde. */
     rate: string; fps: number
     hdr?: 'smpte2084' | 'arib-std-b67'
+    codec?: string
   }
+  /** Bütün ses akışlarının codec'leri. */
+  audioCodecs?: string[]
   /** Metin altyazı akışları; index altyazılar arasındaki sıradır (0:s:index). */
   subtitles: { index: number; lang?: string }[]
   chapters: Chapter[]
@@ -68,13 +71,15 @@ export function parseSource(json: string, file: string): SourceInfo {
       width, height,
       rate: usable ? stream.avg_frame_rate! : (media.fps ?? 0) > 60 ? '60' : '30',
       fps: usable ? media.fps! : (media.fps ?? 0) > 60 ? 60 : 30,
-      hdr: stream.color_transfer === 'smpte2084' || stream.color_transfer === 'arib-std-b67' ? stream.color_transfer : undefined
+      hdr: stream.color_transfer === 'smpte2084' || stream.color_transfer === 'arib-std-b67' ? stream.color_transfer : undefined,
+      codec: stream.codec_name
     }
   }
   return {
     duration: media.duration ?? 0,
     hasAudio: streams.some((s) => s.codec_type === 'audio'),
     video,
+    audioCodecs: streams.filter((s) => s.codec_type === 'audio').map((s) => s.codec_name ?? ''),
     subtitles: streams
       .filter((s) => s.codec_type === 'subtitle')
       .map((s, index) => ({ index, lang: s.tags?.language, codec: s.codec_name ?? '' }))
@@ -320,14 +325,31 @@ export interface Plan {
   subtitle?: string
   captionLook?: EditRequest['captionLook']
   /** İş klasöründeki açılış başlığı ASS'i; bottom: kapladığı yükseklik (görüntüye oranla). */
-  headline?: { file: string; bottom: number }
+  headline?: { file: string; bottom: number; /** Parçanın yeni dosyadaki başlangıcı. */ offset?: number }
   /** Sessizlik kesiminde korunacak aralıklar (kesit zamanında). */
   keep?: Range[]
   loudness?: boolean
+  denoise?: boolean
+  /** Sonradan birleştirilecek ara parçanın süresi: görüntü ve ses tam bu kadar, ses kayıpsız. */
+  segment?: number
 }
 
+/** Ses akışının sonundaki işlemler. Gürültü azaltma ılımlı: uğultu 80 Hz altından atılır, konuşma bandına az dokunulur. */
+function soundSteps(plan: Pick<Plan, 'denoise' | 'loudness'>): string[] {
+  return [
+    ...(plan.denoise ? ['highpass=f=80', 'afftdn=nr=12:nf=-40:tn=1'] : []),
+    // loudnorm 192 kHz verir: geri indirilir.
+    ...(plan.loudness ? ['loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'] : [])
+  ]
+}
+
+const GIF_STEPS = [
+  `trim=duration=${GIF_SECONDS},fps=${GIF_FPS},scale='min(${GIF_WIDTH},iw)':-2:flags=lanczos`,
+  'split[sample][draw];[sample]palettegen=stats_mode=diff[palette];[draw][palette]paletteuse=dither=bayer:bayer_scale=3'
+]
+
 export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
-  const { source, format, keep } = plan
+  const { source, format, keep, segment } = plan
   const chains: string[] = []
   const maps: string[] = []
 
@@ -335,7 +357,7 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
     const video = source.video
     const steps: string[] = []
     // Kesimde kareler sabit aralıklı olmalı; gif zaten seyreltilir.
-    if (keep) steps.push(`fps=${video.rate}:start_time=0`)
+    if (keep || segment !== undefined) steps.push(`fps=${video.rate}:start_time=0`)
     if (video.hdr) steps.push(toneFilter(video.hdr))
     steps.push("scale='trunc(iw*sar/2)*2':'trunc(ih/2)*2',setsar=1")
     if (plan.vertical) steps.push(verticalFilter(plan.vertical))
@@ -346,13 +368,15 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
     }
     if (keep) steps.push(`select='${selectExpr(keep, 0.25 / video.fps)}',setpts=N/FRAME_RATE/TB`)
     // Kesimden sonra: zamanlar çıktınınkidir, başlık gerçekten ilk saniyelerde görünür.
-    if (plan.headline) steps.push(`subtitles=f=${plan.headline.file}`)
-    if (format === 'gif') {
-      steps.push(
-        `trim=duration=${GIF_SECONDS},fps=${GIF_FPS},scale='min(${GIF_WIDTH},iw)':-2:flags=lanczos`,
-        'split[sample][draw];[sample]palettegen=stats_mode=diff[palette];[draw][palette]paletteuse=dither=bayer:bayer_scale=3'
-      )
-    } else steps.push('format=yuv420p')
+    if (plan.headline) {
+      const { file, offset = 0 } = plan.headline
+      const burn = `subtitles=f=${file}`
+      steps.push(offset > 0 ? `setpts=PTS+${offset.toFixed(3)}/TB,${burn},setpts=PTS-${offset.toFixed(3)}/TB` : burn)
+    }
+    // Birleşimde ses kaymasın: kısa kalan son kare uzatılır.
+    if (segment !== undefined) steps.push(`tpad=stop_mode=clone:stop_duration=1,trim=duration=${segment.toFixed(4)}`)
+    if (format === 'gif') steps.push(...GIF_STEPS)
+    else steps.push('format=yuv420p')
     chains.push(`[0:V:0]${steps.join(',')}[v]`)
     maps.push('-map', '[v]')
   }
@@ -360,8 +384,11 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
   if (format !== 'gif' && source.hasAudio) {
     const steps = [SYNC]
     if (keep) steps.push(`asetnsamples=n=${CHUNK}:p=0,aselect='${selectExpr(keep, CHUNK / 96_000)}',asetpts=N/SR/TB`)
-    // loudnorm 192 kHz verir: geri indirilir.
-    if (plan.loudness) steps.push('loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000')
+    if (segment !== undefined) {
+      const samples = Math.round(segment * 48_000)
+      steps.push(`apad=whole_len=${samples},atrim=end_sample=${samples}`)
+    }
+    steps.push(...soundSteps(plan))
     chains.push(`[0:a:0]${steps.join(',')}[a]`)
     maps.push('-map', '[a]')
   }
@@ -375,19 +402,73 @@ export function inputArgs(input: string, clip?: Range): string[] {
   ]
 }
 
+const AAC = [
+  // fast: varsayılan yöntem, sessiz bölümlü mono seste 192k ile hiç bitmeyebiliyor (ölçüldü: 12 kaynağın 8'i).
+  '-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-movflags', '+faststart'
+]
+const MP3 = ['-c:a', 'libmp3lame', '-q:a', '2']
+const REPORT = ['-n', '-v', 'error', '-nostats', '-progress', 'pipe:1']
+
 /** graphFile: süzgeç dosyadan okunur (çok aralıklı kesim komut satırına sığmaz). */
 export function encodeArgs(plan: Plan, graphFile: string, maps: string[]): string[] {
+  const sound = plan.segment !== undefined ? ['-c:a', 'pcm_s16le'] : AAC
   const codec = plan.format === 'mp3'
-    ? ['-c:a', 'libmp3lame', '-q:a', '2']
+    ? (plan.segment !== undefined ? sound : MP3)
     : plan.format === 'gif'
       ? ['-loop', '0']
       : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
           ...(plan.source.video?.hdr ? ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'] : []),
-          // fast: varsayılan yöntem, sessiz bölümlü mono seste 192k ile hiç bitmeyebiliyor (ölçüldü: 12 kaynağın 8'i).
-          '-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-movflags', '+faststart']
+          ...sound]
   return [
-    '-n', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...inputArgs(plan.input, plan.clip),
+    ...REPORT, ...inputArgs(plan.input, plan.clip),
     '-/filter_complex', graphFile, ...maps, '-map_metadata', '0', '-map_chapters', '-1', ...codec, plan.output
+  ]
+}
+
+// ---- birleştirme ve kayıpsız kesme ----
+
+/** Ara parçaların birleşimi: görüntü kopyalanır, ses (ve gif) burada bir kez işlenir. */
+export function joinGraph(plan: Plan): { graph: string; maps: string[] } {
+  if (plan.format === 'gif') return { graph: `[0:V:0]${GIF_STEPS.join(',')}[v]`, maps: ['-map', '[v]'] }
+  const video = plan.format === 'mp4' ? ['-map', '0:v:0'] : []
+  if (!plan.source.hasAudio) return { graph: '', maps: video }
+  return { graph: `[0:a:0]${[SYNC, ...soundSteps(plan)].join(',')}[a]`, maps: [...video, '-map', '[a]'] }
+}
+
+/** list: iş klasöründeki concat listesi. plan.input yalnız dosya bilgileri (başlık, sanatçı) için açılır. */
+export function joinArgs(plan: Plan, list: string, graphFile: string | undefined, maps: string[]): string[] {
+  const codec = plan.format === 'mp3' ? MP3 : plan.format === 'gif' ? ['-loop', '0'] : ['-c:v', 'copy', ...AAC]
+  return [
+    ...REPORT, '-f', 'concat', '-i', list, ...FORMAT_GUARD, '-i', plan.input,
+    ...(graphFile ? ['-/filter_complex', graphFile] : []), ...maps, '-map_metadata', '1', '-map_chapters', '-1', ...codec, plan.output
+  ]
+}
+
+const MP4_VIDEO = new Set(['h264', 'hevc', 'av1', 'mpeg4'])
+const MP4_AUDIO = new Set(['aac', 'mp3', 'ac3', 'eac3', 'alac'])
+
+/** Kopyalanacak akışlar MP4'te her yerde açılmıyorsa MKV. */
+export function copyExtension(source: SourceInfo): '.mp4' | '.mkv' {
+  return MP4_VIDEO.has(source.video?.codec ?? '') && (source.audioCodecs ?? []).every((c) => MP4_AUDIO.has(c)) ? '.mp4' : '.mkv'
+}
+
+const containerArgs = (output: string, source: SourceInfo): string[] => (output.endsWith('.mp4')
+  // hvc1: Apple oynatıcıları hev1 etiketli HEVC'yi açmaz.
+  ? [...(source.video?.codec === 'hevc' ? ['-tag:v', 'hvc1'] : []), '-movflags', '+faststart']
+  : [])
+
+/** Yeniden kodlamadan kesme: görüntü istenen yerden önceki anahtar karede başlar. */
+export function copyArgs(input: string, range: Range, output: string, source: SourceInfo): string[] {
+  return [
+    ...REPORT, ...inputArgs(input, range), '-map', '0:V:0', '-map', '0:a?', '-c', 'copy', '-avoid_negative_ts', 'make_zero',
+    '-map_metadata', '0', '-map_chapters', '-1', ...containerArgs(output, source), output
+  ]
+}
+
+export function copyJoinArgs(input: string, list: string, output: string, source: SourceInfo): string[] {
+  return [
+    ...REPORT, '-f', 'concat', '-i', list, ...FORMAT_GUARD, '-i', input, '-map', '0:v:0', '-map', '0:a?', '-c', 'copy',
+    '-map_metadata', '1', '-map_chapters', '-1', ...containerArgs(output, source), output
   ]
 }
 

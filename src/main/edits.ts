@@ -4,10 +4,11 @@ import { existsSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { AppEvent, CaptionWord, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
-import { captionLayout, type CaptionLayout, clean, headlineAss, SHAPE_HEIGHT, sentences, toAss, toSrt, type Word } from './engine/captions'
+import { captionLayout, type CaptionLayout, clean, HEADLINE_SECONDS, headlineAss, SHAPE_HEIGHT, sentences, toAss, toSrt, type Word } from './engine/captions'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
-  decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
+  copyArgs, copyExtension, copyJoinArgs, decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, joinArgs, joinGraph,
+  keepRanges, outFraction, parseSilences, pickSubtitle,
   plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, without, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
 import { toClip } from './settings'
@@ -54,6 +55,9 @@ interface Task {
 const CHAPTER_LIMIT = 200
 /** Altyazı konuşmadan çıkarılırken ilerlemenin bu kadarı döküme ayrılır. */
 const SPEECH_SHARE = 0.6
+const PART_LIMIT = 50
+/** Parçaların birleştirilmesine ayrılan ilerleme payı. */
+const JOIN_SHARE = 0.1
 /** Arayüzden gelen düzeltilmiş döküm ve açılış yazısı için sınırlar. */
 const WORD_LIMIT = 20_000
 const WORD_CHARS = 100
@@ -94,6 +98,14 @@ export function parseEditRequest(raw: unknown): EditRequest {
     if (!isObject(clip) || !finite(clip.start) || !finite(clip.end) || clip.start < 0 || clip.end - clip.start < 0.1) return invalid('clip')
     req.clip = { start: clip.start, end: clip.end }
   }
+  if (raw.parts !== undefined) {
+    const { parts } = raw
+    if (req.clip || !Array.isArray(parts) || !parts.length || parts.length > PART_LIMIT) return invalid('parts')
+    req.parts = Array.from(parts, (p: unknown) => {
+      if (!isObject(p) || !finite(p.start) || !finite(p.end) || p.start < 0 || p.end - p.start < 0.1) return invalid('parts')
+      return { start: p.start, end: p.end }
+    })
+  }
   if (vertical !== undefined) {
     if (!isObject(vertical) || (vertical.mode !== 'blur' && vertical.mode !== 'crop')) return invalid('vertical')
     if (!finite(vertical.position) || vertical.position < 0 || vertical.position > 1) return invalid('position')
@@ -126,13 +138,17 @@ export function parseEditRequest(raw: unknown): EditRequest {
     req.silenceGap = gap
   }
   const style = raw.captionStyle
-  if (style !== undefined && style !== 'lines' && style !== 'words') return invalid('captionStyle')
+  if (style !== undefined && style !== 'lines' && style !== 'words' && style !== 'box' && style !== 'single') return invalid('captionStyle')
   if (style) req.captionStyle = style
-  for (const key of ['burnSubtitles', 'transcribe', 'cutSilence', 'loudness'] as const) {
+  for (const key of ['burnSubtitles', 'transcribe', 'cutSilence', 'loudness', 'denoise', 'separate', 'lossless'] as const) {
     const value = raw[key]
     if (value !== undefined && typeof value !== 'boolean') return invalid(key)
     if (value) req[key] = true
   }
+  if (req.separate && !req.parts) return invalid('separate')
+  // Yeniden kodlamadan kesmede görüntüye ve sese dokunulamaz.
+  if (req.lossless && (!(req.clip || req.parts) || output !== 'mp4' || req.vertical || req.headline || req.burnSubtitles ||
+    req.cutSilence || req.drop || req.loudness || req.denoise)) return invalid('lossless')
   return req
 }
 
@@ -153,17 +169,50 @@ export function toSteps(raw: unknown): EditSteps | undefined {
 }
 
 const LABELS = {
-  tr: { vertical: 'dikey', square: 'kare', clip: 'kesit', burn: 'altyazılı', chapters: 'bölümler', chapter: 'Bölüm', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
-  en: { vertical: 'vertical', square: 'square', clip: 'clip', burn: 'subtitled', chapters: 'chapters', chapter: 'Chapter', silence: 'no silence', loudness: 'leveled', other: 'edited' }
+  tr: { parts: 'parçalar', denoise: 'gürültüsüz', vertical: 'dikey', square: 'kare', clip: 'kesit', burn: 'altyazılı', chapters: 'bölümler', chapter: 'Bölüm', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
+  en: { parts: 'parts', denoise: 'denoised', vertical: 'vertical', square: 'square', clip: 'clip', burn: 'subtitled', chapters: 'chapters', chapter: 'Chapter', silence: 'no silence', loudness: 'leveled', other: 'edited' }
 }
 
 function labelOf(req: EditRequest, language: 'tr' | 'en'): string {
   const l = LABELS[language]
   if (req.output !== 'mp3' && req.vertical) return req.vertical.shape === '1:1' ? l.square : l.vertical
+  if (req.parts) return l.parts
   if (req.clip) return l.clip
   if (req.output !== 'mp3' && req.burnSubtitles) return l.burn
-  return req.cutSilence ? l.silence : req.loudness ? l.loudness : l.other
+  return req.cutSilence ? l.silence : req.loudness ? l.loudness : req.denoise ? l.denoise : l.other
 }
+
+/** Parça dosyasının adındaki zaman: 0.12, 1.02.03. */
+function moment(seconds: number): string {
+  const s = Math.floor(seconds)
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  return s >= 3600 ? `${Math.floor(s / 3600)}.${pad(Math.floor(s / 60) % 60)}.${pad(s % 60)}` : `${Math.floor(s / 60)}.${pad(s % 60)}`
+}
+
+/** Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok. */
+function publish(task: Task, file: string, part: string, label: string, ext: string): string {
+  const dir = dirname(file)
+  const suffix = ` (${label})`
+  const name = freeBaseName({ dir, title: `${truncate(basename(file, extname(file)), 140 - suffix.length)}${suffix}`, suffixes: [ext], exists: existsSync, join })
+  const target = join(dir, name + ext)
+  renameSync(part, target)
+  task.part = undefined
+  return target
+}
+
+/** Çıktı dosyasının yanında bu işe ait yeni klasör. */
+async function openFolder(task: Task, file: string, label: string): Promise<NonNullable<Task['made']>> {
+  const parent = dirname(file)
+  const suffix = ` (${label})`
+  const stem = truncate(basename(file, extname(file)), Math.max(10, Math.min(80, PATH_LIMIT - parent.length - suffix.length - 50)))
+  const dir = join(parent, freeBaseName({ dir: parent, title: `${stem}${suffix}`, suffixes: [''], exists: existsSync, join }))
+  // Var olan klasöre yazılmaz: recursive verilmediği için çakışma hata olur.
+  await mkdir(dir)
+  return (task.made = { dir, files: [] })
+}
+
+/** concat listesi; adlar bizim verdiğimiz yalın adlardır, kaçış gerekmez. */
+const writeList = (work: string, names: string[]): Promise<void> => writeFile(join(work, 'list.txt'), names.map((n) => `file '${n}'\n`).join(''), 'utf8')
 
 export class Edits {
   private waiting: Task[] = []
@@ -325,6 +374,8 @@ export class Edits {
       }
     }
     this.checkClip(req, source)
+    const end = source.duration
+    if (end && req.parts?.some((p) => p.start > end - 0.1 || p.end > end + 0.1)) invalid('parts')
   }
 
   cancel(jobId: unknown): void {
@@ -437,13 +488,8 @@ export class Edits {
     await mkdir(work, { recursive: true })
 
     const l = LABELS[this.deps.language()]
-    const parent = dirname(file)
-    const suffix = ` (${l.chapters})`
-    const stem = truncate(basename(file, extname(file)), Math.max(10, Math.min(80, PATH_LIMIT - parent.length - suffix.length - 50)))
-    const dir = join(parent, freeBaseName({ dir: parent, title: `${stem}${suffix}`, suffixes: [''], exists: existsSync, join }))
-    // Var olan klasöre yazılmaz: recursive verilmediği için çakışma hata olur.
-    await mkdir(dir)
-    const made: NonNullable<Task['made']> = (task.made = { dir, files: [] })
+    const made = await openFolder(task, file, l.chapters)
+    const { dir } = made
 
     const ext = `.${req.output}`
     const digits = Math.max(2, String(chapters.length).length)
@@ -468,12 +514,20 @@ export class Edits {
     return dir
   }
 
-  /** Tek ffmpeg çalıştırması: süzgeç dosyası, ilerleme ve boş çıktı denetimi. */
-  private async encode(task: Task, plan: Plan, work: string, length: number, overall: (fraction: number) => number = (f) => f): Promise<void> {
-    const { job, abort: { signal } } = task
+  /** Süzgeç dosyasıyla tek kodlama. */
+  private async encode(task: Task, plan: Plan, work: string, length: number, overall?: (fraction: number) => number): Promise<void> {
     const { graph, maps } = filterGraph(plan)
     await writeFile(join(work, 'graph.txt'), graph, 'utf8')
-    const result = await run(this.deps.engines.paths().ffmpeg, encodeArgs(plan, 'graph.txt', maps), {
+    await this.ffmpeg(task, encodeArgs(plan, 'graph.txt', maps), plan.output, work, length, overall)
+  }
+
+  /** Tek ffmpeg çalıştırması: ilerleme ve boş çıktı denetimi. */
+  private async ffmpeg(
+    task: Task, args: string[], output: string, work: string, length: number, overall: (fraction: number) => number = (f) => f
+  ): Promise<void> {
+    const { job, abort: { signal } } = task
+    if (signal.aborted) throw new EngineError('unknown', 'aborted')
+    const result = await run(this.deps.engines.paths().ffmpeg, args, {
       ...this.options(signal),
       cwd: work,
       onStdout: (line) => {
@@ -488,7 +542,201 @@ export class Edits {
     })
     if (signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code !== 0) throw editError(result.stderr)
-    if (!(await stat(plan.output)).size) throw new EngineError('unknown', 'Boş çıktı')
+    if (!(await stat(output)).size) throw new EngineError('unknown', 'Boş çıktı')
+  }
+
+  /** Açılış yazısını iş klasörüne koyar. */
+  private async prepareHeadline(req: EditRequest, source: SourceInfo, work: string): Promise<Plan['headline']> {
+    const { video } = source
+    if (req.output === 'mp3' || !req.headline || !video) return undefined
+    const vertical = req.vertical
+    // Boyut süzgeç zincirindekiyle aynı: dikey yerleşim ya da çifte yuvarlanmış kaynak.
+    const [width, height] = vertical
+      ? [1080, SHAPE_HEIGHT[vertical.shape ?? '9:16']]
+      : [Math.trunc(video.width / 2) * 2, Math.trunc(video.height / 2) * 2]
+    const { ass, bottom } = headlineAss(req.headline, width, height)
+    await writeFile(join(work, 'headline.ass'), ass, 'utf8')
+    return { file: 'headline.ass', bottom }
+  }
+
+  /** Sessizlik ve silinen bölümler çıktıktan sonra kalacak aralıklar (aralığın kendi zamanında). */
+  private async keptRanges(task: Task, source: SourceInfo, clip: Range | undefined, length: number): Promise<Range[]> {
+    const { req, file, abort: { signal } } = task
+    let keep: Range[] = [{ start: 0, end: length }]
+    if (req.cutSilence && source.hasAudio && length > 0) {
+      const lines: string[] = []
+      const found = await run(this.deps.engines.paths().ffmpeg, silenceArgs(file, clip, req.silenceGap), {
+        ...this.options(signal),
+        onStderr: (line) => void (isSilenceLine(line) && lines.push(line))
+      })
+      if (signal.aborted) throw new EngineError('unknown', 'aborted')
+      if (found.code !== 0) throw editError(found.stderr)
+      const loud = keepRanges(parseSilences(lines.join('\n'), length), length)
+      // Baştan sona sessizse kesilmez.
+      if (loud.length) keep = loud
+    }
+    if (req.drop && length > 0) {
+      const from = clip?.start ?? 0
+      keep = without(keep, req.drop.map((d) => ({ start: d.start - from, end: d.end - from })))
+    }
+    return source.video && req.output !== 'mp3' ? snapRanges(keep, source.video.fps) : keep
+  }
+
+  /** parts: her parça ayrı işlenir; sonra tek dosyada birleşir ya da klasörde ayrı kalır. */
+  private async parts(task: Task, source: SourceInfo, work: string): Promise<string> {
+    const { req, job, file, abort: { signal } } = task
+    const visual = req.output !== 'mp3'
+    const fps = visual ? source.video?.fps : undefined
+    const ranges = req.parts!.map((p) => {
+      const end = source.duration ? Math.min(p.end, source.duration) : p.end
+      // Kare sınırına oturtulur: görüntü ile ses aynı sürede biter.
+      return (fps ? snapRanges([{ start: p.start, end }], fps)[0] : undefined) ?? { start: p.start, end }
+    })
+    const total = totalLength(ranges)
+    const l = LABELS[this.deps.language()]
+    const ext = `.${req.output}`
+    const made = req.separate ? await openFolder(task, file, l.parts) : undefined
+    const headline = await this.prepareHeadline(req, source, work)
+    const burn = visual && !!req.burnSubtitles
+    const sidecar = burn && !req.words && this.subtitleOf(file, source) ? await this.prepareSubtitle(file, source, work, signal) : undefined
+    const spoken = burn && !req.words && !sidecar
+    const share = made ? 1 : 1 - JOIN_SHARE
+    const segments: string[] = []
+    let read = 0
+    /** Birleşen dosyada şimdiye kadarki süre. */
+    let offset = 0
+    let captioned = false
+    let cut = false
+    job.progress = 0
+    this.emit(job)
+
+    for (const [index, range] of ranges.entries()) {
+      if (signal.aborted) throw new EngineError('unknown', 'aborted')
+      // Gif yalnız ilk saniyeleri gösterir: gerisi işlenmez.
+      if (!made && req.output === 'gif' && offset >= GIF_SECONDS) break
+      const length = range.end - range.start
+      let base = (read / total) * share
+      let span = (length / total) * share
+      read += length
+      const keep = await this.keptRanges(task, source, range, length)
+      const kept = totalLength(keep)
+      if (!keep.length) {
+        cut = true
+        continue
+      }
+      const shorter = kept < length - 0.05
+      cut ||= shorter
+      const plan: Plan = {
+        input: file, output: '', format: req.output, source, clip: range,
+        vertical: visual ? req.vertical : undefined,
+        captionLook: req.captionLook,
+        keep: shorter ? keep : undefined,
+        // Başlık yeni dosyanın ilk saniyelerindedir: birleşimde sonraki parçaya taşar.
+        headline: headline && { ...headline, offset: made ? 0 : Math.min(offset, HEADLINE_SECONDS) }
+      }
+      if (burn) {
+        const portrait = !!plan.vertical || (!!source.video && source.video.height > source.video.width)
+        if (sidecar) plan.subtitle = sidecar
+        else if (req.words) {
+          // Parça dışındaki sözcük komşu satıra karışmasın.
+          const words = req.words.filter((w) => w.end > range.start && w.start < range.end)
+          plan.subtitle = await this.captions(req, words, portrait, headline?.bottom, work, true)
+        } else {
+          const { words } = await this.listen(task, file, range, length, work, span * SPEECH_SHARE, base)
+          plan.subtitle = await this.captions(req, words, portrait, headline?.bottom, work)
+          base += span * SPEECH_SHARE
+          span *= 1 - SPEECH_SHARE
+        }
+        captioned ||= !!plan.subtitle
+      }
+      const size = req.output === 'gif' ? Math.min(shorter ? kept : length, GIF_SECONDS) : shorter ? kept : length
+      const overall = (fraction: number): number => base + fraction * span
+      if (made) {
+        Object.assign(plan, { loudness: req.loudness && source.hasAudio, denoise: req.denoise && source.hasAudio })
+        const wanted = req.parts![index]!
+        const number = String(index + 1).padStart(String(ranges.length).length, '0')
+        const target = join(made.dir, `${number} - ${moment(wanted.start)}-${moment(Math.min(wanted.end, source.duration || Infinity))}${ext}`)
+        plan.output = task.part = join(made.dir, `.vf-${job.id.slice(0, 8)}.part${ext}`)
+        await this.encode(task, plan, work, size, overall)
+        renameSync(plan.output, target)
+        made.files.push(target)
+        task.part = undefined
+      } else {
+        const name = `seg${index}.mkv`
+        // Ara dosya: gif'in paleti birleşimden sonra çıkarılır.
+        if (req.output === 'gif') Object.assign(plan, { format: 'mp4', source: { ...source, hasAudio: false } })
+        plan.output = join(work, name)
+        plan.segment = shorter ? kept : length
+        await this.encode(task, plan, work, plan.segment, overall)
+        segments.push(name)
+        offset += plan.segment
+      }
+    }
+
+    if (made ? !made.files.length : !segments.length) throw new EngineError('unsupported', 'Videodan geriye bir şey kalmadı')
+    if ((spoken || req.words) && burn && !captioned) throw new EngineError('unavailable', 'Konuşma bulunamadı')
+    if (made) return made.dir
+
+    await writeList(work, segments)
+    const output = (task.part = join(dirname(file), `.vf-${job.id.slice(0, 8)}.part${ext}`))
+    const plan: Plan = {
+      input: file, output, format: req.output, source,
+      loudness: req.loudness && source.hasAudio, denoise: req.denoise && source.hasAudio
+    }
+    const { graph, maps } = joinGraph(plan)
+    if (graph) await writeFile(join(work, 'graph.txt'), graph, 'utf8')
+    const length = req.output === 'gif' ? Math.min(offset, GIF_SECONDS) : offset
+    await this.ffmpeg(task, joinArgs(plan, 'list.txt', graph ? 'graph.txt' : undefined, maps), output, work, length, (f) => share + f * JOIN_SHARE)
+    const label = labelOf({ ...req, burnSubtitles: captioned, cutSilence: !!req.cutSilence && cut }, this.deps.language())
+    return publish(task, file, output, label, ext)
+  }
+
+  /** Yeniden kodlamadan kesme; birden çok parça önce ayrı kesilir. */
+  private async lossless(task: Task, source: SourceInfo, work: string): Promise<string> {
+    const { req, job, file } = task
+    const ranges = (req.parts ?? [req.clip!]).map((p) => ({ start: p.start, end: source.duration ? Math.min(p.end, source.duration) : p.end }))
+    const total = totalLength(ranges)
+    const ext = copyExtension(source)
+    const l = LABELS[this.deps.language()]
+    const made = req.separate ? await openFolder(task, file, l.parts) : undefined
+    const dir = made?.dir ?? dirname(file)
+    const part = join(dir, `.vf-${job.id.slice(0, 8)}.part${ext}`)
+    const single = !made && ranges.length === 1
+    const segments: string[] = []
+    let read = 0
+    job.progress = 0
+    this.emit(job)
+    for (const [index, range] of ranges.entries()) {
+      const length = range.end - range.start
+      const share = made || single ? 1 : 1 - JOIN_SHARE
+      const base = (read / total) * share
+      read += length
+      const name = `seg${index}.mkv`
+      const output = made || single ? (task.part = part) : join(work, name)
+      await this.ffmpeg(task, copyArgs(file, range, output, source), output, work, length, (f) => base + f * (length / total) * share)
+      if (made) {
+        const number = String(index + 1).padStart(String(ranges.length).length, '0')
+        const target = join(dir, `${number} - ${moment(range.start)}-${moment(range.end)}${ext}`)
+        renameSync(output, target)
+        made.files.push(target)
+        task.part = undefined
+      } else if (!single) segments.push(name)
+    }
+    if (made) return made.dir
+    if (!single) {
+      await writeList(work, segments)
+      task.part = part
+      await this.ffmpeg(task, copyJoinArgs(file, 'list.txt', part, source), part, work, total, (f) => 1 - JOIN_SHARE + f * JOIN_SHARE)
+    }
+    return publish(task, file, part, labelOf(req, this.deps.language()), ext)
+  }
+
+  private captions(
+    req: EditRequest, words: Word[], portrait: boolean, headlineBottom: number | undefined, work: string, keepAll?: boolean
+  ): Promise<string | undefined> {
+    const shape = req.output === 'mp3' ? undefined : req.vertical?.shape
+    const layout = captionLayout((req.captionStyle ?? 'lines') === 'lines' ? 'lines' : 'words', portrait, shape, req.captionLook, headlineBottom)
+    return this.writeCaptions(words, req.captionStyle, portrait, layout, work, keepAll)
   }
 
   private async process(task: Task, work: string): Promise<string> {
@@ -497,12 +745,13 @@ export class Edits {
     const stopped = (): void => {
       if (signal.aborted) throw new EngineError('unknown', 'aborted')
     }
-    const paths = this.deps.engines.paths()
     // Sırada beklerken dosya değişmiş olabilir.
     this.source(req.id)
     const source = await this.probe(file, signal)
     this.check(req, file, source)
     await mkdir(work, { recursive: true })
+    if (req.lossless) return this.lossless(task, source, work)
+    if (req.parts) return this.parts(task, source, work)
 
     const visual = req.output !== 'mp3'
     const clip: Range | undefined = req.clip && {
@@ -513,23 +762,14 @@ export class Edits {
       input: file, output: '', format: req.output, source, clip,
       vertical: visual ? req.vertical : undefined,
       captionLook: req.captionLook,
-      loudness: req.loudness && source.hasAudio
+      loudness: req.loudness && source.hasAudio,
+      denoise: req.denoise && source.hasAudio
     }
     const video = source.video
     const portrait = !!plan.vertical || (!!video && video.height > video.width)
-    if (visual && req.headline && video) {
-      // Boyut süzgeç zincirindekiyle aynı: dikey yerleşim ya da çifte yuvarlanmış kaynak.
-      const [width, height] = plan.vertical
-        ? [1080, SHAPE_HEIGHT[plan.vertical.shape ?? '9:16']]
-        : [Math.trunc(video.width / 2) * 2, Math.trunc(video.height / 2) * 2]
-      const { ass, bottom } = headlineAss(req.headline, width, height)
-      await writeFile(join(work, 'headline.ass'), ass, 'utf8')
-      plan.headline = { file: 'headline.ass', bottom }
-    }
-    const captions = (words: Word[], keepAll?: boolean): Promise<string | undefined> => {
-      const layout = captionLayout((req.captionStyle ?? 'lines') === 'lines' ? 'lines' : 'words', portrait, plan.vertical?.shape, req.captionLook, plan.headline?.bottom)
-      return this.writeCaptions(words, req.captionStyle, portrait, layout, work, keepAll)
-    }
+    plan.headline = await this.prepareHeadline(req, source, work)
+    const captions = (words: Word[], keepAll?: boolean): Promise<string | undefined> =>
+      this.captions(req, words, portrait, plan.headline?.bottom, work, keepAll)
     let length = clip ? clip.end - clip.start : source.duration
     /** İlerlemenin dökümden sonra kalan payı kodlamaya verilir. */
     let spent = 0
@@ -562,25 +802,8 @@ export class Edits {
         burned = false
       }
     }
-    let keep: Range[] = [{ start: 0, end: length }]
-    if (req.cutSilence && source.hasAudio && length > 0) {
-      const lines: string[] = []
-      const found = await run(paths.ffmpeg, silenceArgs(file, clip, req.silenceGap), {
-        ...this.options(signal),
-        onStderr: (line) => void (isSilenceLine(line) && lines.push(line))
-      })
-      stopped()
-      if (found.code !== 0) throw editError(found.stderr)
-      const loud = keepRanges(parseSilences(lines.join('\n'), length), length)
-      // Baştan sona sessizse kesilmez.
-      if (loud.length) keep = loud
-    }
-    if (req.drop && length > 0) {
-      const from = clip?.start ?? 0
-      keep = without(keep, req.drop.map((d) => ({ start: d.start - from, end: d.end - from })))
-      if (!keep.length) throw new EngineError('unsupported', 'Videodan geriye bir şey kalmadı')
-    }
-    if (source.video && visual) keep = snapRanges(keep, source.video.fps)
+    const keep = await this.keptRanges(task, source, clip, length)
+    if (req.drop && length > 0 && !keep.length) throw new EngineError('unsupported', 'Videodan geriye bir şey kalmadı')
     const kept = totalLength(keep)
     // Atılacak bir şey yoksa kesilmez.
     if (keep.length && kept < length - 0.05) {
@@ -598,24 +821,18 @@ export class Edits {
     this.emit(job)
     await this.encode(task, plan, work, length, (fraction) => spent + fraction * (1 - spent))
 
-    // Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok.
-    const label = ` (${labelOf({ ...req, burnSubtitles: burned, cutSilence: !!req.cutSilence && !!plan.keep, loudness: plan.loudness }, this.deps.language())})`
-    const stem = basename(file, extname(file))
-    const name = freeBaseName({ dir, title: `${truncate(stem, 140 - label.length)}${label}`, suffixes: [ext], exists: existsSync, join })
-    const target = join(dir, name + ext)
-    renameSync(plan.output, target)
-    task.part = undefined
-    return target
+    const label = labelOf({ ...req, burnSubtitles: burned, cutSilence: !!req.cutSilence && !!plan.keep, loudness: plan.loudness }, this.deps.language())
+    return publish(task, file, plan.output, label, ext)
   }
 
-  private async listen(task: Task, input: string, clip: Range | undefined, length: number, work: string, share: number) {
+  private async listen(task: Task, input: string, clip: Range | undefined, length: number, work: string, share: number, from = 0) {
     const { job } = task
-    job.progress = 0
+    job.progress = from
     this.emit(job)
     return transcribe(this.deps.engines, {
       input, clip, length, work, signal: task.abort.signal,
       progress: (fraction) => {
-        const value = fraction * share
+        const value = from + fraction * share
         if (task.abort.signal.aborted || value - (job.progress ?? 0) < 0.01) return
         job.progress = value
         this.emit(job)
@@ -629,8 +846,9 @@ export class Edits {
   ): Promise<string | undefined> {
     const srt = toSrt(words, layout.chars, keepAll)
     if (!srt) return undefined
-    const name = style === 'words' ? 'captions.ass' : 'subs.srt'
-    await writeFile(join(work, name), style === 'words' ? toAss(words, portrait, layout, keepAll) : srt, 'utf8')
+    const styled = style && style !== 'lines'
+    const name = styled ? 'captions.ass' : 'subs.srt'
+    await writeFile(join(work, name), styled ? toAss(words, portrait, layout, keepAll, style) : srt, 'utf8')
     return name
   }
 

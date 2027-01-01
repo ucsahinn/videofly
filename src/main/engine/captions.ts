@@ -186,19 +186,48 @@ export function captionLayout(
   return { size: round(size * grow * scale), outline: round(grow), side, marginV, place, chars: Math.round(chars / scale) }
 }
 
-/** Ölçüler subtitleFilter ile aynı; konuşulan sözcük vurgu renginde. */
-export function toAss(words: Word[], portrait: boolean, layout = captionLayout('words', portrait), keepAll = false): string {
+/** Tek sözcük kipinde yazı, öbekli kipin bu katı. */
+const SINGLE_SCALE = 2
+
+/** Ölçüler subtitleFilter ile aynı. words: konuşulan sözcük vurgu renginde; box: dolu kutu içinde; single: yalnız o, büyük. */
+export function toAss(
+  words: Word[], portrait: boolean, layout = captionLayout('words', portrait), keepAll = false, kind: 'words' | 'box' | 'single' = 'words'
+): string {
   const { size, outline, side, marginV, place, chars } = layout
   const alignment = { bottom: 2, middle: 5, top: 8 }[place]
+  const style = (name: string, fontSize: number, edge: string, border: number, width: number): string =>
+    `${name},Segoe UI,${fontSize},&H00FFFFFF,&H00FFFFFF,${edge},&H00000000,-1,0,0,0,100,100,0,0,${border},${width},0,${alignment},${side},${side},${marginV},1`
+  const main = (fontSize: number, width: number): string => style('D', fontSize, '&H00000000', 1, width)
+  const event = (layer: number, start: number, end: number, name: string, text: string): string =>
+    `Dialogue: ${layer},${assTime(start)},${assTime(end)},${name},,0,0,0,,${text}`
+  if (kind === 'single') {
+    const big = round(size * SINGLE_SCALE)
+    // Boşluksuz uzun sözcük satıra bölünemez: sığacak kadar küçülür.
+    const room = Math.max(1, Math.floor((chars * 0.9) / SINGLE_SCALE))
+    const flat = sentences(words, keepAll)
+    const events = flat.flatMap((sentence, s) => sentence.map((word, i) => {
+      const end = sentence[i + 1]?.start ?? holdUntil(word.end, flat[s + 1]?.[0]!.start)
+      const shrink = word.text.length > room ? `{\\fs${round((big * room) / word.text.length)}}` : ''
+      return event(0, word.start, end, 'D', shrink + word.text)
+    }))
+    return assFile([384, 288], main(big, round(outline * 1.5)), events)
+  }
   const all = groups(words, chars, keepAll)
   const events = all.flatMap((group, g) => {
     return group.map((word, i) => {
       const end = group[i + 1]?.start ?? holdUntil(word.end, all[g + 1]?.[0]!.start)
-      const text = group.map((w, j) => (j === i ? `{\\c${ACCENT}}${w.text}{\\r}` : w.text)).join(' ')
-      return `Dialogue: 0,${assTime(word.start)},${assTime(end)},D,,0,0,0,,${text}`
-    })
+      const marked = (on: string, off = '\\r'): string => group.map((w, j) => (j === i ? `{${on}}${w.text}{${off}}` : w.text)).join(' ')
+      if (kind === 'words') return [event(0, word.start, end, 'D', marked(`\\c${ACCENT}`))]
+      // Kutu altta ayrı katman: aynı yazı görünmez basılır, yalnız konuşulan sözcüğün arkası dolar.
+      return [
+        // Boşluklar da gizli kalmalı: yoksa her boşlukta kutu parçası çıkar.
+        event(0, word.start, end, 'B', `{\\alpha&HFF&}${marked('\\alpha&H00&\\1a&HFF&', '\\alpha&HFF&')}`),
+        event(1, word.start, end, 'D', marked('\\c&H000000&\\bord0'))
+      ]
+    }).flat()
   })
-  return assFile([384, 288], `D,Segoe UI,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,${outline},0,${alignment},${side},${side},${marginV},1`, events)
+  const box = style('B', size, `&H00${ACCENT.slice(2, -1)}`, 3, round(size * 0.12))
+  return assFile([384, 288], kind === 'box' ? `${main(size, outline)}\nStyle: ${box}` : main(size, outline), events)
 }
 
 function assFile([width, height]: [number, number], style: string, events: string[], info: string[] = []): string {
