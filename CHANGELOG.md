@@ -25,6 +25,20 @@
 - **Bölümlere ayır**: Düzenle penceresinde her bölüm ayrı MP4 ya da MP3 olur.
 - İndirilenler aramasına yazılan söz, inen dosyaların altyazılarında da aranır; bulunan satır Düzenle'yi o anda açar.
 - YouTube kanal bağlantısı http ile yazılsa da istek hep https ile gider.
+- **Arama sırası geçmişi**: sıra sonuçları saklanır; seçtiğiniz en çok 5 video, uygulama açıkken günde bir yeniden denetlenir.
+- **Öneri dalları**: bir sözcüğün harf (A-Z) ve soru önerileri.
+- Kaydedilen videolara aşama (fikir, yazılıyor, çekildi, yayında) ve etiket verilir.
+- Niş sonuçları takipçi başına izlenmeye göre sıralanır, 10 binden az takipçili kanallara süzülür. Nişteki en çok 12 kanalın son videolarından, kendi ortancasının en az 2 katı izlenenler listelenir.
+- **TikTok hesabı**: son videoların izlenme, beğeni, yorum, paylaşım, kaydetme ve ses bilgisi. Takipçi sayısı okunmaz, hesap izlemeye alınmaz.
+- En çok 10 videonun sponsor satırları, etiketleri ve hashtag'leri tek özette.
+- Google Trends'te 2-5 sözcük kıyası, dönem seçimi (7 gün ile 5 yıl arası) ve yükselen aramalar.
+- İzlenen kanalların takipçi geçmişi: günde en çok bir ölçüm, uygulama açıkken.
+- En yüksek katlı 3 videonun açılışı yan yana karşılaştırılır. Dökümde konuşma hızı görünür.
+- Yüklenen yorumlardan rastgele yorumcu seçilir. Araştırma listeleri ve yorumlar JSON olarak da kaydedilir.
+- Yayın hazırlığı: başlık ve kapak çeşitleri, süre rozeti, önerilen video ve televizyon önizlemesi, hedef sözcük denetimi, açıklama şablonları, metnin okunma süresi, kapağa logo.
+- **Düzenle** ekleri: altyazıyı işlemeden önce düzeltme, dökümde seçilen cümleleri videodan çıkarma, 1:1 ve 4:5, açılış yazısı, altyazı boyu ve yeri, atılacak en kısa sessizlik, kırpma önizlemesi.
+- **İndirme** ekleri: geçmiş (listeden kaldırılan bağlantı da hatırlanır, kapatılabilir), sıra değiştirme, işler bitince uyutma ya da kapatma, dosya adı kalıpları, FLAC, MKV, canlı yayını baştan kaydetme.
+- Çok uzun bir bağlantı içeren liste uygulamayı dondurabiliyordu; düzeldi.
 
 ## 1.2.1
 

@@ -22,7 +22,7 @@
 | Bildirim, tepsi, uyku engelleme, kopya uyarısı | Var |
 | Küçük görsel, metadata, bölümler | Var. Ek: SponsorBlock |
 | Pano izleme | Var |
-| Kanal, video ve sözcük araştırması | Var: Araştır. Yalnız YouTube; hesap ve anahtar istemez |
+| Kanal, video ve sözcük araştırması | Var: Araştır. YouTube ve TikTok hesabı; hesap ve anahtar istemez |
 | İndirmeden kanal izleme | Var: hız, başlık değişikliği, patlama bildirimi (en çok 25 kanal) |
 | Dikey sürüm, altyazı işleme, sessizlik atma, GIF | Var: Düzenle. Yeni dosya üretir |
 | Arama hacmi, SEO ya da "viral" puanı | **Yok.** Açık verisi yok, uydurulmaz |

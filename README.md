@@ -8,13 +8,15 @@ Bağlantıyı yapıştır, videoyu kaynaktaki en yüksek kalitede indir. Windows
 
 ## Ne yapar
 
-- Video ya da yalnız ses (özgün, MP3, M4A, Opus, WAV) indirir. Kalite "en yüksek" ya da 8K'dan 360p'ye bir üst sınır olabilir.
+- Video ya da yalnız ses (özgün, MP3, M4A, Opus, WAV, FLAC) indirir. Kalite "en yüksek" ya da 8K'dan 360p'ye bir üst sınır olabilir.
 - "Her cihazda açılır" seçeneği MP4 (H.264) ister. H.264 çoğunlukla en fazla 1080p sunulur.
+- İsterseniz videoyu MKV'ye koyar, canlı yayını site izin veriyorsa baştan kaydeder, dosya adına kanalı ya da yükleme tarihini ekler.
+- Bekleyen indirmelerin sırası değiştirilebilir; işler bitince bilgisayar uyutulabilir ya da kapatılabilir (60 saniyelik, vazgeçilebilir geri sayımla).
 - Oynatma listesi ve kanal indirir; kanal ya da listeyi takibe alıp yeni videoları kendiliğinden indirir.
 - Altyazı, ek dublaj sesi, yalnız bir bölümü (klip) indirme ve YouTube'da sponsorlu bölümleri çıkarma (SponsorBlock).
-- **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler, patlayan videoyu haber verir. Niş ve benzer kanal bulur, bir sözcüğe ilgiyi ve videonun arama sırasını gösterir, yükleyeceğiniz başlığı ve kapağı denetler. "Dikey kes" en çok izlenen anı tek tıkla dikey ve altyazılı dosya yapar.
-- **Düzenle:** inen videodan kesit, dikey (9:16) sürüm, görüntüye işlenmiş altyazı, MP3, GIF ya da kapak görseli üretir; altyazı yoksa konuşmadan çıkarır; bölümleri ayrı dosyalara ayırır. Özgün dosya değişmez.
-- Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse haber verir.
+- **Araştır:** YouTube kanalında hangi videonun olağandan çok izlendiğini, bir videonun en çok tekrar izlenen anlarını, dökümünü ve yorumlarını gösterir; kanalı indirmeden izler, patlayan videoyu haber verir. Niş ve benzer kanal bulur, bir sözcüğe ilgiyi ve videonun arama sırasını gösterir, yükleyeceğiniz başlığı ve kapağı denetler. Bir sözcüğün harf ve soru dallarını, nişteki kanalların patlayan videolarını ve açılışların karşılaştırmasını verir. TikTok hesabının videolarını sayılarıyla listeler. "Dikey kes" en çok izlenen anı tek tıkla dikey ve altyazılı dosya yapar.
+- **Düzenle:** inen videodan kesit, dikey (9:16), kare (1:1) ya da 4:5 sürüm, görüntüye işlenmiş altyazı, MP3, GIF ya da kapak görseli üretir; altyazı yoksa konuşmadan çıkarır ve işlemeden önce düzeltmenize izin verir; dökümde seçtiğiniz cümleleri videodan çıkarır; bölümleri ayrı dosyalara ayırır. Özgün dosya değişmez.
+- Kapak görseli ve bilgileri dosyaya yazar. Aynı bağlantı ikinci kez eklenirse, listeden kaldırmış olsanız da, haber verir.
 - Duraklatma ve sürdürme, aynı anda indirme sayısı, hız sınırı, vekil sunucu, bildirim, tepsi, içe ve dışa aktarma.
 
 ## Desteklenen siteler
@@ -31,7 +33,7 @@ YouTube, Instagram, X, TikTok, Facebook, Vimeo, Reddit, Twitch ve [yt-dlp](https
 3. **MP3 listesi, albüm olarak.** "MP3 olarak indir" liste adını albüm, sırayı parça numarası olarak yazar ve klasöre bir çalma listesi (.m3u8) koyar.
 4. **Klip ve altyazı.** Bağlantıyı alana yapıştırıp "Seçenekler"e basın: altyazı dilleri, ek ses dilleri ve "Yalnız bir bölümünü indir" (başlangıç ve bitiş) oradadır. Klip kesimi görüntüyü yeniden kodlar, bu yüzden daha uzun sürer.
 5. **Takip.** "Takip" ekranına kanal ya da liste bağlantısı ekleyin. Videofly açıkken (tepside de olabilir) belirlediğiniz aralıkla bakar; varsayılan bir saattir.
-6. **Araştır.** Kanal ya da video bağlantısı, ya da sözcük yazın. Listede patlayan videolar üsttedir; "İncele" ile ayrıntısına bakın, "Bu anı kes" ile o bölümü indirin. Katlar Videofly'ın tahminidir, YouTube'un puanı değildir.
+6. **Araştır.** YouTube kanalı ya da videosu, TikTok hesabı ya da sözcük yazın. Listede patlayan videolar üsttedir; "İncele" ile ayrıntısına bakın, "Bu anı kes" ile o bölümü indirin. Katlar Videofly'ın tahminidir, YouTube'un puanı değildir.
 7. **Düzenle.** Biten indirmenin "Diğer işlemler" menüsünden açılır.
 
 ![Liste seçimi](docs/gorseller/liste-secimi.png)
@@ -52,6 +54,18 @@ Bir şey çalışmazsa: Ayarlar, Tanılama, "Sorunları denetle". Raporda bağla
 - Var olan dosyanın üzerine yazılmaz; ad çakışırsa yeni bir ad verilir.
 - "Dosyayı sil" dosyayı Geri Dönüşüm Kutusu'na taşır.
 - Ayarlar, liste ve günlükler `%APPDATA%\Videofly`, site oturumları `%LOCALAPPDATA%\Videofly\session` altındadır.
+
+## Bilgisayardan ne çıkar
+
+Videofly'ın kendi sunucusu yoktur. Araştırma için istekler yalnız YouTube, Google ve TikTok'a gider:
+
+- **YouTube:** arama, kanal ve video bilgisi, döküm, yorum, arama sırası ve izlenen kanallar. "Her gün denetle" ve takipçi geçmişi uygulama açıkken kendiliğinden istek yapar.
+- **Google:** yazdığınız sözcükler arama önerisi ve Google Trends için gönderilir.
+- **TikTok:** yazdığınız hesabın video listesi.
+
+İndirme ve giriş ilgili siteye, güncelleme GitHub'a, sponsorlu bölüm çıkarma açıksa SponsorBlock'a bağlanır.
+
+İndirme geçmişi (bağlantı, başlık, tarih) yalnız bu bilgisayarda, `%APPDATA%\Videofly` altında tutulur. Ayarlar'dan "İndirme geçmişini tut" kapatılabilir ve "Geçmişi temizle" ile silinir; kapatmak eski kaydı silmez. Arama sırası geçmişi ve kaydedilen videolar da bu bilgisayarda durur.
 
 ## Kaynaktan derleme ve çalıştırma
 

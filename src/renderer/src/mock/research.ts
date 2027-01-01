@@ -231,7 +231,7 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     videoDetails: async (urls) => {
       await wait(name === 'slow' ? 4000 : 700)
       if (!urls.length) return fail('unknown', 'aborted')
-      if (name === 'error') return fail('bot_check')
+      if (name === 'error') return fail('network')
       return ok({
         partial: false,
         videos: urls.slice(0, 10).map((url, i) => ({
