@@ -155,11 +155,27 @@ export function filterFrom(form: FilterForm): SubscriptionFilter | null | 'inval
 }
 
 
+export type BoundField = 'multiple' | 'views' | 'minutes' | 'days'
+export const BOUND_FIELDS: BoundField[] = ['multiple', 'views', 'minutes', 'days']
+export interface Bound {
+  min?: number
+  max?: number
+}
+
+/** Yeni alanlar isteğe bağlı: raporlar yalnız ilk üçüyle başlar. */
 export interface ResultFilter {
   multiple: 'all' | '2' | '3' | '5'
   age: 'any' | '30' | '90' | '365'
   length: 'any' | 'short' | 'medium' | 'long'
+  bounds?: Partial<Record<BoundField, Bound>>
+  /** Virgülle yazılır: biri geçsin, hiçbiri geçmesin. */
+  include?: string
+  exclude?: string
+  /** "Gördüklerimi gizle" açıkken gizlenenlerin anahtarları (seenKey). */
+  hidden?: readonly string[]
 }
+
+export type QuickFilter = 'multiple' | 'age' | 'length'
 
 export const NO_RESULT_FILTER: ResultFilter = { multiple: 'all', age: 'any', length: 'any' }
 
@@ -184,13 +200,34 @@ export function resultPresets(videos: ResearchVideo[], now: number): { key: Resu
   })
 }
 
-export const sameFilter = (a: ResultFilter, b: ResultFilter): boolean => a.multiple === b.multiple && a.age === b.age && a.length === b.length
+/** Türkçe harf ve büyüklük farkı gözetilmez: "CANLI", "canli" ve "canlı" birdir. */
+export const foldText = (text: string): string =>
+  text.toLocaleLowerCase('tr').replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '')
+
+export function filterWords(text: string | undefined): string[] {
+  const found = new Map((text ?? '').split(/[,\n]/).map((w) => w.trim()).filter(Boolean).map((w) => [foldText(w), w]))
+  return [...found.values()]
+}
+
+/** Aynı video farklı adres biçimleriyle gelse de bir sayılır. */
+export const seenKey = (url: string): string => videoIdOf(url) ?? url
+
+/** Gizleme ayrı bir anahtardır; hazır süzgecin seçili görünmesini bozmaz. */
+export function sameFilter(a: ResultFilter, b: ResultFilter): boolean {
+  const key = (f: ResultFilter) =>
+    JSON.stringify([
+      f.multiple, f.age, f.length,
+      BOUND_FIELDS.map((field) => [f.bounds?.[field]?.min ?? null, f.bounds?.[field]?.max ?? null]),
+      filterWords(f.include), filterWords(f.exclude)
+    ])
+  return key(a) === key(b)
+}
 
 /** Keşfet'e son bakıştan sonra yayınlananlar; ilk bakışta hiçbiri yeni sayılmaz. */
 export const isNew = (video: ResearchVideo, since: number | undefined): boolean => since !== undefined && !!video.exact && video.publishedAt !== undefined && video.publishedAt > since
 
 /** Verisi hiçbir videoda olmayan süzgeç gösterilmez. */
-export function filterable(videos: ResearchVideo[]): Record<keyof ResultFilter, boolean> {
+export function filterable(videos: ResearchVideo[]): Record<QuickFilter, boolean> {
   return {
     multiple: videos.some((v) => v.multiple !== undefined),
     age: videos.some((v) => v.publishedAt !== undefined),
@@ -198,17 +235,149 @@ export function filterable(videos: ResearchVideo[]): Record<keyof ResultFilter, 
   }
 }
 
+export function boundable(videos: ResearchVideo[]): Record<BoundField, boolean> {
+  const has = filterable(videos)
+  return { multiple: has.multiple, views: videos.some((v) => v.views !== undefined), minutes: has.length, days: has.age }
+}
+
+const VALUES: Record<BoundField, (v: ResearchVideo, now: number) => number | undefined> = {
+  multiple: (v) => v.multiple,
+  views: (v) => v.views,
+  minutes: (v) => (v.duration === undefined ? undefined : v.duration / 60),
+  days: (v, now) => (v.publishedAt === undefined ? undefined : (now - v.publishedAt) / DAY)
+}
+
+type Verdict = 'pass' | 'out' | 'unknown' | 'seen'
+
+/** Bilinen bir değer tutmuyorsa 'out'; yalnız bilinmeyen yüzünden kalıyorsa 'unknown'. */
+function judge(videos: ResearchVideo[], filter: ResultFilter, now: number): (v: ResearchVideo) => Verdict {
+  const has = filterable(videos)
+  const bound = boundable(videos)
+  const hidden = new Set(filter.hidden)
+  const include = filterWords(filter.include).map(foldText)
+  const exclude = filterWords(filter.exclude).map(foldText)
+  return (v) => {
+    let unknown = false
+    const fails = (value: number | undefined, ok: (n: number) => boolean) => {
+      if (value === undefined) {
+        unknown = true
+        return false
+      }
+      return !ok(value)
+    }
+    if (has.multiple && filter.multiple !== 'all' && fails(v.multiple, (n) => n >= Number(filter.multiple))) return 'out'
+    if (has.age && filter.age !== 'any' && fails(VALUES.days(v, now), (n) => n <= Number(filter.age))) return 'out'
+    if (has.length && filter.length !== 'any' && fails(v.duration, (s) => (filter.length === 'short' ? s < 240 : filter.length === 'long' ? s > 1200 : s >= 240 && s <= 1200))) return 'out'
+    for (const field of BOUND_FIELDS) {
+      const { min, max } = filter.bounds?.[field] ?? {}
+      if (!bound[field] || (min === undefined && max === undefined)) continue
+      if (fails(VALUES[field](v, now), (n) => n >= (min ?? -Infinity) && n <= (max ?? Infinity))) return 'out'
+    }
+    const title = foldText(v.title)
+    if (include.length && !include.some((w) => title.includes(w))) return 'out'
+    if (exclude.some((w) => title.includes(w))) return 'out'
+    if (unknown) return 'unknown'
+    return hidden.has(seenKey(v.url)) ? 'seen' : 'pass'
+  }
+}
+
 /** Gösterilmeyen süzgeç uygulanmaz; gösterilen süzgeçte verisi olmayan video elenir. */
 export function filterVideos(videos: ResearchVideo[], filter: ResultFilter, now: number): ResearchVideo[] {
+  const verdict = judge(videos, filter, now)
+  return videos.filter((v) => verdict(v) === 'pass')
+}
+
+/** Gördüğü için gizlenen ve değeri bilinmediği için elenen video sayıları. */
+export function droppedCounts(videos: ResearchVideo[], filter: ResultFilter, now: number): { seen: number; unknown: number } {
+  const verdicts = videos.map(judge(videos, filter, now))
+  return { seen: verdicts.filter((v) => v === 'seen').length, unknown: verdicts.filter((v) => v === 'unknown').length }
+}
+
+export type WallForm = Record<BoundField, { min: string; max: string }> & { include: string; exclude: string }
+
+export const emptyWallForm = (): WallForm => wallForm(NO_RESULT_FILTER)
+
+export function wallForm(filter: ResultFilter): WallForm {
+  const text = (n: number | undefined) => (n === undefined ? '' : String(n))
+  const pair = (field: BoundField) => ({ min: text(filter.bounds?.[field]?.min), max: text(filter.bounds?.[field]?.max) })
+  return { multiple: pair('multiple'), views: pair('views'), minutes: pair('minutes'), days: pair('days'), include: filter.include ?? '', exclude: filter.exclude ?? '' }
+}
+
+/** undefined: boş alan. NaN: okunamadı. İzlenmede "10.000" binlik ayırıcıdır, ötekilerde virgül ondalıktır. */
+function formNumber(text: string, field: BoundField): number | undefined {
+  let value = text.trim()
+  if (!value) return undefined
+  if (field === 'views' && /^\d{1,3}([.,\s]\d{3})+$/.test(value)) value = value.replace(/[.,\s]/g, '')
+  value = value.replace(',', '.')
+  return /^\d+(\.\d+)?$/.test(value) ? Number(value) : NaN
+}
+
+export type WallError = { kind: 'number' } | { kind: 'order'; min: number; max: number }
+
+export function readWallForm(form: WallForm):
+  | { errors: Partial<Record<BoundField, WallError>> }
+  | { errors?: undefined; patch: Pick<ResultFilter, 'bounds' | 'include' | 'exclude'> } {
+  const errors: Partial<Record<BoundField, WallError>> = {}
+  const bounds: Partial<Record<BoundField, Bound>> = {}
+  for (const field of BOUND_FIELDS) {
+    const min = formNumber(form[field].min, field)
+    const max = formNumber(form[field].max, field)
+    if (Number.isNaN(min) || Number.isNaN(max)) errors[field] = { kind: 'number' }
+    else if (min !== undefined && max !== undefined && min > max) errors[field] = { kind: 'order', min, max }
+    else if (min !== undefined || max !== undefined) bounds[field] = { ...(min !== undefined && { min }), ...(max !== undefined && { max }) }
+  }
+  if (Object.keys(errors).length) return { errors }
+  const include = filterWords(form.include).join(', ')
+  const exclude = filterWords(form.exclude).join(', ')
+  return { patch: { bounds: Object.keys(bounds).length ? bounds : undefined, include: include || undefined, exclude: exclude || undefined } }
+}
+
+export interface ChipTexts {
+  min: Record<BoundField, (value: string) => string>
+  max: Record<BoundField, (value: string) => string>
+  include: (word: string) => string
+  exclude: (word: string) => string
+  seen: string
+  /** Hızlı seçimlerin seçenek adı. */
+  quick: (key: QuickFilter, value: string) => string
+}
+
+export interface FilterChip {
+  id: string
+  text: string
+  /** Bu çip kaldırılınca kalan süzgeç. */
+  next: ResultFilter
+}
+
+/** Uygulanan her süzgece bir çip; verisi olmadığı için uygulanmayanın çipi de olmaz. */
+export function filterChips(videos: ResearchVideo[], filter: ResultFilter, texts: ChipTexts, lang: Lang): FilterChip[] {
   const has = filterable(videos)
-  return videos.filter((v) => {
-    if (has.multiple && filter.multiple !== 'all' && !((v.multiple ?? -1) >= Number(filter.multiple))) return false
-    if (has.age && filter.age !== 'any' && !(v.publishedAt !== undefined && now - v.publishedAt <= Number(filter.age) * DAY)) return false
-    if (!has.length || filter.length === 'any') return true
-    const seconds = v.duration
-    if (seconds === undefined) return false
-    return filter.length === 'short' ? seconds < 240 : filter.length === 'long' ? seconds > 1200 : seconds >= 240 && seconds <= 1200
-  })
+  const bound = boundable(videos)
+  const number = new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US')
+  const chips: FilterChip[] = []
+  for (const key of ['multiple', 'age', 'length'] as const) {
+    const off = NO_RESULT_FILTER[key]
+    if (has[key] && filter[key] !== off) chips.push({ id: key, text: texts.quick(key, filter[key]), next: { ...filter, [key]: off } })
+  }
+  for (const field of BOUND_FIELDS) {
+    for (const side of ['min', 'max'] as const) {
+      const value = filter.bounds?.[field]?.[side]
+      if (!bound[field] || value === undefined) continue
+      const { [side]: _removed, ...rest } = filter.bounds![field]!
+      const { [field]: _field, ...others } = filter.bounds!
+      const bounds = Object.keys(rest).length ? { ...others, [field]: rest } : others
+      chips.push({ id: `${field}-${side}`, text: texts[side][field](number.format(value)), next: { ...filter, bounds: Object.keys(bounds).length ? bounds : undefined } })
+    }
+  }
+  for (const key of ['include', 'exclude'] as const) {
+    const words = filterWords(filter[key])
+    for (const word of words) {
+      const rest = words.filter((w) => w !== word).join(', ')
+      chips.push({ id: `${key}-${word}`, text: texts[key](word), next: { ...filter, [key]: rest || undefined } })
+    }
+  }
+  if (filter.hidden) chips.push({ id: 'seen', text: texts.seen, next: { ...filter, hidden: undefined } })
+  return chips
 }
 
 /** Seyrek yükleyen kanalda patlayan video. Haftalık sayısı bilinmeyen kanal, sınır seçiliyse dışarıda kalır. */

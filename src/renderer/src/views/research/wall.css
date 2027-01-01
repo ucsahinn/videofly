@@ -431,3 +431,120 @@
     scale: none;
   }
 }
+
+/* Kapak boyu: büyük, orta (varsayılan), küçük. */
+.cover-wall[data-size='large'] {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.cover-wall[data-size='small'] {
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 12px;
+}
+
+.cover-wall[data-size='large'][data-tall] {
+  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+}
+
+.cover-wall[data-size='small'][data-tall] {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+
+.cover-wall[data-size='small'] > li > :not(.cover-open, .thumb) {
+  margin-inline: 10px;
+}
+
+.cover-wall[data-size='small'] h3 {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.cover-wall[data-size='small'] .cover-actions {
+  flex-wrap: nowrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-top: 10px;
+}
+
+.cover-wall[data-size='small'] .cover-actions .button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.cover-wall .thumb > .multiple {
+  top: auto;
+  bottom: 8px;
+  left: 8px;
+}
+
+.cover-proof {
+  overflow: hidden;
+  margin-block: 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cover-proof + h3 {
+  margin-top: 6px;
+}
+
+.cover-wall[data-size='small'] .cover-proof {
+  font-size: 12px;
+}
+
+.cover-wall[data-tall] .cover-proof {
+  white-space: normal;
+}
+
+/* Etkin süzgeçler: her biri tek tıkla kalkar. */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 10px 0 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--chip);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.filter-chip:hover {
+  border-color: var(--edge);
+}
+
+.filter-chip svg {
+  flex: none;
+}
+
+.select.seen-toggle[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+@media (max-width: 520px) {
+  .cover-wall[data-size='large'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-wall[data-size='small'] {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 8px;
+  }
+}

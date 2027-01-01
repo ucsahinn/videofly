@@ -1,18 +1,22 @@
-import { Check } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { Bookmark, BookmarkCheck, Check, SlidersHorizontal, X } from 'lucide-react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { create } from 'zustand'
 import type { Idea, ResearchVideo } from '@shared/types'
 import { Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
-import { filterable, ideaFrom, NO_RESULT_FILTER, RESULT_PRESETS, resultPresets, sameFilter, type ResultFilter } from '../../lib/discover'
+import {
+  boundable, droppedCounts, filterable, filterChips, ideaFrom, NO_RESULT_FILTER, RESULT_PRESETS, resultPresets, sameFilter, seenKey,
+  type FilterChip, type QuickFilter, type ResultFilter
+} from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
 import { isTikTok, postEngagement } from '../../lib/insights'
 import { compact, formatAge, multipleNumber, percent, sortVideos, type SortKey } from '../../lib/research'
 import { runResearch, saveIdea } from '../../store/research'
 import { useStore } from '../../store/store'
 import { CoverWall } from './CoverWall'
+import { FilterDrawer } from './FilterDrawer'
 import { useGet } from './useGet'
 
 /** Ekrandaki tek vurgulu öğe: yalnız 2 katın üstü renklenir; ölçü yoksa hiçbir şey yazılmaz. */
@@ -38,35 +42,65 @@ export function Explain({ speeding, tiktok }: { speeding?: boolean; tiktok?: boo
   )
 }
 
-/** Kaydedilen fikir buradan silinmez: notu yanlışlıkla gitmesin. */
-export function SaveIdea({ video, className, describedBy }: { video: Omit<Idea, 'savedAt' | 'note'>; className: string; describedBy?: string }) {
+/** Kaydedilen fikir buradan silinmez: notu yanlışlıkla gitmesin. `icon`: küçük kapakta yalnız simge. */
+export function SaveIdea({ video, className, describedBy, icon }: { video: Omit<Idea, 'savedAt' | 'note'>; className: string; describedBy?: string; icon?: boolean }) {
   const t = useT()
   const saved = useStore((s) => s.ideas.some((i) => i.id === video.id))
+  const name = saved ? t.research.saved : t.research.save
   return (
-    <button type="button" className={className} aria-describedby={describedBy} aria-disabled={saved || undefined} onClick={() => !saved && void saveIdea(video)}>
-      {saved ? (<><Check size={14} aria-hidden /> {t.research.saved}</>) : t.research.save}
+    <button type="button" className={className} aria-label={icon ? name : undefined} title={icon ? name : undefined} aria-describedby={describedBy} aria-disabled={saved || undefined} onClick={() => !saved && void saveIdea(video)}>
+      {icon ? (saved ? <BookmarkCheck size={15} aria-hidden /> : <Bookmark size={15} aria-hidden />) : saved ? (<><Check size={14} aria-hidden /> {name}</>) : name}
     </button>
   )
 }
 
-/** Kapak duvarı ya da liste: oturum boyunca bütün video listelerinde aynı seçim geçer. */
-export const useListView = create<{ view: 'wall' | 'list' }>(() => ({ view: 'wall' }))
+export type CoverSize = 'large' | 'medium' | 'small'
+
+/** Kapak duvarı ya da liste ve kapak boyu: oturum boyunca bütün video listelerinde aynı seçim geçer. */
+export const useListView = create<{ view: 'wall' | 'list'; size: CoverSize }>(() => ({ view: 'wall', size: 'medium' }))
+
+/** Bu oturumda raporu açılan ya da indirmeye eklenen videolar. */
+export const useSeen = create<{ keys: ReadonlySet<string>; hide: boolean }>(() => ({ keys: new Set(), hide: false }))
+
+export function markSeen(url: string): void {
+  const key = seenKey(url)
+  if (!useSeen.getState().keys.has(key)) useSeen.setState((s) => ({ keys: new Set(s.keys).add(key) }))
+}
+
+// Rapor hangi yoldan açılırsa açılsın (kapak, çubuk, adres) gelen sonuç sayılır.
+useStore.subscribe((s) => {
+  const result = s.research.result
+  if (result?.type === 'video') markSeen(result.url)
+})
 
 export function ListViewSwitch() {
   const t = useT()
   const o = t.research.outliers
-  const view = useListView((s) => s.view)
+  const { view, size } = useListView()
   const name = useId()
   return (
-    <fieldset className="segmented list-view">
-      <legend className="sr-only">{o.view}</legend>
-      {(['wall', 'list'] as const).map((kind) => (
-        <label key={kind}>
-          <input type="radio" name={name} checked={view === kind} onChange={() => useListView.setState({ view: kind })} />
-          <span>{o[kind]}</span>
-        </label>
-      ))}
-    </fieldset>
+    <>
+      <fieldset className="segmented list-view">
+        <legend className="sr-only">{o.view}</legend>
+        {(['wall', 'list'] as const).map((kind) => (
+          <label key={kind}>
+            <input type="radio" name={name} checked={view === kind} onChange={() => useListView.setState({ view: kind })} />
+            <span>{o[kind]}</span>
+          </label>
+        ))}
+      </fieldset>
+      {view === 'wall' && (
+        <fieldset className="segmented list-view">
+          <legend className="sr-only">{t.explore.size.label}</legend>
+          {(['large', 'medium', 'small'] as const).map((kind) => (
+            <label key={kind} title={`${t.explore.size.label}: ${t.explore.size[kind]}`}>
+              <input type="radio" name={`${name}-size`} checked={size === kind} onChange={() => useListView.setState({ size: kind })} />
+              <span>{t.explore.size[kind]}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+    </>
   )
 }
 
@@ -83,11 +117,46 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   actions?: ReactNode
 }) {
   const t = useT()
+  const lang = useLang()
+  const e = t.explore
   const view = useListView((s) => s.view)
+  const hide = useSeen((s) => s.hide)
+  const [drawer, setDrawer] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const chipRow = useRef<HTMLDivElement>(null)
+  const focusChip = useRef<number>(undefined)
+
+  // Gizlenecekler düğme açılınca ve liste yeniden gelince alınır: az önce eklenen kart elin altından kaymaz.
+  useLayoutEffect(() => {
+    const hidden = hide ? [...useSeen.getState().keys] : undefined
+    if (String(hidden) !== String(filter.hidden)) onFilter({ ...filter, hidden })
+  }, [hide, videos])
+
+  // Kaldırılan çipin yerine gelene, o da yoksa süzgeç düğmesine odaklanılır.
+  useEffect(() => {
+    const at = focusChip.current
+    if (at === undefined) return
+    focusChip.current = undefined
+    const left = chipRow.current?.querySelectorAll<HTMLButtonElement>('button')
+    ;(left?.[Math.min(at, left.length - 1)] ?? opener.current)?.focus()
+  })
+
   if (!videos.length) return <p className="nothing">{empty}</p>
   const has = filterable(videos)
   const presets = resultPresets(videos, Date.now())
-  const select = <K extends keyof ResultFilter>(key: K, values: ResultFilter[K][]) =>
+  const dropped = droppedCounts(videos, filter, Date.now())
+  const chips = filterChips(videos, filter, { ...e.chips, quick: (key, value) => (t.research.filters[key].options as Record<string, string>)[value]! }, lang)
+  const clearAll = () => {
+    useSeen.setState({ hide: false })
+    onFilter(NO_RESULT_FILTER)
+  }
+  const remove = (chip: FilterChip, at: number) => {
+    focusChip.current = at
+    if (chip.id === 'seen') useSeen.setState({ hide: false })
+    onFilter(chip.next)
+  }
+  const preset = (next: ResultFilter) => onFilter({ ...next, hidden: filter.hidden })
+  const select = <K extends QuickFilter>(key: K, values: ResultFilter[K][]) =>
     has[key] && (
       <Select
         label={t.research.filters[key].label}
@@ -100,11 +169,11 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
     <>
       {presets.length > 0 && (
         <div className="presets" role="group" aria-label={t.research.presets.label}>
-          <button type="button" className="word-chip" aria-pressed={sameFilter(filter, NO_RESULT_FILTER)} onClick={() => onFilter(NO_RESULT_FILTER)}>
+          <button type="button" className="word-chip" aria-pressed={sameFilter(filter, NO_RESULT_FILTER)} onClick={() => preset(NO_RESULT_FILTER)}>
             {t.research.presets.all} <small>{videos.length}</small>
           </button>
           {presets.map(({ key, count }) => (
-            <button key={key} type="button" className="word-chip" aria-pressed={sameFilter(filter, RESULT_PRESETS[key])} onClick={() => onFilter(RESULT_PRESETS[key])}>
+            <button key={key} type="button" className="word-chip" aria-pressed={sameFilter(filter, RESULT_PRESETS[key])} onClick={() => preset(RESULT_PRESETS[key])}>
               {t.research.presets[key]} <small>{count}</small>
             </button>
           ))}
@@ -120,10 +189,31 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
           onChange={onSort}
           options={(['multiple', 'views', 'newest'] as const).map((value) => ({ value, label: t.research.sorts[value] }))}
         />
+        <button ref={opener} type="button" className="select" aria-haspopup="dialog" onClick={() => setDrawer(true)}>
+          <SlidersHorizontal size={15} aria-hidden /> {e.open}
+        </button>
+        <button type="button" className="select seen-toggle" aria-pressed={hide} onClick={() => useSeen.setState({ hide: !hide })}>
+          {hide && <Check size={15} aria-hidden />} {e.hideSeen}
+        </button>
         <ListViewSwitch />
         {actions}
       </div>
-      <p className="hint" role="status">{t.research.listed(listed.length, videos.length)}</p>
+      {chips.length > 0 && (
+        <div ref={chipRow} className="filter-chips" role="group" aria-label={e.chips.label}>
+          {chips.map((chip, at) => (
+            <button key={chip.id} type="button" className="filter-chip" aria-label={e.chips.remove(chip.text)} onClick={() => remove(chip, at)}>
+              <span dir="auto">{chip.text}</span> <X size={14} aria-hidden />
+            </button>
+          ))}
+          <button type="button" className="text-button" onClick={() => { focusChip.current = 0; clearAll() }}>{e.chips.clearAll}</button>
+        </div>
+      )}
+      <p className="hint" role="status">
+        {t.research.listed(listed.length, videos.length)}
+        {filter.hidden && `. ${e.seenHidden(dropped.seen)}`}
+        {dropped.unknown > 0 && `${filter.hidden ? '' : '.'} ${e.unknownDropped(dropped.unknown)}`}
+      </p>
+      {drawer && <FilterDrawer filter={filter} has={boundable(videos)} onApply={onFilter} onClose={() => setDrawer(false)} />}
       {listed.length && view === 'wall' ? (
         <CoverWall videos={sortVideos(listed, sort)} />
       ) : listed.length ? (
@@ -135,7 +225,7 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
       ) : (
         <div className="nothing">
           <p>{t.research.nothingMatches}</p>
-          <button type="button" className="button is-small" onClick={() => { onFilter(NO_RESULT_FILTER); recoverFocus() }}>{t.research.clearFilters}</button>
+          <button type="button" className="button is-small" onClick={() => { clearAll(); recoverFocus() }}>{t.research.clearFilters}</button>
         </div>
       )}
     </>
@@ -149,6 +239,9 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
   const heading = useId()
   const { state, get } = useGet(video.url)
   const tiktok = isTikTok(video.url)
+  useEffect(() => {
+    if (state === 'added') markSeen(video.url)
+  }, [state, video.url])
 
   return (
     <li className="video">
