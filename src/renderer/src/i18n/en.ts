@@ -435,6 +435,8 @@ export const en: Dict = {
     listed: (n, total) => `Listing ${n} of ${total} videos`,
     nothingMatches: 'No video matches these filters.', clearFilters: 'Clear filters',
     saveTxt: 'Save as text', saveSrt: 'Save as SRT', fileSaved: 'File saved',
+    presets: { label: 'Ready filters', all: 'All', outliers: 'Breakouts', month: 'Doing well this month', brief: 'Short and doing well', long: 'Long and doing well' },
+    fresh: (n: number) => `${n} new`, newVideo: 'New',
     filters: {
       multiple: { label: 'Minimum multiple', options: { all: 'Any multiple', '2': 'At least 2×', '3': 'At least 3×', '5': 'At least 5×' } },
       age: { label: 'Published', options: { any: 'Any date', '30': 'Last 30 days', '90': 'Last 90 days', '365': 'Last year' } },
@@ -502,6 +504,22 @@ export const en: Dict = {
       statMedian: 'Median views', statRatio: 'Views per follower', statSeen: 'Videos seen in searches',
       title: 'Find a niche', intro: 'Searches the topic and searches close to it, then collects the channels in the results. Up to 7 searches, so it takes a while.',
       field: 'Topic', go: 'Search', similar: 'Find similar channels',
+      placeholder: 'Type a topic, for example cabin building', examplesLabel: 'Try', examples: ['cabin building', 'sourdough bread', 'balcony garden', 'retro games'],
+      start: {
+        channels: { title: 'Channels on this topic', body: 'Each channel in one row: subscribers, median views and its videos.' },
+        outliers: { title: 'Outlier videos', body: 'Videos that beat their own channel median several times over, with covers.' },
+        checks: { title: 'Niche entry check', body: 'Do small channels get watched? Each fact comes with its numbers; no score.' }
+      },
+      statSubs: 'Subscribers', subsFilter: 'Subscribers', subsAll: 'All', subsUnder: (v: string) => `Under ${v}`, noUnder: 'No channels under this subscriber limit.',
+      count: (n: number) => (n === 1 ? '1 channel' : `${n} channels`),
+      entry: {
+        title: 'Niche entry check', note: 'Only channels and videos seen in these searches. No total score; the decision is yours.',
+        good: 'Passes', watch: 'Watch out', percent: (n: number) => `${n}%`,
+        small: { name: 'Share of small channels', text: (n: number, total: number) => `${n} of ${total} channels with a known subscriber count are under 10K.`, rule: 'Passes at half or more.' },
+        smallViews: { name: 'Views of small channels', text: (small: string, large: string) => `Median views are ${small} on small channels and ${large} on larger ones.`, rule: 'Passes at half the larger ones or more.' },
+        fresh: { name: 'Videos from the last year', text: (n: number, total: number) => `${n} of ${total} dated videos were published in the last year.`, rule: 'Passes at half or more.' },
+        top: { name: 'Share of the biggest channel', text: (title: string, share: number) => `${share}% of the views seen belong to ${title}.`, rule: 'Passes at half or less.' }
+      },
       loading: (term: string) => `Searching for “${term}”, this can take up to a minute…`,
       basis: (channels: number, videos: number) => `Based only on the ${videos} results seen in these searches. Channels found: ${channels}.`,
       partial: 'Some branches could not be read, so the result may be incomplete.', branches: 'Searched words', channels: 'Channels', none: 'No channels were found in these searches.',

@@ -349,3 +349,43 @@
     grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
   }
 }
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.word-chip small {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.word-chip[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+
+.word-chip[aria-pressed='true'] small {
+  color: inherit;
+}
+
+.cover-actions .cover-similar {
+  flex: none;
+  width: 36px;
+  padding: 0;
+}
+
+.fresh {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.channel-head .fresh {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+}

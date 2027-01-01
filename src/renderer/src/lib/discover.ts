@@ -139,6 +139,32 @@ export interface ResultFilter {
 
 export const NO_RESULT_FILTER: ResultFilter = { multiple: 'all', age: 'any', length: 'any' }
 
+/** Tek tıkla seçilen hazır süzgeçler. */
+export const RESULT_PRESETS = {
+  outliers: { multiple: '3', age: 'any', length: 'any' },
+  month: { multiple: '2', age: '30', length: 'any' },
+  brief: { multiple: '2', age: 'any', length: 'short' },
+  long: { multiple: '2', age: 'any', length: 'long' }
+} as const satisfies Record<string, ResultFilter>
+
+export type ResultPreset = keyof typeof RESULT_PRESETS
+
+/** Hazır süzgeçler ve kaçar video bulduğu. Verisi olmayan ya da boş dönecek olan gösterilmez. */
+export function resultPresets(videos: ResearchVideo[], now: number): { key: ResultPreset; count: number }[] {
+  const has = filterable(videos)
+  return (Object.keys(RESULT_PRESETS) as ResultPreset[]).flatMap((key) => {
+    const want = RESULT_PRESETS[key]
+    if (!has.multiple || (want.age !== 'any' && !has.age) || (want.length !== 'any' && !has.length)) return []
+    const count = filterVideos(videos, want, now).length
+    return count ? [{ key, count }] : []
+  })
+}
+
+export const sameFilter = (a: ResultFilter, b: ResultFilter): boolean => a.multiple === b.multiple && a.age === b.age && a.length === b.length
+
+/** Keşfet'e son bakıştan sonra yayınlananlar; ilk bakışta hiçbiri yeni sayılmaz. */
+export const isNew = (video: ResearchVideo, since: number | undefined): boolean => since !== undefined && !!video.exact && video.publishedAt !== undefined && video.publishedAt > since
+
 /** Verisi hiçbir videoda olmayan süzgeç gösterilmez. */
 export function filterable(videos: ResearchVideo[]): Record<keyof ResultFilter, boolean> {
   return {

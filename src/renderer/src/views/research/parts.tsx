@@ -6,7 +6,7 @@ import { Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
-import { filterable, ideaFrom, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
+import { filterable, ideaFrom, NO_RESULT_FILTER, RESULT_PRESETS, resultPresets, sameFilter, type ResultFilter } from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
 import { isTikTok, postEngagement } from '../../lib/insights'
 import { compact, formatAge, multipleNumber, percent, sortVideos, type SortKey } from '../../lib/research'
@@ -86,6 +86,7 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   const view = useListView((s) => s.view)
   if (!videos.length) return <p className="nothing">{empty}</p>
   const has = filterable(videos)
+  const presets = resultPresets(videos, Date.now())
   const select = <K extends keyof ResultFilter>(key: K, values: ResultFilter[K][]) =>
     has[key] && (
       <Select
@@ -97,6 +98,18 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
     )
   return (
     <>
+      {presets.length > 0 && (
+        <div className="presets" role="group" aria-label={t.research.presets.label}>
+          <button type="button" className="word-chip" aria-pressed={sameFilter(filter, NO_RESULT_FILTER)} onClick={() => onFilter(NO_RESULT_FILTER)}>
+            {t.research.presets.all} <small>{videos.length}</small>
+          </button>
+          {presets.map(({ key, count }) => (
+            <button key={key} type="button" className="word-chip" aria-pressed={sameFilter(filter, RESULT_PRESETS[key])} onClick={() => onFilter(RESULT_PRESETS[key])}>
+              {t.research.presets[key]} <small>{count}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="list-tools">
         {select('multiple', ['all', '2', '3', '5'])}
         {select('age', ['any', '30', '90', '365'])}

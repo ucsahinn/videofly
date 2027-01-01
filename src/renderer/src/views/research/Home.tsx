@@ -7,7 +7,8 @@ import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
-import { breakouts, compareChannels } from '../../lib/discover'
+import { breakouts, compareChannels, isNew } from '../../lib/discover'
+import { lastLook } from '../../lib/lastLook'
 import { formatAgo, formatDuration } from '../../lib/format'
 import { compact } from '../../lib/research'
 import { findPlace, placeKeys } from '../../lib/place'
@@ -231,6 +232,8 @@ function Watched({ channel }: { channel: WatchedChannel }) {
     .sort((a, b) => b.at - a.at)
     .slice(0, 3)
 
+  const since = lastLook()
+  const fresh = channel.videos.filter((v) => isNew(v, since)).length
   const { uploads, atLeast } = compareChannels([channel], Date.now())[0]!
   const followers = channel.followers?.at(-1)?.count
   const recent = channel.videos.filter((v) => !v.short).slice(0, RECENT)
@@ -247,6 +250,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
               {channel.checking ? t.subs.checking : channel.checkedAt ? t.subs.checked(formatAgo(channel.checkedAt, lang)) : t.subs.never}
             </p>
           </div>
+          {fresh > 0 && <span className="fresh">{t.research.fresh(fresh)}</span>}
         </div>
         <Stats
           small
@@ -281,6 +285,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
                 </Thumb>
                 <strong dir="auto">{video.title}</strong>
                 <small>
+                  {isNew(video, since) && <span className="fresh">{t.research.newVideo}</span>}
                   {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
                   {video.speeding && <span className="speeding">{t.research.speeding}</span>}
                 </small>

@@ -447,6 +447,8 @@ export const tr = {
     listed: (n: number, total: number) => `${total} videonun ${n} tanesi listeleniyor`,
     nothingMatches: 'Bu süzgeçlere uyan video yok.', clearFilters: 'Süzgeçleri kaldır',
     saveTxt: 'Metin olarak kaydet', saveSrt: 'SRT olarak kaydet', fileSaved: 'Dosya kaydedildi',
+    presets: { label: 'Hazır süzgeçler', all: 'Hepsi', outliers: 'Patlayanlar', month: 'Bu ay tutanlar', brief: 'Kısa ve tutan', long: 'Uzun ve tutan' },
+    fresh: (n: number) => `${n} yeni`, newVideo: 'Yeni',
     filters: {
       multiple: { label: 'En az kat', options: { all: 'Her kat', '2': 'En az 2 kat', '3': 'En az 3 kat', '5': 'En az 5 kat' } },
       age: { label: 'Yayın tarihi', options: { any: 'Her tarih', '30': 'Son 30 gün', '90': 'Son 90 gün', '365': 'Son 1 yıl' } },
@@ -514,6 +516,22 @@ export const tr = {
       statMedian: 'Ortanca izlenme', statRatio: 'Takipçi başına izlenme', statSeen: 'Aramalarda görülen video',
       title: 'Niş bul', intro: 'Konuyu ve ona yakın aramaları tarar, sonuçlardaki kanalları toplar. En çok 7 arama yapılır, biraz sürer.',
       field: 'Konu', go: 'Ara', similar: 'Benzer kanalları bul',
+      placeholder: 'Bir konu yazın, örneğin kulübe yapımı', examplesLabel: 'Örnek', examples: ['kulübe yapımı', 'ekşi maya ekmek', 'balkon bahçesi', 'retro oyunlar'],
+      start: {
+        channels: { title: 'Bu konudaki kanallar', body: 'Her kanalın abone, ortanca izlenme ve videoları tek satırda.' },
+        outliers: { title: 'Patlayan videolar', body: 'Kendi kanalının ortancasını kat kat aşan videolar, kapaklarıyla.' },
+        checks: { title: 'Nişe giriş kontrolü', body: 'Küçük kanallar izlenebiliyor mu? Her olgu kendi sayısıyla; puan yok.' }
+      },
+      statSubs: 'Abone', subsFilter: 'Abone', subsAll: 'Hepsi', subsUnder: (v: string) => `${v} altı`, noUnder: 'Bu abone sınırının altında kanal bulunamadı.',
+      count: (n: number) => `${n} kanal`,
+      entry: {
+        title: 'Nişe giriş kontrolü', note: 'Yalnız bu aramalarda görülen kanallar ve videolar. Toplam puan verilmez; kararı siz verirsiniz.',
+        good: 'Eşiği geçiyor', watch: 'Dikkat', percent: (n: number) => `%${n}`,
+        small: { name: 'Küçük kanal payı', text: (n: number, total: number) => `Abonesi bilinen ${total} kanalın ${n} tanesi 10 binden küçük.`, rule: 'Eşik: yarısı ve üstü.' },
+        smallViews: { name: 'Küçük kanalların izlenmesi', text: (small: string, large: string) => `Küçük kanallarda ortanca ${small}, büyüklerde ${large} izlenme.`, rule: 'Eşik: büyüklerin en az yarısı.' },
+        fresh: { name: 'Son bir yılın videoları', text: (n: number, total: number) => `Tarihi bilinen ${total} videonun ${n} tanesi son bir yılda yayınlanmış.`, rule: 'Eşik: yarısı ve üstü.' },
+        top: { name: 'En büyük kanalın payı', text: (title: string, share: number) => `Görülen izlenmenin yüzde ${share} kadarı ${title} kanalında.`, rule: 'Eşik: en çok yarısı.' }
+      },
       loading: (term: string) => `“${term}” için aramalar yapılıyor, bu bir dakikayı bulabilir…`,
       basis: (channels: number, videos: number) => `Yalnız bu aramalarda görülen ${videos} sonuca dayanır. Bulunan kanal sayısı ${channels}.`,
       partial: 'Dalların bir kısmı okunamadı, sonuç eksik olabilir.', branches: 'Aranan sözcükler', channels: 'Kanallar', none: 'Bu aramalarda kanal bulunamadı.',

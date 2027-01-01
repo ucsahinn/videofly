@@ -1,11 +1,11 @@
-import { Check } from 'lucide-react'
+import { Check, Search } from 'lucide-react'
 import { useId } from 'react'
 import type { ResearchVideo } from '@shared/types'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { ideaFrom } from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
-import { isTikTok } from '../../lib/insights'
+import { isTikTok, similarQuery } from '../../lib/insights'
 import { compact, formatAge } from '../../lib/research'
 import { runResearch } from '../../store/research'
 import { Multiple, SaveIdea } from './parts'
@@ -30,6 +30,7 @@ function Cover({ video }: { video: ResearchVideo }) {
   const heading = useId()
   const { state, get } = useGet(video.url)
   const tiktok = isTikTok(video.url)
+  const similar = tiktok ? '' : similarQuery(video.title, [], video.author, lang)
   const inspect = () => void runResearch(video.url, true)
   const cover = (
     <Thumb src={video.thumb} state="done">
@@ -57,6 +58,11 @@ function Cover({ video }: { video: ResearchVideo }) {
           {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
         </button>
         {!tiktok && <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />}
+        {similar && (
+          <button type="button" className="button is-small cover-similar" title={`${t.research.similar}: ${similar}`} aria-label={t.research.similar} aria-describedby={heading} onClick={() => void runResearch(similar, true)}>
+            <Search size={15} aria-hidden />
+          </button>
+        )}
       </div>
     </li>
   )
