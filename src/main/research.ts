@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type {
   AppEvent, ChannelResearch, KeywordIdea, InterestPeriod, KeywordInterest, KeywordResearch, NicheOutliers, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
-  Result, Transcript, TranscriptLine, Trend, VideoDetail, VideoResearch, WatchedChannel
+  Result, Transcript, TranscriptLine, Trend, VideoDetail, VideoResearch, WatchedChannel, WatchAlert
 } from '@shared/types'
 import { fold, measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
 import { parseAds } from './ads'
@@ -53,8 +53,9 @@ const SAMPLE_GAP = HOUR / 2
 /** Bundan eski ölçüm "şimdiki hız" diye gösterilmez. */
 const SPEED_AGE = 24 * HOUR
 const SAMPLE_KEEP = 72 * HOUR
-const BREAKOUT_MULTIPLE = 3
 const BREAKOUT_AGE = 7 * 24 * HOUR
+/** Ölçüt gevşetilince eskiler yağmasın: kanal başına bir denetimde en çok bu kadar haber. */
+const ALERTS_AT_ONCE = 3
 const FEED_MAX = 15
 const CHANNEL_MAX = 60
 const PEER_MAX = 30
@@ -95,6 +96,28 @@ interface ChannelData {
   /** Bildirilmiş (ya da ilk denetimde zaten patlamış) videolar. */
   broke: string[]
   primed: { videos?: boolean; shorts?: boolean }
+}
+/** Haber verilecek videolar ve haber verilmiş sayılanların yeni listesi. Ölçütü tutturmayan işaretlenmez: sonra tutturabilir. */
+export function pickAlerts(videos: ResearchVideo[], known: string[], primed: ChannelData['primed'], alert: WatchAlert, now: number): { broke: string[]; fresh: ResearchVideo[] } {
+  const broke = new Set(known)
+  const words = alert.words.split(',').map((w) => fold(w.trim())).filter(Boolean)
+  const due: ResearchVideo[] = []
+  for (const video of videos) {
+    if ((video.multiple ?? 0) < alert.multiple || broke.has(video.id)) continue
+    // İlk denetimde zaten patlamış olanlar hiç bildirilmez. Hız o an bilinmez, sözcük sonradan değişebilir: yalnız kata bakılır.
+    if (!primed[video.short ? 'shorts' : 'videos']) {
+      broke.add(video.id)
+      continue
+    }
+    if (video.publishedAt === undefined || now - video.publishedAt > BREAKOUT_AGE) continue
+    if (alert.perHour > 0 && (video.perHour ?? 0) < alert.perHour) continue
+    const title = fold(video.title)
+    if (words.length && !words.some((w) => title.includes(w))) continue
+    broke.add(video.id)
+    due.push(video)
+  }
+  due.sort((a, b) => b.multiple! - a.multiple!)
+  return { broke: [...broke].slice(-200), fresh: due.slice(0, ALERTS_AT_ONCE) }
 }
 const emptyData = (): ChannelData => ({ videos: [], samples: {}, renames: {}, covers: {}, coverChanges: {}, broke: [], primed: {} })
 
@@ -1095,17 +1118,8 @@ export class Research {
       channel.checkedAt = at
       channel.error = undefined
 
-      const broke = new Set(data.broke)
-      const fresh: ResearchVideo[] = []
-      for (const video of this.measured(data)) {
-        if ((video.multiple ?? 0) < BREAKOUT_MULTIPLE || broke.has(video.id)) continue
-        // İlk denetimde zaten patlamış olanlar hiç bildirilmez; sonrakiler yalnız yeni yayınsa.
-        const primed = data.primed[video.short ? 'shorts' : 'videos']
-        if (primed && !(video.publishedAt !== undefined && at - video.publishedAt <= BREAKOUT_AGE)) continue
-        broke.add(video.id)
-        if (primed) fresh.push(video)
-      }
-      data.broke = [...broke].slice(-200)
+      const { broke, fresh } = pickAlerts(this.measured(data), data.broke, data.primed, this.settings.watchAlert, at)
+      data.broke = broke
       if (feed.videos.length) data.primed.videos = true
       if (feed.shorts.length) data.primed.shorts = true
       // Bildirim yinelenmesin diye önce diske yazılır.
