@@ -18,6 +18,9 @@ interface Props {
   row: Extract<ListRow, { type: 'group' }>
   index: number
   top: number
+  left?: number
+  width?: number
+  height?: number
   active: boolean
   onSelect: (key: string, event: MouseEvent) => void
 }
@@ -29,7 +32,7 @@ function stillState(s: GroupSummary): ThumbState {
   return s.errors ? 'error' : 'idle'
 }
 
-export function GroupRow({ row, index, top, active, onSelect }: Props) {
+export function GroupRow({ row, index, top, left, width, height, active, onSelect }: Props) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
@@ -65,7 +68,7 @@ export function GroupRow({ row, index, top, active, onSelect }: Props) {
       aria-level={1}
       aria-expanded={open}
       aria-selected={selected}
-      style={{ top }}
+      style={{ top, left, width, height }}
       data-id={key}
       tabIndex={tab}
       onClick={(event) => !(event.target as HTMLElement).closest('button, [role="menu"], [data-opens]') && onSelect(key, event)}

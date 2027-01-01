@@ -46,6 +46,39 @@ export function counts(downloads: Record<string, Download>): Counts {
   return result
 }
 
+/** Durum düğmelerindeki sayılar; tür süzgeci onları da daraltır. */
+export function stateCounts(items: Download[], kind: KindFilter): Record<StateFilter, number> {
+  const result = { all: 0, active: 0, done: 0, error: 0 }
+  for (const item of items) {
+    if (kind !== 'all' && item.preset.kind !== kind) continue
+    result.all++
+    if (item.status === 'done' || item.status === 'error') result[item.status]++
+    else if (ACTIVE.includes(item.status)) result.active++
+  }
+  return result
+}
+
+export type Layout = 'list' | 'grid'
+
+const LAYOUT_KEY = 'videofly.layout'
+
+/** Depolama kapalıysa liste görünümüyle sürer. */
+export function readLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'grid' ? 'grid' : 'list'
+  } catch {
+    return 'list'
+  }
+}
+
+export function saveLayout(layout: Layout): void {
+  try {
+    localStorage.setItem(LAYOUT_KEY, layout)
+  } catch {
+    // Tercih yalnız bu oturumda geçerli kalır.
+  }
+}
+
 /** Aranan metin (katlanmış); boşsa her şey eşleşir. */
 export function passes(item: Download, view: ListView, query = fold(view.query.trim())): boolean {
   if (view.state === 'active' && !ACTIVE.includes(item.status)) return false

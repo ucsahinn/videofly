@@ -41,7 +41,7 @@ function AppRows() {
   const auto = useStore((s) => s.settings.autoUpdateApp)
   const running = useStore((s) => Object.values(s.downloads).some((d) => d.status === 'downloading' || d.status === 'processing' || d.status === 'queued'))
   const name = `Videofly ${version}`
-  if (!update) return <div className="setting"><p className="setting-name">{name}</p></div>
+  if (!update) return <Row name={name} />
 
   const { state } = update
   // Düğme durum değişince yerinde kalır; klavye odağı yitmez.

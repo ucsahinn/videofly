@@ -4,7 +4,7 @@ import { useT } from '../../i18n'
 import { explain, type Fix } from '../../lib/diagnose'
 import { clearLogs, copyReport, pickDefaultFolder, runDiagnosis, saveReport, updateEngine } from '../../store/actions'
 import { useStore } from '../../store/store'
-import { Section } from './parts'
+import { Row, Section } from './parts'
 
 const ICONS = { ok: CircleCheck, warn: TriangleAlert, fail: CircleX }
 
@@ -26,17 +26,11 @@ export function Diagnose() {
 
   return (
     <Section id="diagnose">
-      <div className="setting">
-        <div>
-          <p className="setting-name">{t.diagnose.intro}</p>
-          <p className="setting-hint">{t.diagnose.privacy}</p>
-        </div>
-        <div className="setting-control">
-          <button type="button" className="button is-small" aria-disabled={diagnosis?.running || undefined} onClick={() => void runDiagnosis()}>
-            {t.diagnose.run}
-          </button>
-        </div>
-      </div>
+      <Row name={t.diagnose.intro} hint={t.diagnose.privacy}>
+        <button type="button" className="button is-small" aria-disabled={diagnosis?.running || undefined} onClick={() => void runDiagnosis()}>
+          {t.diagnose.run}
+        </button>
+      </Row>
       <p className="diagnose-status" role="status">{summary}</p>
       {/* Liste hep durur: sonuçlar tek tek eklendikçe okunur. */}
       <ul className="diagnoses" aria-label={t.diagnose.results} aria-live="polite">

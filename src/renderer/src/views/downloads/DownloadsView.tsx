@@ -1,13 +1,13 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useT } from '../../i18n'
 import { buildRows } from '../../lib/groups'
-import { counts } from '../../lib/list'
+import { counts, readLayout, saveLayout, type Layout } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { useStore } from '../../store/store'
 import { DownloadList } from './DownloadList'
 import { EmptyState } from './EmptyState'
 import { LinkBar } from './LinkBar'
-import { PresetSentence } from './PresetSentence'
+import { PresetChips } from './PresetSentence'
 import { SearchResults } from './SearchResults'
 import { SubtitleHits } from './SubtitleHits'
 import { Toolbar } from './Toolbar'
@@ -19,14 +19,20 @@ export function DownloadsView() {
   const downloads = useStore((s) => s.downloads)
   const list = useStore((s) => s.list)
   const expanded = useStore((s) => s.expanded)
-  const rows = useMemo(() => buildRows(Object.values(downloads), list, expanded), [downloads, list, expanded])
+  const [layout, setLayout] = useState(readLayout)
+  const grid = layout === 'grid'
+  const rows = useMemo(() => buildRows(Object.values(downloads), list, expanded, grid), [downloads, list, expanded, grid])
+  const changeLayout = (next: Layout) => {
+    saveLayout(next)
+    setLayout(next)
+  }
   const total = counts(downloads).total
 
   return (
     <main className="view downloads">
       <div className="column downloads-head">
         <LinkBar />
-        <PresetSentence />
+        <PresetChips />
         {!engine.ready && (
           <p className="notice" role="status">
             <span>{engine.error ? t.engine.broken : t.engine.preparing}</span>
@@ -46,11 +52,11 @@ export function DownloadsView() {
         </div>
       ) : (
         <>
-          <Toolbar />
+          <Toolbar layout={layout} onLayout={changeLayout} />
           <div className="scroller" onClick={(event) => event.target === event.currentTarget && useStore.setState({ selection: EMPTY_SELECTION })}>
             <div className="column">
               {rows.length ? (
-                <DownloadList rows={rows} />
+                <DownloadList rows={rows} grid={grid} />
               ) : (
                 <p className="nothing">
                   {t.list.noMatch}{' '}

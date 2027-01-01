@@ -16,7 +16,8 @@ interface Unit extends SortFields { items: Download[]; group?: Group }
 
 const byIndex = (a: Download, b: Download) => (a.groupIndex ?? 0) - (b.groupIndex ?? 0) || a.createdAt - b.createdAt
 
-export function buildRows(items: Download[], view: ListView, expanded: Record<string, boolean>): ListRow[] {
+/** `stacked`: ızgarada gruplar tek kart olarak kapalı başlar. */
+export function buildRows(items: Download[], view: ListView, expanded: Record<string, boolean>, stacked = false): ListRow[] {
   const groups = new Map<string, Download[]>()
   const units: Unit[] = []
   for (const item of items) {
@@ -63,7 +64,7 @@ export function buildRows(items: Download[], view: ListView, expanded: Record<st
     const matched = unit.items.filter((item) => passes(item, view, titled ? '' : query)).map((item) => item.id)
     if (!matched.length) continue
     const key = groupKey(group.id)
-    const open = expanded[group.id] ?? openByDefault(unit.items.length)
+    const open = expanded[group.id] ?? (!stacked && openByDefault(unit.items.length))
     rows.push({ type: 'group', key, group, members: unit.items, matched, open })
     // Kapalı grubun içindeki arama eşleşmesi yine görünür.
     if (open || (query && !titled)) for (const id of matched) rows.push({ type: 'item', key: id, id, child: true, groupKey: key })

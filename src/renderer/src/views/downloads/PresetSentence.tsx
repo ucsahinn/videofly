@@ -1,4 +1,4 @@
-import { FolderOpen } from 'lucide-react'
+import { AudioLines, Captions, ChevronDown, FileAudio, Film, Folder, FolderOpen, Gauge, MonitorPlay } from 'lucide-react'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { useLang, useT } from '../../i18n'
 import { AUDIO_FORMATS, audioLabel, languageName, presetSentence, qualityChoices, qualityLabel, type Slot } from '../../lib/preset'
@@ -7,7 +7,7 @@ import { useStore } from '../../store/store'
 
 export const SUBTITLE_LANGS = ['tr', 'en', 'de', 'fr', 'es', 'ar', 'ru', 'ja']
 
-export function PresetSentence() {
+export function PresetChips() {
   const t = useT()
   const lang = useLang()
   const preset = useStore((s) => s.settings.preset)
@@ -71,17 +71,29 @@ export function PresetSentence() {
     }
   }
 
+  const icons: Record<Slot, typeof Film> = {
+    kind: preset.kind === 'audio' ? AudioLines : Film,
+    quality: Gauge,
+    compat: MonitorPlay,
+    audio: FileAudio,
+    subtitles: Captions,
+    folder: Folder
+  }
+
+  // Cümlenin bağ sözcükleri atılır; her seçim kendi düğmesinde durur.
   return (
-    <div className="sentence" role="group" aria-label={t.preset.group}>
-      {presetSentence(preset, folder, lang).map((segment, i) =>
-        segment.slot ? (
-          <Menu key={segment.slot} className="slot" label={`${segment.text}. ${t.preset.change(menus[segment.slot].name)}`} entries={menus[segment.slot].entries}>
-            <bdi>{segment.text}</bdi>
+    <div className="preset-chips" role="group" aria-label={t.preset.group}>
+      {presetSentence(preset, folder, lang).map(({ slot, text }) => {
+        if (!slot) return null
+        const Icon = icons[slot]
+        return (
+          <Menu key={slot} className="preset-chip" label={`${text}. ${t.preset.change(menus[slot].name)}`} tip={menus[slot].name} entries={menus[slot].entries}>
+            <Icon size={16} aria-hidden />
+            <bdi data-slot={slot}>{text}</bdi>
+            <ChevronDown className="preset-caret" size={14} aria-hidden />
           </Menu>
-        ) : (
-          <span key={`text-${i}`}>{segment.text}</span>
         )
-      )}
+      })}
     </div>
   )
 }

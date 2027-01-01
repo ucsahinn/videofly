@@ -1,3 +1,4 @@
+import { ClipboardPaste } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Thumb } from '../../components/Thumb'
 import { useT } from '../../i18n'
@@ -30,6 +31,10 @@ export function EmptyState() {
           </span>
           {after.slice(1)}
         </p>
+        {/* Üstteki alanın gönderimiyle aynı yol: panodaki bağlantı okunur. */}
+        <button type="button" className="button is-primary empty-go" onClick={() => document.querySelector<HTMLFormElement>('.linkbar')?.requestSubmit()}>
+          <ClipboardPaste size={18} aria-hidden /> {t.empty.action}
+        </button>
         <p className="empty-more">{t.empty.more}</p>
       </div>
     </div>

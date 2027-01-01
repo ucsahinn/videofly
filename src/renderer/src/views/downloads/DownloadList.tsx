@@ -8,11 +8,16 @@ import { DownloadRow } from './DownloadRow'
 import { GroupRow } from './GroupRow'
 
 const OVERSCAN = 6
+/** Satır ve kartlar arası boşluk. */
+const GAP = 10
+/** Izgarada en dar kart ve kapağın altında kalan yükseklik. */
+const CARD_MIN = 232
+const CARD_BODY = 190
 
 /** Yalnız görünen satırlar (ve odaktaki) çizilir; satır yüksekliği CSS'te sabittir. */
 export const toggleGroup = (groupId: string, open: boolean) => useStore.setState((s) => ({ expanded: { ...s.expanded, [groupId]: open } }))
 
-export function DownloadList({ rows }: { rows: ListRow[] }) {
+export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean }) {
   const t = useT()
   const anchor = useStore((s) => s.selection.anchor)
   const ref = useRef<HTMLDivElement>(null)
@@ -24,7 +29,7 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
   const current = useRef({ ids, expand })
   current.current = { ids, expand }
   const [cursor, setCursor] = useState<string | null>(null)
-  const [rowHeight, setRowHeight] = useState(114)
+  const [box, setBox] = useState({ columns: 1, width: 0, height: 141 })
   const [range, setRange] = useState({ first: 0, last: 20 })
   const pendingFocus = useRef<string | null>(null)
 
@@ -38,13 +43,21 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
     const list = ref.current
     const scroller = list?.closest<HTMLElement>('.scroller')
     if (!list || !scroller) return
-    const height = list.querySelector<HTMLElement>('.row')?.offsetHeight || rowHeight
-    if (height !== rowHeight) setRowHeight(height)
+    let next: typeof box
+    if (grid) {
+      const columns = Math.max(1, Math.floor((list.clientWidth + GAP) / ((list.clientWidth < 700 ? CARD_MIN - 32 : CARD_MIN) + GAP)))
+      const width = (list.clientWidth - GAP * (columns - 1)) / columns
+      // Kart dolgusu 8px; kapak onun içinde 16:9.
+      next = { columns, width, height: Math.round(((width - 16) * 9) / 16) + CARD_BODY }
+    } else next = { columns: 1, width: 0, height: list.querySelector<HTMLElement>('.row')?.offsetHeight || box.height }
+    if (next.columns !== box.columns || next.width !== box.width || next.height !== box.height) setBox(next)
+    const step = next.height + GAP
+    const overscan = grid ? 2 : OVERSCAN
     const top = scroller.getBoundingClientRect().top - list.getBoundingClientRect().top
-    const first = Math.max(0, Math.floor(top / height) - OVERSCAN)
-    const last = Math.max(0, Math.ceil((top + scroller.clientHeight) / height) + OVERSCAN)
+    const first = Math.max(0, Math.floor(top / step) - overscan) * next.columns
+    const last = Math.max(0, Math.ceil((top + scroller.clientHeight) / step) + overscan) * next.columns
     setRange((current) => (current.first === first && current.last === last ? current : { first, last }))
-  }, [rowHeight])
+  }, [grid, box])
 
   useLayoutEffect(() => {
     const scroller = ref.current?.closest<HTMLElement>('.scroller')
@@ -95,8 +108,15 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
     const id = row.dataset.id
     if (!id) return
     const index = ids.indexOf(id)
-    if (event.key === 'ArrowDown') moveTo(index + 1, event.shiftKey)
-    else if (event.key === 'ArrowUp') moveTo(index - 1, event.shiftKey)
+    const columns = grid ? box.columns : 1
+    const down = (i: number) => {
+      // Son sıradayken yerinde kalır; kısa son sıraya inerken son karta gider.
+      if (Math.floor(i / columns) < Math.floor((ids.length - 1) / columns)) moveTo(i + columns, event.shiftKey)
+    }
+    if (event.key === 'ArrowDown') down(index)
+    else if (event.key === 'ArrowUp') moveTo(index >= columns ? index - columns : index, event.shiftKey)
+    else if (grid && event.key === 'ArrowRight') moveTo(index + 1, event.shiftKey)
+    else if (grid && event.key === 'ArrowLeft') moveTo(index - 1, event.shiftKey)
     else if (event.key === 'Home') moveTo(0, event.shiftKey)
     else if (event.key === 'End') moveTo(ids.length - 1, event.shiftKey)
     else if (event.key === ' ') useStore.setState((s) => ({ selection: select(s.selection, ids, id, { ctrl: true }, expand) }))
@@ -115,6 +135,7 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
     event.preventDefault()
   }
 
+  const columnCount = grid ? box.columns : 1
   const shown: number[] = []
   for (let i = Math.min(range.first, ids.length); i < Math.min(range.last, ids.length); i++) shown.push(i)
   // Odaktaki satır kaydırınca sökülmesin; yoksa odak kaybolur.
@@ -127,12 +148,12 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
   return (
     <div
       ref={ref}
-      className="list"
+      className={grid ? 'list is-grid' : 'list'}
       role={rows.some((row) => row.type === 'group') ? 'treegrid' : 'grid'}
       aria-label={t.list.label}
       aria-multiselectable="true"
       aria-rowcount={ids.length}
-      style={{ height: ids.length * rowHeight }}
+      style={{ height: Math.max(0, Math.ceil(ids.length / columnCount) * (box.height + GAP) - GAP) }}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         const id = (event.target as HTMLElement).closest<HTMLElement>('.row')?.dataset.id
@@ -141,7 +162,15 @@ export function DownloadList({ rows }: { rows: ListRow[] }) {
     >
       {shown.map((i) => {
         const row = rows[i]!
-        const common = { index: i, top: i * rowHeight, active: row.key === active, onSelect }
+        const common = {
+          index: i,
+          top: Math.floor(i / columnCount) * (box.height + GAP),
+          left: grid ? (i % columnCount) * (box.width + GAP) : undefined,
+          width: grid ? box.width : undefined,
+          height: grid ? box.height : undefined,
+          active: row.key === active,
+          onSelect
+        }
         return row.type === 'group' ? (
           <GroupRow key={row.key} row={row} {...common} />
         ) : (

@@ -31,7 +31,7 @@ export function metaParts(item: Download, t: Dict, lang: Lang, position = 0): st
       percent ?? t.status.downloading,
       item.speed ? formatSpeed(item.speed, lang) : '',
       item.eta ? formatRemaining(item.eta, lang) : '',
-      !item.eta && item.bytesDone ? formatBytes(item.bytesDone, lang) : ''
+      item.bytesDone ? [formatBytes(item.bytesDone, lang), item.bytesTotal ? formatBytes(item.bytesTotal, lang) : ''].filter(Boolean).join(' / ') : ''
     ].filter(Boolean)
   }
   if (item.status === 'paused') return [t.status.paused, percent ?? ''].filter(Boolean)
@@ -49,6 +49,7 @@ export function metaParts(item: Download, t: Dict, lang: Lang, position = 0): st
   }
   const size = item.bytesTotal ?? item.bytesDone
   if (size) facts.push(formatBytes(size, lang))
+  if (media?.container) facts.push(media.container.split(',')[0]!.toUpperCase())
   facts.push(siteName(item.site))
   return facts
 }

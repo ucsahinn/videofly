@@ -217,6 +217,7 @@ export const tr = {
     changeFolder: 'Klasörü değiştir', remove: 'Takipten çık', invalid: 'Geçerli bir bağlantı yazın.'
   },
   settings: {
+    search: 'Ayarlarda ara', noMatch: 'Aramanızla eşleşen ayar yok.',
     fileName: 'Dosya adı', fileNames: { title: 'Başlık', channel: 'Kanal ve başlık', date: 'Tarih ve başlık', 'date-channel': 'Tarih, kanal ve başlık' },
     nameExample: (name: string) => `Örnek: ${name}`, sampleTitle: 'Ormanda kulübe', sampleChannel: 'Dağ Evi',
     history: 'İndirme geçmişini tut', historyHint: 'Listeden kaldırılsa da daha önce indirilen bağlantı size söylenir. Kapatırsanız eski kayıtlar, geçmişi temizleyene kadar saklanır.',
@@ -373,6 +374,12 @@ export const tr = {
       scale: 'Değerler birbirine göredir: karşılaştırmadaki en yüksek nokta 100’dür.'
     },
     track: {
+      lead: 'Videonuzun arama sözcüklerinde kaçıncı sırada çıktığını izleyin.', findVideo: 'Video araştır',
+      start: [
+        { title: 'Videoyu araştırın', body: 'Videonun bağlantısını üstteki kutuya yapıştırın.' },
+        { title: 'Sırasını arayın', body: 'Raporda sözcüklerinizi yazıp ilk 50 sonuca bakın ve takibe alın.' },
+        { title: 'Değişimi izleyin', body: 'Her sözcüğün sırası ve geçmiş çizgisi burada birikir.' }
+      ],
       title: 'Sıra takibi', daily: 'Her gün denetle', dailyNote: 'Uygulama açıkken günde bir kez bakılır. En çok 5 video takip edilir.',
       full: 'En çok 5 video her gün denetlenebilir. Birini kapatıp yeniden deneyin.', remove: 'Takipten kaldır', history: 'Sıra geçmişi',
       chart: (term: string) => `${term} aramasındaki sıra, yukarısı daha iyi`, none: 'Henüz ölçüm yok.',
@@ -459,6 +466,17 @@ export const tr = {
     stopped: (query: string) => `“${query}” araştırması durduruldu.`, resume: 'Yeniden araştır',
     cutVertical: 'Dikey kes', getAllMoments: 'Hepsini indir', verticalQueued: 'Kesit indirmeye eklendi, ardından dikey ve altyazılı sürümü hazırlanacak',
     momentsQueued: (n: number) => `${n} kesit indirmeye eklendi`,
+    savedPage: {
+      lead: 'Kaydettiğiniz videoları fikirden yayına kadar aşama aşama takip edin.',
+      view: 'Görünüm', board: 'Pano', list: 'Liste', count: (n: number) => `${n} kayıt`,
+      move: 'Kartı kapağından sürükleyerek ya da aşama menüsüyle başka sütuna taşıyın.',
+      empty: 'Henüz kayıt yok. Bir videonun altındaki “Kaydet” düğmesine bastığınızda burada durur.', find: 'Videoları keşfet',
+      start: [
+        { title: 'Videoyu kaydedin', body: 'Keşfet, niş ya da rapor ekranında videonun “Kaydet” düğmesine basın.' },
+        { title: 'Aşama seçin', body: 'Fikir, yazılıyor, çekildi, yayında: her kart bir sütunda durur.' },
+        { title: 'Not ve etiket ekleyin', body: 'Neden kaydettiğinizi yazın; listeyi CSV olarak dışarı alın.' }
+      ]
+    },
     save: 'Kaydet', saved: 'Kaydedildi', ideas: 'Kaydedilenler', note: 'Not', removeIdea: 'Kaldır',
     noteSaved: 'Not kaydedildi.', ideaLimit: 'En çok 500 video kaydedilir. Birini kaldırıp yeniden deneyin.', showAll: (n: number) => `Hepsini göster (${n})`, showLess: 'Daha az göster',
     unsupported: { what: 'Bu bağlantı araştırılamıyor.', next: 'YouTube kanalı ya da video bağlantısı veya TikTok hesap bağlantısı yapıştırın, ya da sözcük yazın.' },
@@ -568,7 +586,14 @@ export const tr = {
       longTitle: { fact: 'Başlık 60 karakterden uzun.', action: 'Asıl sözü ilk 60 karaktere alın.' }
     },
     studio: {
-      title: 'YouTube Studio dosyası',
+      title: 'YouTube Studio dosyası', lead: 'Hangi videonun kapağını değiştirmeli, hangisi daha çok gösterilmeli: kendi Studio dışa aktarımınızdan okuyun.',
+      drop: 'CSV dosyasını buraya bırakın ya da seçin', percent: (v: string) => `%${v}`,
+      short: { impressions: 'Gösterim', ctr: 'Tıklama', views: 'İzlenme', duration: 'Ort. süre' },
+      steps: [
+        { title: 'Studio’da dışa aktarın', body: 'Analiz sayfasında “Gelişmiş mod”u açın ve sağ üstten CSV olarak dışa aktarın.' },
+        { title: 'Dosyayı seçin', body: 'İnen zip dosyasındaki “Table data.csv” dosyasını buraya bırakın.' },
+        { title: 'Neyi değiştireceğinizi görün', body: 'Çok gösterilip az tıklananlar ve çok tıklanıp az gösterilenler ayrı listelenir.' }
+      ],
       export: 'Studio’da Analiz sayfasından “Gelişmiş mod”u açın, sağ üstten CSV olarak dışa aktarın ve inen zip dosyasındaki “Table data.csv” dosyasını seçin.',
       local: 'Dosya yalnız bu pencerede okunur, hiçbir yere gönderilmez.', file: 'CSV dosyası',
       bad: 'Bu dosya okunamadı. Studio’dan dışa aktarılan “Table data.csv” dosyasını seçin.',
@@ -592,7 +617,10 @@ export const tr = {
     preflight: {
       title: 'Yüklemeden önce', note: 'Başlığı, açıklamayı ve etiketleri yapıştırın; sabit kurallarla denetlenir. Şablon olarak kaydetmediğiniz metin saklanmaz; hiçbir şey gönderilmez.',
       field: 'Başlık', description: 'Açıklama', tags: 'Etiketler (virgülle ayırın)', over: 'Listede kesilebilir',
-      empty: 'Başlık, açıklama veya etiket yazdıkça notlar burada görünür.',
+      empty: 'Yazdıkça her satır işaretlenir; takılan kuralın yanında nedeni ve yapılacak iş yazar.',
+      listTitle: 'Denetim listesi', states: { ok: 'Tamam', warn: 'Bakın', wait: 'Henüz yazılmadı' },
+      rules: { title: 'Başlık uzunluğu', caps: 'Büyük harf kullanımı', intro: 'Açıklamanın ilk iki satırı', chapters: 'Bölümler', links: 'Bağlantılar', tags: 'Etiket uzunluğu', repeatedTags: 'Yinelenen etiket', hashtags: '# etiketleri' },
+      placeholders: { title: 'Videonun başlığı', description: 'İlk iki satırda videoda ne olduğunu yazın', tags: 'kulübe, ahşap ev, kamp' },
       count: (n: number) => `Aşağıda ${n} not var.`,
       longTitle: { fact: (length: number, head: string) => `Başlık ${length} karakter. İlk 60 karakteri: “${head}”.`, action: 'Asıl sözü bu bölüme alın.' },
       overLimit: { fact: (length: number) => `Başlık ${length} karakter; YouTube en çok 100 kabul eder.`, action: 'Başlığı 100 karakterin altına indirin.' },
@@ -638,7 +666,8 @@ export const tr = {
       }
     },
     trial: {
-      title: 'Başlık ve kapak denemesi', field: 'Başlık', cover: 'Kapak görseli (PNG, JPEG ya da WebP)',
+      title: 'Başlık ve kapak denemesi', lead: 'Başlığınızı ve kapağınızı YouTube listesinde, başka videoların arasında görün; nerede kesildiğini bilin.',
+      placeholder: 'Videonun başlığı', examplesLabel: 'Örnek', examples: ['Ormanda tek başıma kulübe yaptım', '30 günde ekşi maya ekmeği öğrendim', 'Balkonda domates: ilk yılımda yaptığım hatalar'], field: 'Başlık', cover: 'Kapak görseli (PNG, JPEG ya da WebP)',
       badFile: 'Bu dosya açılamadı. 20 MB’tan küçük bir PNG, JPEG ya da WebP görseli seçin.',
       local: 'Görsel yalnız bu pencerede açılır, hiçbir yere yüklenmez. Geniş, telefon, önerilen sütunu ve televizyon yerleşimleri YouTube’a yaklaşık olarak çizilir.',
       chars: (n: number) => `${n} karakter`, tooLong: 'YouTube başlıkları en çok 100 karakter olabilir.',
@@ -667,6 +696,10 @@ export const tr = {
     problems: { frame: 'Kare alınamadı. Başka bir an seçin ya da görsel yükleyin.', file: 'Bu dosya açılamadı. 20 MB’tan küçük bir görsel seçin.', save: 'Kapak kaydedilemedi. Yeniden deneyin.' }
   },
   edit: {
+    tabsLabel: 'Düzenleme araçları', tabs: { cut: 'Kes', shape: 'Biçim', captions: 'Altyazı', sound: 'Ses', text: 'Başlık', output: 'Çıktı' },
+    timeline: 'Zaman çizgisi', length: 'Uzunluk', lengthOut: 'Yeni dosya', sample: ['Örnek', 'altyazı', 'yazısı'],
+    cutHint: 'Kesiti alttaki zaman çizgisinden seçin.', cutShort: 'Bu dosya kesilemeyecek kadar kısa.',
+    summary: { burn: 'altyazılı', headline: 'açılış yazılı', silence: 'sessizlikler atılmış', loudness: 'ses düzeyi eşit' },
     shape: 'Oran', headline: 'Açılış yazısı', headlineHint: 'İlk 4 saniye üstte durur.',
     captionSize: 'Yazı boyu', captionSizes: { s: 'Küçük', m: 'Orta', l: 'Büyük' },
     captionPlace: 'Yazının yeri', captionPlaces: { bottom: 'Altta', middle: 'Ortada', top: 'Üstte' },

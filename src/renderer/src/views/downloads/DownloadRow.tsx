@@ -32,11 +32,15 @@ interface Props {
   child: boolean
   index: number
   top: number
+  /** Yalnız ızgarada: kartın yeri ve boyu. */
+  left?: number
+  width?: number
+  height?: number
   active: boolean
   onSelect: (id: string, event: MouseEvent) => void
 }
 
-export const DownloadRow = memo(function DownloadRow({ id, child, index, top, active, onSelect }: Props) {
+export const DownloadRow = memo(function DownloadRow({ id, child, index, top, left, width, height, active, onSelect }: Props) {
   const item = useStore((s) => s.downloads[id])
   const selected = useStore((s) => s.selection.ids.has(id))
   const t = useT()
@@ -57,7 +61,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
       aria-labelledby={heading}
       aria-level={child ? 2 : undefined}
       aria-rowindex={index + 1}
-      style={{ top }}
+      style={{ top, left, width, height }}
       data-id={id}
       data-status={item.status}
       aria-selected={selected}
@@ -103,6 +107,7 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
 
       <div role="gridcell" className="row-body">
         <h3 id={heading} dir="auto">{title}</h3>
+        {item.author && item.status !== 'error' && item.status !== 'choose' && <p className="row-author" dir="auto">{item.author}</p>}
         <Details item={item} tab={tab} />
         {item.editPending && <p className="row-meta row-then"><span>{t.row.verticalFollows}</span></p>}
         {item.status === 'done' && !item.missing && !!item.warnings?.length && (

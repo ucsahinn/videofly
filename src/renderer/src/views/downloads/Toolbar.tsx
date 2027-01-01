@@ -1,31 +1,33 @@
 import { AfterQueueMenu } from './AfterQueueChoice'
-import { ArrowDownWideNarrow, Eraser, ListFilter, Pause, Play, RotateCw, Search, Trash2 } from 'lucide-react'
+import { ArrowDownWideNarrow, Eraser, LayoutGrid, List, Pause, Play, RotateCw, Search, Shapes, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { api } from '../../api'
-import { Menu, type MenuEntry } from '../../components/Menu'
-import { useT } from '../../i18n'
+import { Menu } from '../../components/Menu'
+import { useLang, useT } from '../../i18n'
 import { focusList } from '../../lib/focus'
-import { canRetry, countKind, counts, type KindFilter, ListView, Sort, StateFilter } from '../../lib/list'
+import { formatSpeed } from '../../lib/format'
+import { canRetry, countKind, counts, stateCounts, type KindFilter, type Layout, type ListView, type Sort, type StateFilter } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { removeItems, removeRecords } from '../../store/actions'
 import { useStore } from '../../store/store'
 
 const patch = (next: Partial<ListView>) => useStore.setState((s) => ({ list: { ...s.list, ...next }, selection: EMPTY_SELECTION }))
 
-export function Toolbar() {
+export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next: Layout) => void }) {
   const t = useT()
+  const lang = useLang()
   const list = useStore((s) => s.list)
   const selected = useStore((s) => s.selection.ids)
-  const total = useStore((s) => counts(s.downloads).total)
-  const videos = useStore((s) => counts(s.downloads).videos)
-  const running = useStore((s) => counts(s.downloads).running)
-  const kind = useStore((s) => countKind(Object.values(s.downloads)))
-  const runningKind = useStore((s) => countKind(Object.values(s.downloads).filter((d) => d.status === 'downloading' || d.status === 'processing')))
+  const downloads = useStore((s) => s.downloads)
+  const running = counts(downloads).running
+  const runningKind = countKind(Object.values(downloads).filter((d) => d.status === 'downloading' || d.status === 'processing'))
+  const waiting = Object.values(downloads).filter((d) => d.status === 'queued').length
+  const speed = Object.values(downloads).reduce((sum, d) => sum + (d.status === 'downloading' ? (d.speed ?? 0) : 0), 0)
+  const amounts = stateCounts(Object.values(downloads), list.kind)
   const done = useStore((s) => counts(s.downloads).done)
   const failed = useStore((s) => Object.values(s.downloads).filter(canRetry).length)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
-  const many = total >= 6
 
   useEffect(() => {
     if (searchOpen) input.current?.focus()
@@ -55,22 +57,18 @@ export function Toolbar() {
   const states: [StateFilter, string][] = [['all', t.list.all], ['active', t.list.active], ['done', t.list.done], ['error', t.list.failed]]
   const kinds: [KindFilter, string][] = [['all', t.list.allTypes], ['video', t.list.video], ['audio', t.list.audio]]
   const sorts: [Sort, string][] = [['newest', t.list.newest], ['oldest', t.list.oldest], ['title', t.list.title], ['size', t.list.size]]
-  const filterEntries: MenuEntry[] = [
-    { type: 'heading', label: t.list.state },
-    ...states.map(([value, label]): MenuEntry => ({ type: 'item', role: 'radio', label, checked: list.state === value, onSelect: () => patch({ state: value }) })),
-    { type: 'separator' },
-    { type: 'heading', label: t.list.type },
-    ...kinds.map(([value, label]): MenuEntry => ({ type: 'item', role: 'radio', label, checked: list.kind === value, onSelect: () => patch({ kind: value }) }))
-  ]
-  const filterLabel = [list.state !== 'all' && states.find((s) => s[0] === list.state)?.[1], list.kind !== 'all' && kinds.find((k) => k[0] === list.kind)?.[1]].filter(Boolean).join(', ')
+  const layouts = [['list', t.list.asList, List], ['grid', t.list.asGrid, LayoutGrid]] as const
 
   return (
     <div className="toolbar">
-      <p className="toolbar-summary">
-        {videos > 0 && <span>{t.list.count(videos, kind)}</span>}
-        {running > 0 && <span>{t.list.running(running, runningKind)}</span>}
-      </p>
-      {(many || searchOpen || list.query) && (
+      <div className="segments" role="group" aria-label={t.list.state}>
+        {states.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={list.state === value} onClick={() => patch({ state: value })}>
+            {label} <span className="segment-count">{amounts[value]}</span>
+          </button>
+        ))}
+      </div>
+      <div className="toolbar-tools">
         <label className="toolbar-search">
           <Search size={15} aria-hidden />
           <input
@@ -92,40 +90,53 @@ export function Toolbar() {
             }}
           />
         </label>
-      )}
-      {(many || filterLabel) && (
-        <>
-          <Menu className={filterLabel ? 'text-button is-on' : 'text-button'} entries={filterEntries}>
-            <ListFilter size={15} aria-hidden /> {filterLabel || t.list.filter}
-          </Menu>
-          <Menu
+        <Menu
+          className={list.kind === 'all' ? 'tool-button' : 'tool-button is-on'}
+          tip={t.list.type}
+          entries={kinds.map(([value, label]) => ({ type: 'item', role: 'radio', label, checked: list.kind === value, onSelect: () => patch({ kind: value }) }))}
+        >
+          <Shapes size={15} aria-hidden /> {kinds.find((k) => k[0] === list.kind)?.[1]}
+        </Menu>
+        <Menu
+          className="tool-button"
+          tip={t.list.sort}
+          entries={sorts.map(([value, label]) => ({ type: 'item', role: 'radio', label, checked: list.sort === value, onSelect: () => patch({ sort: value }) }))}
+        >
+          <ArrowDownWideNarrow size={15} aria-hidden /> {sorts.find((s) => s[0] === list.sort)?.[1]}
+        </Menu>
+        <div className="segments is-icons" role="group" aria-label={t.list.layout}>
+          {layouts.map(([value, label, Icon]) => (
+            <button key={value} type="button" aria-label={label} data-tip={label} aria-pressed={layout === value} onClick={() => onLayout(value)}>
+              <Icon size={16} aria-hidden />
+            </button>
+          ))}
+        </div>
+      </div>
+      {/* Boşken gizlenir: yalnız süren iş ya da yapılacak bir eylem varsa görünür. */}
+      <div className="toolbar-status">
+        {running > 0 && <p className="live">{t.list.running(running, runningKind)}</p>}
+        {waiting > 0 && <p className="live">{t.list.waiting(waiting)}</p>}
+        {speed > 0 && <p className="live is-speed">{formatSpeed(speed, lang)}</p>}
+        <AfterQueueMenu />
+        {failed > 0 && (
+          <button
+            type="button"
             className="text-button"
-            entries={sorts.map(([value, label]) => ({ type: 'item', role: 'radio', label, checked: list.sort === value, onSelect: () => patch({ sort: value }) }))}
+            onClick={() => void api().retry(Object.values(useStore.getState().downloads).filter(canRetry).map((d) => d.id))}
           >
-            <ArrowDownWideNarrow size={15} aria-hidden /> {sorts.find((s) => s[0] === list.sort)?.[1]}
-          </Menu>
-        </>
-      )}
-      <AfterQueueMenu />
-      {failed > 0 && (
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => void api().retry(Object.values(useStore.getState().downloads).filter(canRetry).map((d) => d.id))}
-        >
-          <RotateCw size={15} aria-hidden /> {t.list.retryFailed(failed)}
-        </button>
-      )}
-      {done >= 3 && (
-        <button
-          type="button"
-          className="text-button"
-          title={t.list.clearDone}
-          onClick={() => removeRecords(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id))}
-        >
-          <Eraser size={15} aria-hidden /> <span className="toolbar-wide">{t.list.clearDone}</span>
-        </button>
-      )}
+            <RotateCw size={15} aria-hidden /> {t.list.retryFailed(failed)}
+          </button>
+        )}
+        {done >= 3 && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => removeRecords(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id))}
+          >
+            <Eraser size={15} aria-hidden /> {t.list.clearDone}
+          </button>
+        )}
+      </div>
     </div>
   )
 }

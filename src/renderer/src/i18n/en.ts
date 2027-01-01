@@ -205,6 +205,7 @@ export const en: Dict = {
     changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
   },
   settings: {
+    search: 'Search settings', noMatch: 'No settings match your search.',
     fileName: 'File name', fileNames: { title: 'Title', channel: 'Channel and title', date: 'Date and title', 'date-channel': 'Date, channel and title' },
     nameExample: (name: string) => `Example: ${name}`, sampleTitle: 'Cabin in the woods', sampleChannel: 'Hill House',
     history: 'Keep download history', historyHint: 'You are told about a link you downloaded before, even after removing it from the list. If you turn this off, old entries are kept until you clear the history.',
@@ -361,6 +362,12 @@ export const en: Dict = {
       scale: 'Values are relative to each other: the highest point in the comparison is 100.'
     },
     track: {
+      lead: 'Follow where your video ranks for your search words.', findVideo: 'Research a video',
+      start: [
+        { title: 'Research the video', body: 'Paste the video link into the box at the top.' },
+        { title: 'Look up its rank', body: 'In the report type your words, check the first 50 results and track them.' },
+        { title: 'Watch it move', body: 'The rank of each word and its history line collect here.' }
+      ],
       title: 'Rank tracking', daily: 'Check every day', dailyNote: 'Checked once a day while the app is open. At most 5 videos are tracked.',
       full: 'At most 5 videos can be checked daily. Turn one off and try again.', remove: 'Stop tracking', history: 'Rank history',
       chart: (term: string) => `Position for the search ${term}, higher is better`, none: 'No measurement yet.',
@@ -447,6 +454,17 @@ export const en: Dict = {
     stopped: (query: string) => `Research for “${query}” was stopped.`, resume: 'Research again',
     cutVertical: 'Clip vertically', getAllMoments: 'Download all', verticalQueued: 'Clip added to downloads, a captioned vertical version will follow',
     momentsQueued: (n: number) => `Clips added to downloads: ${n}`,
+    savedPage: {
+      lead: 'Follow your saved videos from idea to publishing, stage by stage.',
+      view: 'View', board: 'Board', list: 'List', count: (n: number) => `${n} saved`,
+      move: 'Move a card to another column by dragging its cover or with the stage menu.',
+      empty: 'Nothing saved yet. Press “Save” under a video and it stays here.', find: 'Discover videos',
+      start: [
+        { title: 'Save a video', body: 'Press “Save” on a video in Discover, a niche or a report.' },
+        { title: 'Pick a stage', body: 'Idea, writing, filmed, published: each card sits in one column.' },
+        { title: 'Add notes and tags', body: 'Write why you saved it; export the list as CSV.' }
+      ]
+    },
     save: 'Save', saved: 'Saved', ideas: 'Saved ideas', note: 'Note', removeIdea: 'Remove',
     noteSaved: 'Note saved.', ideaLimit: 'You can save up to 500 videos. Remove one and try again.', showAll: (n: number) => `Show all (${n})`, showLess: 'Show fewer',
     unsupported: { what: 'This link cannot be researched.', next: 'Paste a YouTube channel or video link or a TikTok account link, or type a word.' },
@@ -556,6 +574,14 @@ export const en: Dict = {
       longTitle: { fact: 'The title is longer than 60 characters.', action: 'Put the main point in the first 60 characters.' }
     },
     studio: {
+      lead: 'Which cover to change and which video deserves more impressions, read from your own Studio export.',
+      drop: 'Drop the CSV file here or choose it', percent: (v: string) => `${v}%`,
+      short: { impressions: 'Impressions', ctr: 'Click rate', views: 'Views', duration: 'Avg. time' },
+      steps: [
+        { title: 'Export from Studio', body: 'On the Analytics page open “Advanced mode” and export as CSV from the top right.' },
+        { title: 'Choose the file', body: 'Drop “Table data.csv” from the downloaded zip here.' },
+        { title: 'See what to change', body: 'Videos shown a lot but rarely clicked, and clicked a lot but rarely shown, are listed apart.' }
+      ],
       title: 'YouTube Studio file',
       export: 'In Studio open Analytics, then “Advanced mode”, export as CSV from the top right and choose “Table data.csv” inside the downloaded zip.',
       local: 'The file is read only in this window and is not sent anywhere.', file: 'CSV file',
@@ -580,7 +606,10 @@ export const en: Dict = {
     preflight: {
       title: 'Before you upload', note: 'Paste the title, description and tags; they are checked with fixed rules. Text is not stored unless you save it as a template; nothing is sent.',
       field: 'Title', description: 'Description', tags: 'Tags (separate with commas)', over: 'May be cut off in lists',
-      empty: 'Notes appear here as you type a title, description or tags.',
+      empty: 'Each line is marked as you type; a rule that fails shows why and what to do.',
+      listTitle: 'Checklist', states: { ok: 'Fine', warn: 'Check', wait: 'Not written yet' },
+      rules: { title: 'Title length', caps: 'Capital letters', intro: 'First two lines of the description', chapters: 'Chapters', links: 'Links', tags: 'Tag length', repeatedTags: 'Repeated tags', hashtags: 'Hashtags' },
+      placeholders: { title: 'Title of the video', description: 'Say what happens in the video in the first two lines', tags: 'cabin, wooden house, camping' },
       count: (n: number) => `Notes below: ${n}.`,
       longTitle: { fact: (length: number, head: string) => `The title is ${length} characters. Its first 60: “${head}”.`, action: 'Put the main point in that part.' },
       overLimit: { fact: (length: number) => `The title is ${length} characters; YouTube accepts at most 100.`, action: 'Bring the title under 100 characters.' },
@@ -626,7 +655,8 @@ export const en: Dict = {
       }
     },
     trial: {
-      title: 'Title and thumbnail trial', field: 'Title', cover: 'Thumbnail image (PNG, JPEG or WebP)',
+      title: 'Title and thumbnail trial', lead: 'See your title and cover in a YouTube list, among other videos, and know where it is cut.',
+      placeholder: 'Title of the video', examplesLabel: 'Try', examples: ['I built a cabin alone in the woods', 'I learned sourdough in 30 days', 'Balcony tomatoes: mistakes of my first year'], field: 'Title', cover: 'Thumbnail image (PNG, JPEG or WebP)',
       badFile: 'This file could not be opened. Choose a PNG, JPEG or WebP image smaller than 20 MB.',
       local: 'The image is only opened in this window and is not uploaded. The large, phone, suggested and TV layouts only approximate YouTube.',
       chars: (n: number) => `${n} characters`, tooLong: 'YouTube titles can be at most 100 characters.',
@@ -655,6 +685,10 @@ export const en: Dict = {
     problems: { frame: 'The frame could not be read. Pick another moment or load an image.', file: 'This file could not be opened. Choose an image under 20 MB.', save: 'The cover could not be saved. Try again.' }
   },
   edit: {
+    tabsLabel: 'Editing tools', tabs: { cut: 'Cut', shape: 'Shape', captions: 'Captions', sound: 'Sound', text: 'Title', output: 'Output' },
+    timeline: 'Timeline', length: 'Length', lengthOut: 'New file', sample: ['Sample', 'caption', 'text'],
+    cutHint: 'Choose the clip on the timeline below.', cutShort: 'This file is too short to cut.',
+    summary: { burn: 'with subtitles', headline: 'with opening text', silence: 'silences removed', loudness: 'even volume' },
     shape: 'Shape', headline: 'Opening text', headlineHint: 'Stays at the top for the first 4 seconds.',
     captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
     captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },

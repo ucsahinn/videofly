@@ -1,4 +1,4 @@
-import { FolderOpen, MoreHorizontal, RefreshCw, UserMinus } from 'lucide-react'
+import { FolderOpen, MoreHorizontal, RefreshCw, Rss, UserMinus } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import type { ErrorCode, Preset, Section, SiteId, Subscription } from '@shared/types'
 import { api } from '../../api'
@@ -102,10 +102,10 @@ export function SubscriptionsView() {
           <OpenOnly />
 
           <form id="follow-form" className="follow-form" onSubmit={(event) => void submit(event)}>
+            <Rss className="follow-lead" size={20} aria-hidden />
             <input
               id="follow-field"
               readOnly={adding}
-              className="input"
               value={url}
               aria-label={t.subs.link}
               aria-invalid={!!error}
@@ -321,7 +321,7 @@ function Row({ item }: { item: Subscription }) {
       <Thumb src={item.thumb} state="done" audio={item.preset.kind === 'audio'} />
       <div className="sub-body">
         <h3 dir="auto">{item.title}</h3>
-        <p className="row-meta">
+        <p className="sub-chips">
           <span>{siteName(item.site)}</span>
           <span>{item.kind === 'channel' ? t.subs.channel(watched.map((s) => t.collection.sections[s]).join(', ')) : t.subs.playlist}</span>
           <span>{presetSummary(item.preset, lang)}</span>
@@ -341,7 +341,7 @@ function Row({ item }: { item: Subscription }) {
                 : `${t.errors[item.error.code].what} ${t.subs.retryNext}`}
           </p>
         ) : (
-          <p className="row-meta">
+          <p className="sub-stats">
             <span>{item.checking ? t.subs.checking : item.lastCheckedAt ? t.subs.checked(formatAgo(item.lastCheckedAt, lang)) : t.subs.never}</span>
             <span>{t.subs.downloaded(item.downloadedCount)}</span>
           </p>

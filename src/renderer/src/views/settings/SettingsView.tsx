@@ -1,5 +1,5 @@
 import { nameExample } from '../../lib/research'
-import { ArrowDownToLine, CircleUserRound, FolderArchive, Monitor, RefreshCw, SlidersHorizontal, Stethoscope, Wifi } from 'lucide-react'
+import { ArrowDownToLine, CircleUserRound, FolderArchive, Monitor, RefreshCw, Search, SlidersHorizontal, Stethoscope, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Preset, Result, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -10,7 +10,7 @@ import { createShortcut, pickDefaultFolder, reportAdd, toast, updatePreset, upda
 import { useStore } from '../../store/store'
 import { SUBTITLE_LANGS } from '../downloads/PresetSentence'
 import { Diagnose } from './DiagnoseSection'
-import { Advanced, Row, Section, Toggle, type SectionId } from './parts'
+import { Advanced, Row, Section, SettingsQuery, Toggle, type SectionId } from './parts'
 import { Updates } from './UpdateSection'
 
 const SECTIONS: SectionId[] = ['download', 'quality', 'update', 'app', 'accounts', 'network', 'diagnose', 'data']
@@ -27,13 +27,18 @@ const ICONS = {
 export function SettingsView() {
   const t = useT()
   const [current, setCurrent] = useState<SectionId>('download')
+  const [search, setSearch] = useState('')
+  const query = search.trim()
   const target = useStore((s) => s.settingsSection)
   const Panel = PANELS[current]
 
   useEffect(() => {
     if (!target) return
     const next = SECTIONS.find((id) => id === target)
-    if (next) setCurrent(next)
+    if (next) {
+      setSearch('')
+      setCurrent(next)
+    }
     useStore.setState({ settingsSection: null })
   }, [target])
 
@@ -53,7 +58,7 @@ export function SettingsView() {
               {SECTIONS.map((id) => {
                 const Icon = ICONS[id]
                 return (
-                  <button key={id} type="button" aria-current={current === id ? 'page' : undefined} onClick={() => setCurrent(id)}>
+                  <button key={id} type="button" aria-current={!query && current === id ? 'page' : undefined} onClick={() => { setSearch(''); setCurrent(id) }}>
                     <Icon size={16} aria-hidden />
                     {t.settings[id]}
                   </button>
@@ -61,7 +66,21 @@ export function SettingsView() {
               })}
             </div>
           </nav>
-          <div className="settings-body"><Panel /></div>
+          <div className={query ? 'settings-body is-search' : 'settings-body'}>
+            <label className="settings-search">
+              <Search size={18} aria-hidden />
+              <input type="search" aria-label={t.settings.search} placeholder={t.settings.search} value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            <SettingsQuery.Provider value={query}>
+              {query
+                ? SECTIONS.map((id) => {
+                  const Match = PANELS[id]
+                  return <Match key={id} />
+                })
+                : <Panel />}
+            </SettingsQuery.Provider>
+            {query && <p className="page-empty settings-none" role="status">{t.settings.noMatch}</p>}
+          </div>
         </div>
       </div>
     </main>
@@ -175,20 +194,17 @@ function Accounts() {
     <Section id="accounts">
       <p className="settings-intro">{t.settings.accountsHint}</p>
       {accounts.map(({ site, connected }) => (
-        <div key={site} className="setting is-account">
-          <p className="setting-name">{siteName(site)}</p>
-          <div className="setting-control">
-            {connected && <span data-tone="ok">{t.settings.connected}</span>}
-            {connected && (
-              <button type="button" className="text-button" aria-label={`${siteName(site)}: ${t.settings.disconnect}`} onClick={() => disconnect(site)}>
-                {t.settings.disconnect}
-              </button>
-            )}
-            <button type="button" className="button is-small" aria-label={`${siteName(site)}: ${connected ? t.settings.browse : t.settings.connect}`} onClick={() => void api().openSite(site)}>
-              {connected ? t.settings.browse : t.settings.connect}
+        <Row key={site} className="is-account" name={siteName(site)}>
+          {connected && <span data-tone="ok">{t.settings.connected}</span>}
+          {connected && (
+            <button type="button" className="text-button" aria-label={`${siteName(site)}: ${t.settings.disconnect}`} onClick={() => disconnect(site)}>
+              {t.settings.disconnect}
             </button>
-          </div>
-        </div>
+          )}
+          <button type="button" className="button is-small" aria-label={`${siteName(site)}: ${connected ? t.settings.browse : t.settings.connect}`} onClick={() => void api().openSite(site)}>
+            {connected ? t.settings.browse : t.settings.connect}
+          </button>
+        </Row>
       ))}
     </Section>
   )

@@ -13,7 +13,7 @@ import { ofThem, tr } from '@/i18n/tr'
 import { availableSorts, latest, replaceIn, sectionsOf, setRange, sortEntries, totals } from '@/lib/collection'
 import { formatTotal } from '@/lib/format'
 import { buildRows, rowIds, summarize } from '@/lib/groups'
-import { counts, type ListView } from '@/lib/list'
+import { counts, stateCounts, type ListView } from '@/lib/list'
 import { EMPTY_SELECTION, select } from '@/lib/selection'
 
 const view: ListView = { query: '', state: 'all', kind: 'all', sort: 'newest' }
@@ -263,5 +263,20 @@ describe('site adına gelen ek', () => {
   it('okunuşa uyar, bilinmeyen sitede eksiz metin kullanılır', () => {
     expect(['YouTube', 'Vimeo', 'X', 'Reddit', 'Twitch'].map(tr.row.connectShort)).toEqual(['YouTube’a bağlan', 'Vimeo’ya bağlan', 'X’e bağlan', 'Reddit’e bağlan', 'Twitch’e bağlan'])
     expect(tr.row.connectShort('ornek.com')).toBe('Hesabınızı bağlayın')
+  })
+})
+
+describe('ızgara ve sayaçlar', () => {
+  it('ızgarada gruplar kapalı başlar, hatırlanan açık durum korunur', () => {
+    expect(keys(buildRows(members('a', 2), view, {}, true))).toEqual(['g:a'])
+    expect(keys(buildRows(members('a', 2), view, { a: true }, true))).toEqual(['g:a', 'a1', 'a0'])
+  })
+  it('durum sayıları tür süzgecine uyar', () => {
+    const items = [
+      download('a'), download('b', { status: 'queued' }), download('c', { status: 'error' }),
+      download('d', { preset: { ...DEFAULT_PRESET, kind: 'audio' } })
+    ]
+    expect(stateCounts(items, 'all')).toEqual({ all: 4, active: 1, done: 2, error: 1 })
+    expect(stateCounts(items, 'audio')).toEqual({ all: 1, active: 0, done: 1, error: 0 })
   })
 })

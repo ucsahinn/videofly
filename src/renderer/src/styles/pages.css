@@ -20,23 +20,47 @@
   color: var(--muted);
 }
 
+/* Takip ekleme: tek büyük alan, İndirilenler'deki bağlantı alanıyla aynı dil */
 .follow-form {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 0 10px 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
-.follow-form .input {
+.follow-form:focus-within {
+  border-color: var(--focus);
+}
+
+.follow-lead {
+  flex: none;
+  color: var(--muted);
+}
+
+.follow-form input {
   flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 16px;
+  text-overflow: ellipsis;
 }
 
-.follow-form .input,
+.follow-form input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -10px;
+  border-radius: 14px;
+}
+
 .follow-form .select,
 .follow-form .button {
   height: 44px;
-}
-
-.follow-form .input {
-  font-size: 15px;
 }
 
 .form-error {
@@ -45,20 +69,26 @@
 }
 
 .subs {
-  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 20px;
 }
 
 .sub {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .sub .thumb {
-  width: 96px;
-  height: 54px;
+  width: 100%;
+  border-radius: 10px;
 }
 
 .sub .thumb .thumb-kind {
@@ -75,27 +105,63 @@
 }
 
 .sub-body {
-  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
+  padding: 10px 4px 8px;
 }
 
 .sub-body h3 {
   overflow: hidden;
-  font-size: 16px;
+  font-size: 17px;
   text-align: left;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.sub-actions {
+.sub-chips {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.sub-actions .switch,
-.sub-actions .button {
-  margin-right: 8px;
+.sub-chips span {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: var(--chip);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sub-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sub-body > .row-meta {
+  white-space: normal;
+}
+
+.sub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+/* Anahtar solda, düğmeler sağda. */
+.sub-actions .switch {
+  margin-right: auto;
 }
 
 .spin svg {
@@ -109,10 +175,19 @@
 }
 
 .page-empty {
-  max-width: 48ch;
-  padding: 56px 0;
+  margin-top: 20px;
+  padding: 56px 24px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--muted);
   line-height: 1.6;
+  text-align: center;
+}
+
+.page-empty p {
+  max-width: 52ch;
+  margin-inline: auto;
 }
 
 .page-empty h2 {
@@ -174,11 +249,80 @@
 
 .settings-body {
   min-width: 0;
-  padding: 22px 0 32px;
+  padding: 16px 0 32px;
+}
+
+.settings-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-bottom: 24px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.settings-search:focus-within {
+  border-color: var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.settings-search input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.settings-panel {
+  padding: 4px 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.settings-panel > :last-child,
+.settings-panel > details > :last-child {
+  border-bottom: 0;
+}
+
+.settings-panel .select,
+.settings-panel input {
+  background-color: var(--raised);
+}
+
+.settings-panel > .report-actions {
+  padding: 12px 0;
+}
+
+/* Arama: eşleşmesi olmayan bölüm ve satır dışı parçalar gizlenir. */
+.is-search :is(.settings-intro, .setting-chips, .diagnose-status, .diagnoses, .report-actions, .update-notes) {
+  display: none;
+}
+
+.is-search .settings-section:not(:has(.setting)) {
+  display: none;
+}
+
+.settings-none,
+.settings-body:has(.setting) .settings-none {
+  display: none;
+}
+
+.settings-body:not(:has(.setting)) .settings-none {
+  display: block;
 }
 
 .settings-section {
-  margin-bottom: 40px;
+  margin-bottom: 28px;
   scroll-margin-top: 16px;
 }
 
@@ -440,6 +584,10 @@
 
   .settings-section {
     scroll-margin-top: 112px;
+  }
+
+  .settings-panel {
+    padding-inline: 14px;
   }
 
   .setting-control {
