@@ -54,6 +54,7 @@ Durum: **var**, **yok** (nedeniyle).
 | Parça listesi, kayıpsız kesme | LosslessCut, CapCut | Düzenle | var |
 | Kanalların zaman içinde kıyası | vidIQ, Social Blade | İzlenen kanallar, yalnız ölçülen günler | var |
 | Kanal ve kapak kaydetme panosu | NexLev | Kaydedilenler | var |
+| Konu haritası, nişte sıranız | TubeBuddy | Niş bul, yalnız görülen kanallar, puansız | var |
 | Saatli indirme | IDM, 4K Video Downloader | İndirme seçenekleri | var |
 | Açıklama şablonları | TubeBuddy | Şablon; hesaba yazmaz | var |
 | Metin süresi, kapağa logo | TubeLab, TubeBuddy | Okuma süresi, logo katmanı | var |

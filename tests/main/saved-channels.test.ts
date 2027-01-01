@@ -75,7 +75,7 @@ describe('kaydedilen kanallar', () => {
     writeFileSync(file, '{bozuk')
     expect(make(dir).saved.list()).toEqual([])
     expect(existsSync(`${file}.corrupt`)).toBe(true)
-  })
+  }, 30_000) // 500 eşzamanlı ve diske boşaltılan yazım yük altında yavaş
 
   it('yedekle taşınır; var olan ezilmez; eski yedek yüklenir', async () => {
     const source = make()

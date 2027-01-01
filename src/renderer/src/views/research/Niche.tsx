@@ -1,33 +1,27 @@
 import { Check, Copy, Search, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useId, useRef, type FormEvent } from 'react'
-import { create } from 'zustand'
 import type { NicheChannel, NicheResearch, ResearchVideo } from '@shared/types'
 import { useLang, useT } from '../../i18n'
+import { map } from '../../i18n/map'
 import { nicheChannels, nicheCsv, viewsPerFollower, type NicheSort } from '../../lib/analysis'
 import { recoverFocus } from '../../lib/focus'
 import { parseCount } from '../../lib/followers'
-import { entryChecks, limitChannels, type EntryCheck } from '../../lib/niche'
+import { applyFilters, blockers, channelFilters, entryChecks, lastSeenUpload, type ChannelFilterKey, type EntryCheck } from '../../lib/niche'
 import { compact, fileName, multipleNumber } from '../../lib/research'
 import { useKept } from '../../lib/kept'
-import { cancelNiche, findNiche, useNiche } from '../../store/niche'
+import { cancelNiche, findNiche, useNiche, useNicheView, type Limit, type NicheViewKey } from '../../store/niche'
 import { copyText, runResearch, saveCsv, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Thumb } from '../../components/Thumb'
 import { Failed } from './Failed'
 import { Fold } from './Fold'
-import { Outliers, useOutlierVideos } from './Outliers'
+import { Blocked, Place, TopicMap } from './NicheMap'
+import { Outliers, useOutlierChannels, useOutlierVideos } from './Outliers'
 import { Multiple } from './parts'
 import { Stats } from './Stats'
 import { Chips, Examples, StartCards, ToolHead } from './ToolParts'
 import { ViewPanel, ViewSwitch } from './ViewSwitch'
 import './niche.css'
-
-type View = 'channels' | 'outliers' | 'terms'
-
-type Limit = 'minSubs' | 'maxSubs' | 'minViews'
-
-/** İncele'den dönünce görünüm, sıralama ve süzgeç yerinde kalsın. Sınırlar yazıldığı gibi durur; boş: sınır yok. */
-const useNicheView = create<{ view: View; sort: NicheSort } & Record<Limit, string>>(() => ({ view: 'channels', sort: 'views', minSubs: '', maxSubs: '', minViews: '' }))
 
 const LIMITS: Limit[] = ['minSubs', 'maxSubs', 'minViews']
 const PRESETS = ['', '1000', '10000', '100000']
@@ -158,7 +152,9 @@ function Results({ result }: { result: NicheResearch }) {
   const t = useT()
   const lang = useLang()
   const n = t.research.niche
-  const { view, sort, minSubs, maxSubs, minViews } = useNicheView()
+  const m = map[lang]
+  const f = t.finds.niche
+  const { view, sort, minSubs, maxSubs, minViews, lastDays, perWeek } = useNicheView()
   const drafts = { minSubs, maxSubs, minViews }
   // Okunamayan yazı sınır sayılmaz; alanın altında söylenir.
   const limit = (text: string) => {
@@ -166,28 +162,62 @@ function Results({ result }: { result: NicheResearch }) {
     return Number.isNaN(value) ? undefined : value
   }
   const limits = { minSubs: limit(minSubs), maxSubs: limit(maxSubs), minViews: limit(minViews) }
-  const channels = limitChannels(nicheChannels(result.channels, sort, false), limits)
+  // Verisi olmayan süzgeç ne görünür ne de uygulanır.
+  const rates = new Map((useOutlierChannels(result) ?? []).flatMap((c) => (c.perWeek === undefined ? [] : [[c.url, c.perWeek] as const])))
+  const hasDates = result.channels.some((c) => lastSeenUpload(c) !== undefined)
+  const filters = channelFilters({ ...limits, lastDays: hasDates ? lastDays : 0, perWeek: rates.size ? perWeek : 0 }, rates, Date.now())
+  const sorted = nicheChannels(result.channels, sort, false)
+  const channels = applyFilters(sorted, filters)
+  const filterName = (key: ChannelFilterKey): string => {
+    switch (key) {
+      case 'minSubs':
+        return f.chipMin(compact(limits.minSubs!, lang))
+      case 'maxSubs':
+        return f.chipMax(compact(limits.maxSubs!, lang))
+      case 'minViews':
+        return f.chipViews(compact(limits.minViews!, lang))
+      case 'lastDays':
+        return m.lastChip(lastDays)
+      case 'perWeek':
+        return m.weekChip(perWeek)
+    }
+  }
+  const clear = (keys: ChannelFilterKey[]) => {
+    useNicheView.setState(Object.fromEntries(keys.map((key) => [key, key === 'lastDays' || key === 'perWeek' ? 0 : ''])))
+    recoverFocus()
+  }
+  const blocked = result.channels.length > 0 && !channels.length && (
+    <Blocked
+      found={blockers(sorted, filters).map(({ key, back }) => ({ name: filterName(key), back: m.channelsBack(back), remove: () => clear([key]) }))}
+      clearAll={() => clear(filters.map((x) => x.key))}
+    />
+  )
   const listed = { ...result, channels }
   const outliers = useOutlierVideos(result)
   const checks = entryChecks(result.channels, Date.now())
   const most = Math.max(0, ...result.branches.map((b) => b.medianViews ?? 0))
+
+  // Sıra ve sözcük görünümleri bütün nişe bakar; kanal süzgeci onlarda yoktur.
+  const filtered = view !== 'terms' && view !== 'place' && result.channels.length > 0
 
   return (
     <>
       <p className="niche-basis" role="status">{n.basis(result.channels.length, result.branches.reduce((sum, b) => sum + b.results, 0))}</p>
       {result.partial && <p className="hint">{n.partial}</p>}
       <Entry checks={checks} />
-      <ViewSwitch<View>
+      <ViewSwitch<NicheViewKey>
         label={n.views}
         views={[
           { key: 'channels', name: `${n.channels} (${result.channels.length})` },
+          { key: 'map', name: m.view },
+          { key: 'place', name: m.placeView },
           { key: 'outliers', name: t.research.outliers.title },
           { key: 'terms', name: n.branches }
         ]}
         value={view}
         onChange={(next) => useNicheView.setState({ view: next })}
       />
-      {view !== 'terms' && result.channels.length > 0 && (
+      {filtered && (
         <div className="niche-filters">
           <Chips shown label={t.finds.niche.presets} value={maxSubs} onChange={(next) => useNicheView.setState({ maxSubs: next })} options={PRESETS.map((value) => ({ value, label: value ? t.finds.niche.upTo(compact(Number(value), lang)) : t.finds.niche.all }))} />
           {view === 'channels' && (
@@ -195,9 +225,20 @@ function Results({ result }: { result: NicheResearch }) {
           )}
         </div>
       )}
-      {view !== 'terms' && result.channels.length > 0 && <Limits drafts={drafts} limits={limits} />}
+      {filtered && (hasDates || rates.size > 0) && (
+        <div className="niche-filters is-more">
+          {hasDates && (
+            <Chips shown label={m.lastUpload} value={lastDays} onChange={(next) => useNicheView.setState({ lastDays: next })} options={[0, 7, 30, 90].map((value) => ({ value, label: value ? m.days(value) : m.anyTime }))} />
+          )}
+          {rates.size > 0 && (
+            <Chips shown label={m.perWeek} value={perWeek} onChange={(next) => useNicheView.setState({ perWeek: next })} options={[0, 1, 2, 3].map((value) => ({ value, label: value ? m.atLeast(value) : m.anyTime }))} />
+          )}
+        </div>
+      )}
+      {filtered && rates.size > 0 && <p className="hint">{m.perWeekNote}</p>}
+      {filtered && <Limits drafts={drafts} limits={limits} />}
       <ViewPanel shown={view === 'outliers'}>
-        <Outliers niche={result} channels={channels} />
+        <Outliers niche={result} channels={channels} empty={blocked} />
       </ViewPanel>
       <ViewPanel shown={view === 'channels'}>
         {channels.length ? (
@@ -216,8 +257,14 @@ function Results({ result }: { result: NicheResearch }) {
             </ul>
           </>
         ) : (
-          <p className="nothing">{result.channels.length ? t.finds.niche.none : n.none}</p>
+          blocked || <p className="nothing">{n.none}</p>
         )}
+      </ViewPanel>
+      <ViewPanel shown={view === 'map'}>
+        {view === 'map' && (channels.length ? <TopicMap result={result} channels={channels} /> : blocked || <p className="nothing">{n.none}</p>)}
+      </ViewPanel>
+      <ViewPanel shown={view === 'place'}>
+        <Place result={result} />
       </ViewPanel>
       <ViewPanel shown={view === 'terms'}>
         <table className="niche-terms">

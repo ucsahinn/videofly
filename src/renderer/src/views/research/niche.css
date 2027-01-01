@@ -310,6 +310,261 @@
   background: var(--edge);
 }
 
+.niche-filters.is-more {
+  margin-top: 10px;
+}
+
+.niche-blocked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.niche-blocked > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.niche-map,
+.niche-place {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin-top: 16px;
+}
+
+.niche-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-map-scale {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.niche-map-scale i {
+  width: 20px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* Tek tonun dört basamağı; koyu dolguda yazı siyaha döner. */
+.niche-map [data-level='0'] {
+  background: var(--chip);
+}
+
+.niche-map [data-level='1'] {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.niche-map [data-level='2'] {
+  background: color-mix(in srgb, var(--accent) 36%, var(--surface));
+}
+
+.niche-map [data-level='3'] {
+  background: color-mix(in srgb, var(--accent) 68%, var(--surface));
+  color: var(--on-accent);
+}
+
+.niche-map [data-level='4'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.niche-map-scroll {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.niche-map table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.niche-map th {
+  min-width: 124px;
+  padding: 8px 10px;
+  font-weight: 500;
+  text-align: start;
+  vertical-align: bottom;
+  overflow-wrap: anywhere;
+}
+
+.niche-map th small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Yana kayarken kanal adı yerinde kalsın. */
+.niche-map tr > th:first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  width: 170px;
+  min-width: 130px;
+  background: var(--surface);
+  vertical-align: middle;
+}
+
+.niche-map td {
+  min-width: 124px;
+  height: 58px;
+  padding: 0;
+}
+
+.niche-map td > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 58px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  color: var(--text);
+  font: 400 12px/1.3 var(--font-ui);
+  cursor: pointer;
+}
+
+.niche-map td > button[data-level='3'],
+.niche-map td > button[data-level='4'] {
+  color: var(--on-accent);
+}
+
+.niche-map td > button strong {
+  font: 700 18px/1.2 var(--font-title);
+}
+
+.niche-map td > button:hover {
+  border-color: var(--edge);
+}
+
+.niche-map td > button[aria-pressed='true'] {
+  border-color: var(--text);
+}
+
+.niche-map-open > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.research-view .niche-map-open h3 {
+  font: 700 17px/1.3 var(--font-title);
+  overflow-wrap: anywhere;
+}
+
+.niche-place-fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-place-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+}
+
+.niche-place-columns > section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.niche-place label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-place-bad {
+  color: var(--error);
+  font-size: 12px;
+}
+
+.niche-place-rank {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.niche-place-rank strong {
+  font: 700 32px/1.2 var(--font-title);
+}
+
+.niche-place-rank span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.niche-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.niche-ladder li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.niche-ladder li[data-you] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.niche-ladder i {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--chip);
+}
+
+.niche-ladder b {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--edge);
+}
+
+.niche-ladder li[data-you] i {
+  background: color-mix(in srgb, var(--on-accent) 20%, transparent);
+}
+
+.niche-ladder li[data-you] b {
+  background: var(--on-accent);
+}
+
 @media (max-width: 900px) {
   .niche-channels .stats[data-small],
   .niche-covers {

@@ -1,6 +1,6 @@
 /** Niş sonucundan okunan olgular. Yalnız gelen veriden hesaplanır; toplam puan yoktur. */
 import { fold, median } from '@shared/insights'
-import type { NicheResearch } from '@shared/types'
+import type { NicheChannel, NicheResearch, ResearchVideo } from '@shared/types'
 import { SMALL_CHANNEL } from './analysis'
 
 const YEAR = 365 * 24 * 3_600_000
@@ -50,6 +50,55 @@ export const limitChannels = <C extends { followers?: number; medianViews: numbe
       (maxSubs === undefined || (c.followers !== undefined && c.followers <= maxSubs)) &&
       (minViews === undefined || (c.medianViews > 0 && c.medianViews >= minViews))
   )
+
+const DAY = 24 * 3_600_000
+
+/** Aramalarda görülen en yeni videonun tarihi; kanalın gerçek son yüklemesi daha yeni olabilir. */
+export function lastSeenUpload(channel: Pick<NicheChannel, 'videos'>): number | undefined {
+  const dates = channel.videos.flatMap((v) => v.publishedAt ?? [])
+  return dates.length ? Math.max(...dates) : undefined
+}
+
+/** Tarihi bilinmeyen video "son N gün"e girmez. */
+export const withinDays = (videos: ResearchVideo[], days: number, now: number): ResearchVideo[] =>
+  days ? videos.filter((v) => v.publishedAt !== undefined && now - v.publishedAt <= days * DAY) : videos
+
+/** Bir süzgeç: adı ve geçiş koşulu. */
+export interface Filter<T, K extends string = string> { key: K; test: (item: T) => boolean }
+
+export const applyFilters = <T>(items: T[], filters: Filter<T>[]): T[] => items.filter((item) => filters.every((f) => f.test(item)))
+
+/** Sonuç boşsa: hangi süzgeç tek başına kaldırılınca kaç öğe geri gelir. Boş dizi: tek süzgeç yetmiyor. */
+export function blockers<T, K extends string>(items: T[], filters: Filter<T, K>[]): { key: K; back: number }[] {
+  if (!items.length || applyFilters(items, filters).length) return []
+  return filters.flatMap(({ key }) => {
+    const back = applyFilters(items, filters.filter((f) => f.key !== key)).length
+    return back ? [{ key, back }] : []
+  })
+}
+
+/** lastDays: örnekte son yükleme; perWeek: haftada en az. 0: sınır yok. */
+export interface ChannelFilters extends ChannelLimits { lastDays: number; perWeek: number }
+export type ChannelFilterKey = keyof ChannelFilters
+
+/** Yalnız etkin olanlar. Bilinmeyen değer, ona bakan süzgeci geçemez. */
+export function channelFilters(filters: ChannelFilters, rates: Map<string, number>, now: number): Filter<NicheChannel, ChannelFilterKey>[] {
+  const found: Filter<NicheChannel, ChannelFilterKey>[] = (['minSubs', 'maxSubs', 'minViews'] as const)
+    .filter((key) => filters[key] !== undefined)
+    .map((key) => ({ key, test: (c) => limitChannels([c], { [key]: filters[key] }).length > 0 }))
+  const { lastDays, perWeek } = filters
+  if (lastDays) {
+    found.push({
+      key: 'lastDays',
+      test: (c) => {
+        const at = lastSeenUpload(c)
+        return at !== undefined && now - at <= lastDays * DAY
+      }
+    })
+  }
+  if (perWeek) found.push({ key: 'perWeek', test: (c) => (rates.get(c.url) ?? -1) >= perWeek })
+  return found
+}
 
 export interface Part { text: string; added: boolean }
 

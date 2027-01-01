@@ -350,7 +350,13 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       if (!(await Promise.race([wait(name === 'slow' ? 6000 : 900).then(() => true), stopped]))) return fail('unknown', 'aborted')
       if (name === 'error') return fail('network')
       const channels = ['Kuzey Atölyesi', 'Doğa Defteri', 'Yörünge', 'Küçük Tezgâh'].map((title, i) => {
-        const list = videos(Math.max(2, 4 - i)).map((v) => ({ ...v, id: `n${i}${v.id}`, author: title, multiple: undefined }))
+        // Harita ve "son yükleme" süzgeci için: konulu başlıklar ve kanala göre farklı tarih.
+        const titles = [`${term}: ilk adımlar`, `${term} nasıl yapılır, baştan sona`, `${term} fiyatları ne kadar oldu`]
+        const list = videos(Math.max(2, 4 - i)).map((v, j) => ({
+          ...v, id: `n${i}${v.id}`, author: title, multiple: undefined,
+          title: j < 3 - (i % 2) ? titles[(i + j) % titles.length]! : v.title,
+          publishedAt: v.publishedAt! - [0, 12, 45, 200][i]! * 24 * HOUR
+        }))
         return { url: i ? `https://www.youtube.com/@kanal${i}` : 'https://www.youtube.com/@kuzeyatolyesi', title, followers: i === 2 ? undefined : i === 3 ? 6400 : 236_000 >> i, videos: list, medianViews: medianViews(list) ?? 0 }
       })
       return ok({

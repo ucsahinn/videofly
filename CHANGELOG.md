@@ -22,6 +22,7 @@
 - İzlenen kanal bildiriminin ölçütü seçilir: kaç kat, saatte kaç izlenme, başlıkta hangi sözcük. Abone geçmişi 7, 28, 90 gün ve tümü olarak, video işaretleriyle çizilir.
 - Video listelerinde yandan açılan süzgeçler (kat, izlenme, süre, yaş, sözcük), tek tıkla kaldırılan etiketler, üç kapak boyu ve "Gördüklerimi gizle".
 - Niş sonuçlarında kanalın örnek videoları, abone ve ortanca izlenme sınırları.
+- **Konu haritası**: nişteki hangi kanalın hangi konuda ne kadar izlendiği tek tabloda. "Siz nerede olurdunuz" abone ve ortanca izlenme sıranızı görülen kanallar arasında gösterir. Süzgeç sonucu sıfırlarsa hangisinin sıfırladığı yazar.
 - Araçlara yazdığınız taslaklar başka ekrana geçince silinmez (uygulama kapanınca silinir).
 
 ## 1.3.0
