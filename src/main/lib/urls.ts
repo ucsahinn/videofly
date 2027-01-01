@@ -155,7 +155,8 @@ export function normalizeUrl(value: string): NormalizedUrl {
   }
   if (site === 'instagram') {
     const post = /^\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)\/?$/.exec(url.pathname)
-    if (post) return { url: `https://www.instagram.com/${post[1] === 'reels' ? 'reel' : post[1]}/${post[2]}/` }
+    // Aynı gönderi /p, /reel ve /tv altında da açılır: tek adres, aynı video iki kez inmesin.
+    if (post) return { url: `https://www.instagram.com/p/${post[2]}/` }
   }
   if (site === 'x') {
     if (/^(www\.|mobile\.)?(twitter|x)\.com$/.test(url.hostname)) url.hostname = 'x.com'

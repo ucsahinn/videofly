@@ -207,7 +207,7 @@ describe('kuyrukta instagram profili', () => {
 
     const result = queue.chooseEntries(id!, { entryIds: ['A1', 'C3'] })
     expect(result.ok && result.value.added).toHaveLength(2)
-    expect(store.state.downloads.map((d) => d.url)).toEqual(['https://www.instagram.com/reel/A1/', 'https://www.instagram.com/p/C3/'])
+    expect(store.state.downloads.map((d) => d.url)).toEqual(['https://www.instagram.com/p/A1/', 'https://www.instagram.com/p/C3/'])
     expect(store.state.downloads[0]!.group).toMatchObject({ title: 'Atölye', total: 2, url: PROFILE })
     expect(store.state.downloads[0]!.folder).toContain('Atölye')
     // Liste ayrıntısı için ek istek yok.

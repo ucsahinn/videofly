@@ -86,7 +86,8 @@ describe('aynı içerik, farklı adres', () => {
     ['https://www.twitch.tv/kanal/clip/Abc-12?filter=x', 'https://clips.twitch.tv/Abc-12'],
     ['https://twitter.com/a/status/1?s=20', 'https://x.com/a/status/1'],
     ['https://mobile.twitter.com/a/status/1', 'https://x.com/a/status/1'],
-    ['https://instagram.com/reels/Cx1/?igsh=1', 'https://www.instagram.com/reel/Cx1/'],
+    ['https://instagram.com/reels/Cx1/?igsh=1', 'https://www.instagram.com/p/Cx1/'],
+    ['https://www.instagram.com/tv/Cx1', 'https://www.instagram.com/p/Cx1/'],
     ['https://youtube.com/shorts/aaaaaaaaaaa', 'https://youtu.be/aaaaaaaaaaa']
   ])('%s', (a, b) => expect(normalizeUrl(a).url).toBe(normalizeUrl(b).url))
 
