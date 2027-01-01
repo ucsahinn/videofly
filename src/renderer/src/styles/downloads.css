@@ -1273,8 +1273,11 @@ h2.toolbar-summary,
   padding: 8px;
 }
 
+
 .list.is-grid .row .thumb {
   width: 100%;
+  height: var(--cover-h);
+  aspect-ratio: auto;
 }
 
 .list.is-grid .row-body {

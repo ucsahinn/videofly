@@ -379,7 +379,7 @@ export const en: Dict = {
       go: 'Get suggestion branches', loading: 'Collecting suggestions…', cancel: 'Cancel', none: 'No suggestions found.',
       groups: { question: 'As questions', letter: 'With letters' }, copy: 'Copy', copied: 'Suggestions copied', headers: ['Suggestion', 'Type']
     },
-    stage: 'Stage', stageNone: 'No stage', stages: { idea: 'Idea', writing: 'Writing', filmed: 'Filmed', published: 'Published' },
+    stage: 'Stage', stageNone: 'No stage', stageUnset: 'None', stages: { idea: 'Idea', writing: 'Writing', filmed: 'Filmed', published: 'Published' },
     tagsHint: 'Separate with commas, at most 10.', allStages: 'All stages', allTags: 'All tags', stageFilter: 'Filter by stage', tagFilter: 'Filter by tag',
     noIdeas: 'No saved video matches this filter.', ideaExtra: ['Stage', 'Tags'],
     sortBy: 'Sort', nicheSorts: { views: 'By median views', ratio: 'By views per follower' },
@@ -399,7 +399,8 @@ export const en: Dict = {
     median: (v: string) => `Median views ${v}.`, fastest: (v: string) => `Growing fastest, ${v} views an hour:`,
     renamed: (from: string, to: string) => `Title changed: ${from} → ${to}`,
     trends: 'Rising searches today',
-    bars: { title: (n: number) => `Last ${n} videos, oldest to newest`, median: (v: string) => `Median ${v}` },
+    overview: { title: 'Overview', week: 'New videos in 7 days', views: 'Views of these videos', breakouts: 'Breakouts in 7 days', perHour: 'Fastest video, per hour' },
+    bars: { all: (n: number) => `Last ${n} videos of all channels, against their own channel`, usual: 'Usual for the channel', title: (n: number) => `Last ${n} videos, oldest to newest`, median: (v: string) => `Median ${v}` },
     usual: (v: string) => `usually ${v}`, exportAs: 'Export', recentVideos: 'Recent videos', changes: 'Changes', videos30: 'Videos in 30 days', followersNow: 'Subscribers',
     start: {
       title: 'What shall we research?', body: 'Type a channel, a video or a word. Or start here.',

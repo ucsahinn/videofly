@@ -1,10 +1,10 @@
 import { Check, Circle, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
 import { useT } from '../../i18n'
 import { parseTags, tagsLength, TITLE_LIMIT, type DraftFinding } from '../../lib/analysis'
 import { draftChecklist, type DraftCheck } from '../../lib/checklist'
 import { countWords, DEFAULT_WPM, HASHTAG_LIMIT, hashtagReport, keywordChecks, MAX_WPM, MIN_WPM, speakingSeconds } from '../../lib/draft'
 import { formatDuration } from '../../lib/format'
+import { useKept } from '../../lib/kept'
 import { useStore } from '../../store/store'
 import type { Item } from './Audit'
 import { Fold } from './Fold'
@@ -12,17 +12,17 @@ import { Templates } from './Templates'
 import { ToolHead } from './ToolParts'
 import './title.css'
 
-/** Yapıştırılan metin yalnız bu bileşende durur: şablon olarak kaydedilmedikçe saklanmaz, gönderilmez. */
+/** Yapıştırılan metin yalnız bellekte durur: şablon olarak kaydedilmedikçe saklanmaz, gönderilmez. */
 /** flat: katlanır bölüm olmadan, araç seçicinin altında gösterilir. */
 export function Preflight({ flat }: { flat?: boolean }) {
   const t = useT()
   const w = t.research.preflight
-  const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [tags, setTags] = useState('')
-  const [keyword, setKeyword] = useState('')
-  const [script, setScript] = useState('')
-  const [wpm, setWpm] = useState(String(DEFAULT_WPM))
+  const [title, setTitle] = useKept('preflight-title', '')
+  const [description, setDescription] = useKept('preflight-description', '')
+  const [tags, setTags] = useKept('preflight-tags', '')
+  const [keyword, setKeyword] = useKept('preflight-keyword', '')
+  const [script, setScript] = useKept('preflight-script', '')
+  const [wpm, setWpm] = useKept('preflight-wpm', String(DEFAULT_WPM))
 
   const item = (f: DraftFinding): Item => {
     switch (f.id) {

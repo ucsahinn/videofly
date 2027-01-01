@@ -15,7 +15,7 @@ import { VideoReport } from './VideoReport'
 import './research.css'
 
 /** Bir rapordan ayrılırken bakılan yer; "Geri" ile dönünce oraya gidilir. Başlangıç sayfası kendi yerini tutar (Home). */
-const places = new WeakMap<Research, { top: number; open: string | undefined }>()
+const places = new WeakMap<Research, { top: number; open: string | undefined; bars: boolean }>()
 
 export function ResearchView() {
   const t = useT()
@@ -41,7 +41,9 @@ export function ResearchView() {
     if (place) {
       requestAnimationFrame(() => {
         const same = place.open === undefined ? [] : [...(body.current?.querySelectorAll<HTMLElement>(`[data-open="${CSS.escape(place.open)}"]`) ?? [])]
-        const target = same.find((el) => el.offsetParent) ?? body.current?.querySelector<HTMLElement>('h2[tabindex]') ?? input.current
+        // Aynı video çubuklarda da listede de durur: odak basılan yere döner.
+        const visible = same.filter((el) => el.offsetParent)
+        const target = visible.find((el) => !!el.closest('.bars') === place.bars) ?? visible[0] ?? body.current?.querySelector<HTMLElement>('h2[tabindex]') ?? input.current
         target?.focus({ preventScroll: true })
         if (scroller.current) scroller.current.scrollTop = place.top
       })
@@ -58,7 +60,7 @@ export function ResearchView() {
     const at = (event.target as Element).closest<HTMLElement>('button, .cover-open')
     if (!at || at.classList.contains('research-back')) return
     const open = at.dataset.open ?? (at.classList.contains('cover-open') ? at.parentElement?.querySelector<HTMLElement>('[data-open]')?.dataset.open : undefined)
-    if (result) places.set(result, { top: scroller.current?.scrollTop ?? 0, open })
+    if (result) places.set(result, { top: scroller.current?.scrollTop ?? 0, open, bars: !!at.closest('.bars') })
   }
 
   const goBack = () => {

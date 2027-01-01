@@ -391,7 +391,7 @@ export const tr = {
       go: 'Öneri dallarını getir', loading: 'Öneriler toplanıyor…', cancel: 'Vazgeç', none: 'Öneri bulunamadı.',
       groups: { question: 'Soru olarak', letter: 'Harflerle' }, copy: 'Kopyala', copied: 'Öneriler kopyalandı', headers: ['Öneri', 'Tür']
     },
-    stage: 'Aşama', stageNone: 'Aşama seçilmedi', stages: { idea: 'Fikir', writing: 'Yazılıyor', filmed: 'Çekildi', published: 'Yayında' },
+    stage: 'Aşama', stageNone: 'Aşama seçilmedi', stageUnset: 'Seçilmedi', stages: { idea: 'Fikir', writing: 'Yazılıyor', filmed: 'Çekildi', published: 'Yayında' },
     tagsHint: 'Virgülle ayırın, en çok 10.', allStages: 'Tüm aşamalar', allTags: 'Tüm etiketler', stageFilter: 'Aşamaya göre süz', tagFilter: 'Etikete göre süz',
     noIdeas: 'Bu süzgece uyan kayıt yok.', ideaExtra: ['Aşama', 'Etiketler'],
     sortBy: 'Sıralama', nicheSorts: { views: 'Ortanca izlenmeye göre', ratio: 'Takipçi başına izlenmeye göre' },
@@ -411,7 +411,8 @@ export const tr = {
     median: (v: string) => `Ortanca izlenme ${v}.`, fastest: (v: string) => `En hızlı büyüyen, saatte ${v} izlenme:`,
     renamed: (from: string, to: string) => `Başlık değişti: ${from} → ${to}`,
     trends: 'Bugün yükselen aramalar',
-    bars: { title: (n: number) => `Son ${n} video, eskiden yeniye`, median: (v: string) => `Ortanca ${v}` },
+    overview: { title: 'Genel bakış', week: '7 günde yeni video', views: 'Bu videoların izlenmesi', breakouts: '7 günde patlayan', perHour: 'En hızlı video, saatte' },
+    bars: { all: (n: number) => `Bütün kanalların son ${n} videosu, kendi kanalına göre`, usual: 'Kanalın olağanı', title: (n: number) => `Son ${n} video, eskiden yeniye`, median: (v: string) => `Ortanca ${v}` },
     usual: (v: string) => `olağanı ${v}`, exportAs: 'Dışa aktar', recentVideos: 'Son videolar', changes: 'Değişenler', videos30: '30 günde video', followersNow: 'Abone',
     start: {
       title: 'Ne araştıralım?', body: 'Bir kanal, video ya da sözcük yazın. Ya da buradan başlayın.',

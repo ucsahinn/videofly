@@ -4,6 +4,7 @@ import { api } from '../../api'
 import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { exportCover, readImage } from '../../lib/cover'
+import { useKept } from '../../lib/kept'
 import { parseDuration } from '../../lib/draft'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
@@ -54,15 +55,15 @@ interface Extra { id: number; title: string; cover?: string }
 const LETTERS = ['A', 'B', 'C']
 
 /** Yan yana 2-3 başlık ve kapak. A, üstteki alanlardır. Videofly bunları izleyicide denemez. */
-function Variants({ title, cover, duration, tone, onTitle }: { title: string; cover?: string; duration?: number; tone: Tone; onTitle: (next: string) => void }) {
+function Variants({ title, cover, duration, tone, onTitle, keep }: { keep?: string; title: string; cover?: string; duration?: number; tone: Tone; onTitle: (next: string) => void }) {
   const t = useT()
   const lang = useLang()
   const s = t.research.trial.variants
-  const [extras, setExtras] = useState<Extra[]>([{ id: 1, title: '' }])
+  const [extras, setExtras] = useKept<Extra[]>(keep && `${keep}-extras`, [{ id: 1, title: '' }])
   const [status, setStatus] = useState('')
   const [problem, setProblem] = useState('')
   const [saving, setSaving] = useState(false)
-  const next = useRef(2)
+  const next = useRef(Math.max(1, ...extras.map((x) => x.id)) + 1)
   const add = useRef<HTMLButtonElement>(null)
   const alive = useRef(new Map<number, number>())
   const patch = (id: number, change: Partial<Extra>) => setExtras((old) => old.map((x) => (x.id === id ? { ...x, ...change } : x)))
@@ -151,11 +152,13 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
   const appTone = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
 
   const [open, setOpen] = useState(false)
-  const [title, setTitle] = useState(current?.title ?? '')
-  const [cover, setCover] = useState<string>()
+  // Video raporundaki deneme o videonundur; yalnız aracın kendi taslağı saklanır.
+  const keep = current ? undefined : 'trial'
+  const [title, setTitle] = useKept(keep && `${keep}-title`, current?.title ?? '')
+  const [cover, setCover] = useKept<string | undefined>(keep && `${keep}-cover`, undefined)
   const [bad, setBad] = useState(false)
   const [size, setSize] = useState<Size>(() => (window.innerWidth < 760 ? 'phone' : 'large'))
-  const [time, setTime] = useState(current?.duration === undefined ? '' : formatDuration(current.duration))
+  const [time, setTime] = useKept(keep && `${keep}-time`, current?.duration === undefined ? '' : formatDuration(current.duration))
   const duration = parseDuration(time)
   const [tone, setTone] = useState<Tone>(appTone)
   const [order, setOrder] = useState<string[]>()
@@ -305,7 +308,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
           {!around.length && <p className="hint">{s.noNeighbours}</p>}
         </div>
       </div>
-      <Variants title={title} cover={cover} duration={duration} tone={tone} onTitle={setTitle} />
+      <Variants keep={keep} title={title} cover={cover} duration={duration} tone={tone} onTitle={setTitle} />
     </>
   )
 

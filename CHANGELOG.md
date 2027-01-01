@@ -1,5 +1,17 @@
 # Sürüm notları
 
+## Yayınlanmadı
+
+- **Yeni arayüz**: bütün ekranlar yenilendi. Araçlar sol menüde, içerik pencereyi dolduruyor; açık ve koyu tema birlikte ele alındı.
+- **Genel bakış**: izlediğiniz bütün kanalların son 7 günü ve son 30 videosu tek çizimde. Kanal kıyası çubuklarla gösterilir, en iyisi işaretlenir.
+- Kanal raporunda son videoların izlenme çubukları, hazır süzgeçler ("Patlayanlar", "Bu ay tutanlar") ve çizimli "Ne tutuyor". Kartlarda videonun kanal olağanı yazar, benzeri tek tıkla aranır.
+- Son bakışınızdan beri yayınlanan videolar "Yeni" diye işaretlenir.
+- **Nişe giriş kontrolü**: küçük kanalların payı ve izlenmesi gibi dört ölçüm, kendi sayılarıyla. Puan verilmez.
+- **Kaydedilenler** aşamalara ayrılmış bir pano oldu; kartlar sürüklenerek ya da menüden taşınır.
+- İndirilenler listede ya da ızgarada görünür, sekmeler sayılıdır. Ayarlarda arama yapılır.
+- **Düzenle** sekmeli, tam pencere bir düzenleyici; kapak yapıcıda kare şeridi ve YouTube'daki gerçek boy önizleme var.
+- Araçlara yazdığınız taslaklar başka ekrana geçince silinmez (uygulama kapanınca silinir).
+
 ## 1.3.0
 
 - **Araştır** sekmesi: YouTube kanalı, videosu ya da sözcük yazın. Hangi videonun kanalın yakın tarihli videolarına göre kaç kat izlendiğini, en çok tekrar izlenen anları, etiketleri, dökümü ve yorumları gösterir. Hesap ve anahtar istemez; katlar Videofly'ın kendi tahminidir.

@@ -7,7 +7,7 @@ import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
 import { errorText, useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
-import { breakouts, compareChannels, isNew } from '../../lib/discover'
+import { breakouts, compareChannels, isNew, overview } from '../../lib/discover'
 import { lastLook } from '../../lib/lastLook'
 import { formatAgo, formatDuration } from '../../lib/format'
 import { compact } from '../../lib/research'
@@ -22,7 +22,9 @@ import { Preflight } from './Preflight'
 import { Studio } from './Studio'
 import { Stats } from './Stats'
 import { TitleTrial } from './TitleTrial'
+import { ViewBars } from './ViewBars'
 import { ViewPanel } from './ViewSwitch'
+import './works.css'
 import './home.css'
 
 const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks', 'saved']
@@ -99,6 +101,7 @@ function Feed({ watched }: { watched: WatchedChannel[] }) {
     <div className="feed">
       <Trends />
       {!watched.length && <Start />}
+      {watched.length > 0 && <AllChannels watched={watched} />}
       {watched.length > 0 && <Breakouts watched={watched} />}
       {watched.length > 0 && <section aria-labelledby="watched-heading">
         <div className="section-head">
@@ -150,6 +153,32 @@ function Start() {
   )
 }
 
+/** İzlenen bütün kanallar tek bakışta. */
+function AllChannels({ watched }: { watched: WatchedChannel[] }) {
+  const t = useT()
+  const lang = useLang()
+  const o = t.research.overview
+  const all = overview(watched, Date.now())
+  if (!all.videos.length) return null
+  const count = (value: number | undefined) => (value === undefined ? undefined : compact(value, lang))
+  return (
+    <section aria-labelledby="overview-heading">
+      <h2 id="overview-heading">{o.title}</h2>
+      <div className="overview">
+        <Stats
+          items={[
+            { name: o.week, value: all.week },
+            { name: o.views, value: count(all.views) },
+            { name: o.breakouts, value: all.breakouts },
+            { name: o.perHour, value: count(all.perHour) }
+          ]}
+        />
+        <ViewBars videos={all.videos} relative />
+      </div>
+    </section>
+  )
+}
+
 function Breakouts({ watched }: { watched: WatchedChannel[] }) {
   const t = useT()
   const videos = breakouts(watched, Date.now())
@@ -166,16 +195,20 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
   const t = useT()
   const lang = useLang()
   const count = (value: number | undefined) => (value === undefined ? t.research.unknown : compact(value, lang))
-  const rows = compareChannels(watched, Date.now()).map((row) => ({
+  const channels = compareChannels(watched, Date.now())
+  const keys = ['median', 'uploads', 'perHour'] as const
+  const most = keys.map((key) => Math.max(0, ...channels.map((row) => row[key] ?? 0)))
+  const rows = channels.map((row) => ({
     id: row.id,
     title: row.title,
+    shares: keys.map((key, i) => (row[key] === undefined || !most[i] ? undefined : row[key]! / most[i]!)),
     values: [count(row.median), row.uploads === undefined ? t.research.unknown : row.atLeast ? t.research.atLeast(row.uploads) : row.uploads, count(row.perHour)]
   }))
   return (
     <section aria-labelledby="compare-heading">
       <h2 id="compare-heading">{t.research.compare}</h2>
       <p className="hint">{t.research.compareNote}</p>
-      <table className="compare" aria-labelledby="compare-heading">
+      <table className="compare panel" aria-labelledby="compare-heading">
         <thead>
           <tr>
             {t.research.compareHeaders.map((header) => (
@@ -188,7 +221,10 @@ function Comparison({ watched }: { watched: WatchedChannel[] }) {
             <tr key={row.id}>
               <th scope="row" dir="auto">{row.title}</th>
               {row.values.map((value, i) => (
-                <td key={i}>{value}</td>
+                <td key={i} data-best={row.shares[i] === 1 || undefined}>
+                  <span>{value}</span>
+                  {row.shares[i] !== undefined && <span aria-hidden className="word-track"><span style={{ width: `${row.shares[i]! * 100}%` }} /></span>}
+                </td>
               ))}
             </tr>
           ))}

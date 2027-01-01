@@ -97,6 +97,11 @@ input[type='search']::-webkit-search-cancel-button {
 
 ::-webkit-scrollbar {
   width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {

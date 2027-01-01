@@ -1,5 +1,5 @@
 import { Check, Copy, Search, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, type FormEvent } from 'react'
 import { create } from 'zustand'
 import type { NicheChannel, NicheResearch, ResearchVideo } from '@shared/types'
 import { useLang, useT } from '../../i18n'
@@ -7,6 +7,7 @@ import { nicheChannels, nicheCsv, viewsPerFollower, type NicheSort } from '../..
 import { recoverFocus } from '../../lib/focus'
 import { entryChecks, underFollowers, type EntryCheck } from '../../lib/niche'
 import { compact, fileName, multipleNumber } from '../../lib/research'
+import { useKept } from '../../lib/kept'
 import { cancelNiche, findNiche, useNiche } from '../../store/niche'
 import { copyText, runResearch, saveCsv, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
@@ -34,10 +35,15 @@ export function Niche({ flat }: { flat?: boolean }) {
   const t = useT()
   const n = t.research.niche
   const { open, term, loading, result, error, reveal } = useNiche()
-  const [field, setField] = useState(term)
+  const [field, setField] = useKept('niche-field', term)
   const root = useRef<HTMLDivElement>(null)
 
-  useEffect(() => setField(term), [term])
+  // Yalnız arama başka yerden başlatılınca; geri dönünce yarım kalan yazı silinmesin.
+  const shownTerm = useRef(term)
+  useEffect(() => {
+    if (shownTerm.current !== term) setField(term)
+    shownTerm.current = term
+  }, [term])
   useEffect(() => {
     if (!reveal) return
     useNiche.setState({ reveal: false })

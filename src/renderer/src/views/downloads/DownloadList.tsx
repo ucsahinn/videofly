@@ -13,6 +13,8 @@ const GAP = 10
 /** Izgarada en dar kart ve kapağın altında kalan yükseklik. */
 const CARD_MIN = 232
 const CARD_BODY = 190
+/** Kısa pencerede kapak en çok buraya kadar kırpılır. */
+const COVER_MIN = 64
 
 /** Yalnız görünen satırlar (ve odaktaki) çizilir; satır yüksekliği CSS'te sabittir. */
 export const toggleGroup = (groupId: string, open: boolean) => useStore.setState((s) => ({ expanded: { ...s.expanded, [groupId]: open } }))
@@ -47,8 +49,9 @@ export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean })
     if (grid) {
       const columns = Math.max(1, Math.floor((list.clientWidth + GAP) / ((list.clientWidth < 700 ? CARD_MIN - 32 : CARD_MIN) + GAP)))
       const width = (list.clientWidth - GAP * (columns - 1)) / columns
-      // Kart dolgusu 8px; kapak onun içinde 16:9.
-      next = { columns, width, height: Math.round(((width - 16) * 9) / 16) + CARD_BODY }
+      // Kart dolgusu 8px; kapak onun içinde 16:9. Kısa pencerede kırpılır: odaktaki kart bütün görünsün.
+      const cover = Math.round(((width - 16) * 9) / 16)
+      next = { columns, width, height: Math.min(cover, Math.max(COVER_MIN, scroller.clientHeight - CARD_BODY - 2 * GAP)) + CARD_BODY }
     } else next = { columns: 1, width: 0, height: list.querySelector<HTMLElement>('.row')?.offsetHeight || box.height }
     if (next.columns !== box.columns || next.width !== box.width || next.height !== box.height) setBox(next)
     const step = next.height + GAP
@@ -153,7 +156,7 @@ export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean })
       aria-label={t.list.label}
       aria-multiselectable="true"
       aria-rowcount={ids.length}
-      style={{ height: Math.max(0, Math.ceil(ids.length / columnCount) * (box.height + GAP) - GAP) }}
+      style={{ height: Math.max(0, Math.ceil(ids.length / columnCount) * (box.height + GAP) - GAP), ...(grid && { ['--cover-h' as string]: `${box.height - CARD_BODY}px` }) }}
       onKeyDown={onKeyDown}
       onFocus={(event) => {
         const id = (event.target as HTMLElement).closest<HTMLElement>('.row')?.dataset.id

@@ -197,7 +197,7 @@ function SavedIdea({ idea, board }: { idea: Idea; board?: boolean }) {
             label={`${t.research.stage}: ${idea.title}`}
             value={idea.stage ?? ''}
             onChange={(value) => void (board ? move(idea.id, value) : updateIdea(idea.id, { stage: value || null }))}
-            options={[{ value: '', label: t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
+            options={[{ value: '', label: board ? t.research.stageUnset : t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
           />
         </div>
         <CommitInput

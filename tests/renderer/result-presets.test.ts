@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ResearchVideo } from '../../src/shared/types'
-import { filterVideos, isNew, RESULT_PRESETS, resultPresets } from '../../src/renderer/src/lib/discover'
+import type { ResearchVideo, WatchedChannel } from '../../src/shared/types'
+import { filterVideos, isNew, overview, RESULT_PRESETS, resultPresets } from '../../src/renderer/src/lib/discover'
 
 const NOW = Date.UTC(2026, 11, 1)
 const DAY = 86_400_000
@@ -33,5 +33,18 @@ describe('son bakıştan beri yeni', () => {
     expect(isNew(video('a', { publishedAt: NOW }), since)).toBe(false)
     expect(isNew(video('a', { exact: true, publishedAt: since }), since)).toBe(false)
     expect(isNew(video('a', { exact: true, publishedAt: NOW }), undefined)).toBe(false)
+  })
+})
+
+describe('genel bakış', () => {
+  const channel = (id: string, videos: ResearchVideo[]) => ({ id, url: id, title: id, addedAt: 0, checking: false, videos }) as WatchedChannel
+  it('bütün kanalların son 7 gününü toplar, aynı videoyu iki kez saymaz', () => {
+    const a = video('a', { views: 100, multiple: 4, publishedAt: NOW - DAY, perHour: 9 })
+    const all = overview([channel('x', [a]), channel('y', [a, video('b', { views: 50, multiple: 1, publishedAt: NOW - 2 * DAY }), video('c', { views: 9, publishedAt: NOW - 30 * DAY })])], NOW)
+    expect(all).toMatchObject({ week: 2, views: 150, perHour: 9, breakouts: 1 })
+    expect(all.videos).toHaveLength(3)
+  })
+  it('izlenmesi bilinmeyen video varsa toplam verilmez', () => {
+    expect(overview([channel('x', [video('a', { publishedAt: NOW })])], NOW)).toMatchObject({ week: 1, views: undefined, perHour: undefined })
   })
 })

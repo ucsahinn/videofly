@@ -8,6 +8,10 @@ Durum: **var**, **yok** (nedeniyle).
 |---|---|---|---|
 | Kaç kat izlendi | hepsi | Araştır, komşu videoların ortancasına göre | var |
 | Saatlik izlenme, hızlanan video | NexLev, vidIQ, TubeBuddy | İzlenen kanallar | var |
+| Bütün kanallar bir arada | NexLev | Keşfet, Genel bakış | var |
+| Hazır süzgeçler, son bakıştan beri yeni | NexLev, Algrow | Rapor listeleri, Keşfet | var |
+| Nişe giriş kontrolü | TubeLab, NexLev | Niş bul, dört ölçüm, puansız | var |
+| Fikir panosu | Spotter | Kaydedilenler, aşama sütunları | var |
 | Arama, kanal ve sonuç süzgeçleri, sıralama | NexLev, vidIQ | Araştır listeleri | var |
 | Kaydedilenler (swipe file) | NexLev, 1of10 | Kaydedilenler, not, aşama, etiket, CSV | var |
 | Kanal karşılaştırma, yeni video uyarısı | vidIQ, TubeBuddy | İzlenen kanallar tablosu, bildirim | var |

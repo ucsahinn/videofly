@@ -389,3 +389,38 @@
   margin-left: auto;
   font-size: 13px;
 }
+
+/* Hareket yalnız iki yerde: çubuklar açılışta bir kez büyür, üzerine gelinen kapak yaklaşır. */
+.bars button::after {
+  transform-origin: bottom;
+  animation: bar-in 420ms var(--ease) backwards;
+}
+
+@keyframes bar-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.cover-wall > li {
+  transition: border-color 160ms var(--ease);
+}
+
+.cover-wall > li:hover {
+  border-color: var(--edge);
+}
+
+.cover-open .thumb,
+.strip .thumb {
+  overflow: hidden;
+}
+
+.cover-open .thumb img,
+.strip .thumb img {
+  transition: scale 260ms var(--ease);
+}
+
+.cover-open:hover .thumb img,
+.strip button:hover .thumb img {
+  scale: 1.04;
+}

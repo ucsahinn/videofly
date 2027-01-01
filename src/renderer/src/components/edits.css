@@ -42,3 +42,11 @@
 .app:has(.edits) .toasts {
   bottom: 164px;
 }
+
+/* İpucu düğmenin altına inerse şeridi taşırıp kaydırma çubuğu çıkarır: yanında açılır. */
+.edit-job [data-tip]::after {
+  top: 50%;
+  right: calc(100% + 6px);
+  left: auto;
+  translate: 0 -50%;
+}

@@ -3,6 +3,7 @@ import { useState, type DragEvent } from 'react'
 import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { formatDuration, formatNumber } from '../../lib/format'
+import { useKept } from '../../lib/kept'
 import { parseStudio, STUDIO_BYTES, studioLists, type StudioData, type StudioRow } from '../../lib/studio'
 import { ToolHead } from './ToolParts'
 import './studio.css'
@@ -13,7 +14,7 @@ export function Studio() {
   const t = useT()
   const lang = useLang()
   const w = t.research.studio
-  const [data, setData] = useState<StudioData>()
+  const [data, setData] = useKept<StudioData | undefined>('studio', undefined)
   const [bad, setBad] = useState(false)
   const [all, setAll] = useState(false)
 

@@ -284,3 +284,79 @@
     display: block;
   }
 }
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(260px, 2fr) minmax(0, 5fr);
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.overview > * {
+  margin: 0;
+}
+
+.overview > .stats.stats {
+  grid-template-columns: 1fr 1fr;
+}
+
+.feed table.compare {
+  display: table;
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.feed table.compare :is(th, td) {
+  padding: 14px 20px;
+}
+
+.feed .compare td {
+  width: 24%;
+}
+
+.feed .compare .word-track {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+}
+
+.feed .compare [data-best] > span:first-child {
+  font-weight: 700;
+}
+
+.feed .compare [data-best] .word-track span {
+  background: var(--accent);
+}
+
+@media (max-width: 1040px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview > .stats.stats {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .feed table.compare {
+    display: none;
+  }
+}
+
+/* Birleşik kenarlıkta köşe yuvarlanmaz. */
+.feed table.compare.panel {
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.feed .compare.panel tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.channel .channel-foot > * {
+  margin: 0;
+}

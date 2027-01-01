@@ -21,6 +21,30 @@ export function breakouts(watched: WatchedChannel[], now: number): ResearchVideo
   return [...found.values()].sort((a, b) => b.publishedAt! - a.publishedAt!)
 }
 
+export interface Overview {
+  videos: ResearchVideo[]
+  week: number
+  /** Birinin izlenmesi bile bilinmiyorsa toplam verilmez. */
+  views?: number
+  perHour?: number
+  breakouts: number
+}
+
+/** İzlenen bütün kanalların son 7 günü ve son 30 videosu, bir arada. */
+export function overview(watched: WatchedChannel[], now: number): Overview {
+  const all = new Map(watched.flatMap((channel) => channel.videos.map((v) => [v.url, { ...v, author: v.author ?? channel.title }] as const)))
+  const videos = [...all.values()]
+  const week = videos.filter((v) => v.publishedAt !== undefined && now - v.publishedAt <= BREAKOUT_DAYS * DAY)
+  const speeds = videos.flatMap((v) => v.perHour ?? [])
+  return {
+    videos,
+    week: week.length,
+    views: week.length && week.every((v) => v.views !== undefined) ? week.reduce((sum, v) => sum + v.views!, 0) : undefined,
+    perHour: speeds.length ? Math.max(...speeds) : undefined,
+    breakouts: breakouts(watched, now).length
+  }
+}
+
 export interface ChannelRow {
   id: string
   title: string

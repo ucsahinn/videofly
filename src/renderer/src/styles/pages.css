@@ -52,10 +52,9 @@
   text-overflow: ellipsis;
 }
 
-.follow-form input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -10px;
-  border-radius: 14px;
+/* Halka kutunun dışına çizilir: içeride ilk harfi kesiyordu. */
+.follow-form:has(input:focus-visible) {
+  outline: 1px solid var(--focus);
 }
 
 .follow-form .select,
