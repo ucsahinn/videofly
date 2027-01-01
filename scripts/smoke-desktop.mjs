@@ -65,6 +65,14 @@ try {
   const button = (name) => page.getByRole('button', { name, exact: true })
   // Sol menü: inen varken düğmenin adına sayı eklenir, başlığı değişmez.
   const menu = (name) => page.locator('.sidebar').getByTitle(name, { exact: true })
+  const until = async (probe, what) => {
+    for (let i = 0; i < 720; i++) {
+      const value = await probe()
+      if (value) return value
+      await page.waitForTimeout(250)
+    }
+    assert.fail(what)
+  }
   const shot = (name) => page.screenshot({ path: join(dir, name + '.png') })
   await button('Yapıştır ve indir').waitFor()
   await page.keyboard.press('Control+f')
@@ -89,6 +97,21 @@ try {
   await page.locator('.player-play').click()
   await page.locator('.tlx-strip:not([data-state])').waitFor({ timeout: 30_000 })
   await shot('player')
+  // S çizginin olduğu yerden böler; kapatılan pencere parçaları unutmaz.
+  await page.locator('#edit-tab-cut').focus()
+  await page.keyboard.press('s')
+  const cards = page.getByText(/^Parça [12]$/)
+  await until(async () => (await cards.count()) === 2, 'parça kartları çıkmadı')
+  await shot('parts')
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog').waitFor({ state: 'detached' })
+  await button('Diğer işlemler').first().click()
+  await page.getByRole('menuitem', { name: 'Düzenle', exact: true }).click()
+  await until(async () => (await cards.count()) === 2, 'parçalar saklanmadı')
+  for (const left of [1, 0]) {
+    await page.locator('.part-card').first().press('Delete')
+    await until(async () => (await cards.count()) === left, 'parça silinmedi')
+  }
   await page.locator('#edit-tab-shape').click()
   await page.getByLabel('Bulanık dolgu').check()
   await page.locator('#edit-tab-captions').click()
@@ -105,14 +128,6 @@ try {
 
   // Yeni çağrılar gerçek ana süreçle.
   const call = (name, ...args) => page.evaluate(([n, a]) => window.videofly[n](...a), [name, args])
-  const until = async (probe, what) => {
-    for (let i = 0; i < 720; i++) {
-      const value = await probe()
-      if (value) return value
-      await page.waitForTimeout(250)
-    }
-    assert.fail(what)
-  }
   const files = () => readdirSync(downloads, { recursive: true }).map(String)
   const hits = await call('searchSubtitles', 'IĞDE')
   assert.deepEqual(hits.value.map((h) => h.text), ['Çığlık, şöför, İğde'])

@@ -1,0 +1,97 @@
+.parts-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.parts-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 4px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.parts-list li[data-selected] {
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+
+.part-card {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 12px;
+  text-align: left;
+  cursor: grab;
+}
+
+.part-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.part-cover {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--raised);
+}
+
+.part-cover i {
+  height: 100%;
+  background-image: var(--strip);
+  background-repeat: no-repeat;
+}
+
+.part-cover b {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  min-width: 18px;
+  border-radius: 0 6px 0 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+  text-align: center;
+}
+
+.part-text {
+  display: grid;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.part-text > span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.parts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.parts-bar > span {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.parts .tiles {
+  margin-top: 12px;
+}

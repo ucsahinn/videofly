@@ -293,6 +293,60 @@
   outline-offset: 1px;
 }
 
+.tlx-editing,
+.tlx-note {
+  font-size: 13px;
+}
+
+.tlx-note:empty {
+  display: none;
+}
+
+/* Parçalar: altta ince şerit ve numara; seçili olanda tutamaçlar ayrıca durur. */
+.tlx-part {
+  position: absolute;
+  bottom: 0;
+  box-sizing: border-box;
+  height: 4px;
+  border-inline: 1px solid var(--bg);
+  background: var(--text);
+  pointer-events: none;
+}
+
+.tlx-part[data-selected] {
+  background: var(--accent);
+}
+
+.tlx-part button {
+  position: absolute;
+  z-index: 1;
+  bottom: 4px;
+  /* Seçili parçanın tutamağı numarayı örtmesin. */
+  left: 12px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px 6px 0 0;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.tlx-part[data-selected] button {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.tlx-part button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
 @media (max-width: 900px) {
   .editor-timeline {
     padding-inline: 6px;
@@ -323,6 +377,7 @@
     background: none;
   }
 
+  .tlx-part,
   .tlx-playhead,
   .tlx-playhead-grip {
     background: CanvasText;

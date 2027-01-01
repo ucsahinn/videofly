@@ -1,9 +1,10 @@
-import { ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, ChevronLeft, ChevronRight, SquareSplitHorizontal, ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import type { Clip, MediaPart, MediaTracks } from '@shared/types'
 import { api } from '../api'
 import { useLang, useT } from '../i18n'
 import { formatDuration, formatNumber, parseTime } from '../lib/format'
+import type { Part } from '../lib/parts'
 import { clamp, followScroll, markEdge, moveEdge, percent, rulerStep, shortcut, snapTime, stripIndex, timeAt, wavePath, zoomBy, zoomScroll, ZOOM_MAX, type Clock } from '../lib/timeline'
 import { useTime, type Playback } from './Player'
 import './timeline.css'
@@ -119,9 +120,17 @@ interface Props {
   drops: Clip[]
   /** "Sessizlikleri at" açıkken atılacak yerler. */
   silenceCuts: Clip[]
+  /** Parça listesi; çizgide numaralarıyla durur. */
+  parts: Part[]
+  /** Seçili parça: `clip` onun uçlarıdır. */
+  selected: number | null
+  onPart: (id: number) => void
+  onSplit: () => void
+  /** Bölünemedi gibi kısa uyarı. */
+  note: string
 }
 
-export function Timeline({ duration, chapters, clip, onClip, clock, playback, tracks, hasPicture, drops, silenceCuts }: Props) {
+export function Timeline({ duration, chapters, clip, onClip, clock, playback, tracks, hasPicture, drops, silenceCuts, parts, selected, onPart, onSplit, note }: Props) {
   const t = useT()
   const lang = useLang()
   const total = Math.floor(duration)
@@ -208,7 +217,9 @@ export function Timeline({ duration, chapters, clip, onClip, clock, playback, tr
       if (!playback.url) return
       if (!event.repeat) playback.toggle()
     } else if (action.type === 'seek') playback.seek(clock.get() + action.by)
-    else mark(action.type === 'in' ? 'start' : 'end')
+    else if (action.type === 'split') {
+      if (!event.repeat) onSplit()
+    } else mark(action.type === 'in' ? 'start' : 'end')
     event.preventDefault()
   }
   useEffect(() => {
@@ -239,6 +250,8 @@ export function Timeline({ duration, chapters, clip, onClip, clock, playback, tr
     if (event.button !== 0) return
     event.preventDefault()
     const target = event.target as HTMLElement
+    // Parça numarası kendi tıklamasını işler: çizgi oraya atlamasın.
+    if (target.closest('[data-part]')) return
     const edge = target.closest<HTMLElement>('[data-edge]')?.dataset.edge as keyof Clip | undefined
     const box = event.currentTarget.getBoundingClientRect()
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -303,7 +316,9 @@ export function Timeline({ duration, chapters, clip, onClip, clock, playback, tr
   return (
     <section className="editor-timeline" aria-label={t.edit.timeline}>
       <div className="tlx-bar">
-        {total > 1 && (
+        <span className="tlx-note" role="status">{note}</span>
+        {selected !== null && <strong className="tlx-editing">{t.parts.editing(parts.findIndex((p) => p.id === selected) + 1)}</strong>}
+        {total > 1 && selected === null && (
           <label className="check edit-check">
             <input type="checkbox" checked={!!clip} onChange={(e) => onClip(e.target.checked ? whole : null)} />
             <span>{t.edit.clip}</span>
@@ -320,6 +335,7 @@ export function Timeline({ duration, chapters, clip, onClip, clock, playback, tr
           <span className="tlx-group">
             <button type="button" className="icon-button" aria-label={t.timeline.setStart} aria-keyshortcuts="I" data-tip={t.timeline.setStartHint} onClick={() => mark('start')}><ArrowLeftToLine size={17} aria-hidden /></button>
             <button type="button" className="icon-button" aria-label={t.timeline.setEnd} aria-keyshortcuts="O" data-tip={t.timeline.setEndHint} onClick={() => mark('end')}><ArrowRightToLine size={17} aria-hidden /></button>
+            <button type="button" className="icon-button" aria-label={t.parts.split} aria-keyshortcuts="S" data-tip={t.parts.splitHint} onClick={onSplit}><SquareSplitHorizontal size={17} aria-hidden /></button>
           </span>
         )}
         <span className="tlx-group tlx-steps">
@@ -356,6 +372,11 @@ export function Timeline({ duration, chapters, clip, onClip, clock, playback, tr
                 <svg className="tlx-silences">{patterns}{hatch(tracks.sound?.silences ?? [], 'quiet')}{hatch(silenceCuts, 'cut')}</svg>
               </div>
               <svg className="tlx-drops" aria-hidden>{hatch(drops, 'cut')}</svg>
+              {parts.map((part, i) => (
+                <span key={part.id} className="tlx-part" data-selected={part.id === selected || undefined} style={{ left: percent(part.start, duration), width: percent(part.end - part.start, duration) }}>
+                  <button type="button" data-part aria-pressed={part.id === selected} aria-label={t.parts.part(i + 1)} onClick={() => onPart(part.id)}>{i + 1}</button>
+                </span>
+              ))}
               {chapters.slice(1).map((c) => <span key={c.start} className="tlx-chapter" title={c.title} style={{ left: percent(c.start, duration) }} />)}
               {clip && (
                 <>

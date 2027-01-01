@@ -1,10 +1,11 @@
 import type { CaptionWord, Clip } from '@shared/types'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api } from '../api'
 import { useLang, useT } from '../i18n'
-import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText, type Review } from '../lib/captionEdit'
+import { captionSentences, covers, cutPlan, fillerWords, repeatedWords, sentencesIn, sentenceText, spokenSentence, type Review } from '../lib/captionEdit'
 import { recoverFocus } from '../lib/focus'
 import { formatDuration, formatPercent } from '../lib/format'
+import type { Clock } from '../lib/timeline'
 import { useStore } from '../store/store'
 
 type Draft = { status: 'idle' } | { status: 'error' } | { status: 'reading'; read?: Clip; jobId?: string } | Review
@@ -14,9 +15,9 @@ const drop = (jobId: string) => void api().cancelEdit(jobId).catch(() => undefin
 /**
  * Dosya yazmadan döküm çıkarır. Kesit, bölüm ya da çıktı değişince döküm ve düzeltmeler durur;
  * yalnız yeni kesit okunan aralığın dışına çıkarsa kullanılmaz.
- * `editable`: düzeltilen yazı görüntüye işlenecek.
+ * `editable`: düzeltilen yazı görüntüye işlenecek. `ranges`: parçalar varsa yalnız onlardaki cümleler gösterilir.
  */
-export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, duration, kept }: { editable: boolean; duration: number; kept?: Review }) {
+export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, duration, kept, ranges }: { editable: boolean; duration: number; kept?: Review; ranges?: Clip[] }) {
   const [draft, setDraft] = useState<Draft>(kept ?? { status: 'idle' })
   const run = useRef(0)
   const pending = useRef<string | undefined>(undefined)
@@ -84,10 +85,17 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
 
   const done = draft.status === 'done' ? draft : undefined
   const stale = !!done && !covers(done.read, clip)
-  const visible = useMemo(() => (done ? sentencesIn(done.sentences, clip) : []), [done?.sentences, clip?.start, clip?.end])
-  const fillers = done ? fillerWords(done.sentences.flat()).filter((w) => visible.some((i) => done.sentences[i]!.includes(w))) : []
+  const spans = ranges?.map((r) => `${r.start}-${r.end}`).join()
+  const visible = useMemo(() => {
+    if (!done) return []
+    const inRanges = ranges && new Set(ranges.flatMap((r) => sentencesIn(done.sentences, r)))
+    return sentencesIn(done.sentences, clip).filter((i) => !inRanges || inRanges.has(i))
+  }, [done?.sentences, clip?.start, clip?.end, spans])
+  const shown = (w: CaptionWord) => visible.some((i) => done!.sentences[i]!.includes(w))
+  const fillers = done ? fillerWords(done.sentences.flat()).filter(shown) : []
+  const repeats = done ? repeatedWords(done.sentences.flat()).filter((w) => shown(w) && !fillers.includes(w)) : []
   const plan = done && !stale
-    ? cutPlan({ sentences: done.sentences, texts: done.texts, cut: done.cut, fillers: done.fillers.filter((w) => fillers.includes(w)), clip, duration })
+    ? cutPlan({ sentences: done.sentences, texts: done.texts, cut: done.cut, fillers: done.fillers.filter((w) => fillers.includes(w) || repeats.includes(w)), clip, duration })
     : undefined
   const edited = !!done && done.texts.some((text, i) => text !== sentenceText(done.sentences[i]!))
   const cutting = !!done && (done.cut.length > 0 || done.fillers.length > 0)
@@ -112,6 +120,7 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
     blocked: stale && ((editable && edited) || cutting),
     visible,
     fillers,
+    repeats,
     words,
     drop: plan?.drop.length ? plan.drop : undefined,
     removed: plan?.removed ?? 0,
@@ -122,17 +131,32 @@ export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, 
     toggleCut: (at: number) => patch((d) => ({ cut: toggle(d.cut, at) })),
     list: () => patch(() => ({ listed: true })),
     toggleFiller: (word: CaptionWord) => patch((d) => ({ fillers: toggle(d.fillers, word) })),
-    allFillers: () => patch((d) => ({ fillers: [...new Set([...d.fillers, ...fillers])] }))
+    selectWords: (list: CaptionWord[]) => patch((d) => ({ fillers: [...new Set([...d.fillers, ...list])] }))
   }
 }
 
-export function CaptionReview({ state }: { state: ReturnType<typeof useCaptionDraft> }) {
+interface Props {
+  state: ReturnType<typeof useCaptionDraft>
+  clock: Clock
+  playing: boolean
+  onSeek: (time: number) => void
+}
+
+export function CaptionReview({ state, clock, playing, onSeek }: Props) {
   const t = useT()
   const lang = useLang()
   const e = t.edit
   const { draft, editable, progress, start, stop, stale } = state
   const root = useRef<HTMLDivElement>(null)
   const shown = useRef(draft.status)
+  const list = useRef<HTMLOListElement>(null)
+  // Yalnız cümle değişince yeniden çizilir, her karede değil.
+  const spoken = useSyncExternalStore(clock.subscribe, () => (draft.status === 'done' ? spokenSentence(draft.sentences, state.visible, clock.get()) : -1))
+
+  // Oynarken konuşulan cümle görünür kalır; yazı düzeltilirken liste yerinden oynamaz.
+  useEffect(() => {
+    if (playing && !list.current?.contains(document.activeElement)) list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })
+  }, [spoken, playing])
 
   // Odaktaki düğme aşama değişince kalkar: odak gövdeye düşmesin, panelde kalsın.
   useEffect(() => {
@@ -172,33 +196,35 @@ export function CaptionReview({ state }: { state: ReturnType<typeof useCaptionDr
           {state.emptied && <p className="hint" role="alert">{e.reviewEmpty}</p>}
           {state.visible.length > 0 && (
             <>
-              <button type="button" className="button is-small" aria-expanded={draft.listed} onClick={state.list}>{e.fillers}</button>
-              {draft.listed && !state.fillers.length && <p className="hint" role="status">{e.fillersNone}</p>}
-              {draft.listed && state.fillers.length > 0 && (
-                <fieldset className="edit-fillers">
-                  <legend>{e.fillersPick}</legend>
-                  {state.fillers.map((word) => (
+              <button type="button" className="button is-small" aria-expanded={draft.listed} onClick={state.list}>{t.parts.findWords}</button>
+              {draft.listed && !state.fillers.length && !state.repeats.length && <p className="hint" role="status">{t.parts.wordsNone}</p>}
+              {draft.listed && ([['fillers', state.fillers], ['repeats', state.repeats]] as const).map(([kind, words]) => words.length > 0 && (
+                <fieldset key={kind} className="edit-fillers">
+                  <legend>{kind === 'fillers' ? e.fillersPick : t.parts.repeatsPick}</legend>
+                  {kind === 'repeats' && <p className="hint">{t.parts.repeatsHint}</p>}
+                  {words.map((word) => (
                     <label key={word.start} className="check">
                       <input type="checkbox" checked={draft.fillers.includes(word)} onChange={() => state.toggleFiller(word)} />
                       <span dir="auto">{word.text} ({formatDuration(word.start)})</span>
                     </label>
                   ))}
-                  <button type="button" className="text-button" onClick={state.allFillers}>{e.fillersAll}</button>
+                  <button type="button" className="text-button" onClick={() => state.selectWords(words)}>{e.fillersAll}</button>
                 </fieldset>
-              )}
+              ))}
             </>
           )}
-          <ol className="edit-sentences">
+          <ol className="edit-sentences" ref={list}>
             {state.visible.map((i) => {
-              const time = formatDuration(draft.sentences[i]![0]!.start)
+              const at = draft.sentences[i]![0]!.start
+              const time = formatDuration(at)
               const cut = draft.cut.includes(i)
               return (
-                <li key={i} data-cut={cut || undefined}>
-                  <span aria-hidden>{time}</span>
+                <li key={i} data-cut={cut || undefined} aria-current={i === spoken || undefined}>
+                  <button type="button" className="text-button edit-time-link" aria-label={t.parts.goTo(time)} onClick={() => onSeek(at)}>{time}</button>
                   {editable ? (
-                    <input className="input" type="text" dir="auto" value={draft.texts[i] ?? ''} aria-label={e.sentence(time)} onChange={(event) => state.edit(i, event.target.value)} />
+                    <input className="input" type="text" dir="auto" value={draft.texts[i] ?? ''} aria-label={e.sentence(time)} onClick={() => onSeek(at)} onChange={(event) => state.edit(i, event.target.value)} />
                   ) : (
-                    <p dir="auto">{draft.texts[i]}</p>
+                    <p dir="auto" onClick={() => onSeek(at)}>{draft.texts[i]}</p>
                   )}
                   <label className="check">
                     <input type="checkbox" checked={cut} aria-label={`${e.cut}: ${time}`} onChange={() => state.toggleCut(i)} />

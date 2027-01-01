@@ -2,6 +2,7 @@
 import type { Clip, EditRequest, ResearchComment, ResearchVideo, TranscriptLine, VideoResearch, CaptionWord, Settings } from '@shared/types'
 import { fold } from '@shared/insights'
 import { formatDuration, formatNumber, type Lang } from './format'
+import type { Part } from './parts'
 
 /** Yalnız en son isteğin yanıtı sayılır: next() yeni isteği başlatır, dönen işlev "hâlâ güncel mi" der. */
 export function createSequencer(): () => () => boolean {
@@ -154,6 +155,11 @@ export interface EditForm {
   captionPlace?: CaptionLook['place']
   /** Yoksa motorun kendi değeri. */
   silenceGap?: number
+  denoise?: boolean
+  /** Doluysa kesit yerine bu parçalar gider. */
+  parts?: Part[]
+  separate?: boolean
+  lossless?: boolean
 }
 
 export type Shape = NonNullable<NonNullable<EditRequest['vertical']>['shape']>
@@ -173,20 +179,22 @@ export function editRules(form: Pick<EditForm, 'output'>, source: EditSource) {
   return {
     transcribe,
     mp4: !source.audioOnly, mp3: source.hasAudio, gif: !source.audioOnly,
-    headline: picture, vertical: picture, burn: (picture && source.hasSubtitles) || transcribe, silence: sound, loudness: sound
+    headline: picture, vertical: picture, burn: (picture && source.hasSubtitles) || transcribe, silence: sound, loudness: sound, denoise: sound
   }
 }
 
 export function editRequest(id: string, form: EditForm, source: EditSource, words?: CaptionWord[]): EditRequest {
   const rules = editRules(form, source)
-  const trimmed = form.clip && (form.clip.start > 0 || form.clip.end < Math.floor(source.duration)) ? form.clip : undefined
+  const parts = form.parts?.length ? form.parts.map(({ start, end }) => ({ start, end })) : undefined
+  const trimmed = !parts && form.clip && (form.clip.start > 0 || form.clip.end < Math.floor(source.duration)) ? form.clip : undefined
   const headline = form.headline?.trim()
   const burn = rules.burn && form.burn
   const look: CaptionLook = { size: form.captionSize ?? 'm', place: form.captionPlace ?? 'bottom' }
-  return {
+  const request: EditRequest = {
     id,
     output: form.output,
     ...(trimmed && { clip: trimmed }),
+    ...(parts && { parts, ...(form.separate && parts.length > 1 && { separate: true }) }),
     ...(rules.vertical && form.vertical !== 'off' && {
       vertical: { mode: form.vertical, position: form.position, ...(form.shape && form.shape !== '9:16' && { shape: form.shape }) }
     }),
@@ -196,8 +204,27 @@ export function editRequest(id: string, form: EditForm, source: EditSource, word
     ...(burn && (look.size !== 'm' || look.place !== 'bottom') && { captionLook: look }),
     ...(rules.transcribe && burn && words?.length && { words }),
     ...(rules.silence && form.silence && { cutSilence: true, ...(form.silenceGap !== undefined && { silenceGap: form.silenceGap }) }),
-    ...(rules.loudness && form.loudness && { loudness: true })
+    ...(rules.loudness && form.loudness && { loudness: true }),
+    ...(rules.denoise && form.denoise && { denoise: true })
   }
+  return form.lossless && !losslessBlock(request) ? { ...request, lossless: true } : request
+}
+
+export type Busy = 'vertical' | 'headline' | 'burn' | 'silence' | 'drop' | 'loudness' | 'denoise'
+
+/** Yeniden kodlamadan kesmeyi engelleyen açık işlemler (motorun kuralı, main/edits.ts). */
+export function busyWith(request: EditRequest): Busy[] {
+  const on: Record<Busy, unknown> = {
+    vertical: request.vertical, headline: request.headline, burn: request.burnSubtitles, silence: request.cutSilence,
+    drop: request.drop, loudness: request.loudness, denoise: request.denoise
+  }
+  return (Object.keys(on) as Busy[]).filter((key) => on[key])
+}
+
+export function losslessBlock(request: EditRequest): 'output' | 'busy' | 'noCut' | null {
+  if (request.output !== 'mp4') return 'output'
+  if (busyWith(request).length) return 'busy'
+  return request.clip || request.parts ? null : 'noCut'
 }
 
 /** Altyazı seçeneğinin altında ne yazacağı. */
@@ -215,7 +242,8 @@ export type EditBlock = 'nothing' | 'gifLength' | null
 export function editBlock(form: EditForm, source: EditSource): EditBlock {
   const request = editRequest('', form, source)
   if (form.output === 'gif') {
-    const length = request.clip ? request.clip.end - request.clip.start : Math.floor(source.duration)
+    const lengths = (request.parts ?? [request.clip ?? { start: 0, end: Math.floor(source.duration) }]).map((r) => r.end - r.start)
+    const length = request.separate ? Math.max(...lengths) : lengths.reduce((sum, each) => sum + each, 0)
     if (length > GIF_SECONDS) return 'gifLength'
   }
   return form.output === 'mp4' && Object.keys(request).length === 2 ? 'nothing' : null

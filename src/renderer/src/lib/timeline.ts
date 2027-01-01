@@ -127,7 +127,7 @@ export function wavePath(peaks: number[]): string {
 export const stripIndex = (cell: number, cellWidth: number, width: number, count: number): number =>
   clamp(Math.floor((((cell + 0.5) * cellWidth) / width) * count), 0, count - 1)
 
-export type Shortcut = { type: 'toggle' } | { type: 'seek'; by: number } | { type: 'in' } | { type: 'out' }
+export type Shortcut = { type: 'toggle' } | { type: 'seek'; by: number } | { type: 'in' } | { type: 'out' } | { type: 'split' }
 
 /**
  * `typing`: yazı alanında hiçbiri çalışmaz. `space` ve `arrows`: odaktaki denetim o tuşu
@@ -140,6 +140,7 @@ export function shortcut(key: string, shift: boolean, focus: { typing: boolean; 
   // Türkçe klavyede büyük i "İ", noktasız "ı" da aynı tuş sayılır.
   if (['i', 'I', 'İ', 'ı'].includes(key)) return { type: 'in' }
   if (key === 'o' || key === 'O') return { type: 'out' }
+  if (key === 's' || key === 'S') return { type: 'split' }
   return null
 }
 

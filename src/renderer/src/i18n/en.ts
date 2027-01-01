@@ -702,7 +702,7 @@ export const en: Dict = {
     shape: 'Shape', headline: 'Opening text', headlineHint: 'Stays at the top for the first 4 seconds.',
     captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
     captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },
-    gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} seconds`,
+    gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} ${n === '1' ? 'second' : 'seconds'}`,
     blurNote: 'Approximate view.', discard: 'Discard changes', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
     review: 'Review the text', reviewing: 'Reading the speech…', reviewFailed: 'Could not get the text. Try again.', reviewCancel: 'Stop reading',
     reviewNote: 'Correct the words heard wrong. A sentence you leave empty is not written.', sentence: (time: string) => `Sentence at ${time}`,

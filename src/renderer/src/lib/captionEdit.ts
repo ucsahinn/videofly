@@ -52,7 +52,11 @@ export function keepEdit(all: Record<string, KeptEdit>, id: string, kept?: KeptE
 
 /** Seçilen kesimler her çıktıda (GIF dahil) isteğe girer; konuşma yoksa seçilecek bir şey de yoktur. */
 export function cutRequest(id: string, form: EditForm, source: EditSource, words?: CaptionWord[], drop?: Clip[]): EditRequest {
-  return { ...editRequest(id, form, source, words), ...(source.hasAudio && drop?.length && { drop }) }
+  const request = editRequest(id, form, source, words)
+  if (!source.hasAudio || !drop?.length) return request
+  // Cümle çıkarmak yeniden kodlama ister.
+  const { lossless: _lossless, ...rest } = request
+  return { ...rest, drop }
 }
 
 /** Yeni sözcükler yalnız kalan aralıklara dağıtılır; hiçbiri çıkarılan karelerle birlikte kaybolmaz. */
@@ -129,6 +133,23 @@ export function fillerWords(words: CaptionWord[]): CaptionWord[] {
     const after = words[i + 1]
     return (!before || word.start - before.end >= ALONE) && (!after || after.start - word.end >= ALONE)
   })
+}
+
+/**
+ * Art arda yinelenen sözcükler ("ben ben"): sonuncusu kalır, öncekiler çıkarılabilir.
+ * Noktayla biten sözcük ve araya uzun duraklama giren yineleme sayılmaz.
+ */
+export function repeatedWords(words: CaptionWord[]): CaptionWord[] {
+  return words.filter((word, i) => {
+    const next = words[i + 1]
+    const text = bare(word.text)
+    return !!next && !!text && text === bare(next.text) && next.start - word.end <= PAUSE && !/[.!?…]$/.test(word.text)
+  })
+}
+
+/** `time` anında konuşulan cümlenin sırası; yoksa -1. */
+export function spokenSentence(sentences: CaptionWord[][], visible: number[], time: number): number {
+  return visible.findLast((i) => time >= sentences[i]![0]!.start - 0.05 && time < sentences[i]!.at(-1)!.end + 0.25) ?? -1
 }
 
 /** Aralıkları kesite kırpar, sıralar ve örtüşenleri birleştirir. */
