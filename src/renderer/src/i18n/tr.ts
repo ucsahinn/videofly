@@ -48,7 +48,7 @@ export const tr = {
     unknown: { what: 'Bağlantı incelenemedi.', next: 'Yeniden deneyin; sürerse motoru güncelleyin.' },
     listFailed: 'Liste alınamadı', copyDetail: 'Ayrıntıyı kopyala'
   },
-  nav: { downloads: 'İndirilenler', subscriptions: 'Takip', research: 'Araştır', settings: 'Ayarlar', main: 'Ana gezinme' },
+  nav: { downloads: 'İndirilenler', subscriptions: 'Takip', research: 'Araştır', settings: 'Ayarlar', main: 'Ana gezinme', active: (n: number) => `${n} indirme sürüyor` },
   window: { minimize: 'Küçült', maximize: 'Ekranı kapla', restore: 'Önceki boyut', close: 'Kapat' },
   link: {
     addFailed: 'Bağlantı eklenemedi. Yeniden deneyin.',
@@ -324,7 +324,7 @@ export const tr = {
     rankRemove: { title: 'Takip kaldırılsın mı?', body: (title: string) => `${title} için biriken sıra geçmişi silinir.` },
     home: {
       label: 'Araştırma araçları',
-      tools: { feed: 'Akış', niche: 'Niş bul', preflight: 'Yükleme öncesi', trial: 'Başlık ve kapak', studio: 'Studio dosyası', ranks: 'Sıra takibi' },
+      tools: { feed: 'Keşfet', niche: 'Niş bul', preflight: 'Yükleme öncesi', trial: 'Başlık ve kapak', studio: 'Studio dosyası', ranks: 'Sıra takibi' },
       openNiche: 'Niş bulmayı açın', median: 'Ortanca izlenme', perHour: 'En hızlı video, saatte', fastest: 'En hızlı video:',
       noTracks: 'Henüz sırası takip edilen video yok. Bir videoyu araştırıp arama sırasına baktığınızda takibe alabilirsiniz.'
     },

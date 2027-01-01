@@ -2,6 +2,7 @@ import { ArrowDownToLine } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import { EditJobs } from './components/EditJobs'
+import { Sidebar } from './components/Sidebar'
 import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { DialogHost } from './dialogs/DialogHost'
@@ -52,7 +53,7 @@ function onKeyDown(event: KeyboardEvent): void {
     if (state.view !== 'downloads') {
       useStore.setState({ view: 'downloads' })
       // Kapanan görünümdeki odak yitmesin.
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('.titlebar .tab')?.focus())
+      requestAnimationFrame(() => document.querySelector<HTMLElement>('.side-item')?.focus())
     }
     else if (state.search) closeSearch()
     else if (state.selection.ids.size) useStore.setState({ selection: EMPTY_SELECTION })
@@ -166,6 +167,7 @@ export function App() {
 
   return (
     <div className="app">
+      <Sidebar />
       <TitleBar />
       <AfterQueueNotice />
       {view === 'downloads' && <DownloadsView />}

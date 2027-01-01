@@ -40,7 +40,7 @@ function restoreFocus(previous: HTMLElement | null): void {
     if (previous?.isConnected && previous !== document.body && !previous.closest('[inert]')) return previous.focus()
     const dialog = document.querySelector('dialog[open]')
     if (dialog) dialog.querySelector<HTMLElement>('button')?.focus()
-    else (document.querySelector<HTMLElement>('.list > .row[tabindex="0"]') ?? document.getElementById('link-field') ?? document.querySelector<HTMLElement>('.titlebar .tab'))?.focus()
+    else (document.querySelector<HTMLElement>('.list > .row[tabindex="0"]') ?? document.getElementById('link-field') ?? document.querySelector<HTMLElement>('.side-item'))?.focus()
   })
 }
 

@@ -12,7 +12,7 @@ import { Multiple, SaveIdea } from './parts'
 import { useGet } from './useGet'
 import './wall.css'
 
-/** Kapaklar yan yana: üretici önce kapağa bakar. Çerçeve, zemin ve gölge yoktur. */
+/** Kapaklar yan yana: üretici önce kapağa bakar. Kat kapağın üstünde durur, kartlar kapaktan taranır. */
 export function CoverWall({ videos }: { videos: ResearchVideo[] }) {
   const tall = videos.length > 0 && videos.every((video) => isTikTok(video.url))
   return (
@@ -34,6 +34,7 @@ function Cover({ video }: { video: ResearchVideo }) {
   const cover = (
     <Thumb src={video.thumb} state="done">
       {video.duration !== undefined && <span className="thumb-time">{formatDuration(video.duration)}</span>}
+      <Multiple value={video.multiple} />
     </Thumb>
   )
 
@@ -44,12 +45,11 @@ function Cover({ video }: { video: ResearchVideo }) {
       <h3 id={heading} dir="auto">
         {tiktok ? video.title : <button type="button" data-open={video.url} onClick={inspect}>{video.title}</button>}
       </h3>
-      <Multiple value={video.multiple} />
+      {video.author && <p className="cover-author" dir="auto">{video.author}</p>}
       <p className="row-meta">
-        {video.author && <span>{video.author}</span>}
         {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
         {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
-        {video.speeding && <span>{t.research.speeding}</span>}
+        {video.speeding && <span className="speeding">{t.research.speeding}</span>}
       </p>
       <div className="cover-actions">
         <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>

@@ -11,7 +11,7 @@ import { breakouts, compareChannels } from '../../lib/discover'
 import { formatAgo } from '../../lib/format'
 import { compact } from '../../lib/research'
 import { findPlace, placeKeys } from '../../lib/place'
-import { checkWatched, home, openTool, runResearch, setTool, unwatchChannel, useTool, type Tool } from '../../store/research'
+import { checkWatched, home, openTool, runResearch, unwatchChannel, useTool, type Tool } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Followers } from './Followers'
 import { CoverWall } from './CoverWall'
@@ -21,7 +21,7 @@ import { Preflight } from './Preflight'
 import { Studio } from './Studio'
 import { Stats } from './Stats'
 import { TitleTrial } from './TitleTrial'
-import { ViewPanel, ViewSwitch } from './ViewSwitch'
+import { ViewPanel } from './ViewSwitch'
 import './home.css'
 
 const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks']
@@ -29,7 +29,6 @@ const TOOLS: Tool[] = ['feed', 'niche', 'preflight', 'trial', 'studio', 'ranks']
 const FOCUSABLE = 'button, a[href], input, select, textarea, summary, [tabindex]'
 
 export function Home() {
-  const t = useT()
   const watched = useStore((s) => s.watched)
   const ideas = useStore((s) => s.ideas)
   const { tool, asked } = useTool()
@@ -65,7 +64,7 @@ export function Home() {
       const panel = root.current?.querySelector<HTMLElement>(':scope > .view-panel:not([hidden])')
       const target = panel?.querySelector<HTMLElement>('h2')
       if (!target) return
-      root.current?.querySelector(':scope > .view-switch')?.scrollIntoView({ block: 'start' })
+      panel?.scrollIntoView({ block: 'start' })
       if (!target.hasAttribute('tabindex')) {
         target.tabIndex = -1
         target.addEventListener('blur', () => target.removeAttribute('tabindex'), { once: true })
@@ -85,8 +84,6 @@ export function Home() {
 
   return (
     <div ref={root} className="home">
-      <p className="hint">{t.research.tiktokHint}</p>
-      <ViewSwitch label={t.research.home.label} views={TOOLS.map((key) => ({ key, name: t.research.home.tools[key] }))} value={tool} onChange={setTool} />
       {TOOLS.map((key) => (
         <ViewPanel key={key} shown={key === tool}>{panels[key]}</ViewPanel>
       ))}

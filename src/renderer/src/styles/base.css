@@ -147,9 +147,9 @@ kbd {
   gap: 8px;
   height: 40px;
   padding: 0 18px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: var(--chip);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -185,10 +185,10 @@ kbd {
 }
 
 .button.is-small {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
 }
 
 .text-button {

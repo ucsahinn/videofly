@@ -33,7 +33,7 @@ export const en: Dict = {
     unknown: { what: 'The link could not be read.', next: 'Retry; if it keeps failing, update the engine.' },
     listFailed: 'Could not load the list', copyDetail: 'Copy details'
   },
-  nav: { downloads: 'Downloads', subscriptions: 'Following', research: 'Research', settings: 'Settings', main: 'Main navigation' },
+  nav: { downloads: 'Downloads', subscriptions: 'Following', research: 'Research', settings: 'Settings', main: 'Main navigation', active: (n: number) => `${n} downloads in progress` },
   window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   link: {
     addFailed: 'Could not add the link. Try again.',
@@ -312,7 +312,7 @@ export const en: Dict = {
     rankRemove: { title: 'Stop tracking?', body: (title: string) => `The rank history collected for ${title} is deleted.` },
     home: {
       label: 'Research tools',
-      tools: { feed: 'Feed', niche: 'Find a niche', preflight: 'Before upload', trial: 'Title and cover', studio: 'Studio file', ranks: 'Rank tracking' },
+      tools: { feed: 'Explore', niche: 'Find a niche', preflight: 'Before upload', trial: 'Title and cover', studio: 'Studio file', ranks: 'Rank tracking' },
       openNiche: 'Open the niche finder', median: 'Median views', perHour: 'Fastest video, per hour', fastest: 'Fastest video:',
       noTracks: 'No video is being rank tracked yet. Research a video and look up its search rank to start tracking it.'
     },

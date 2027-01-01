@@ -1,14 +1,10 @@
 /* Araştır başlangıç sayfası: akış ve araç panelleri. */
 .research-view .home h2 {
-  font-size: 18px;
+  font-size: 24px;
 }
 
 .home .tool.is-narrow {
   max-width: 640px;
-}
-
-.home .view-switch {
-  margin: 16px 0 24px;
 }
 
 .feed > section + section {

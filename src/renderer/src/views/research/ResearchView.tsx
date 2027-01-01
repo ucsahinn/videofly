@@ -76,6 +76,7 @@ export function ResearchView() {
         <div className="column page">
           <h1 className="sr-only">{t.nav.research}</h1>
           <form className="research-form" role="search" onSubmit={submit}>
+            <Search size={20} aria-hidden />
             <div className="research-field">
               <input
                 ref={input}
@@ -100,7 +101,7 @@ export function ResearchView() {
               )}
             </div>
             <button type="submit" className="button is-primary">
-              <Search size={16} aria-hidden /> {t.research.go}
+              {t.research.go}
             </button>
           </form>
 

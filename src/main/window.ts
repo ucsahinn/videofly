@@ -62,7 +62,7 @@ export function createMainWindow(options: MainWindowOptions): BrowserWindow {
   const stateFile = join(options.userData, 'window.json')
   const { maximized, ...bounds } = savedBounds(stateFile)
   const window = new BrowserWindow({
-    width: 1080, height: 760, ...bounds, minWidth: 760, minHeight: 560,
+    width: 1320, height: 840, ...bounds, minWidth: 760, minHeight: 560,
     show: false, titleBarStyle: 'hidden', backgroundColor: background(), icon: options.icon,
     webPreferences: { preload: options.preload, contextIsolation: true, sandbox: true, nodeIntegration: false }
   })

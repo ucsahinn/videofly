@@ -1,0 +1,218 @@
+/* Sol menü: pencerenin tam boyu. Marka alanı pencereyi taşır. */
+.sidebar {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px 12px;
+  border-right: 1px solid var(--line);
+  background: var(--side);
+}
+
+.sidebar .wordmark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 64px;
+  padding: 0 10px;
+  font: 700 20px var(--font-title);
+  letter-spacing: -0.01em;
+  -webkit-app-region: drag;
+}
+
+.side-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  /* Odak çizgisi kaydırma alanında kesilmesin. */
+  margin: 0 -4px;
+  padding: 4px;
+}
+
+.side-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.side-group {
+  padding: 20px 10px 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.side-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.side-item svg {
+  flex: none;
+}
+
+.side-item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.side-item[aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.side-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-count {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--chip);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.side-item[aria-current] .side-count {
+  background: var(--on-accent);
+  color: var(--accent);
+}
+
+.side-end {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.side-now {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: start;
+}
+
+.side-now:hover {
+  border-color: var(--edge);
+}
+
+.side-now .thumb {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.side-now-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 4px 2px;
+}
+
+.side-now strong {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.side-now small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* Alçak pencerede menü maddeleri karttan önce gelir. */
+@media (max-height: 680px) {
+  .side-now .thumb {
+    display: none;
+  }
+
+  .side-item {
+    height: 36px;
+  }
+
+  .side-group {
+    padding-top: 12px;
+  }
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    padding: 0 8px 10px;
+  }
+
+  .sidebar .wordmark {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .wordmark-text,
+  .side-now,
+  .side-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .side-now {
+    display: none;
+  }
+
+  .side-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .side-group {
+    height: 1px;
+    margin: 10px 8px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--line);
+    color: transparent;
+  }
+
+  .side-count {
+    position: absolute;
+    top: 1px;
+    right: 2px;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    background: var(--text);
+    color: var(--bg);
+    font-size: 10.5px;
+  }
+}
