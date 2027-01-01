@@ -3,7 +3,7 @@ import { mkdir, readdir, rm, rmdir, stat, statfs } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
-import { freeBaseName, OUTPUT_EXTENSIONS } from '../lib/filenames'
+import { composeName, freeBaseName, OUTPUT_EXTENSIONS, type Naming } from '../lib/filenames'
 import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
 import { finishClip } from './clip'
 import { EngineError, mapJobError } from './errors'
@@ -19,6 +19,7 @@ export interface JobRequest {
   id: string
   url: string
   title: string
+  naming?: Naming
   videoId?: string
   preset: Preset
   clip?: Clip
@@ -39,6 +40,7 @@ export interface JobResult { files: string[]; extras: string[]; media: MediaInfo
 
 const SEP = '\t'
 const TEMPLATES = [
+  '--print', `before_dl:__vfdate__${SEP}%(upload_date|)s`,
   '--print', `before_dl:__vfplan__${SEP}%(playlist_index|1)s${SEP}%(n_entries|1)s${SEP}%(format_id)s${SEP}%(filesize,filesize_approx|0)s${SEP}%(requested_formats.:.{format_id,filesize,filesize_approx})j`,
   '--print', `after_move:__vffile__${SEP}%(filepath)s`,
   '--progress-template', `download:__vfp__${SEP}%(info.playlist_index|1)s${SEP}%(info.format_id)s${SEP}%(progress.status)s${SEP}%(progress.downloaded_bytes|0)s${SEP}%(progress.total_bytes,progress.total_bytes_estimate|0)s${SEP}%(progress.speed|0)s${SEP}%(progress.eta|0)s`,
@@ -85,7 +87,7 @@ export function parsePlan(parts: string[]): { entry: number; entries: number; st
   return { entry: Number(entry) || 1, entries: Number(entries) || 1, streams }
 }
 
-async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir: string): Promise<{ files: string[]; stderr: string; code: number; step: string }> {
+async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir: string): Promise<{ files: string[]; date?: string; stderr: string; code: number; step: string }> {
   const paths = engines.paths()
   const args = [
     ...baseArgs(paths, dirname(paths.ffmpeg)),
@@ -104,6 +106,7 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
   const aggregator = new ProgressAggregator()
   let planned: Set<string> | undefined
   const files = new Set<string>()
+  let date: string | undefined
   const clipLength = job.clip ? job.clip.end - job.clip.start : 0
   let clipFraction = 0
   let step = ''
@@ -126,6 +129,8 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
           total: Number(total) || undefined, finished: status === 'finished'
         })
         job.onProgress({ ...state, speed: Number(speed) || undefined, eta: Number(eta) || undefined })
+      } else if (tag === '__vfdate__') {
+        date ??= parts[0] || undefined
       } else if (tag === '__vffile__' && parts[0]) {
         files.add(parts[0])
       }
@@ -146,11 +151,11 @@ async function fetchFiles(engines: Engines, job: JobRequest, preset: Preset, dir
       }
     }
   })
-  return { files: [...files].filter((f) => existsSync(f)), stderr: result.stderr, code: result.code, step }
+  return { files: [...files].filter((f) => existsSync(f)), date, stderr: result.stderr, code: result.code, step }
 }
 
 /** İndirilen dosyaları yan dosyalarıyla hedef klasöre, var olanı ezmeden taşır. */
-export function moveOutputs(job: Pick<JobRequest, 'title' | 'videoId' | 'preset' | 'folder'>, dir: string, files: string[]): { files: string[]; extras: string[] } {
+export function moveOutputs(job: Pick<JobRequest, 'title' | 'naming' | 'videoId' | 'preset' | 'folder'>, dir: string, files: string[]): { files: string[]; extras: string[] } {
   // Tek bir yabancı dosya bile varsa hiçbiri taşınmaz.
   const foreign = files.find((f) => !OUTPUT_EXTENSIONS.has(extname(f).toLowerCase()))
   if (foreign) throw new EngineError('unsupported', `İzin verilmeyen dosya türü: ${extname(foreign) || '(uzantısız)'}`)
@@ -161,6 +166,7 @@ export function moveOutputs(job: Pick<JobRequest, 'title' | 'videoId' | 'preset'
   ]
   const out: { files: string[]; extras: string[] } = { files: [], extras: [] }
   files.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  const name = composeName(job.title, job.naming)
   files.forEach((file, index) => {
     const stem = basename(file, extname(file))
     const sidecars = listing.filter((name) => name.startsWith(`${stem}.`) && name !== basename(file) && wanted.includes(extname(name).slice(1).toLowerCase()))
@@ -168,7 +174,7 @@ export function moveOutputs(job: Pick<JobRequest, 'title' | 'videoId' | 'preset'
     // Aşağıdaki denetim ve taşıma eşzamanlı: başka iş araya girip aynı adı alamaz.
     const base = freeBaseName({
       dir: job.folder,
-      title: files.length > 1 ? `${job.title} (${index + 1})` : job.title,
+      title: files.length > 1 ? `${name} (${index + 1})` : name,
       id: job.videoId,
       suffixes,
       exists: existsSync,
@@ -216,11 +222,13 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   const retried = new Set<string>()
   let forceMkv = false
   let files: string[]
+  let date: string | undefined
   for (;;) {
     const result = await fetchFiles(engines, { ...job, context: { ...job.context, skipSubs, forceMkv } }, preset, dir)
     if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
     if (result.code === 0) {
       files = result.files
+      date = result.date
       break
     }
     const failure = mapJobError(result.stderr, preset.kind)
@@ -286,7 +294,7 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   }
   if (job.signal.aborted) throw new EngineError('unknown', 'aborted')
 
-  const moved = moveOutputs({ ...job, preset }, dir, files)
+  const moved = moveOutputs({ ...job, preset, naming: { ...job.naming, date } }, dir, files)
   await removeWorkDir(job.folder, job.id)
   // Dosya artık yerinde: ölçüm başarısız olsa da indirme bitmiştir.
   const measured = await probe(paths, moved.files[0]!).catch(() => undefined)

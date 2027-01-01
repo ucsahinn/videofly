@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -12,6 +13,8 @@ import { setErrorLanguage } from './engine/errors'
 import { killAll, run } from './engine/run'
 import { EngineUpdater } from './engine/update'
 import { createDiagnostics } from './diagnostics'
+import { AfterQueueRunner, runPowerAction } from './after-queue'
+import { History } from './history'
 import { registerIpc } from './ipc'
 import { fetchBuffer } from './lib/http'
 import { chromiumProxy } from './lib/proxy'
@@ -157,6 +160,7 @@ async function main(): Promise<void> {
   })
 
   let pipeline: Queue | undefined
+  let afterQueue: AfterQueueRunner | undefined
   const thumbs = new Thumbs(join(userData, 'thumbs'))
   const accounts = new Accounts(temp, settings, (list) => {
     emit({ type: 'accounts', accounts: list })
@@ -173,6 +177,7 @@ async function main(): Promise<void> {
       blocker = undefined
     }
     if (window && !window.isDestroyed()) window.setProgressBar(progress ?? -1)
+    afterQueue?.update()
   }
 
   setErrorLanguage(() => settings().language)
@@ -181,6 +186,7 @@ async function main(): Promise<void> {
   const queue: Queue = new Queue({
     throttle,
     store, engines, emit, thumbs, log,
+    history: new History({ file: join(userData, 'history.json'), log }),
     cookies: accounts.lease,
     onFinished: createNotifier(settings, asset('icon.png')),
     onFailed: createFailureNotifier(settings, asset('icon.png'), focused, () => navigate('downloads')),
@@ -218,12 +224,31 @@ async function main(): Promise<void> {
     },
     onBreakout: createBreakoutNotifier(settings, asset('icon.png'), () => navigate('research'))
   })
+  const editing = new Set<string>()
   const edits = new Edits({
-    engines, temp, emit, log,
+    engines, temp, log,
+    emit: (event) => {
+      emit(event)
+      if (event.type !== 'edit') return
+      if (event.job.status === 'running') editing.add(event.job.id)
+      else editing.delete(event.job.id)
+      afterQueue?.update()
+    },
     item: (id) => store.state.downloads.find((d) => d.id === id),
     language: () => settings().language,
     show: (path) => shell.showItemInFolder(path)
   })
+  const powerRunner = new AfterQueueRunner({
+    busy: () => queue.busy() || editing.size > 0,
+    run: (action) => runPowerAction(action, execFile),
+    emit: (event) => {
+      // Geri sayım tepside gizli kalmasın: vazgeçme düğmesi pencerede.
+      if (event.type === 'after-queue' && event.after.at !== undefined) navigate('downloads')
+      emit(event)
+    },
+    log
+  })
+  afterQueue = powerRunner
   const ideas = new Ideas({ file: join(userData, 'ideas.json'), thumbs, emit, log })
   const ranks = new Ranks({
     file: join(userData, 'ranks.json'), log,
@@ -243,10 +268,12 @@ async function main(): Promise<void> {
     () => proxy().auth
   )
   /** Arayüz dışından ekleme: zaten listede olan bağlantı sessizce yutulmaz. */
-  const addExternal = (url: string): 'added' | 'duplicate' | undefined => {
-    const result = queue.add({ text: url })
+  const addExternal = (url: string, chosen = false): 'added' | 'duplicate' | undefined => {
+    let result = queue.add({ text: url })
+    // Düğmeye basan kullanıcı, daha önce inip listeden kaldırılmış videoyu yeniden istiyordur.
+    if (chosen && result.seen) result = queue.add({ text: url, allowDuplicate: true })
     for (const d of result.duplicates) emit({ type: 'duplicate', url: d.url, existingId: d.existingId })
-    return result.added.length ? 'added' : result.duplicates.length ? 'duplicate' : undefined
+    return result.added.length ? 'added' : result.duplicates.length || result.seen ? 'duplicate' : undefined
   }
   const clipboardWatcher = new ClipboardWatcher((url, site) => {
     emit({ type: 'clipboard-link', url, site })
@@ -257,7 +284,7 @@ async function main(): Promise<void> {
     dark: () => nativeTheme.shouldUseDarkColors,
     icon,
     onDownload: (url) => {
-      const outcome = addExternal(url)
+      const outcome = addExternal(url, true)
       navigate('downloads')
       return outcome
     }
@@ -365,7 +392,7 @@ async function main(): Promise<void> {
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, ideas, ranks, subtitles, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, ideas, ranks, afterQueue: powerRunner, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)
@@ -402,6 +429,7 @@ async function main(): Promise<void> {
     edits.shutdown()
     research.stop()
     ranks.stop()
+    powerRunner.stop()
     subtitles.stop()
     killAll()
     throttle.close()
@@ -419,6 +447,7 @@ async function main(): Promise<void> {
     edits.shutdown()
     research.stop()
     ranks.stop()
+    powerRunner.stop()
     subtitles.stop()
     clipboardWatcher.set(false)
     sites.closeAll()

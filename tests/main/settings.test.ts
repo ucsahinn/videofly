@@ -27,3 +27,13 @@ describe('ayar doğrulama', () => {
     expect(toClip({ start: 0, end: 6 })).toEqual({ start: 0, end: 6 })
   })
 })
+
+describe('kapsayıcı, baştan kayıt ve ad düzeni', () => {
+  it('geçerli değer kalır, geçersiz ya da eksik olan yazılmaz', () => {
+    expect(toPreset({ container: 'mkv', liveFromStart: true, audioFormat: 'flac' })).toMatchObject({ container: 'mkv', liveFromStart: true, audioFormat: 'flac' })
+    const bad = toPreset({ container: 'avi', liveFromStart: 'evet' }, toPreset({ container: 'mkv', liveFromStart: true }))
+    expect(bad).not.toHaveProperty('container')
+    expect(bad).not.toHaveProperty('liveFromStart')
+    expect(applySettings(base, { fileName: '%(x)s', keepHistory: 'no' })).toMatchObject({ fileName: 'title', keepHistory: true })
+  })
+})

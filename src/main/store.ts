@@ -14,6 +14,8 @@ export interface Internal {
   analyzed?: boolean
   originalLang?: string
   availableAudio?: string[]
+  /** Çözümlendiğinde yayındaydı: istenirse baştan kaydedilir. */
+  live?: boolean
   collectionTitle?: string
   /** Albüm ve numaralı ad bilgisi. */
   naming?: Naming
@@ -91,7 +93,7 @@ export interface State {
 }
 
 export function toPublic(item: StoredDownload): Download {
-  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, then, thenDone, ...rest } = item
+  const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, live: _l, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, then, thenDone, ...rest } = item
   // Yalnız sırada beklerken anlamlı.
   if (rest.status !== 'queued') delete rest.heldUntil
   return then && !thenDone && !rest.missing ? { ...rest, editPending: true } : rest

@@ -37,7 +37,10 @@ export function toPreset(v: unknown, fallback: Preset = DEFAULT_PRESET): Preset 
     embedMetadata: bool(p.embedMetadata, fallback.embedMetadata),
     embedThumbnail: bool(p.embedThumbnail, fallback.embedThumbnail),
     saveThumbnail: bool(p.saveThumbnail, fallback.saveThumbnail),
-    sponsorBlock: bool(p.sponsorBlock, fallback.sponsorBlock)
+    sponsorBlock: bool(p.sponsorBlock, fallback.sponsorBlock),
+    // İsteğe bağlı alanlar: yoksa kapalıdır, eski değerden doldurulmaz.
+    ...((p.container === 'auto' || p.container === 'mkv') && { container: p.container }),
+    ...(typeof p.liveFromStart === 'boolean' && { liveFromStart: p.liveFromStart })
   }
 }
 

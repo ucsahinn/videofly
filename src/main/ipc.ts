@@ -1,8 +1,9 @@
 import { writeFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
-import type { AddRequest, AppEvent, Diagnostic, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
+import type { AddRequest, AfterQueue, AppEvent, Diagnostic, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
 import type { AppUpdater } from './app-update'
+import type { AfterQueueRunner } from './after-queue'
 import type { Accounts } from './accounts/accounts'
 import type { SiteWindows } from './accounts/sitewindow'
 import type { ClipboardWatcher } from './clipboard'
@@ -36,6 +37,7 @@ export interface IpcDeps {
   edits: Edits
   ideas: Ideas
   ranks: Ranks
+  afterQueue: AfterQueueRunner
   subtitles: SubtitleSearch
   accounts: Accounts
   sites: SiteWindows
@@ -141,6 +143,9 @@ export function registerIpc(deps: IpcDeps): void {
       asAlbum: c.asAlbum === true
     })
   })
+  handle('reorder', (list, before) => queue.reorder(ids(list), typeof before === 'string' ? before : null))
+  handle('setAfterQueue', (action) => deps.afterQueue.set(action as AfterQueue['action']))
+  handle('clearHistory', () => queue.clearHistory())
   handle('pause', (list) => queue.pause(ids(list)))
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))

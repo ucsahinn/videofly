@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRESET, type Preset } from '@shared/types'
-import { baseArgs, networkArgs, perJobRate, presetArgs } from '../../src/main/engine/args'
+import { baseArgs, FORMATS, networkArgs, perJobRate, presetArgs } from '../../src/main/engine/args'
 
 const preset = (patch: Partial<Preset> = {}): Preset => ({ ...DEFAULT_PRESET, ...patch })
 const value = (args: string[], flag: string) => args[args.indexOf(flag) + 1]
@@ -66,5 +66,28 @@ describe('motor ve ağ argümanları', () => {
     expect(perJobRate(0, 3, 2)).toBe(0)
     expect(networkArgs({ rateKBps: 300, proxy: 'socks5://h:1' })).toEqual(
       ['--socket-timeout', '30', '--limit-rate', '300K', '--proxy', 'socks5://h:1'])
+  })
+})
+
+describe('FLAC, MKV ve canlıyı baştan', () => {
+  it('FLAC dönüştürülür, kapak gömülür', () => {
+    const args = presetArgs(preset({ kind: 'audio', audioFormat: 'flac' }))
+    expect(value(args, '--audio-format')).toBe('flac')
+    expect(args).toContain('--embed-thumbnail')
+  })
+  it('MKV yeniden kodlamadan; uyumlu kipte ve seste yok', () => {
+    const args = presetArgs(preset({ container: 'mkv' }), { mp4Only: true })
+    expect(value(args, '--merge-output-format')).toBe('mkv')
+    expect(value(args, '--remux-video')).toBe('mkv')
+    expect(args).not.toContain('--recode-video')
+    expect(args).toContain('VideoRemuxer+ffmpeg_i:-format_whitelist ' + FORMATS)
+    for (const patch of [{ container: 'auto' }, { container: 'mkv', compat: 'universal' }, { container: 'mkv', kind: 'audio' }] as const) {
+      expect(presetArgs(preset(patch))).not.toContain('--remux-video')
+    }
+  })
+  it('baştan kayıt yalnız yayındaki öğede', () => {
+    expect(presetArgs(preset({ liveFromStart: true }), { live: true })).toContain('--live-from-start')
+    expect(presetArgs(preset({ liveFromStart: true }))).not.toContain('--live-from-start')
+    expect(presetArgs(preset(), { live: true })).not.toContain('--live-from-start')
   })
 })

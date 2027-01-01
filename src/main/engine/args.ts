@@ -5,6 +5,8 @@ export interface ArgContext {
   /** Kaynakta var olan dublaj dilleri; bilinmiyorsa istenenler aynen kullanılır. */
   availableAudio?: string[]
   originalLang?: string
+  /** Öğe şu an yayında. */
+  live?: boolean
   /** X ses akışında codec bildirmiyor, yt-dlp de gereksiz yere MKV seçiyor; akışlar hep H.264 + AAC. */
   mp4Only?: boolean
   /** Albüm olarak indirilen ses listesi. */
@@ -25,7 +27,7 @@ export const FORMATS = 'mov,matroska,mpegts,mpeg,mp3,aac,ac3,eac3,ogg,flac,wav,a
 export const FORMAT_GUARD = ['-format_whitelist', FORMATS]
 
 const POSTPROCESSORS = [
-  'ExtractAudio', 'Metadata', 'Merger', 'FixupM3u8', 'FixupM4a', 'FixupStretched', 'FixupTimestamp', 'FixupDuration', 'FixupDuplicateMoov',
+  'ExtractAudio', 'Metadata', 'Merger', 'VideoRemuxer', 'FixupM3u8', 'FixupM4a', 'FixupStretched', 'FixupTimestamp', 'FixupDuration', 'FixupDuplicateMoov',
   'EmbedSubtitle', 'EmbedThumbnail', 'ThumbnailsConvertor', 'SubtitlesConvertor'
 ]
 
@@ -83,11 +85,15 @@ function videoArgs(preset: Preset, ctx: ArgContext): string[] {
   } else if (dubs) {
     format = `bv+ba${first}${dubs}/${format}`
   }
+  // "Her cihazda açılır" MP4 ister: ikisi birden seçiliyse o kazanır.
+  const mkv = preset.container === 'mkv' && preset.compat !== 'universal'
   return [
     '-f', format,
     '-S', sort.join(','),
     ...(dubs ? ['--audio-multistreams'] : []),
-    '--merge-output-format', ctx.forceMkv || (dubs && preset.compat === 'max') ? 'mkv' : ctx.mp4Only ? 'mp4' : 'mp4/mkv'
+    '--merge-output-format', mkv || ctx.forceMkv || (dubs && preset.compat === 'max') ? 'mkv' : ctx.mp4Only ? 'mp4' : 'mp4/mkv',
+    // Tek akışlı kaynakta birleştirme olmaz: yeniden kodlamadan MKV'ye konur.
+    ...(mkv ? ['--remux-video', 'mkv'] : [])
   ]
 }
 
@@ -125,6 +131,7 @@ export function presetArgs(preset: Preset, ctx: ArgContext = {}): string[] {
   if (preset.embedThumbnail || preset.saveThumbnail) args.push('--convert-thumbnails', 'jpg')
   // Sondaki --convert-thumbnails öncekini geçersiz kılar.
   if (!video && ctx.album) args.push(...albumArgs(ctx.album, preset.embedThumbnail && preset.audioFormat !== 'wav'))
+  if (preset.liveFromStart && ctx.live) args.push('--live-from-start')
   if (preset.sponsorBlock) args.push('--sponsorblock-remove', 'sponsor,selfpromo,interaction')
   if (ctx.clip) {
     args.push('--download-sections', `*${ctx.clip.start}-${ctx.clip.end}`, '--force-keyframes-at-cuts')

@@ -1,3 +1,5 @@
+import type { Settings } from '@shared/types'
+
 const RESERVED = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i
 const URLS = /\bhttps?:\/\/\S+|\bpic\.twitter\.com\/\S+/gi
 /** MAX_PATH 260; yan dosya uzantıları (.pt-BR.srt) için pay bırakılır. */
@@ -27,6 +29,24 @@ export function safeName(value: string, max: number, fallback = 'video'): string
   name = truncate(name, Math.max(1, max)).replace(/^[. ]+|[. ]+$/g, '')
   if (RESERVED.test(name)) name = `_${name}`
   return name || fallback
+}
+
+export interface Naming {
+  pattern?: Settings['fileName']
+  author?: string
+  /** yt-dlp'nin yükleme tarihi: 20260531. */
+  date?: string
+  /** Numaralı liste: numara her düzende en başta kalır. */
+  prefix?: string
+}
+
+/** Ayardaki düzene göre ad; bilinmeyen parça atlanır. Güvenli ada freeBaseName çevirir. */
+export function composeName(title: string, { pattern = 'title', author = '', date = '', prefix }: Naming = {}): string {
+  const day = pattern.startsWith('date') ? /^(\d{4})(\d\d)(\d\d)$/.exec(date)?.slice(1).join('-') : undefined
+  // Uzun kanal adı başlığı adın dışına itmesin.
+  const channel = pattern === 'channel' || pattern === 'date-channel' ? safeName(author, 60, '') : ''
+  const named = channel && !title.startsWith(`${channel} - `) ? `${channel} - ${title}` : title
+  return [prefix, day, named].filter(Boolean).join(' ')
 }
 
 export interface TitleSource { title?: string; description?: string; uploader?: string; id?: string }

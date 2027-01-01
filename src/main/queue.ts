@@ -11,6 +11,7 @@ import { listChannel } from './engine/channel'
 import { download, removeWorkDir, TEMP_DIR } from './engine/download'
 import { parseSteps } from './edits'
 import { EngineError, toFailure } from './engine/errors'
+import type { History } from './history'
 import { details } from './engine/entries'
 import { isBare, parseInfo, toEntry, type ParsedInfo, type RawInfo } from './engine/info'
 import type { Engines } from './engine/paths'
@@ -46,6 +47,7 @@ export interface QueueDeps {
   trash: (file: string) => Promise<void>
   log: (message: string) => void
   pacing?: Partial<Pacing>
+  history?: History
 }
 
 export interface Pacing {
@@ -328,8 +330,18 @@ export class Queue {
     // Sınırı aşanlar geçersiz sayısına yazılır ki sessizce kaybolmasın.
     result.invalid += Math.max(0, urls.length - MAX_ADD)
     const byUrl = this.byUrl(preset.kind)
+    const history = this.settings.keepHistory && !req.allowDuplicate ? this.deps.history : undefined
+    // Hatalı satır byUrl'de yoktur ama listededir.
+    const listed = new Set(history ? this.items.filter((i) => i.preset.kind === preset.kind).map((i) => normalizeUrl(i.url).url) : [])
+    const seen = new Map<string, NonNullable<AddResult['seen']>[number]>()
     for (const raw of urls.slice(0, MAX_ADD)) {
       const { url, listUrl } = normalizeUrl(raw)
+      // Kesit, bütününün kopyası değildir: geçmişe de takılmaz.
+      const past = clip || listed.has(url) ? undefined : history?.find(url, preset.kind)
+      if (past) {
+        seen.set(url, { url, title: past.title, at: past.at })
+        continue
+      }
       // Eski kayıtlar başka yazılışta olabilir.
       // Aynı videonun kesiti, bütününün kopyası değildir.
       const same = (byUrl.get(url) ?? []).filter((i) => !i.clip)
@@ -354,8 +366,50 @@ export class Queue {
       if (profile) this.deps.onFailed?.(toPublic(item))
       result.added.push(item.id)
     }
+    if (seen.size) result.seen = [...seen.values()]
     this.pump()
     return result
+  }
+
+  clearHistory(): number {
+    return this.deps.history?.clear() ?? 0
+  }
+
+  /** Yalnız henüz başlamamış işler taşınır; sıra dizinin kendisidir, durum dosyasıyla saklanır. */
+  reorder(ids: string[], before: string | null): void {
+    const waiting = (i: StoredDownload) => (i.status === 'queued' || i.status === 'analyzing') && !this.jobs.has(i.id) && !this.analyses.has(i.id)
+    const moving = [...new Set(ids)].map((id) => this.find(id)).filter((i): i is StoredDownload => !!i && waiting(i))
+    if (!moving.length) return
+    const rest = this.items.filter((i) => !moving.includes(i))
+    const at = before === null ? rest.length : rest.findIndex((i) => i.id === before)
+    // Bilinmeyen ya da taşınanlardan biri: sıra bozulmasın.
+    if (at < 0) return
+    rest.splice(at, 0, ...moving)
+    this.deps.store.state.downloads = rest
+    this.renumber(new Set(moving.flatMap((i) => (i.group ? [i.group.id] : []))))
+    this.deps.store.save()
+    this.pump()
+  }
+
+  /** Arayüz grubu groupIndex ile dizer: bekleyenler kendi numaralarını yeni sırayla paylaşır, bitenler yerinde kalır. */
+  private renumber(groups: Set<string>): void {
+    for (const id of groups) {
+      const members = this.items.filter((i) => i.group?.id === id && (i.status === 'queued' || i.status === 'analyzing') && !this.jobs.has(i.id) && i.groupIndex !== undefined)
+      const numbers = members.map((i) => i.groupIndex!).sort((a, b) => a - b)
+      members.forEach((item, i) => {
+        if (item.groupIndex === numbers[i]) return
+        item.groupIndex = numbers[i]
+        this.publish(item)
+      })
+    }
+  }
+
+  /** İndirme, bekletilen deneme ya da indirme sonrası düzenleme sürüyor mu. Duraklatılan iş sayılmaz. */
+  busy(): boolean {
+    return this.jobs.size > 0 || this.analyses.size > 0 || this.following.size > 0 ||
+      // Bağlantı gelince yeniden denenecekler.
+      (!!this.netTimer && this.netFailed().length > 0) ||
+      this.items.some((i) => i.status === 'queued' || i.status === 'analyzing' || i.status === 'downloading' || i.status === 'processing')
   }
 
   /** Oynatma listesi girdileri (kanal sekmesi) video satırı değil, çözülünce videolarına açılan satır olur. */
@@ -660,6 +714,7 @@ export class Queue {
       this.collected.delete(item.id)
     } else {
       item.analyzed = true
+      item.live = analysis.isLive || undefined
       item.duration = analysis.duration
       item.originalLang = parsed.originalLang
       item.availableAudio = analysis.audioTracks.length ? analysis.audioTracks.map((t) => t.code) : undefined
@@ -877,12 +932,13 @@ export class Queue {
       const result = await download(this.deps.engines, {
         id: item.id,
         url: item.url,
-        title: item.naming?.prefix ? `${item.naming.prefix} ${item.title}` : item.title,
+        title: item.title,
+        naming: { pattern: this.settings.fileName, author: item.author && stripTopic(item.author), prefix: item.naming?.prefix },
         videoId: item.videoId,
         preset: presetFor(item, this.settings.language),
         clip: item.clip,
         folder: item.folder,
-        context: { originalLang: item.originalLang, availableAudio: item.availableAudio, mp4Only: item.site === 'x', album: item.naming?.album },
+        context: { originalLang: item.originalLang, availableAudio: item.availableAudio, live: item.live, mp4Only: item.site === 'x', album: item.naming?.album },
         // Toplam sınırı yerel vekil uygular; kullanamadığı vekil türünde iş başına bölünür.
         rateKBps: via ? 0 : perJobRate(limit, this.settings.concurrent, pending),
         proxy: via ?? this.settings.proxy,
@@ -921,6 +977,12 @@ export class Queue {
       this.bots.delete(item.site)
       item.botRetried = 0
       this.writePlaylist(item)
+      // Kesit, videonun tamamı inmiş sayılmaz.
+      if (this.settings.keepHistory && !item.clip) {
+        this.deps.history?.remember(item.url, item.title, item.preset.kind, item.finishedAt)
+        // Kapanırken biten iş beklemez.
+        if (this.closing) this.deps.history?.flush()
+      }
       const subscription = this.deps.store.state.subscriptions.find((s) => s.id === item.subscriptionId)
       if (subscription && !redownload) {
         subscription.downloadedCount++
@@ -946,7 +1008,10 @@ export class Queue {
         if (this.items.includes(item)) this.changed(item)
       })
       .catch((e: unknown) => this.deps.log(`indirme sonrası düzenleme: ${toFailure(e).detail}`))
-      .finally(() => this.following.delete(item.id))
+      .finally(() => {
+        this.following.delete(item.id)
+        if (!this.closing) this.deps.onActivity()
+      })
   }
 
   /** Önceki oturumda bitmiş ama düzenlemesi sonuçlanmamış indirmeler; açılış yükü binmesin diye sırayla. */
@@ -1244,6 +1309,7 @@ export class Queue {
     clearInterval(this.netTimer)
     this.filling?.controller.abort()
     this.flushPlaylists()
+    this.deps.history?.flush()
     clearTimeout(this.wake)
     for (const timer of this.waiting.values()) clearTimeout(timer)
     for (const { controller } of [...this.jobs.values(), ...this.analyses.values()]) controller.abort()
