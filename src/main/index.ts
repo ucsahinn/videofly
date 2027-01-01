@@ -26,6 +26,7 @@ import { Ideas } from './ideas'
 import { Ranks } from './ranks'
 import { SubtitleSearch } from './subtitle-search'
 import { Research } from './research'
+import { Media, MEDIA_SCHEME } from './media'
 import { createBreakoutNotifier, createFailureNotifier,createNotifier, createUpdateNotifier, onNotificationShown } from './notify'
 import { buildReport, LOG_LINES, reportName } from './report'
 import { APP_ID, createShortcuts, dropElectronLink, TOAST_CLSID } from './shortcuts'
@@ -51,7 +52,8 @@ app.setAppUserModelId(APP_ID)
 app.setToastActivatorCLSID(TOAST_CLSID)
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
-  { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } }
+  { scheme: THUMB_SCHEME, privileges: { standard: true, secure: true } },
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 async function main(): Promise<void> {
@@ -224,6 +226,7 @@ async function main(): Promise<void> {
     },
     onBreakout: createBreakoutNotifier(settings, asset('icon.png'), () => navigate('research'))
   })
+  const media = new Media({ engines, temp, log, item: (id) => store.state.downloads.find((d) => d.id === id) })
   const editing = new Set<string>()
   const edits = new Edits({
     engines, temp, log,
@@ -391,10 +394,11 @@ async function main(): Promise<void> {
 
   serveRenderer(join(import.meta.dirname, '../renderer'))
   thumbs.serve()
+  media.serve()
   await accounts.init()
 
   registerIpc({
-    window: () => window, store, queue, subscriptions, research, edits, ideas, ranks, afterQueue: powerRunner, subtitles, accounts, sites, engine,
+    window: () => window, store, queue, subscriptions, research, edits, media, ideas, ranks, afterQueue: powerRunner, subtitles, accounts, sites, engine,
     clipboard: clipboardWatcher, updateSettings, emit, appVersion: app.getVersion(), logDir,
     dragIcon: asset('icon.png'), shortcuts, firstRun,
     update: updater, diagnose, report, clearLogs: () => clearLogs(logFile)

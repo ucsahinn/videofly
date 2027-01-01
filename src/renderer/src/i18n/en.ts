@@ -1,4 +1,8 @@
 import type { Dict } from './tr'
+import { explore } from './explore'
+import { finds } from './finds'
+import { schedule } from './schedule'
+import { timeline } from './timeline'
 
 const num = (n: number): string => n.toLocaleString('en-US')
 
@@ -721,5 +725,6 @@ export const en: Dict = {
     cancel: 'Cancel', dismiss: 'Remove from list', progress: (title: string) => `${title}, editing progress`,
     doneAnnounce: (title: string) => `Editing finished: ${title}`, failedAnnounce: (title: string) => `Editing failed: ${title}`
   },
-  engine: { preparing: 'Preparing the download engine… Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' }
+  engine: { preparing: 'Preparing the download engine… Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' },
+  explore: explore.en, finds: finds.en, schedule: schedule.en, timeline: timeline.en
 }

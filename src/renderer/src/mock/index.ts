@@ -310,6 +310,7 @@ export function createMockApi(search: string): VideoflyApi {
       added.forEach((item) => emit({ type: 'download', item }))
       return ok({ added: added.map((d) => d.id), duplicates: [], invalid: 0 })
     },
+    schedule: async (ids, startAt) => each(ids, (d) => (d.status === 'queued' || d.status === 'analyzing' || d.status === 'paused' ? { status: 'queued', startAt: startAt ?? undefined } : null)),
     pause: async (ids) => each(ids, (d) => (d.status === 'downloading' || d.status === 'queued' ? { status: 'paused', speed: undefined, eta: undefined } : null)),
     resume: async (ids) => each(ids, (d) => (d.status === 'paused' ? { status: 'downloading' } : null)),
     retry: async (ids) => {

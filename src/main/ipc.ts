@@ -11,6 +11,7 @@ import { exportData, importData } from './data'
 import { toFailure } from './engine/errors'
 import { fileActions } from './files'
 import { parseImage } from './frames'
+import type { Media } from './media'
 import { PathGate } from './lib/folders'
 import type { EngineUpdater } from './engine/update'
 import { safeName } from './lib/filenames'
@@ -35,6 +36,7 @@ export interface IpcDeps {
   subscriptions: Subscriptions
   research: Research
   edits: Edits
+  media: Media
   ideas: Ideas
   ranks: Ranks
   afterQueue: AfterQueueRunner
@@ -147,6 +149,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('reorder', (list, before) => queue.reorder(ids(list), typeof before === 'string' ? before : null))
   handle('setAfterQueue', (action) => deps.afterQueue.set(action as AfterQueue['action']))
   handle('clearHistory', () => queue.clearHistory())
+  handle('schedule', (list, at) => queue.schedule(ids(list), typeof at === 'number' ? at : null))
   handle('pause', (list) => deps.afterQueue.paused(() => queue.pause(ids(list))))
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))
@@ -230,6 +233,12 @@ export function registerIpc(deps: IpcDeps): void {
   handle('checkWatched', (id) => deps.research.checkWatched(typeof id === 'string' ? id : undefined))
 
   handle('editInfo', (id) => deps.edits.info(id))
+  handle('mediaTrack', (id, part, gap) => {
+    if (part !== 'sound' && part !== 'strip' && part !== 'scenes') throw new Error('geçersiz parça')
+    return deps.media.track(text(id, 200), part, gap)
+  })
+  handle('cancelTracks', () => deps.media.cancel())
+  handle('mediaUrl', (id) => deps.media.url(text(id, 200)))
   handle('edit', (req) => deps.edits.edit(req))
   handle('splitChapters', (id, output) => deps.edits.splitChapters(id, output))
   handle('transcribe', (id) => deps.edits.transcribe(text(id, 200)))

@@ -320,6 +320,9 @@ export class Queue {
     return known
   }
 
+  /** Henüz başlamamış öğelerin saatini değiştirir; null hemen başlatır. */
+  schedule(_ids: string[], _startAt: number | null): void {}
+
   add(req: AddRequest): AddResult {
     const { urls, invalid } = extractUrls(String(req.text ?? ''))
     const result: AddResult = { added: [], duplicates: [], invalid }

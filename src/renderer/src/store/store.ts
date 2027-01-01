@@ -88,7 +88,7 @@ const INITIAL: State = {
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
     closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true,
     autoUpdateApp: true,
-    cookieSource: 'none', cookieFile: ''
+    watchAlert: { multiple: 3, perHour: 0, words: '' }, cookieSource: 'none', cookieFile: ''
   },
   engine: { ready: true, updating: false }, shortcuts: null, firstRun: false, update: null, diagnosis: null,
   view: 'downloads', research: { field: '', query: '', loading: false, result: null, error: null, back: [] }, edits: {}, noteDrafts: {}, settingsSection: null, field: '', search: null,

@@ -90,6 +90,10 @@ export interface Download {
   subscriptionId?: string
   /** Site zorlandığı için iş bu zamana (ms) kadar bilerek bekletiliyor; arayüz nedenini söyler. */
   heldUntil?: number
+  /** Kullanıcının verdiği saat (ms): o ana kadar sırada bekler. Saati gelince ya da kullanıcı hemen başlatınca kalkar. */
+  startAt?: number
+  /** Kullanıcının verdiği dosya adı, uzantısız; yoksa Settings.fileName geçerlidir. */
+  fileTitle?: string
   /** İndirme bitince bir düzenleme yapılacak ("Dikey kes"); düzenleme sonuçlanınca kalkar. */
   editPending?: boolean
   group?: Group
@@ -181,6 +185,16 @@ export interface EditRequest {
   /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
   output: 'mp4' | 'mp3' | 'gif'
 }
+/** Zaman çizgisi için dosyadan okunanlar. Parçalar ayrı istenir: ses hızlı, sahneler yavaştır. */
+export interface MediaTracks {
+  /** peaks: eşit aralıklı en yüksek ses, 0-1, en çok 1200 nokta. silences: kesim işinin bulacağı sessizlikler, pay düşülmeden. */
+  sound: { peaks: number[]; silences: Clip[] }
+  /** Tek görselde yan yana kareler; i. kare (i + 0,5) * duration / count anındandır. */
+  strip: { image: string; count: number; width: number; height: number }
+  /** Görüntünün birden değiştiği anlar, artan; en çok 500. */
+  scenes: { at: number[] }
+}
+export type MediaPart = keyof MediaTracks
 export interface CaptionWord { start: number; end: number; text: string }
 export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words' | 'drop'>
 export interface EditJob {
@@ -201,6 +215,10 @@ export interface AddRequest {
   preset?: Preset
   clip?: Clip
   folder?: string
+  /** En az 1 dakika, en çok 30 gün sonrası (ms); geçersizse yok sayılır. Uygulama kapalıyken saati geçen, açılışta başlar. */
+  startAt?: number
+  /** Yalnız tek bağlantıda; en çok 150 karakter, dosya adına çevrilir. */
+  fileTitle?: string
   /** true ise daha önce inmiş bağlantı yeniden eklenir. */
   allowDuplicate?: boolean
   /** İndirme bitince kendiliğinden uygulanacak düzenleme ("Dikey kes"). Altyazı bulunamazsa onsuz yapılır. */
@@ -269,9 +287,21 @@ export interface Settings {
   autoUpdateEngine: boolean
   /** Uygulamanın yeni sürümü arka planda indirilir; kurulum her zaman kullanıcının tıklamasıyla başlar. */
   autoUpdateApp: boolean
+  /** İzlenen kanallarda hangi video haber verilsin. */
+  watchAlert: WatchAlert
   /** Uygulama içi giriş çalışmazsa oturum buradan okunur. */
   cookieSource: 'none' | 'firefox' | 'file'
   cookieFile: string
+}
+
+/** Verilen ölçütlerin hepsi tutmalı. */
+export interface WatchAlert {
+  /** Kanalın olağanının en az kaç katı: 1,5-20. */
+  multiple: number
+  /** Saatte en az bu kadar izlenme; 0: bakılmaz. Hızı bilinmeyen video haber verilmez. */
+  perHour: number
+  /** Virgülle ayrılmış sözcükler; en az biri başlıkta geçmeli. Boş: bakılmaz. */
+  words: string
 }
 
 export interface EngineStatus {
@@ -485,6 +515,8 @@ export interface VideoflyApi {
   setAfterQueue(action: AfterQueue['action']): Promise<Result<AfterQueue>>
   clearHistory(): Promise<number>
   pause(ids: string[]): Promise<void>
+  /** Saati değiştirir; null hemen başlatır. Yalnız henüz başlamamış öğede. */
+  schedule(ids: string[], startAt: number | null): Promise<void>
   resume(ids: string[]): Promise<void>
   retry(ids: string[]): Promise<void>
   remove(ids: string[], deleteFiles: boolean): Promise<void>
@@ -494,6 +526,12 @@ export interface VideoflyApi {
   showInFolder(id: string): Promise<Result<null>>
   /** Dosyada işlenebilecek altyazı var mı, süresi ve bölümleri. */
   editInfo(id: string): Promise<Result<{ duration: number; hasAudio: boolean; hasSubtitles: boolean; chapters: { start: number; end: number; title: string }[] }>>
+  /** Yeni istek aynı parçanın süren isteğini durdurur. gap: sessizlik eşiği (EditRequest.silenceGap), yalnız sound. */
+  mediaTrack<P extends MediaPart>(id: string, part: P, gap?: number): Promise<Result<MediaTracks[P]>>
+  /** Süren mediaTrack işlerini durdurur (pencere kapanınca). */
+  cancelTracks(): Promise<void>
+  /** <video src>: vf-media adresi; uygulamanın oynatamadığı dosyada null. */
+  mediaUrl(id: string): Promise<Result<string | null>>
   /** İşi başlatır (aynı anda bir iş, fazlası sırada); ilerleme 'edit' olayıyla gelir. */
   edit(req: EditRequest): Promise<Result<EditJob>>
   /** Her bölüm ayrı dosya olur; filePath oluşan klasördür. */

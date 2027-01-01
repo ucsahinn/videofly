@@ -1,7 +1,7 @@
 /** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". ?none=1: patlayan video ve sponsor izi yok. */
 import { videoIdOf } from '../lib/discover'
 import { fold, medianViews, withMultiples } from '@shared/insights'
-import type { RankTrack, AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
+import type { MediaTracks, RankTrack, AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
 import { still } from './thumbs'
 
 const HOUR = 3_600_000
@@ -100,10 +100,25 @@ export function seedIdeas(name: string): Idea[] {
   return videos(5).slice(3).map((v, i) => ({ id: videoIdOf(v.url)!, url: v.url, title: v.title, thumb: v.thumb, author: 'Kuzey Atölyesi', views: v.views, multiple: v.multiple ?? 2.4, publishedAt: v.publishedAt, savedAt: Date.now() - i * HOUR, note: i ? '' : 'Girişteki soru güzel; benzerini dene.', ...(!i && { stage: 'writing' as const, tags: ['kulübe', 'kış'] }) }))
 }
 
+function drawStrip(count: number): { image: string; width: number; height: number } {
+  const width = 160, height = 90
+  const canvas = document.createElement('canvas')
+  canvas.width = width * count
+  canvas.height = height
+  const context = canvas.getContext('2d')!
+  for (let i = 0; i < count; i++) {
+    context.fillStyle = `hsl(${200 + Math.floor(i / 4) * 35} 45% ${28 + (i % 4) * 4}%)`
+    context.fillRect(i * width, 0, width, height)
+    context.fillStyle = `hsl(${30 + Math.floor(i / 4) * 35} 70% 65%)`
+    context.fillRect(i * width + 30 + (i % 4) * 14, 34, 46, 56)
+  }
+  return { image: canvas.toDataURL('image/jpeg'), width, height }
+}
+
 type ResearchApi = Pick<
   VideoflyApi,
   | 'research' | 'trends' | 'researchTranscript' | 'researchComments' | 'saveText' | 'watchChannel' | 'unwatchChannel' | 'checkWatched'
-  | 'editInfo' | 'edit' | 'transcribe' | 'captionDraft' | 'captionWords' | 'cancelEdit' | 'showEdit' | 'splitChapters'
+  | 'editInfo' | 'mediaTrack' | 'cancelTracks' | 'mediaUrl' | 'edit' | 'transcribe' | 'captionDraft' | 'captionWords' | 'cancelEdit' | 'showEdit' | 'splitChapters'
   | 'expandKeyword' | 'rankTracks' | 'trackRank' | 'removeRank'
   | 'saveIdea' | 'noteIdea' | 'updateIdea' | 'removeIdea' | 'searchSubtitles'
   | 'nicheOutliers' | 'videoDetails' | 'compareInterest'
@@ -215,6 +230,20 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       picked.forEach((w) => push({ ...w, checking: true }))
       await wait(1200)
       picked.forEach((w) => push({ ...w, checking: false, checkedAt: Date.now() }))
+    },
+    // ?media=fail: zaman çizgisi verileri okunamaz. Oynatma yalnız gerçek uygulamada vardır.
+    mediaUrl: async () => ok(null),
+    cancelTracks: async () => undefined,
+    mediaTrack: async (_id, part, gap = 0.6) => {
+      await wait(name === 'slow' ? 4000 : part === 'scenes' ? 1500 : 400)
+      if (name === 'error' || params.get('media') === 'fail') return fail('unknown')
+      const silences = Array.from({ length: 14 }, (_, i) => ({ start: 30 + i * 50, end: 30.4 + i * 50 + (i % 5) * 0.7 })).filter((s) => s.end - s.start >= gap)
+      const tracks: MediaTracks = {
+        sound: { peaks: Array.from({ length: 1000 }, (_, i) => (silences.some((s) => i * 0.754 >= s.start && i * 0.754 <= s.end) ? 0.02 : Math.abs(Math.sin(i / 9) * Math.sin(i / 37)) * 0.8 + 0.12)), silences },
+        strip: { ...drawStrip(24), count: 24 },
+        scenes: { at: [42, 100, 171, 236, 300, 352, 418, 505, 590, 677] }
+      }
+      return ok(tracks[part])
     },
     editInfo: async () => {
       await wait(name === 'slow' ? 4000 : 300)

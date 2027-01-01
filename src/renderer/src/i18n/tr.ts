@@ -1,4 +1,8 @@
 import type { ErrorCode } from '@shared/types'
+import { explore } from './explore'
+import { finds } from './finds'
+import { schedule } from './schedule'
+import { timeline } from './timeline'
 
 /** "12'si", "40'ı": iyelik eki sayının okunuşuna uyar. */
 export function ofThem(n: number): string {
@@ -732,7 +736,8 @@ export const tr = {
     cancel: 'İptal et', dismiss: 'Listeden kaldır', progress: (title: string) => `${title}, düzenleme ilerlemesi`,
     doneAnnounce: (title: string) => `Düzenleme bitti: ${title}`, failedAnnounce: (title: string) => `Düzenlenemedi: ${title}`
   },
-  engine: { preparing: 'İndirme motoru hazırlanıyor… Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' }
+  engine: { preparing: 'İndirme motoru hazırlanıyor… Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' },
+  explore: explore.tr, finds: finds.tr, schedule: schedule.tr, timeline: timeline.tr
 }
 
 export type Dict = typeof tr

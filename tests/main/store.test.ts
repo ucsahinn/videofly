@@ -45,7 +45,7 @@ describe('saklama', () => {
       },
       concurrent: 5, speedLimitKBps: 750, proxy: 'http://127.0.0.1:8080', watchClipboard: true, autoDownloadClipboard: true,
       notifications: false, closeToTray: true, launchAtLogin: true, preventSleep: false, subscriptionIntervalMin: 120,
-      autoUpdateEngine: false, autoUpdateApp: false, cookieSource: 'firefox', cookieFile: 'D:\\cerez.txt'
+      autoUpdateEngine: false, autoUpdateApp: false, watchAlert: { multiple: 4.5, perHour: 200, words: 'kamp, orman' }, cookieSource: 'firefox', cookieFile: 'D:\\cerez.txt'
     }
     // Yeni eklenen bir ayar bu testte unutulmasın.
     expect(Object.keys(changed).sort()).toEqual(Object.keys(defaults).sort())

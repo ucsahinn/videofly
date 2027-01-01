@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path'
-import { DEFAULT_PRESET, type AudioFormat, type Clip, type Preset, type Quality, type Settings, type SubscriptionFilter } from '@shared/types'
+import { DEFAULT_PRESET, type AudioFormat, type Clip, type Preset, type Quality, type Settings, type SubscriptionFilter, type WatchAlert } from '@shared/types'
 import { isLangCode } from './engine/args'
 
 type Obj = Record<string, unknown>
@@ -68,7 +68,19 @@ export function defaultSettings(folder: string, language: 'tr' | 'en'): Settings
     watchClipboard: false, autoDownloadClipboard: false,
     notifications: true, closeToTray: false, launchAtLogin: false, preventSleep: true,
     subscriptionIntervalMin: 60, autoUpdateEngine: true, autoUpdateApp: true,
+    watchAlert: { multiple: 3, perHour: 0, words: '' },
     cookieSource: 'none', cookieFile: ''
+  }
+}
+
+/** Alan alan doğrulanır; eksik alan eski değerde kalır. */
+export function toWatchAlert(v: unknown, fallback: WatchAlert): WatchAlert {
+  if (!isObject(v)) return fallback
+  const { multiple, words } = v
+  return {
+    multiple: typeof multiple === 'number' && Number.isFinite(multiple) ? Math.min(20, Math.max(1.5, Math.round(multiple * 10) / 10)) : fallback.multiple,
+    perHour: int(v.perHour, 0, 100_000_000, fallback.perHour),
+    words: typeof words === 'string' ? words.trim().slice(0, 500) : fallback.words
   }
 }
 
@@ -96,6 +108,7 @@ export function applySettings(current: Settings, patch: unknown): Settings {
     subscriptionIntervalMin: int(p.subscriptionIntervalMin, 15, 1440, current.subscriptionIntervalMin),
     autoUpdateEngine: bool(p.autoUpdateEngine, current.autoUpdateEngine),
     autoUpdateApp: bool(p.autoUpdateApp, current.autoUpdateApp),
+    watchAlert: toWatchAlert(p.watchAlert, current.watchAlert),
     cookieSource: oneOf(['none', 'firefox', 'file'] as const, p.cookieSource, current.cookieSource),
     cookieFile: p.cookieFile === '' || absolutePath(p.cookieFile) ? (p.cookieFile as string) : current.cookieFile
   }

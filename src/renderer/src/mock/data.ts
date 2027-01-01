@@ -9,6 +9,7 @@ export const settings: Settings = {
   language: 'tr', theme: 'system', folder: FOLDER, subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
   concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
   closeToTray: false, launchAtLogin: false, preventSleep: true, subscriptionIntervalMin: 60, autoUpdateEngine: true, autoUpdateApp: true,
+  watchAlert: { multiple: 3, perHour: 0, words: '' },
   cookieSource: 'none', cookieFile: ''
 }
 
