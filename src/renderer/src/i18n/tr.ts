@@ -1,6 +1,8 @@
 import type { ErrorCode } from '@shared/types'
+import { clips } from './clips'
 import { explore } from './explore'
 import { finds } from './finds'
+import { parts } from './parts'
 import { schedule } from './schedule'
 import { timeline } from './timeline'
 
@@ -730,14 +732,14 @@ export const tr = {
     burn: 'Altyazıyı görüntüye işle', noSubtitles: 'Bu dosyada ve yanında altyazı yok.', noPicture: 'Bu çıktıda görüntü yok.',
     silence: 'Sessizlikleri at', loudness: 'Ses düzeyini eşitle', noAudio: 'Dosyada ses yok.', gifSilent: 'GIF sessizdir.',
     fromSpeech: 'Altyazı, konuşmadan bu bilgisayarda çıkarılır.',
-    captionStyle: 'Altyazı görünümü', captionStyles: { lines: 'Satır satır', words: 'Konuşulan sözcük vurgulu' },
+    captionStyle: 'Altyazı görünümü', captionStyles: { lines: 'Satır satır', words: 'Konuşulan sözcük vurgulu', box: 'Konuşulan sözcük kutulu', single: 'Tek tek sözcük' },
     captionsFailed: 'Altyazı çıkarılamadı. Yeniden deneyin.',
     jobs: 'Düzenleme işleri', waiting: 'Hazırlanıyor…', running: (p: string) => `Düzenleniyor, ${p}`, done: 'Dosya hazır', failed: 'Düzenleme tamamlanamadı. Yeniden deneyin.', cancelled: 'İptal edildi',
     cancel: 'İptal et', dismiss: 'Listeden kaldır', progress: (title: string) => `${title}, düzenleme ilerlemesi`,
     doneAnnounce: (title: string) => `Düzenleme bitti: ${title}`, failedAnnounce: (title: string) => `Düzenlenemedi: ${title}`
   },
   engine: { preparing: 'İndirme motoru hazırlanıyor… Bağlantılar sırada bekler.', broken: 'İndirme motoru çalışmıyor.', fix: 'Motor ayarlarını aç' },
-  explore: explore.tr, finds: finds.tr, schedule: schedule.tr, timeline: timeline.tr
+  clips: clips.tr, parts: parts.tr, explore: explore.tr, finds: finds.tr, schedule: schedule.tr, timeline: timeline.tr
 }
 
 export type Dict = typeof tr

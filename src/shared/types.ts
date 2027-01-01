@@ -172,14 +172,22 @@ export interface EditRequest {
   burnSubtitles?: boolean
   /** Altyazı yoksa konuşmadan, uygulamayla gelen whisper.cpp ile bilgisayarda çıkarılır. burnSubtitles ile birlikte anlamlıdır. */
   transcribe?: boolean
-  /** lines: satır satır (varsayılan). words: konuşulan sözcük vurgulanır; yalnız konuşmadan çıkarılan altyazıda, diğerlerinde lines gibi davranır. */
-  captionStyle?: 'lines' | 'words'
+  /** lines: satır satır (varsayılan). words: konuşulan sözcük vurgulanır; yalnız konuşmadan çıkarılan altyazıda, diğerlerinde lines gibi davranır. box: konuşulan sözcüğün arkası dolu kutu. single: ekranda tek sözcük. İkisi de words kurallarına uyar. */
+  captionStyle?: CaptionStyle
   /** Uzun sessizlikleri atar. */
   cutSilence?: boolean
   /** cutSilence için en kısa sessizlik, 0,3-3 saniye; yoksa bugünkü değer. */
   silenceGap?: number
   /** Videodan çıkarılacak bölümler (düzeltme ekranında silinen cümleler); kaynak dosyanın saniyesi. */
   drop?: Clip[]
+  /** clip yerine: korunacak parçalar, yeni dosyadaki sırasıyla (1-50, üst üste binebilir); kaynak dosyanın saniyesi. */
+  parts?: Clip[]
+  /** Parçalar birleşmez, her biri ayrı dosya olur; filePath klasördür. Yalnız parts ile. */
+  separate?: boolean
+  /** Yeniden kodlamadan keser: hızlı, kalite aynı; başlangıç önceki anahtar kareye kayar. Yalnız clip ya da parts ve output mp4 ile; başka işlemle birlikte istenemez. */
+  lossless?: boolean
+  /** Arka plandaki sürekli uğultuyu azaltır. */
+  denoise?: boolean
   /** Ses düzeyini -14 LUFS'a getirir. */
   loudness?: boolean
   /** mp3 dışındakiler H.264 + AAC MP4; gif en çok 15 saniye, 480 piksel, sessiz. */
@@ -196,7 +204,8 @@ export interface MediaTracks {
 }
 export type MediaPart = keyof MediaTracks
 export interface CaptionWord { start: number; end: number; text: string }
-export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words' | 'drop'>
+export type CaptionStyle = 'lines' | 'words' | 'box' | 'single'
+export type EditSteps = Omit<EditRequest, 'id' | 'clip' | 'words' | 'drop' | 'parts' | 'separate' | 'lossless'>
 export interface EditJob {
   id: string; downloadId: string; title: string
   status: 'running' | 'done' | 'error' | 'cancelled'

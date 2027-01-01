@@ -1,6 +1,8 @@
 import type { Dict } from './tr'
+import { clips } from './clips'
 import { explore } from './explore'
 import { finds } from './finds'
+import { parts } from './parts'
 import { schedule } from './schedule'
 import { timeline } from './timeline'
 
@@ -719,12 +721,12 @@ export const en: Dict = {
     burn: 'Burn subtitles into the picture', noSubtitles: 'There are no subtitles in or next to this file.', noPicture: 'This output has no picture.',
     silence: 'Cut out silences', loudness: 'Even out the volume', noAudio: 'The file has no sound.', gifSilent: 'GIFs are silent.',
     fromSpeech: 'Captions will be made from the speech on this computer.',
-    captionStyle: 'Caption style', captionStyles: { lines: 'Line by line', words: 'Highlight the spoken word' },
+    captionStyle: 'Caption style', captionStyles: { lines: 'Line by line', words: 'Highlight the spoken word', box: 'Box the spoken word', single: 'One word at a time' },
     captionsFailed: 'Captions could not be made. Try again.',
     jobs: 'Editing jobs', waiting: 'Preparing…', running: (p: string) => `Editing, ${p}`, done: 'File is ready', failed: 'Editing did not finish. Try again.', cancelled: 'Cancelled',
     cancel: 'Cancel', dismiss: 'Remove from list', progress: (title: string) => `${title}, editing progress`,
     doneAnnounce: (title: string) => `Editing finished: ${title}`, failedAnnounce: (title: string) => `Editing failed: ${title}`
   },
   engine: { preparing: 'Preparing the download engine… Links wait in line.', broken: 'The download engine is not working.', fix: 'Open engine settings' },
-  explore: explore.en, finds: finds.en, schedule: schedule.en, timeline: timeline.en
+  clips: clips.en, parts: parts.en, explore: explore.en, finds: finds.en, schedule: schedule.en, timeline: timeline.en
 }

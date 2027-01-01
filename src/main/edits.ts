@@ -139,7 +139,7 @@ export function parseEditRequest(raw: unknown): EditRequest {
 /** İndirme sonrası uygulanacak adımlar: kimlik, kesit ve sözcük taşımaz. */
 export function parseSteps(raw: unknown): EditSteps {
   if (!isObject(raw)) return invalid('then')
-  const { id: _id, clip: _clip, words: _words, drop: _drop, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined, words: undefined, drop: undefined })
+  const { id: _id, clip: _clip, words: _words, drop: _drop, parts: _parts, separate: _separate, lossless: _lossless, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined, words: undefined, drop: undefined, parts: undefined, separate: undefined, lossless: undefined })
   return steps
 }
 
@@ -527,7 +527,7 @@ export class Edits {
       plan.headline = { file: 'headline.ass', bottom }
     }
     const captions = (words: Word[], keepAll?: boolean): Promise<string | undefined> => {
-      const layout = captionLayout(req.captionStyle ?? 'lines', portrait, plan.vertical?.shape, req.captionLook, plan.headline?.bottom)
+      const layout = captionLayout((req.captionStyle ?? 'lines') === 'lines' ? 'lines' : 'words', portrait, plan.vertical?.shape, req.captionLook, plan.headline?.bottom)
       return this.writeCaptions(words, req.captionStyle, portrait, layout, work, keepAll)
     }
     let length = clip ? clip.end - clip.start : source.duration
