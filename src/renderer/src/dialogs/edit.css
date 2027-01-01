@@ -116,7 +116,9 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.crop-frame img {
+.crop-frame img,
+.crop-frame video,
+.crop-frame canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -124,7 +126,7 @@
   object-fit: contain;
 }
 
-.crop-frame img.crop-backdrop {
+.crop-frame .crop-backdrop {
   object-fit: cover;
   filter: blur(14px);
   transform: scale(1.15);
@@ -188,176 +190,54 @@
   overflow-wrap: anywhere;
 }
 
-.editor-sound svg {
+.editor-sound > svg {
   color: var(--muted);
 }
 
-/* Zaman çizgisi */
-.editor-timeline {
-  grid-area: time;
-  padding: 8px 16px 10px;
-  border-top: 1px solid var(--line);
-}
-
-.tl-head {
+/* Oynatıcı */
+.player {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  min-height: 28px;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
 }
 
-.tl-length {
-  display: flex;
-  gap: 16px;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.tl-length b {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-lane {
-  min-height: 40px;
-  position: relative;
-  margin-top: 6px;
-}
-
-.tl-marks {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 40px;
-  border-radius: 8px;
-  background: var(--raised);
-  pointer-events: none;
-}
-
-.tl-lane[data-clip] .tl-marks {
-  right: 104px;
-  left: 104px;
-  background: none;
-}
-
-.tl-chapter,
-.tl-drop,
-.tl-head-at {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-
-.tl-chapter {
-  width: 2px;
-  background: var(--edge);
-}
-
-/* Çıkarılacak yerler: koyu blok, ortasında çizgi. */
-.tl-drop {
-  top: 8px;
-  bottom: 8px;
-  min-width: 3px;
-  border-radius: 3px;
-  background: var(--bg);
-}
-
-.tl-drop::after {
-  content: '';
-  position: absolute;
-  top: 11px;
-  right: 0;
-  left: 0;
-  height: 2px;
-  background: var(--muted);
-}
-
-.tl-head-at {
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--text);
-}
-
-.editor-timeline .clip {
-  display: grid;
-  grid-template-columns: 92px minmax(0, 1fr) 92px;
-  grid-template-areas: 'from range to';
-  column-gap: 12px;
-  align-items: start;
-  margin: 0;
-}
-
-.editor-timeline .clip-fields {
-  display: contents;
-}
-
-.editor-timeline .clip-fields p {
+/* Görüntü çıkmayacaksa video yalnız ses verir: gizlenir ama yerinde kalır. */
+.player[data-sound] .crop-preview {
   display: none;
 }
 
-.editor-timeline .clip-fields label:first-child {
-  grid-area: from;
+.crop-frame video {
+  cursor: pointer;
 }
 
-.editor-timeline .clip-fields label:last-child {
-  grid-area: to;
+.player-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
 }
 
-.editor-timeline .clip-field {
-  gap: 0;
+.player-play {
+  background: var(--chip);
+  color: var(--text);
 }
 
-/* Alan adı ekran okuyucuda kalır; yer zaman çizgisine. */
-.editor-timeline .clip-field > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-.editor-timeline .clip-field input {
-  width: 92px;
-  height: 40px;
+.player-time {
+  min-width: 96px;
+  color: var(--muted);
+  font-size: 13px;
   text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 
-.editor-timeline .range {
-  grid-area: range;
-  height: 40px;
-  margin: 0;
+.player-time b {
+  color: var(--text);
 }
 
-.editor-timeline .range::before,
-.editor-timeline .range-fill {
-  top: 0;
-  height: 40px;
-  border-radius: 8px;
-}
-
-.editor-timeline .range::before {
-  background: var(--raised);
-}
-
-.editor-timeline .range-fill {
-  left: calc(var(--from) * 100%);
-  right: calc((1 - var(--to)) * 100%);
-  background: var(--selected);
-  box-shadow: inset 0 0 0 2px var(--focus);
-}
-
-.editor-timeline .range input::-webkit-slider-thumb {
-  width: 12px;
-  height: 40px;
-  border: 0;
-  border-radius: 4px;
+.edit-silences {
+  margin-top: 8px;
 }
 
 /* Panel içi */
@@ -678,14 +558,6 @@
   .editor-rail button {
     padding-block: 4px;
     gap: 1px;
-  }
-
-  .editor-timeline {
-    padding-block: 4px 8px;
-  }
-
-  .tl-lane {
-    margin-top: 2px;
   }
 
   .editor-stage {

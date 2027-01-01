@@ -1,5 +1,5 @@
-import { Captions, Download, Music, Ratio, Scissors, Type, Volume2 } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { Captions, Download, Ratio, Scissors, Type, Volume2 } from 'lucide-react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Clip, ErrorCode, Result, VideoflyApi } from '@shared/types'
 import { api } from '../api'
 import { Dialog } from '../components/Dialog'
@@ -7,11 +7,13 @@ import { errorText, useLang, useT } from '../i18n'
 import { cutRequest, keepEdit } from '../lib/captionEdit'
 import { formatDuration } from '../lib/format'
 import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, HEADLINE_LIMIT, type EditForm, type EditSource, type Shape } from '../lib/research'
+import { createClock, keptLength, mergeRanges, silenceCuts, total as sum, SILENCE_MIN } from '../lib/timeline'
 import { useStore } from '../store/store'
 import { CaptionReview, useCaptionDraft } from './CaptionReview'
-import { ClipRange } from './ClipRange'
-import { FramePreview, RATIO } from './CropPreview'
+import { RATIO } from './CropPreview'
+import { Player, usePlayback } from './Player'
 import { Tiles } from './Tiles'
+import { Timeline, useTracks } from './Timeline'
 import './tiles.css'
 import './edit.css'
 
@@ -77,7 +79,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const [error, setError] = useState<ErrorCode | null>(null)
   const [sending, setSending] = useState(false)
   const [tab, setTab] = useState<Tab>('cut')
-  const [at, setAt] = useState(() => Math.min(Math.max(form.clip?.start ?? 0, Math.floor(info.duration / 10)), total))
+  const [clock] = useState(() => createClock(Math.min(Math.max(form.clip?.start ?? 0, Math.floor(info.duration / 10)), total)))
   const set = (patch: Partial<EditForm>) => {
     setError(null)
     setForm((f) => ({ ...f, ...patch }))
@@ -100,6 +102,16 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const idle = block === 'nothing' && !!cuts ? null : block
   const stopped = cuttable && (review.allCut || review.blocked)
   const blocked = !!idle || stopped || review.emptied
+
+  const hasPicture = !audioOnly
+  const gap = form.silenceGap
+  const tracks = useTracks(id, { sound: info.hasAudio, picture: hasPicture }, gap)
+  // Atılacak yerler tek yerde: çizgide taranır, oynatırken atlanır, yeni süreden düşülür.
+  const bounds: Clip = request.clip ?? { start: 0, end: info.duration }
+  const silent = tracks.sound ? silenceCuts(tracks.sound.silences, bounds, gap ?? SILENCE_MIN) : []
+  const dropped = request.cutSilence ? silent : []
+  const skips = mergeRanges([...(cuts ?? []), ...dropped], bounds)
+  const playback = usePlayback(id, clock, info.duration, bounds, skips)
 
   const setOutput = (output: EditForm['output']) => {
     // GIF kısa olmalı: uzun videoda kesit kendiliğinden açılır.
@@ -172,7 +184,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
                     <li key={c.start}>
                       <button type="button" aria-pressed={form.clip?.start === own.start && form.clip.end === own.end} onClick={() => {
                         set({ clip: own })
-                        setAt(own.start)
+                        playback.seek(own.start)
                       }}>
                         <span dir="auto">{c.title}</span>
                         <small>{formatDuration(own.end - own.start)}</small>
@@ -226,7 +238,15 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     sound: () => (
       <>
         {option('silence', t.edit.silence, soundReason, rules.silence && form.silence && (
-          <Tiles name="gap" legend={t.edit.gap} className="tiles-compact" values={[0, 0.3, 0.5, 1, 1.5, 2, 3]} value={form.silenceGap ?? 0} label={(v) => (v ? t.edit.gapValue(v.toLocaleString(lang)) : t.edit.gapDefault)} onChange={(value) => set({ silenceGap: value || undefined })} />
+          <>
+            <Tiles name="gap" legend={t.edit.gap} className="tiles-compact" values={[0, 0.3, 0.5, 1, 1.5, 2, 3]} value={form.silenceGap ?? 0} label={(v) => (v ? t.edit.gapValue(v.toLocaleString(lang)) : t.edit.gapDefault)} onChange={(value) => set({ silenceGap: value || undefined })} />
+            <p className="hint edit-silences" role="status">
+              {tracks.sound === undefined ? t.timeline.silenceLoading
+                : tracks.sound === null ? t.timeline.silenceFailed
+                : silent.length ? t.timeline.silenceCount(silent.length, sum(silent).toLocaleString(lang, { maximumFractionDigits: 1 }))
+                : t.timeline.silenceNone}
+            </p>
+          </>
         ))}
         {option('loudness', t.edit.loudness, soundReason)}
       </>
@@ -264,9 +284,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     : idle === 'gifLength' ? t.edit.gifLength(GIF_SECONDS)
     : null
 
-  const clipped = form.clip ? form.clip.end - form.clip.start : total
-  const after = Math.max(0, clipped - (cuts ? review.removed : 0))
-  const share = (seconds: number) => `${Math.max(0, Math.min(1, seconds / (info.duration || 1))) * 100}%`
+  const after = keptLength(bounds, skips)
 
   return (
     <Dialog
@@ -280,7 +298,13 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
             {problem ? <strong>{problem}</strong> : (
               <>
                 <strong>{summary}</strong>
-                <span>{cuts ? `${t.edit.removed(review.removed.toLocaleString(lang, { maximumFractionDigits: 1 }))} ${t.edit.keeps}` : t.edit.keeps}</span>
+                <span>
+                  {[
+                    cuts && t.edit.removed(review.removed.toLocaleString(lang, { maximumFractionDigits: 1 })),
+                    Math.round(after) < total && t.timeline.newLength(formatDuration(after)),
+                    t.edit.keeps
+                  ].filter(Boolean).join(' ')}
+                </span>
               </>
             )}
           </p>
@@ -306,40 +330,9 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
           {panels[tab]()}
         </div>
         <div className="editor-stage">
-          {picture ? (
-            <FramePreview id={id} duration={info.duration} mode={form.vertical} shape={shape} position={form.position} onPosition={(position) => set({ position })} at={at} onAt={setAt} />
-          ) : (
-            <div className="editor-sound">
-              <Music size={40} aria-hidden />
-              <p dir="auto">{title}</p>
-              <p className="hint">{t.edit.noPicture}</p>
-            </div>
-          )}
+          <Player id={id} title={title} clock={clock} playback={playback} duration={info.duration} picture={picture} hasPicture={hasPicture} clip={form.clip} mode={form.vertical} shape={shape} position={form.position} onPosition={(position) => set({ position })} />
         </div>
-        <section className="editor-timeline" aria-label={t.edit.timeline}>
-          <div className="tl-head">
-            {total > 1 && (
-              <label className="check edit-check">
-                <input type="checkbox" checked={!!form.clip} onChange={(e) => set({ clip: e.target.checked ? ({ start: 0, end: total } satisfies Clip) : null })} />
-                <span>{t.edit.clip}</span>
-              </label>
-            )}
-            {total > 0 && (
-              <p className="tl-length">
-                <span>{t.edit.length} <b>{formatDuration(total)}</b></span>
-                {Math.floor(after) < total && <span>{t.edit.lengthOut} <b>{formatDuration(Math.floor(after))}</b></span>}
-              </p>
-            )}
-          </div>
-          <div className="tl-lane" data-clip={!!form.clip || undefined}>
-            {form.clip && <ClipRange duration={total} clip={form.clip} onChange={(clip) => set({ clip })} />}
-            <div className="tl-marks" aria-hidden>
-              {info.chapters.slice(1).map((c) => <span key={c.start} className="tl-chapter" style={{ left: share(c.start) }} />)}
-              {cuts?.map((c) => <span key={c.start} className="tl-drop" style={{ left: share(c.start), width: share(c.end - c.start) } as CSSProperties} />)}
-              {picture && <span className="tl-head-at" style={{ left: share(at) }} />}
-            </div>
-          </div>
-        </section>
+        <Timeline duration={info.duration} chapters={info.chapters} clip={form.clip} onClip={(clip) => set({ clip })} clock={clock} playback={playback} tracks={tracks} hasPicture={hasPicture} drops={cuts ?? []} silenceCuts={dropped} />
       </div>
     </Dialog>
   )

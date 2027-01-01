@@ -1,0 +1,331 @@
+/* Zaman çizgisi: araç satırı, altında cetvel, kare şeridi ve ses dalgası. */
+.editor-timeline {
+  --strip-h: 52px;
+  --wave-h: 42px;
+  grid-area: time;
+  min-width: 0;
+  padding: 6px 12px 8px;
+  border-top: 1px solid var(--line);
+}
+
+.tlx-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+.tlx-group,
+.tlx-fields {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.tlx-fields {
+  gap: 6px;
+  color: var(--muted);
+}
+
+.tlx-field {
+  width: 66px;
+  height: 30px;
+  padding: 0 6px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.tlx-steps {
+  margin-left: auto;
+}
+
+.tlx-now,
+.tlx-zoom output {
+  min-width: 44px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tlx-zoom button[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Sağ kenardaki ipucu pencereden taşmasın. */
+.tlx-zoom [data-tip]::after {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+
+.tlx-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+}
+
+.tlx-content {
+  overflow: hidden;
+}
+
+.tlx-axis {
+  position: relative;
+  margin: 0 var(--gutter-x);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.tlx-ruler {
+  position: relative;
+  height: 18px;
+}
+
+.tlx-ruler svg {
+  display: block;
+  overflow: visible;
+}
+
+.tlx-ruler path {
+  stroke: var(--edge);
+  stroke-width: 1;
+  fill: none;
+}
+
+.tlx-ruler span {
+  position: absolute;
+  top: 0;
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 12px;
+}
+
+.tlx-lane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.tlx-strip {
+  position: relative;
+  display: flex;
+  height: var(--strip-h);
+  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  background: var(--raised);
+}
+
+.tlx-strip i {
+  flex: none;
+  height: 100%;
+  background-image: var(--strip);
+  background-repeat: no-repeat;
+  box-shadow: inset -1px 0 0 var(--bg);
+}
+
+/* Sahne değişimi: üstte kısa çentik, karelerin üstünde iki temada da seçilsin. */
+.tlx-strip b {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 10px;
+  margin-left: -1px;
+  background: var(--text);
+  box-shadow: 0 0 0 1px var(--bg);
+}
+
+.tlx-wave {
+  position: relative;
+  height: var(--wave-h);
+  overflow: hidden;
+  border-radius: 0 0 6px 6px;
+  background: var(--chip);
+}
+
+.tlx-wave svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tlx-wave path {
+  fill: var(--muted);
+}
+
+/* Görüntüsü olmayan dosyada dalga bütün yeri alır. */
+.tlx-wave:first-child {
+  height: calc(var(--strip-h) + var(--wave-h) + 2px);
+  border-radius: 6px;
+}
+
+.tlx-strip[data-state='loading'],
+.tlx-wave[data-state='loading'] {
+  animation: tlx-wait 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes tlx-wait {
+  to {
+    opacity: 0.5;
+  }
+}
+
+/* Taralı yerler: ince tarama sessizlik, koyu zeminli tarama atılacak. */
+.tlx-pattern-quiet line {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.tlx-pattern-cut rect {
+  fill: var(--bg);
+  opacity: 0.72;
+}
+
+.tlx-pattern-cut line {
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 0.75;
+}
+
+.tlx-drops {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tlx-chapter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--bg);
+}
+
+.tlx-dim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--bg);
+  opacity: 0.68;
+  pointer-events: none;
+}
+
+.tlx-selected {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  box-sizing: border-box;
+  border-block: 3px solid var(--accent);
+  pointer-events: none;
+}
+
+/* Kalın tutamaç kenarın dışında durur: kısa kesitte de ikisi ayrı tutulur. */
+.tlx-handle {
+  position: absolute;
+  z-index: 2;
+  top: -2px;
+  bottom: -2px;
+  width: 12px;
+  background: var(--accent);
+  cursor: ew-resize;
+}
+
+.tlx-handle[data-edge='start'] {
+  margin-left: -12px;
+  border-radius: 7px 0 0 7px;
+}
+
+.tlx-handle[data-edge='end'] {
+  border-radius: 0 7px 7px 0;
+}
+
+.tlx-handle::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 5px;
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+  background: var(--on-accent);
+}
+
+.tlx-handle:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.tlx-playhead {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.tlx-playhead-grip {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 12px;
+  height: 14px;
+  border-radius: 3px 3px 6px 6px;
+  background: var(--text);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+
+.tlx-playhead-grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 900px) {
+  .editor-timeline {
+    padding-inline: 6px;
+  }
+
+  .tlx-bar {
+    column-gap: 8px;
+  }
+}
+
+@media (max-height: 620px) {
+  .editor-timeline {
+    --strip-h: 40px;
+    --wave-h: 34px;
+    padding-block: 2px 4px;
+  }
+}
+
+@media (forced-colors: active) {
+  .tlx-selected,
+  .tlx-handle {
+    border-color: Highlight;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .tlx-selected {
+    background: none;
+  }
+
+  .tlx-playhead,
+  .tlx-playhead-grip {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+}
