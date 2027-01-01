@@ -1,0 +1,161 @@
+/* Araştır'ın ortak parçaları: sayı satırı, görünüm geçişi, kapak duvarı. */
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  margin: 16px 0;
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stats dd {
+  order: -1;
+  margin: 0;
+  font: 700 28px/1.15 var(--font-title);
+}
+
+.stats[data-small] dd {
+  font-size: 22px;
+}
+
+.stats dt,
+.stats .stat-note {
+  color: var(--muted);
+  font: 400 13px/1.45 var(--font-ui);
+}
+
+.stats .stat-note {
+  order: 1;
+}
+
+.view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.view-switch button {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: 500 14px/1 var(--font-ui);
+  cursor: pointer;
+}
+
+.view-switch button:hover {
+  color: var(--text);
+}
+
+.view-switch button[aria-current] {
+  border-bottom-color: var(--mark);
+  color: var(--text);
+}
+
+.view-panel[hidden] {
+  display: none;
+}
+
+.cover-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 24px 16px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cover-wall[data-tall] {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.cover-wall > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cover-wall .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.cover-wall[data-tall] .thumb {
+  aspect-ratio: 9 / 16;
+}
+
+.cover-open {
+  cursor: pointer;
+}
+
+.cover-wall h3 {
+  margin: 8px 0 4px;
+  font: 600 15px/1.3 var(--font-title);
+}
+
+.cover-wall h3,
+.cover-wall h3 button {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cover-wall h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cover-wall h3 button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Kırpma odak çizgisini yutar; çizgi içeriden çizilir. */
+.cover-wall h3 button:focus-visible {
+  outline-offset: -2px;
+}
+
+.cover-wall .multiple {
+  min-width: 0;
+  font-size: 24px;
+  text-align: start;
+}
+
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+@media (max-width: 520px) {
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stats dd {
+    font-size: 22px;
+  }
+
+  .cover-wall,
+  .cover-wall[data-tall] {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 8px;
+  }
+}

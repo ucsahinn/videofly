@@ -8,25 +8,34 @@ interface Props {
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
-  size?: 'small' | 'medium' | 'large'
+  size?: 'small' | 'medium' | 'large' | 'wide'
 }
 
 /** İletişim kutusu açıkken erişilemeyen her şey; pencere düğmeleri ve bildirimler açık kalır. */
 const BEHIND = '.app > .view, .app > .edits, .titlebar > :not(.titlebar-end), .titlebar-end > :not(.caption-buttons)'
 const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]'
 
-function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {
-  const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+/** Sayım sürerken bildirim pencerenin üstünde açık kalır: Tab döngüsüne o da girer. */
+const COUNTDOWN = '.app > .after-queue[data-counting]'
+
+const focusable = (root: Element | null): HTMLElement[] =>
+  [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
     (el) => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0
   )
-  const first = items[0]
-  const last = items.at(-1)
-  if (!first || !last) return
-  const inside = dialog.contains(document.activeElement)
-  const edge = event.shiftKey ? first : last
-  if (inside && document.activeElement !== edge) return
+
+function trapTab(event: KeyboardEvent, dialog: HTMLElement): void {
+  const bar = focusable(document.querySelector(COUNTDOWN))
+  const inner = focusable(dialog)
+  const ring = [...bar, ...inner]
+  if (!ring.length) return
+  const active = document.activeElement as HTMLElement
+  const step = event.shiftKey ? -1 : 1
+  const at = ring.indexOf(active)
+  // Bildirimle pencere arasındaki ve uçlardaki geçişler elle; gerisi tarayıcının sırası.
+  const edge = [bar, inner].some((part) => part.length && active === (event.shiftKey ? part[0] : part.at(-1)))
+  if ((at >= 0 || dialog.contains(active)) && !edge) return
   event.preventDefault()
-  ;(event.shiftKey ? last : first).focus()
+  ring[at < 0 ? (event.shiftKey ? ring.length - 1 : 0) : (at + step + ring.length) % ring.length]!.focus()
 }
 
 export function Dialog({ title, onClose, children, footer, size = 'medium' }: Props) {

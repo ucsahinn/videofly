@@ -784,3 +784,107 @@
   align-items: center;
   gap: 8px 16px;
 }
+
+/* Rakipler: TikTok sayıları, sponsor özeti, patlayan videolar, karşılaştırma ve takipçi */
+
+.counted {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.outliers {
+  margin: 12px 0;
+}
+
+.outliers .filters {
+  margin: 0;
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.wall li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wall .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.wall .link {
+  text-align: start;
+}
+
+.rivals {
+  margin-top: 20px;
+}
+
+.compare-chart {
+  margin: 12px 0 8px;
+}
+
+.compare-chart > svg {
+  display: block;
+  width: 100%;
+  height: 160px;
+  border-bottom: 1px solid var(--edge);
+}
+
+.compare-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.compare-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.compare-line[data-series='1'],
+.compare-line[data-series='3'] {
+  stroke: var(--muted);
+}
+
+.compare-line[data-series='2'] {
+  stroke: var(--mark);
+}
+
+.compare-sample {
+  flex: none;
+}
+
+.compare-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 8px;
+}
+
+.compare-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.followers {
+  margin: 4px 0;
+}

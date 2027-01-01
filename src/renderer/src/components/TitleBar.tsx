@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react'
+import { CircleArrowUp, Settings } from 'lucide-react'
 import { api } from '../api'
 import { useT } from '../i18n'
 import { useStore, type View } from '../store/store'
@@ -22,6 +22,7 @@ export function TitleBar() {
   const maximized = useStore((s) => s.maximized)
   const go = (next: View) => useStore.setState({ view: next })
   const ready = useStore((s) => s.update?.state === 'ready')
+  const offered = useStore((s) => (['available', 'downloading', 'ready'].includes(s.update?.state ?? '') ? s.update?.version : undefined))
   const toggleSettings = () =>
     useStore.setState(view === 'settings' ? { view: 'downloads' } : { view: 'settings', settingsSection: ready ? 'update' : null })
 
@@ -39,16 +40,21 @@ export function TitleBar() {
         ))}
       </nav>
       <div className="titlebar-end">
+        {offered && (
+          <button type="button" className="update-button" aria-label={t.update.openOffer(offered)} title={t.update.openOffer(offered)} onClick={() => useStore.setState({ dialog: { type: 'update' } })}>
+            <CircleArrowUp size={16} aria-hidden />
+            <span>{t.update.offer}</span>
+          </button>
+        )}
         <button
           type="button"
           className="icon-button settings-toggle"
-          aria-label={ready ? t.update.settingsMark : t.nav.settings}
+          aria-label={t.nav.settings}
           aria-current={view === 'settings' ? 'page' : undefined}
           onClick={toggleSettings}
         >
           <Settings size={17} />
           <span className="settings-label">{t.nav.settings}</span>
-          {ready && <span className="update-dot" aria-hidden />}
         </button>
         <div className="caption-buttons">
           <button type="button" aria-label={t.window.minimize} onClick={() => void api().window('minimize')}>

@@ -1,5 +1,5 @@
 import type { Download, Group } from '@shared/types'
-import { compareBy, fold, passes, sizeOf, type ListView, type SortFields } from './list'
+import { compareBy, fold, inQueueOrder, passes, queueRanks, showsQueueOrder, sizeOf, type ListView, type SortFields } from './list'
 
 export type ListRow =
   | { type: 'item'; key: string; id: string; child: boolean; groupKey?: string }
@@ -27,9 +27,16 @@ export function buildRows(items: Download[], view: ListView, expanded: Record<st
   }
   const single = (item: Download): Unit => ({ items: [item], createdAt: item.createdAt, title: item.title, size: sizeOf(item) })
   for (const item of items) if (!item.group || groups.get(item.group.id)!.length < 2) units.push(single(item))
-  for (const members of groups.values()) {
-    if (members.length < 2) continue
-    members.sort(byIndex)
+  const ranks = showsQueueOrder(view.sort) ? queueRanks(items) : new Map<string, number>()
+  const rankOf = (item: Download) => ranks.get(item.id)
+  /** Birimin sırası: en öndeki bekleyeninki. */
+  const unitRank = (unit: Unit) => {
+    const waiting = unit.items.flatMap((item) => rankOf(item) ?? [])
+    return waiting.length ? waiting.reduce((a, b) => Math.min(a, b)) : undefined
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    const members = inQueueOrder(list.sort(byIndex), rankOf)
     const group = members[0]!.group!
     let createdAt = Infinity
     let size = 0
@@ -40,10 +47,11 @@ export function buildRows(items: Download[], view: ListView, expanded: Record<st
     units.push({ items: members, group, createdAt, size, title: group.title })
   }
   units.sort(compareBy(view.sort))
+  const ordered = inQueueOrder(units, unitRank)
 
   const query = fold(view.query.trim())
   const rows: ListRow[] = []
-  for (const unit of units) {
+  for (const unit of ordered) {
     const { group } = unit
     if (!group) {
       const item = unit.items[0]!

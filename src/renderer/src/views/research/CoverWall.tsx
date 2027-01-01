@@ -1,0 +1,62 @@
+import { Check } from 'lucide-react'
+import { useId } from 'react'
+import type { ResearchVideo } from '@shared/types'
+import { Thumb } from '../../components/Thumb'
+import { useLang, useT } from '../../i18n'
+import { ideaFrom } from '../../lib/discover'
+import { formatDuration } from '../../lib/format'
+import { isTikTok } from '../../lib/insights'
+import { compact, formatAge } from '../../lib/research'
+import { runResearch } from '../../store/research'
+import { Multiple, SaveIdea } from './parts'
+import { useGet } from './useGet'
+import './wall.css'
+
+/** Kapaklar yan yana: üretici önce kapağa bakar. Çerçeve, zemin ve gölge yoktur. */
+export function CoverWall({ videos }: { videos: ResearchVideo[] }) {
+  const tall = videos.length > 0 && videos.every((video) => isTikTok(video.url))
+  return (
+    <ul className="cover-wall" data-tall={tall || undefined}>
+      {videos.map((video) => (
+        <Cover key={video.id} video={video} />
+      ))}
+    </ul>
+  )
+}
+
+function Cover({ video }: { video: ResearchVideo }) {
+  const t = useT()
+  const lang = useLang()
+  const heading = useId()
+  const { state, get } = useGet(video.url)
+  const tiktok = isTikTok(video.url)
+  const inspect = () => void runResearch(video.url, true)
+  const cover = (
+    <Thumb src={video.thumb} state="done">
+      {video.duration !== undefined && <span className="thumb-time">{formatDuration(video.duration)}</span>}
+    </Thumb>
+  )
+
+  return (
+    <li>
+      {/* Başlık aynı yere gider; kapak klavyede ikinci bir durak olmasın. */}
+      {tiktok ? cover : <div className="cover-open" onClick={inspect}>{cover}</div>}
+      <h3 id={heading} dir="auto">
+        {tiktok ? video.title : <button type="button" onClick={inspect}>{video.title}</button>}
+      </h3>
+      <Multiple value={video.multiple} />
+      <p className="row-meta">
+        {video.author && <span>{video.author}</span>}
+        {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
+        {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
+        {video.speeding && <span>{t.research.speeding}</span>}
+      </p>
+      <div className="cover-actions">
+        <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>
+          {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
+        </button>
+        {!tiktok && <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />}
+      </div>
+    </li>
+  )
+}

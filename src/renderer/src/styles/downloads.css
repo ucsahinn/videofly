@@ -1066,7 +1066,23 @@ h2.toolbar-summary {
 }
 
 .after-queue[data-counting] {
+  flex: none;
+  flex-wrap: nowrap;
+  min-height: 52px;
   background: var(--surface);
   color: var(--text);
   font-weight: 600;
+}
+
+/* Geri sayım sürerken açık pencere bildirimin altından başlar: vazgeçme düğmesi örtülmez. */
+.app:has(.after-queue[data-counting]) .dialog-layer {
+  top: calc(44px + var(--after-queue-h, 52px));
+}
+
+.app:has(.after-queue[data-counting]) .dialog {
+  max-height: calc(100vh - 72px - var(--after-queue-h, 52px));
+}
+
+.app:has(.after-queue[data-counting]) .dialog-box {
+  max-height: calc(100vh - 74px - var(--after-queue-h, 52px));
 }

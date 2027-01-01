@@ -69,15 +69,24 @@
 }
 
 /* Güncelleme hazır: ayarlar düğmesinde sakin bir işaret. */
-.update-dot {
-  position: absolute;
-  top: 4px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--focus);
-  border-radius: 50%;
+.update-button {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
   background: var(--accent);
+  color: var(--on-accent);
+  font: 600 13px/1 var(--font-ui);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.update-button:hover {
+  background: var(--accent-strong);
 }
 
 .caption-buttons {
@@ -205,6 +214,7 @@
   }
 
   .wordmark-text,
+  .update-button span,
   .titlebar .settings-label {
     display: none;
   }
@@ -213,11 +223,16 @@
     padding: 0 8px;
   }
 
-  .titlebar-end > .icon-button {
+  .titlebar-end > .icon-button,
+  .update-button {
     padding: 0 8px;
   }
 
+  .titlebar-end {
+    gap: 2px;
+  }
+
   .caption-buttons button {
-    width: 40px;
+    width: 36px;
   }
 }

@@ -8,7 +8,7 @@ import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, HEADLINE_LIMI
 import { useStore } from '../store/store'
 import { CaptionReview, useCaptionDraft } from './CaptionReview'
 import { ClipRange } from './ClipRange'
-import { CropPreview } from './CropPreview'
+import { FramePreview } from './CropPreview'
 import './edit.css'
 
 type Info = Extract<Awaited<ReturnType<VideoflyApi['editInfo']>>, { ok: true }>['value']
@@ -41,7 +41,8 @@ export function EditDialog({ id, clip }: { id: string; clip?: Clip }) {
       onClose={close}
       footer={
         <>
-          {failure && <button type="button" className="button" onClick={() => setAttempt((n) => n + 1)}>{t.update.retry}</button>}
+          {/* Yeniden denenirken düğme yerinde kalır: odak gövdeye düşmez. */}
+          {(failure || attempt > 0) && <button type="button" className="button" aria-disabled={!failure || undefined} onClick={() => failure && setAttempt((n) => n + 1)}>{t.update.retry}</button>}
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
         </>
       }
@@ -73,11 +74,15 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const block = editBlock(form, source)
   const note = burnNote(form, source)
   const request = editRequest(id, form, source)
-  const review = useCaptionDraft(id, request.clip)
+  // Kesme için konuşma, altyazı işlenmese de ve MP3 çıktıda da okunur.
+  const cuttable = info.hasAudio && (form.output !== 'gif' || form.burn)
+  const review = useCaptionDraft(id, request.clip, { editable: rules.transcribe && form.burn, duration: info.duration })
   const shape: Shape = form.shape ?? '9:16'
-  const reviewable = rules.transcribe && form.burn
-  // Bütün cümleler boşaltılmışsa gönderilmez: sözcüksüz istek yazıyı motora yeniden çıkartır.
-  const emptied = reviewable && review.draft.status === 'done' && review.draft.sentences.length > 0 && review.words?.length === 0
+  const cuts = cuttable ? review.drop : undefined
+  // Yalnız cümle çıkarmak da bir işlemdir.
+  const idle = block === 'nothing' && !!cuts ? null : block
+  const stopped = cuttable && (review.allCut || review.blocked)
+  const blocked = !!idle || stopped || review.emptied
 
   const setOutput = (output: EditForm['output']) => {
     // GIF kısa olmalı: uzun videoda kesit kendiliğinden açılır.
@@ -86,7 +91,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     set({ output, ...(output === 'gif' && tooLong && { clip: { start, end: Math.min(total, start + GIF_SECONDS) } }) })
   }
 
-  const submit = () => (block || emptied ? undefined : run(() => api().edit(editRequest(id, form, source, review.words))))
+  const submit = () => (blocked ? undefined : run(() => api().edit({ ...editRequest(id, form, source, review.words), ...(cuts && { drop: cuts }) })))
   const run = async (start: () => ReturnType<VideoflyApi['edit']>) => {
     if (sending) return
     setSending(true)
@@ -112,152 +117,159 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
       {extra}
     </div>
   )
-  const captionStyles = rules.transcribe && form.burn && (
-    <fieldset className="edit-radios edit-captions">
-      <legend>{t.edit.captionStyle}</legend>
-      {(['lines', 'words'] as const).map((style) => (
-        <label key={style} className="check">
-          <input type="radio" name="captions" checked={form.captionStyle === style} onChange={() => set({ captionStyle: style })} />
-          <span>{t.edit.captionStyles[style]}</span>
+  /** Tek satırda seçilen değer; başlık bölümde durduğu için açıklama yalnız ekran okuyucuya. */
+  const segments = <T extends string>(name: string, legend: string, values: readonly T[], value: T, label: (v: T) => string, onChange: (v: T) => void, off?: (v: T) => boolean) => (
+    <fieldset className="segmented">
+      <legend className="sr-only">{legend}</legend>
+      {values.map((each) => (
+        <label key={each}>
+          <input type="radio" name={name} disabled={off?.(each)} checked={value === each} onChange={() => onChange(each)} />
+          <span>{label(each)}</span>
         </label>
       ))}
     </fieldset>
   )
+  const captionLook = rules.burn && form.burn && (
+    <div className="edit-under">
+      {rules.transcribe && (
+        <fieldset className="edit-radios">
+          <legend>{t.edit.captionStyle}</legend>
+          {(['lines', 'words'] as const).map((style) => (
+            <label key={style} className="check">
+              <input type="radio" name="captions" checked={form.captionStyle === style} onChange={() => set({ captionStyle: style })} />
+              <span>{t.edit.captionStyles[style]}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <div className="edit-field">
+        <span>{t.edit.captionSize}</span>
+        <Select<CaptionLook['size']> label={t.edit.captionSize} value={form.captionSize ?? 'm'} onChange={(captionSize) => set({ captionSize })} options={(['s', 'm', 'l'] as const).map((value) => ({ value, label: t.edit.captionSizes[value] }))} />
+      </div>
+      <div className="edit-field">
+        <span>{t.edit.captionPlace}</span>
+        <Select<CaptionLook['place']> label={t.edit.captionPlace} value={form.captionPlace ?? 'bottom'} onChange={(captionPlace) => set({ captionPlace })} options={(['bottom', 'middle', 'top'] as const).map((value) => ({ value, label: t.edit.captionPlaces[value] }))} />
+      </div>
+    </div>
+  )
+  const gap = rules.silence && form.silence && (
+    <div className="edit-under edit-field">
+      <span>{t.edit.gap}</span>
+      <Select<number> label={t.edit.gap} value={form.silenceGap ?? 0} onChange={(value) => set({ silenceGap: value || undefined })} options={[0, 0.3, 0.5, 1, 1.5, 2, 3].map((value) => ({ value, label: value ? t.edit.gapValue(value.toLocaleString(lang)) : t.edit.gapDefault }))} />
+    </div>
+  )
   const soundReason = !info.hasAudio ? t.edit.noAudio : form.output === 'gif' ? t.edit.gifSilent : undefined
+  // Yalnız ses çıkarılırken gösterilecek görüntü yok: tek dar sütun.
+  const picture = rules.vertical
 
   return (
     <Dialog
       title={t.edit.title}
-      size="large"
+      size={picture ? 'wide' : 'medium'}
       onClose={close}
       footer={
         <>
           <p className="dialog-note" aria-live="polite">
-            {error ? failureText(t, error) : block === 'nothing' ? t.edit.nothing : block === 'gifLength' ? t.edit.gifLength(GIF_SECONDS) : t.edit.keeps}
+            {error ? failureText(t, error)
+              : cuttable && review.allCut ? t.edit.cutAll
+              : cuttable && review.blocked ? t.edit.staleBlock
+              : idle === 'nothing' ? t.edit.nothing
+              : idle === 'gifLength' ? t.edit.gifLength(GIF_SECONDS)
+              : cuts ? `${t.edit.removed(review.removed.toLocaleString(lang, { maximumFractionDigits: 1 }))} ${t.edit.keeps}`
+              : t.edit.keeps}
           </p>
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          <button type="button" className="button is-primary" disabled={!!block || emptied} aria-disabled={sending || undefined} onClick={() => void submit()}>{t.edit.start}</button>
+          <button type="button" className="button is-primary" disabled={blocked} aria-disabled={sending || undefined} onClick={() => void submit()}>{t.edit.start}</button>
         </>
       }
     >
-      <h3 className="edit-name" dir="auto">{title}</h3>
-      <div className="options-columns">
-        <div className="edit-group">
-          <fieldset className="edit-radios">
-            <legend>{t.edit.output}</legend>
-            {(['mp4', 'mp3', 'gif'] as const).map((output) => (
-              <label key={output} className="check" data-off={!rules[output] || undefined}>
-                <input type="radio" name="output" disabled={!rules[output]} checked={form.output === output} onChange={() => setOutput(output)} />
-                <span>{t.edit.outputs[output]}</span>
-              </label>
-            ))}
-          </fieldset>
-          {total > 1 && (
-            <div>
-              <label className="check edit-check">
-                <input type="checkbox" checked={!!form.clip} onChange={(e) => set({ clip: e.target.checked ? ({ start: 0, end: total } satisfies Clip) : null })} />
-                <span>{t.edit.clip}</span>
-              </label>
-              {form.clip && <ClipRange duration={total} clip={form.clip} onChange={(clip) => set({ clip })} />}
-              {form.clip && !!info.chapters.length && (
-                <div className="edit-chapters" role="group" aria-label={t.edit.chapters}>
-                  {info.chapters.map((c) => (
-                    <button key={c.start} type="button" className="text-button" onClick={() => set({ clip: { start: Math.floor(c.start), end: Math.min(total, Math.ceil(c.end)) } })}>
-                      {c.title}
-                    </button>
-                  ))}
+      <div className={picture ? 'dialog-panes' : undefined}>
+        {!audioOnly && (
+          <div className="dialog-preview edit-preview" hidden={!picture}>
+            <p className="edit-name" dir="auto">{title}</p>
+            <FramePreview id={id} duration={info.duration} start={form.clip?.start ?? 0} mode={form.vertical} shape={shape} position={form.position} onPosition={(position) => set({ position })} />
+          </div>
+        )}
+        <div className="edit-settings">
+          {!picture && <p className="edit-name" dir="auto">{title}</p>}
+          <section aria-labelledby="edit-output">
+            <h3 id="edit-output">{t.edit.output}</h3>
+            {segments('output', t.edit.output, ['mp4', 'mp3', 'gif'] as const, form.output, (v) => t.edit.outputs[v], setOutput, (v) => !rules[v])}
+          </section>
+
+          {(total > 1 || !!info.chapters.length) && (
+            <section aria-labelledby="edit-range">
+              <h3 id="edit-range">{t.edit.sections.range}</h3>
+              {total > 1 && (
+                <div>
+                  <label className="check edit-check">
+                    <input type="checkbox" checked={!!form.clip} onChange={(e) => set({ clip: e.target.checked ? ({ start: 0, end: total } satisfies Clip) : null })} />
+                    <span>{t.edit.clip}</span>
+                  </label>
+                  {form.clip && (
+                    <div className="edit-under">
+                      <ClipRange duration={total} clip={form.clip} onChange={(clip) => set({ clip })} />
+                      {!!info.chapters.length && (
+                        <div className="edit-chapters" role="group" aria-label={t.edit.chapters}>
+                          {info.chapters.map((c) => (
+                            <button key={c.start} type="button" className="text-button" onClick={() => set({ clip: { start: Math.floor(c.start), end: Math.min(total, Math.ceil(c.end)) } })}>
+                              {c.title}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+              {!!info.chapters.length && (
+                <div className="edit-split" role="group" aria-labelledby="edit-split">
+                  <p id="edit-split">{t.edit.split}</p>
+                  <p className="hint">{t.edit.splitHint(info.chapters.length)}</p>
+                  <div>
+                    {(['mp4', 'mp3'] as const).map((output) => (
+                      <button key={output} type="button" className="button is-small" disabled={sending || !rules[output]} aria-label={`${t.edit.split}: ${output.toUpperCase()}`} onClick={() => void run(() => api().splitChapters(id, output))}>
+                        {output.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
           )}
-          {!!info.chapters.length && (
-            <div className="edit-split" role="group" aria-labelledby="edit-split">
-              <p id="edit-split">{t.edit.split}</p>
-              <p className="hint">{t.edit.splitHint(info.chapters.length)}</p>
-              <div>
-                {(['mp4', 'mp3'] as const).map((output) => (
-                  <button key={output} type="button" className="button is-small" disabled={sending || !rules[output]} aria-label={`${t.edit.split}: ${output.toUpperCase()}`} onClick={() => void run(() => api().splitChapters(id, output))}>
-                    {output.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
 
-        <div className="edit-group">
-          <fieldset className="edit-radios" disabled={!rules.vertical}>
-            <legend>{t.edit.vertical}</legend>
-            {(['off', 'blur', 'crop'] as const).map((mode) => (
-              <label key={mode} className="check" data-off={!rules.vertical || undefined}>
-                <input type="radio" name="vertical" checked={(rules.vertical ? form.vertical : 'off') === mode} onChange={() => set({ vertical: mode })} />
-                <span>{t.edit.verticals[mode]}</span>
-              </label>
-            ))}
-            {!rules.vertical && <p className="hint edit-reason">{t.edit.noPicture}</p>}
-            {rules.vertical && form.vertical !== 'off' && (
-              <div className="edit-shapes" role="radiogroup" aria-label={t.edit.shape}>
-                {(['9:16', '1:1', '4:5'] as const).map((value) => (
-                  <label key={value} className="check">
-                    <input type="radio" name="shape" checked={shape === value} onChange={() => set({ shape: value })} />
-                    <span>{value}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            {rules.vertical && form.vertical === 'crop' && (
-              <CropPreview id={id} duration={info.duration} start={form.clip?.start ?? 0} shape={shape} position={form.position} />
-            )}
-            {rules.vertical && form.vertical === 'crop' && (
-              <label className="edit-position">
-                <span>{t.edit.position}</span>
-                <input type="range" min={0} max={100} value={Math.round(form.position * 100)} aria-valuetext={t.edit.positionValue(Math.round(form.position * 100))} onChange={(e) => set({ position: Number(e.target.value) / 100 })} />
-              </label>
-            )}
-          </fieldset>
-          {option('burn', t.edit.burn, note ? t.edit[note] : undefined, captionStyles)}
-          {option('silence', t.edit.silence, soundReason)}
-          {option('loudness', t.edit.loudness, soundReason)}
+          <section aria-labelledby="edit-shape">
+            <h3 id="edit-shape">{t.edit.vertical}</h3>
+            {segments('vertical', t.edit.vertical, ['off', 'blur', 'crop'] as const, rules.vertical ? form.vertical : 'off', (v) => t.edit.verticals[v], (vertical) => set({ vertical }), () => !rules.vertical)}
+            {!rules.vertical && <p className="hint">{t.edit.noPicture}</p>}
+            {rules.vertical && form.vertical !== 'off' && segments('shape', t.edit.shape, ['9:16', '1:1', '4:5'] as const, shape, (v) => v, (value) => set({ shape: value }))}
+          </section>
+
+          <section aria-labelledby="edit-captions">
+            <h3 id="edit-captions">{t.edit.sections.captions}</h3>
+            {option('burn', t.edit.burn, note ? t.edit[note] : undefined, captionLook)}
+            {cuttable && <CaptionReview state={review} />}
+          </section>
+
+          <section aria-labelledby="edit-sound">
+            <h3 id="edit-sound">{t.edit.sections.sound}</h3>
+            {option('silence', t.edit.silence, soundReason, gap)}
+            {option('loudness', t.edit.loudness, soundReason)}
+          </section>
+
+          {rules.headline && (
+            <section aria-labelledby="edit-headline">
+              <h3 id="edit-headline">{t.edit.headline}</h3>
+              <input className="input" type="text" dir="auto" aria-labelledby="edit-headline" aria-describedby="edit-headline-hint" maxLength={HEADLINE_LIMIT} value={form.headline ?? ''} onChange={(e) => set({ headline: e.target.value })} />
+              <p id="edit-headline-hint" className="hint">{t.edit.headlineHint}</p>
+            </section>
+          )}
+
           {!audioOnly && (
-            <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover', id } })}>{t.cover.title}</button>
+            <button type="button" className="text-button edit-cover" onClick={() => useStore.setState({ dialog: { type: 'cover', id } })}>{t.cover.title}</button>
           )}
         </div>
       </div>
-      {reviewable && <CaptionReview state={review} />}
-      {(rules.headline || (rules.silence && form.silence)) && (
-        <details className="edit-advanced">
-          <summary>{t.edit.advanced}</summary>
-          <div className="edit-group">
-            {rules.headline && (
-              <div>
-                <label className="edit-field">
-                  <span>{t.edit.headline}</span>
-                  <input className="input" type="text" dir="auto" maxLength={HEADLINE_LIMIT} value={form.headline ?? ''} onChange={(e) => set({ headline: e.target.value })} />
-                </label>
-                <p className="hint">{t.edit.headlineHint}</p>
-              </div>
-            )}
-            {rules.burn && form.burn && (
-              <>
-                <div className="edit-field">
-                  <span>{t.edit.captionSize}</span>
-                  <Select<CaptionLook['size']> label={t.edit.captionSize} value={form.captionSize ?? 'm'} onChange={(captionSize) => set({ captionSize })} options={(['s', 'm', 'l'] as const).map((value) => ({ value, label: t.edit.captionSizes[value] }))} />
-                </div>
-                <div className="edit-field">
-                  <span>{t.edit.captionPlace}</span>
-                  <Select<CaptionLook['place']> label={t.edit.captionPlace} value={form.captionPlace ?? 'bottom'} onChange={(captionPlace) => set({ captionPlace })} options={(['bottom', 'middle', 'top'] as const).map((value) => ({ value, label: t.edit.captionPlaces[value] }))} />
-                </div>
-              </>
-            )}
-            {rules.silence && form.silence && (
-              <div className="edit-field">
-                <span>{t.edit.gap}</span>
-                <Select<number> label={t.edit.gap} value={form.silenceGap ?? 0} onChange={(gap) => set({ silenceGap: gap || undefined })} options={[0, 0.3, 0.5, 1, 1.5, 2, 3].map((value) => ({ value, label: value ? t.edit.gapValue(value.toLocaleString(lang)) : t.edit.gapDefault }))} />
-              </div>
-            )}
-          </div>
-        </details>
-      )}
     </Dialog>
   )
 }

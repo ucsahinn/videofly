@@ -83,7 +83,8 @@ export function createMockApi(search: string): VideoflyApi {
     if (item) emit({ type: 'download', item })
   }
   const insert = (item: Download) => {
-    downloads = [item, ...downloads]
+    // Ana süreçteki gibi sona eklenir: dizideki yer kuyruktaki yerdir.
+    downloads = [...downloads, item]
     emit({ type: 'download', item })
   }
 
@@ -101,8 +102,8 @@ export function createMockApi(search: string): VideoflyApi {
         }
       }
       const free = settings.concurrent - downloads.filter((d) => d.status === 'downloading').length
-      downloads.filter((d) => d.status === 'queued').slice(-Math.max(0, free) || downloads.length).forEach((d) => {
-        if (free > 0) update(d.id, { status: 'downloading', progress: 0, bytesDone: 0 })
+      downloads.filter((d) => d.status === 'queued').slice(0, Math.max(0, free)).forEach((d) => {
+        update(d.id, { status: 'downloading', progress: 0, bytesDone: 0 })
       })
     }, 500)
   }
@@ -231,7 +232,13 @@ export function createMockApi(search: string): VideoflyApi {
   // Ekran görüntüsü ve deneme için olay tetikleme.
   Object.assign(window, { vfMock: { emit } })
 
-  let after: AfterQueue = { action: 'none' }
+  // ?after=wait|count: yeniden yüklemede süren seçim ve geri sayım.
+  const seeded = params.get('after')
+  const research = researchMock(params, emit, () => settings.language, (id) => downloads.find((d) => d.id === id)?.title ?? id)
+  let after: AfterQueue = seeded ? { action: 'sleep', ...(seeded === 'count' && { at: Date.now() + 60_000 }) } : { action: 'none' }
+
+  // ?seen=ms: panodan ya da site penceresinden gelen, daha önce inmiş bağlantı.
+  if (params.has('seen')) setTimeout(() => emit({ type: 'seen', url: 'https://www.youtube.com/watch?v=eski', title: 'Ormanda kulübe, ilk gece', at: Date.now() - 40 * 86_400_000 }), Number(params.get('seen')))
   return {
     reorder: async (ids, before) => {
       const moved = downloads.filter((d) => ids.includes(d.id))
@@ -246,7 +253,7 @@ export function createMockApi(search: string): VideoflyApi {
       return { ok: true, value: after }
     },
     clearHistory: async () => 12,
-    snapshot: async () => ({ downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
+    snapshot: async () => ({ after, downloads, subscriptions: subs, watched: seedWatched(name), ideas: seedIdeas(name), accounts, settings, engine, appVersion: '1.0.0', maximized: false, shortcuts, update: appUpdate, firstRun: params.has('first') }),
     onEvent: (cb) => {
       listeners.add(cb)
       return () => listeners.delete(cb)
@@ -298,7 +305,7 @@ export function createMockApi(search: string): VideoflyApi {
         item.id = `c${Date.now()}-${i}`
         return item
       })
-      downloads = [...added, ...downloads]
+      downloads = [...downloads, ...added]
       added.forEach((item) => emit({ type: 'download', item }))
       return ok({ added: added.map((d) => d.id), duplicates: [], invalid: 0 })
     },
@@ -342,7 +349,21 @@ export function createMockApi(search: string): VideoflyApi {
       await wait(1500)
       ids.forEach((x) => setSub(x, { checking: false, lastCheckedAt: Date.now() }))
     },
-    ...researchMock(params, emit, () => settings.language, (id) => downloads.find((d) => d.id === id)?.title ?? id),
+    ...research,
+    // ?frame=fail: önizleme karesi alınamaz.
+    videoFrame: async (id, at) => (params.get('frame') === 'fail' ? { ok: false, error: { code: 'unknown', detail: '' } } : research.videoFrame(id, at)),
+    // ?draft=ms: taslak yanıtı gecikir; yanıttan önce durdurma denenir.
+    captionDraft: async (id, clip) => {
+      const reply = await research.captionDraft(id, clip)
+      await wait(Number(params.get('draft') ?? 0))
+      return reply
+    },
+    // Dolgu sesleri ve duraklamalar olan döküm.
+    captionWords: async () => ok([
+      ['Ormanda', 0, 0.5], ['tek', 0.6, 0.9], ['başıma', 1, 1.5], ['ııı', 1.7, 2.4], ['kulübe', 2.6, 3.1], ['kurdum.', 3.2, 3.9],
+      ['Şey', 5.2, 5.6], ['bu', 6.4, 6.7], ['ilk', 6.8, 7.1], ['gece', 7.2, 7.7], ['çok', 7.8, 8.1], ['soğuktu.', 8.2, 9],
+      ['Um,', 110, 110.6], ['sabah', 111, 111.5], ['ateş', 111.6, 112], ['yaktım.', 112.1, 113]
+    ].map(([text, start, end]) => ({ text: String(text), start: Number(start), end: Number(end) }))),
     openSite: async (site) => {
       await wait(1200)
       accounts = accounts.map((a) => (a.site === site ? { ...a, connected: true } : a))

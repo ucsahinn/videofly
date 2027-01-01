@@ -29,7 +29,10 @@ export function EditJobs() {
   const edits = useStore((s) => s.edits)
   const drafts = useStore((s) => s.drafts)
   // Yazı taslağı düzenleme penceresinde izlenir; burada listelenmez.
-  const jobs = Object.values(edits).filter((job) => !drafts.includes(job.id))
+  const drafting = useStore((s) => s.drafting)
+  const jobs = Object.values(edits).filter(
+    (job) => !drafts.includes(job.id) && !drafting.some((d) => d.downloadId === job.downloadId && !d.known.includes(job.id))
+  )
   const seen = useRef(new Map<string, EditJob['status']>())
 
   useEffect(() => {
@@ -41,7 +44,7 @@ export function EditJobs() {
       else if (job.status === 'error') useStore.setState({ announcement: dict().edit.failedAnnounce(job.title) })
     }
     recoverFocus()
-  }, [edits, drafts])
+  }, [edits, drafts, drafting])
 
   if (!jobs.length) return null
   return (

@@ -48,6 +48,8 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   downloads: Record<string, Download>
   /** Yazı taslağı işlerinin kimlikleri: iş listesinde görünmez. */
   drafts: string[]
+  /** Yanıtı beklenen taslak istekleri; o sırada gelen iş düzenleme şeridinde listelenmez. */
+  drafting: { downloadId: string; known: string[] }[]
   /** Kuyruk bitince yapılacak olan. */
   after: AfterQueue
   view: View
@@ -77,7 +79,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, drafts: [], after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
+  downloads: {}, drafts: [], drafting: [], after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -208,6 +210,7 @@ export function applyEvent(event: AppEvent): void {
     }
     case 'clipboard-link':
     case 'duplicate':
+    case 'seen':
       // Bildirim metinleri dile bağlı olduğu için App tarafında üretilir.
       break
   }

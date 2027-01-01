@@ -48,6 +48,60 @@ export function fitJpeg(encode: (quality: number) => string, limit = JPEG_LIMIT)
   return null
 }
 
+/** Görsel 1280x720'ye ortadan kırpılır, 2 MB altında JPEG olur. Sığmıyorsa null. */
+export async function exportCover(source: string): Promise<{ url: string; bytes: number } | null> {
+  const image = new Image()
+  image.src = source
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = COVER_W
+  canvas.height = COVER_H
+  const context = canvas.getContext('2d')!
+  // JPEG saydamlık bilmez.
+  context.fillStyle = COLOURS.black
+  context.fillRect(0, 0, COVER_W, COVER_H)
+  const crop = coverCrop(image.width, image.height)
+  context.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, COVER_W, COVER_H)
+  return fitJpeg((quality) => canvas.toDataURL('image/jpeg', quality))
+}
+
+/** Logo ya da görsel katmanı. x, y: boş alanın yüzdesi (0 sol/üst, 100 sağ/alt). size: tuval genişliğinin yüzdesi. */
+export interface LayerPlace { x: number; y: number; size: number }
+export const START_LAYER: LayerPlace = { x: 97, y: 5, size: 20 }
+export const LAYER_MIN = 5
+export const LAYER_MAX = 100
+
+export const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+
+/** En-boy oranı korunur, katman tuvalden taşmaz. */
+export function layerRect(width: number, height: number, place: LayerPlace): { x: number; y: number; width: number; height: number } {
+  let w = (COVER_W * place.size) / 100
+  let h = (w * height) / width
+  if (h > COVER_H) {
+    w = (w * COVER_H) / h
+    h = COVER_H
+  }
+  return { x: ((COVER_W - w) * place.x) / 100, y: ((COVER_H - h) * place.y) / 100, width: w, height: h }
+}
+
+export type CoverStyle = Pick<CoverText, 'position' | 'size' | 'colour' | 'style'> & { layer: LayerPlace }
+export const STYLE_KEY = 'videofly.coverStyle'
+
+const within = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && value >= min && value <= max
+
+/** Bozuk ya da elle değiştirilmiş kayıt uygulanmaz. */
+export function parseCoverStyle(raw: string | null): CoverStyle | undefined {
+  try {
+    const { position, size, colour, style, layer } = JSON.parse(raw ?? '') as Partial<CoverStyle>
+    if (!Number.isInteger(position) || !within(position, 0, 8) || !within(size, 60, 200)) return undefined
+    if (typeof colour !== 'string' || !Object.hasOwn(COLOURS, colour) || (style !== 'outline' && style !== 'band')) return undefined
+    if (!layer || !within(layer.x, 0, 100) || !within(layer.y, 0, 100) || !within(layer.size, LAYER_MIN, LAYER_MAX)) return undefined
+    return { position: position as Position, size, colour, style, layer: { x: layer.x, y: layer.y, size: layer.size } }
+  } catch {
+    return undefined
+  }
+}
+
 const MARGIN = 48
 
 export function drawCover(context: CanvasRenderingContext2D, image: CanvasImageSource & { width: number; height: number }, text: CoverText, font: string): void {

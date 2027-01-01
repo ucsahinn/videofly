@@ -225,6 +225,19 @@ export async function reorder(ids: string[], before: string | null): Promise<voi
   })
 }
 
+let seenQueue: NonNullable<AddResult['seen']> = []
+
+/** Pano ve site penceresinden gelenler: art arda gelenler tek bildirimde toplanır. */
+export function queueSeen(item: NonNullable<AddResult['seen']>[number]): void {
+  if (!seenQueue.length) {
+    setTimeout(() => {
+      offerSeen(seenQueue, { text: '' })
+      seenQueue = []
+    }, 150)
+  }
+  seenQueue.push(item)
+}
+
 function offerSeen(seen: NonNullable<AddResult['seen']>, request: AddRequest): void {
   const [first] = seen
   if (!first) return

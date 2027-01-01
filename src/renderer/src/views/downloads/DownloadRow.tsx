@@ -11,10 +11,20 @@ import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
 import { canTranscribe } from '../../lib/captions'
 import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast, transcribe, reorder } from '../../store/actions'
-import { useStore } from '../../store/store'
+import { useStore, type State } from '../../store/store'
 import { ChooseActions } from './ChooseActions'
-import { moveBefore, queuedIds } from '../../lib/queue'
+import { queueMoves, queuedIds } from '../../lib/queue'
+import { buildRows } from '../../lib/groups'
+import { showsQueueOrder } from '../../lib/list'
 import { metaParts, thumbState, rowTitle } from './rowText'
+
+/** Satırlar her bekleyen satır için yeniden kurulmasın. */
+let shown: { downloads: State['downloads']; list: State['list']; expanded: State['expanded']; rows: ReturnType<typeof buildRows> } | undefined
+function shownRows({ downloads, list, expanded }: State) {
+  if (shown?.downloads !== downloads || shown.list !== list || shown.expanded !== expanded)
+    shown = { downloads, list, expanded, rows: buildRows(Object.values(downloads), list, expanded) }
+  return shown.rows
+}
 
 interface Props {
   id: string
@@ -165,11 +175,11 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
     { type: 'item', label: t.row.openInBrowser, icon: <ExternalLink size={15} />, onSelect: () => void api().openExternal(item.url) },
     { type: 'item', label: t.row.again, icon: <Settings2 size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'options', url: item.url, preset: item.preset, again: true } }) }
   ]
-  // Sıra yalnız birden çok bekleyen varken anlamlıdır.
-  const waiting = useStore((s) => (item.status === 'queued' ? queuedIds(s.downloads).join(' ') : ''))
-  const queued = waiting ? waiting.split(' ') : []
+  // Ada ve boyuta göre sıralamada sıra ekranda görünmez; hareketler orada sunulmaz.
+  const targets = useStore((s) => (item.status === 'queued' && showsQueueOrder(s.list.sort) ? JSON.stringify(queueMoves(shownRows(s), s.downloads, item.id)) : ''))
+  const movable: Partial<Record<'next' | 'up' | 'down', string | null>> = targets ? JSON.parse(targets) : {}
   const moves = ([['next', t.row.next, ArrowUpToLine], ['up', t.row.up, ArrowUp], ['down', t.row.down, ArrowDown]] as const).flatMap(([step, label, Icon]): MenuEntry[] => {
-    const before = moveBefore(queued, item.id, step)
+    const before = movable[step]
     return before === undefined ? [] : [{ type: 'item', label, icon: <Icon size={15} />, onSelect: () => void reorder([item.id], before) }]
   })
   if (moves.length) entries.unshift(...moves, { type: 'separator' })

@@ -64,11 +64,30 @@ export function compareBy(sort: Sort): (a: SortFields, b: SortFields) => number 
   return (a, b) => b.createdAt - a.createdAt
 }
 
+/** En yeni / en eski sıralamada bekleyenler yerlerini korur, o yerlere kuyruk sırasıyla dizilir. */
+export const showsQueueOrder = (sort: Sort): boolean => sort === 'newest' || sort === 'oldest'
+
+/** rank'i olanlar, sıralanmış listede kendi aralarında rank sırasına girer; diğerleri yerinde kalır. */
+export function inQueueOrder<T>(sorted: T[], rank: (each: T) => number | undefined): T[] {
+  const waiting = sorted.filter((each) => rank(each) !== undefined).sort((a, b) => rank(a)! - rank(b)!)
+  let next = 0
+  return sorted.map((each) => (rank(each) === undefined ? each : waiting[next++]!))
+}
+
+/** İndirmeler ana süreçten kuyruk sırasıyla gelir: dizideki yer sıradaki yerdir. */
+export function queueRanks(items: Download[]): Map<string, number> {
+  const ranks = new Map<string, number>()
+  for (const item of items) if (item.status === 'queued') ranks.set(item.id, ranks.size)
+  return ranks
+}
+
 export function visibleIds(items: Download[], view: ListView): string[] {
   const query = fold(view.query.trim())
   const compare = compareBy(view.sort)
   const fields = (d: Download): SortFields => ({ createdAt: d.createdAt, title: d.title, size: sizeOf(d) })
-  return items.filter((item) => passes(item, view, query)).sort((a, b) => compare(fields(a), fields(b))).map((item) => item.id)
+  const sorted = items.filter((item) => passes(item, view, query)).sort((a, b) => compare(fields(a), fields(b)))
+  const ranks = showsQueueOrder(view.sort) ? queueRanks(items) : new Map<string, number>()
+  return inQueueOrder(sorted, (item) => ranks.get(item.id)).map((item) => item.id)
 }
 
 /** Sayacın sözcüğü: hepsi ses ise "parça", karışıksa "öğe". Liste satırları sayılmaz. */

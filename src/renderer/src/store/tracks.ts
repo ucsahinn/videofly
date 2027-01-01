@@ -2,6 +2,7 @@ import type { RankTrack } from '@shared/types'
 import { create } from 'zustand'
 import { api } from '../api'
 import { dict, toast } from './actions'
+import { useStore } from './store'
 import { TRACK_LIMIT } from '../lib/rank'
 
 interface Tracks { list: RankTrack[] }
@@ -28,11 +29,18 @@ export async function setDaily(track: RankTrack, daily: boolean): Promise<void> 
   await loadTracks()
 }
 
-export async function removeTrack(id: string): Promise<void> {
-  try {
-    await api().removeRank(id)
-  } catch {
-    toast(dict().subs.operationFailed)
+/** Sıra geçmişi geri gelmez: önce sorulur. */
+export function removeTrack(track: RankTrack): void {
+  const t = dict()
+  const run = async () => {
+    try {
+      await api().removeRank(track.id)
+    } catch {
+      toast(dict().subs.operationFailed)
+    }
+    await loadTracks()
   }
-  await loadTracks()
+  useStore.setState({
+    dialog: { type: 'confirm', title: t.research.rankRemove.title, body: t.research.rankRemove.body(track.title), action: t.research.track.remove, run: () => void run() }
+  })
 }

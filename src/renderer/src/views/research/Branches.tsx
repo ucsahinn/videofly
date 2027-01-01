@@ -32,7 +32,7 @@ export function Branches({ term }: { term: string }) {
         )}
       </div>
       <p className="hint">{b.note}</p>
-      {!result && !loading && <button type="button" className="button is-small" onClick={() => void expandTerm(term)}>{b.go}</button>}
+      {!result && !loading && !(mine && state.error) && <button type="button" className="button is-small" onClick={() => void expandTerm(term)}>{b.go}</button>}
       {loading && (
         <div className="research-loading">
           <p role="status">{b.loading}</p>

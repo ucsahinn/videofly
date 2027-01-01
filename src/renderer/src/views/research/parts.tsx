@@ -7,7 +7,8 @@ import { useLang, useT } from '../../i18n'
 import { recoverFocus } from '../../lib/focus'
 import { filterable, ideaFrom, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { formatDuration } from '../../lib/format'
-import { compact, formatAge, multipleNumber, sortVideos, type SortKey } from '../../lib/research'
+import { isTikTok, postEngagement } from '../../lib/insights'
+import { compact, formatAge, multipleNumber, percent, sortVideos, type SortKey } from '../../lib/research'
 import { add } from '../../store/actions'
 import { runResearch, saveIdea } from '../../store/research'
 import { useStore } from '../../store/store'
@@ -24,12 +25,12 @@ export function Multiple({ value }: { value?: number }) {
   )
 }
 
-export function Explain({ speeding }: { speeding?: boolean }) {
+export function Explain({ speeding, tiktok }: { speeding?: boolean; tiktok?: boolean }) {
   const t = useT()
   return (
     <details className="explain">
       <summary>{t.research.explainTitle}</summary>
-      <p>{t.research.explain}</p>
+      <p>{tiktok ? t.research.tiktok.explain : t.research.explain}</p>
       {speeding && <p>{t.research.speedingExplain}</p>}
     </details>
   )
@@ -98,11 +99,13 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   )
 }
 
+/** TikTok satırında kaydetme ve inceleme yoktur: ikisi de yalnız YouTube videosu içindir. */
 export function VideoRow({ video }: { video: ResearchVideo }) {
   const t = useT()
   const lang = useLang()
   const heading = useId()
   const [state, setState] = useState<'idle' | 'adding' | 'added'>('idle')
+  const tiktok = isTikTok(video.url)
 
   async function get() {
     if (state !== 'idle') return
@@ -124,17 +127,38 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
           {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
           {video.speeding && <span>{t.research.speeding}</span>}
         </p>
+        {tiktok && <PostNumbers video={video} />}
       </div>
       <Multiple value={video.multiple} />
       <div className="video-actions">
         <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>
           {state === 'added' ? (<><Check size={14} aria-hidden /> {t.search.added}</>) : t.search.get}
         </button>
-        <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />
-        <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(video.url, true)}>
-          {t.research.inspect}
-        </button>
+        {!tiktok && (
+          <>
+            <SaveIdea video={ideaFrom(video)} className="button is-small" describedBy={heading} />
+            <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(video.url, true)}>
+              {t.research.inspect}
+            </button>
+          </>
+        )}
       </div>
     </li>
+  )
+}
+
+function PostNumbers({ video }: { video: ResearchVideo }) {
+  const t = useT()
+  const lang = useLang()
+  const k = t.research.tiktok
+  const rate = postEngagement(video)
+  return (
+    <p className="row-meta">
+      {video.likes !== undefined && <span>{k.likes(compact(video.likes, lang))}</span>}
+      {video.comments !== undefined && <span>{k.comments(compact(video.comments, lang))}</span>}
+      {video.shares !== undefined && <span>{k.shares(compact(video.shares, lang))}</span>}
+      {video.saves !== undefined && <span>{k.saves(compact(video.saves, lang))}</span>}
+      {rate !== undefined && <span>{k.rate(percent(rate, lang))}</span>}
+    </p>
   )
 }

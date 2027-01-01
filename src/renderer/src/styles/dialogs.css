@@ -32,6 +32,39 @@
   width: 820px;
 }
 
+.dialog-wide {
+  width: 960px;
+}
+
+/* Önizlemeli pencere: ayar değişirken görüntü ekranda kalır. */
+.dialog-panes {
+  display: grid;
+  grid-template-columns: var(--panes, 420px minmax(0, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.dialog-preview {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  min-width: 0;
+  background: var(--bg);
+}
+
+@media (max-width: 760px) {
+  .dialog-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Alçak ve dar pencerede yapışan görüntü ayarlara yer bırakmaz. */
+@media (max-width: 760px) and (max-height: 640px) {
+  .dialog-preview {
+    position: static;
+  }
+}
+
 .dialog-box {
   display: flex;
   flex-direction: column;
@@ -641,6 +674,7 @@
 
 /* Açık tema: beyaz diyalog; seçili kalite zemin yerine çerçeveyle ayrılır. */
 :root[data-theme='light'] .dialog,
+:root[data-theme='light'] .dialog-preview,
 :root[data-theme='light'] .options-hero {
   background: #fff;
 }

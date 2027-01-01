@@ -265,3 +265,22 @@ export function nicheChannels(channels: NicheChannel[], sort: NicheSort, smallOn
     .filter((c) => !smallOnly || (c.followers !== undefined && c.followers < SMALL_CHANNEL))
     .sort((a, b) => score(b) - score(a))
 }
+
+export const COMPARE_MAX = 5
+
+/** Açık sözcük ve virgülle yazılanlar; yinelenen bir kez. İlk 5'ten fazlası alınmaz. */
+export function compareTerms(term: string, others: string): string[] {
+  const all = [term, ...others.split(/[,\n]+/)].map((t) => t.trim()).filter((t) => t && t.length <= 100)
+  return [...new Map(all.map((t) => [fold(t), t])).values()].slice(0, COMPARE_MAX)
+}
+
+/** Her sözcüğün dönem ortalaması, en yüksek ve son değeri; ortalaması yüksek olan önce. index çizgisinin sırasıdır. */
+export function compareSummary(points: { values: number[] }[], terms: string[]): { term: string; index: number; mean: number; peak: number; last: number }[] {
+  if (!points.length) return []
+  return terms
+    .map((term, index) => {
+      const values = points.map((p) => p.values[index] ?? 0)
+      return { term, index, mean: Math.round(values.reduce((sum, v) => sum + v, 0) / values.length), peak: Math.max(...values), last: values.at(-1)! }
+    })
+    .sort((a, b) => b.mean - a.mean)
+}

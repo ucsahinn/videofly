@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shared/insights'
-import type { ChannelResearch } from '@shared/types'
+import type { ChannelResearch, ResearchVideo } from '@shared/types'
 import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
-import { compact, fileName, multipleNumber, jsonText, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
+import { hashtags, mostUsed, postMedians, type Used } from '../../lib/insights'
+import { compact, fileName, multipleNumber, jsonText, percent, postCsv, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
 import { saveCsv, saveFile, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { channelAudit, channelTopic } from '../../lib/analysis'
@@ -11,6 +12,7 @@ import { findNiche, useNiche } from '../../store/niche'
 import { Hooks } from './Hooks'
 import { ChannelAudit } from './Audit'
 import { Explain, VideoList } from './parts'
+import { Sponsors } from './Sponsors'
 import { WhatWorks } from './WhatWorks'
 
 /** İncele'den geri dönünce sekme ve sıralama kaldığı yerde olsun. */
@@ -25,6 +27,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   const [filter, setFilter] = useState(seen.get(data.url)?.filter ?? NO_RESULT_FILTER)
   useEffect(() => void seen.set(data.url, { tab, sort, filter }), [data.url, tab, sort, filter])
   const [adding, setAdding] = useState(false)
+  const tiktok = data.site === 'tiktok'
   const videos = data[tab]
   const listed = filterVideos(videos, filter, Date.now())
 
@@ -54,7 +57,10 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     showResearchStart()
     void findNiche(topic)
   }
-  const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))
+  const csv = () => {
+    const rows = sortVideos(listed, sort)
+    void saveCsv(fileName(data.title), tiktok ? postCsv(rows, t.research.tiktok.headers, lang) : toCsv(rows, t.research.csvHeaders, lang))
+  }
 
   const json = () => {
     const rows = sortVideos(listed, sort).map(({ thumb: _thumb, ...video }) => video)
@@ -66,12 +72,12 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
       <div className="section-head">
         <h2 tabIndex={-1} dir="auto">{data.title}</h2>
         <div>
-          {watched ? (
+          {tiktok ? null : watched ? (
             <button type="button" className="button is-small" onClick={() => unwatchChannel(watched.id, watched.title)}>{t.research.unwatch}</button>
           ) : (
             <button type="button" className="button is-small is-primary" aria-disabled={adding || undefined} onClick={() => void watch()}>{t.research.watch}</button>
           )}
-          {topic && <button type="button" className="button is-small" title={topic} onClick={similar}>{t.research.niche.similar}</button>}
+          {topic && !tiktok && <button type="button" className="button is-small" title={topic} onClick={similar}>{t.research.niche.similar}</button>}
           <button type="button" className="button is-small" disabled={!listed.length} onClick={csv}>{t.research.csv}</button>
           <button type="button" className="button is-small" disabled={!listed.length} onClick={json}>{t.research.json}</button>
         </div>
@@ -90,11 +96,58 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
       )}
 
       {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
-      <Explain />
+      <Explain tiktok={tiktok} />
+      {tiktok && videos.length > 0 && <PostFacts videos={videos} />}
       {tab === 'videos' && videos.length > 0 && <WhatWorks data={data} />}
-      {videos.length > 0 && <ChannelAudit found={channelAudit(videos)} />}
-      {videos.length > 1 && <Hooks key={`${data.url} ${tab}`} videos={sortVideos(videos, 'multiple').slice(0, 3)} />}
+      {/* Denetim kuralları, açılış dökümü ve sponsor okuması YouTube'a özgüdür. */}
+      {!tiktok && videos.length > 0 && <ChannelAudit found={channelAudit(videos)} />}
+      {!tiktok && tab === 'videos' && <Sponsors videos={videos} name={data.title} />}
+      {!tiktok && videos.length > 1 && <Hooks key={`${data.url} ${tab}`} videos={sortVideos(videos, 'multiple').slice(0, 3)} />}
       <VideoList videos={videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.research.noVideos} />
     </article>
+  )
+}
+
+function PostFacts({ videos }: { videos: ResearchVideo[] }) {
+  const t = useT()
+  const lang = useLang()
+  const k = t.research.tiktok
+  const m = postMedians(videos)
+  const count = (value: number | undefined, say: (n: string) => string) => value !== undefined && say(compact(value, lang))
+  const medians = [
+    count(m.likes, k.likes),
+    count(m.comments, k.comments),
+    count(m.shares, k.shares),
+    count(m.saves, k.saves),
+    m.engagement !== undefined && k.rate(percent(m.engagement, lang))
+  ].filter((s): s is string => !!s)
+  const list = (heading: string, used: Used[]) => (
+    <>
+      <h4>{heading}</h4>
+      {used.length ? (
+        <ul className="counted">
+          {used.map((item) => (
+            <li key={item.name}>
+              <span dir="auto">{item.name}</span>{' '}
+              <span className="hint">
+                {k.used(item.count)}
+                {item.median !== undefined && `, ${k.median(compact(item.median, lang))}`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="hint">{k.none}</p>
+      )}
+    </>
+  )
+  return (
+    <section aria-label={k.medians}>
+      {medians.length > 0 && <p className="summary">{`${k.medians}: ${medians.join(', ')}.`}</p>}
+      <p className="hint">{k.engagement}</p>
+      {list(k.sounds, mostUsed(videos, (v) => (v.sound ? [v.sound] : [])))}
+      {list(k.hashtags, mostUsed(videos, (v) => hashtags(v.title)))}
+      <p className="hint">{k.fromTitles}</p>
+    </section>
   )
 }

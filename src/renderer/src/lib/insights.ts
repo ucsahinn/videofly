@@ -1,6 +1,6 @@
 /** Araştır raporlarının ek çözümlemeleri: yalnız uygulamanın zaten yüklediği veriden, DOM'suz. Veri yetmiyorsa sonuç yoktur. */
 import { fold, median, SETTLED_MS } from '@shared/insights'
-import type { Idea, Research, ResearchVideo, TranscriptLine, WatchedChannel } from '@shared/types'
+import type { Idea, Research, ResearchVideo, TranscriptLine, VideoDetail, WatchedChannel } from '@shared/types'
 import type { Lang } from './format'
 
 const DAY = 86_400_000
@@ -269,7 +269,8 @@ export interface Neighbour { url: string; title: string; thumb?: string; author?
 
 /** Deneme satırının çevresi: önce açık ya da geride duran raporun videoları, yoksa izlenen kanallar ve kaydedilenler. */
 export function neighbours(reports: (Research | null)[], watched: WatchedChannel[], ideas: Idea[], limit = 5): Neighbour[] {
-  const report = [...reports].reverse().find((r) => (r?.type === 'channel' || r?.type === 'keyword') && r.videos.length)
+  // TikTok videoları YouTube liste önizlemesine komşu olamaz.
+  const report = [...reports].reverse().find((r) => ((r?.type === 'channel' && !r.site) || r?.type === 'keyword') && r.videos.length)
   const pool: Neighbour[] =
     report?.type === 'channel'
       ? report.videos.map((v) => ({ ...v, author: v.author ?? report.title }))
@@ -306,4 +307,77 @@ export function paceSeries(lines: TranscriptLine[], duration: number | undefined
     words[at] = words[at]! + (line.text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').match(/[\p{L}\p{N}]+(?:['’]\p{L}+)?/gu)?.length ?? 0)
   }
   return { values: words.map((n, i) => Math.round(n / (((i === count - 1 ? end : (i + 1) * size) - i * size) / 60))), end }
+}
+
+export const isTikTok = (url: string): boolean => /^https?:\/\/(?:[a-z]+\.)?tiktok\.com\//i.test(url)
+
+/** Yazıdaki etiketler, her biri bir kez. Adres içindeki "#bölüm" etiket sayılmaz. */
+export function hashtags(text: string): string[] {
+  const found = new Map<string, string>()
+  for (const [, tag] of text.normalize('NFC').matchAll(/(?<![\p{L}\p{N}_/#&])#([\p{L}\p{N}_]*\p{L}[\p{L}\p{N}_]*)/gu)) {
+    if (!found.has(fold(tag!))) found.set(fold(tag!), `#${tag}`)
+  }
+  return [...found.values()]
+}
+
+export interface Used { name: string; count: number; median?: number }
+
+/** Birden çok videoda geçenler: kaç videoda olduğu ve o videoların ortanca izlenmesi. Bir videoda yinelenen bir kez sayılır. */
+export function mostUsed<T extends { views?: number }>(items: T[], pick: (item: T) => string[], limit = 8, least = 2): Used[] {
+  const groups = new Map<string, { name: string; members: T[] }>()
+  for (const item of items) {
+    const own = new Map(pick(item).map((name) => [fold(name.trim()), name.trim()]))
+    for (const [key, name] of own) {
+      if (!key) continue
+      const group = groups.get(key) ?? { name, members: [] }
+      group.members.push(item)
+      groups.set(key, group)
+    }
+  }
+  return [...groups.values()]
+    .filter((g) => g.members.length >= least)
+    .map((g) => ({ name: g.name, count: g.members.length, median: median(g.members.flatMap((v) => v.views ?? [])) }))
+    .sort((a, b) => b.count - a.count || (b.median ?? 0) - (a.median ?? 0))
+    .slice(0, limit)
+}
+
+/** Beğeni, yorum, paylaşım ve kaydetme toplamının izlenmeye oranı (0-1). Biri bilinmiyorsa sayı yoktur. */
+export function postEngagement(v: Pick<ResearchVideo, 'views' | 'likes' | 'comments' | 'shares' | 'saves'>): number | undefined {
+  if (!v.views || v.likes === undefined || v.comments === undefined || v.shares === undefined || v.saves === undefined) return undefined
+  return (v.likes + v.comments + v.shares + v.saves) / v.views
+}
+
+export function postMedians(videos: ResearchVideo[]) {
+  const of = (pick: (v: ResearchVideo) => number | undefined) => median(videos.flatMap((v) => pick(v) ?? []))
+  return { likes: of((v) => v.likes), comments: of((v) => v.comments), shares: of((v) => v.shares), saves: of((v) => v.saves), engagement: of(postEngagement) }
+}
+
+/** Marka sayılmayacak adresler: hemen her açıklamada duran sosyal hesaplar. */
+const SOCIAL = ['youtube.com', 'youtu.be', 'instagram.com', 'tiktok.com', 'twitter.com', 'x.com', 'facebook.com', 'fb.watch', 'discord.gg', 'discord.com', 't.me']
+
+export interface SponsorSummary {
+  total: number
+  /** Açıklamasında sponsor ya da reklam satırı yahut indirim kodu olan video sayısı. */
+  marked: number
+  /** Yalnız bu videolarda geçen, sosyal hesap olmayan adresler. */
+  brands: Used[]
+  codes: Used[]
+  lines: string[]
+  tags: Used[]
+  hashtags: Used[]
+}
+
+export function sponsorSummary(videos: VideoDetail[]): SponsorSummary {
+  const read = videos.map((video) => ({ views: video.views, found: promo(video.description) }))
+  const marked = read.filter(({ found }) => found.sponsors.length || found.codes.length)
+  const least = Math.min(2, videos.length)
+  return {
+    total: videos.length,
+    marked: marked.length,
+    brands: mostUsed(marked, ({ found }) => found.links.map((l) => l.domain).filter((d) => !SOCIAL.some((s) => d === s || d.endsWith(`.${s}`))), 12, 1),
+    codes: mostUsed(marked, ({ found }) => found.codes.map((c) => c.code), 12, 1),
+    lines: [...new Set(marked.flatMap(({ found }) => found.sponsors))].slice(0, 6),
+    tags: mostUsed(videos, (v) => v.tags, 15, least),
+    hashtags: mostUsed(videos, (v) => hashtags(`${v.title}\n${v.description}`), 15, least)
+  }
 }

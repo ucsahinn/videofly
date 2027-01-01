@@ -9,8 +9,9 @@ import { siteName, useT } from './i18n'
 import { recoverFocus, trackFocus } from './lib/focus'
 import { buildRows, rowIds } from './lib/groups'
 import { EMPTY_SELECTION, selectAll } from './lib/selection'
-import { add, dict, offerList, offerShortcut, followUpdate, queueDuplicate, removeItems, takeText, toast } from './store/actions'
+import { add, dict, offerList, offerShortcut, followUpdate, queueDuplicate, queueSeen, removeItems, takeText, toast } from './store/actions'
 import { onItemChange, useStore } from './store/store'
+import { AfterQueueNotice } from './views/downloads/AfterQueueChoice'
 import { DownloadsView } from './views/downloads/DownloadsView'
 import { closeSearch } from './views/downloads/SearchResults'
 import { ResearchView } from './views/research/ResearchView'
@@ -136,6 +137,7 @@ export function App() {
     const stopEvents = api().onEvent((event) => {
       if (event.type === 'duplicate') return queueDuplicate(event.url, event.existingId)
       if (event.type === 'download-removed') return recoverFocus()
+      if (event.type === 'seen') return queueSeen(event)
       if (event.type !== 'clipboard-link' || useStore.getState().settings.autoDownloadClipboard) return
       toast(dict().toast.clipboard(siteName(event.site)), {
         sticky: true,
@@ -164,6 +166,7 @@ export function App() {
   return (
     <div className="app">
       <TitleBar />
+      <AfterQueueNotice />
       {view === 'downloads' && <DownloadsView />}
       {view === 'subscriptions' && <SubscriptionsView />}
       {view === 'research' && <ResearchView />}

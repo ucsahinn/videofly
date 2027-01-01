@@ -7,6 +7,7 @@ import { compact, fileName, sortVideos, toCsv, type SortKey } from '../../lib/re
 import { runResearch, saveCsv } from '../../store/research'
 import { Branches } from './Branches'
 import { Interest } from './Interest'
+import { Sponsors } from './Sponsors'
 import { Explain, VideoList } from './parts'
 
 export function KeywordReport({ data }: { data: KeywordResearch }) {
@@ -52,6 +53,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
 
       <Branches key={data.term} term={data.term} />
       <Interest term={data.term} />
+      <Sponsors videos={data.videos} name={data.term} />
 
       {data.videos.some((v) => v.multiple !== undefined) && <Explain />}
       <VideoList videos={data.videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.search.none} />

@@ -46,7 +46,7 @@ export function TrackCard({ track, charts, named }: { track: RankTrack; charts?:
           <Switch label={`${text.daily}: ${track.title}`} checked={track.daily} onChange={(daily) => void setDaily(track, daily)} />
           <span aria-hidden>{text.daily}</span>
         </span>
-        <button type="button" className="text-button" aria-label={`${text.remove}: ${track.title}`} onClick={() => void removeTrack(track.id)}>{text.remove}</button>
+        <button type="button" className="text-button" aria-label={`${text.remove}: ${track.title}`} onClick={() => removeTrack(track)}>{text.remove}</button>
       </div>
     </div>
   )

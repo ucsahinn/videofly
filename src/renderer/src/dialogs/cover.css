@@ -1,7 +1,7 @@
 .cover-canvas {
   display: block;
-  width: 100%;
-  max-width: 560px;
+  /* Alçak pencerede görüntü ve altındaki iki alan kaydırma alanına sığsın. */
+  width: min(100%, max(320px, calc((100vh - 360px) * 16 / 9)));
   height: auto;
   aspect-ratio: 16 / 9;
   margin: 0 0 8px;
@@ -35,7 +35,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 16px 32px;
+  gap: 16px 24px;
 }
 
 .cover-radios {
@@ -46,12 +46,79 @@
 
 .cover-grid {
   display: grid;
-  grid-template-columns: repeat(3, 28px);
+  grid-template-columns: repeat(3, 32px);
   gap: 4px;
 }
 
 .cover-grid input {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 5px;
+}
+
+.cover-layer {
+  margin: 12px 0;
+}
+
+.cover-layer summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.cover-layer > :not(summary) {
+  margin-top: 8px;
+}
+
+.cover-panes .dialog-preview {
+  padding-bottom: 8px;
+}
+
+.cover-side {
+  min-width: 0;
+}
+
+.cover-side > .cover-field:first-child {
+  margin-top: 0;
+}
+
+.cover-looks {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 140px;
+}
+
+.cover-looks .cover-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.cover-looks legend {
+  width: 100%;
+}
+
+.cover-style {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.cover-canvas:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.cover-panes {
+  --panes: minmax(0, 1fr) 340px;
+}
+
+/* Tek sütunda yapışan önizleme ayarlara yer bırakmalı. */
+@media (max-width: 760px) {
+  .cover-canvas {
+    width: min(100%, max(320px, calc((100vh - 560px) * 16 / 9)));
+  }
 }

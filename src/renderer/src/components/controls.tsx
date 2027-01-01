@@ -61,7 +61,8 @@ export function CommitInput({ value, onCommit, label, type = 'text', placeholder
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur()
+        // Odak alanda kalır.
+        if (event.key === 'Enter') commit()
         else if (event.key === 'Escape' && draft !== value) {
           event.preventDefault()
           setDraft(value)

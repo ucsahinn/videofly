@@ -1,13 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { VideoResearch } from '@shared/types'
+import { api } from '../../api'
 import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
-import { readImage } from '../../lib/cover'
+import { exportCover, readImage } from '../../lib/cover'
+import { parseDuration } from '../../lib/draft'
+import { formatDuration, formatNumber } from '../../lib/format'
 import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
-import { compact, formatAge } from '../../lib/research'
+import { compact, fileName, formatAge } from '../../lib/research'
 import { useStore } from '../../store/store'
+import './title.css'
 
-type Size = 'large' | 'small' | 'phone'
+type Size = 'large' | 'phone' | 'rail' | 'tv'
 type Tone = 'dark' | 'light'
 
 /** line-clamp'in gerçekte nerede kestiği: üç noktaya yer kalacak son karakterin ardı. null: başlık sığıyor. */
@@ -18,8 +22,10 @@ function cutIndex(element: HTMLElement): number | null {
   const style = getComputedStyle(element)
   const context = document.createElement('canvas').getContext('2d')!
   context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
-  const dots = context.measureText('…').width
-  const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4
+  // Liste sığsın diye küçültülmüş olabilir: ekrandaki ölçüler de o oranda küçüktür.
+  const scale = box.width / (element.offsetWidth || box.width)
+  const dots = context.measureText('…').width * scale
+  const lineHeight = (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.4) * scale
   const range = document.createRange()
   let index = 0
   for (const char of text.data) {
@@ -33,7 +39,107 @@ function cutIndex(element: HTMLElement): number | null {
   return null
 }
 
-export function TitleTrial({ current }: { current?: VideoResearch }) {
+function Thumbnail({ src, duration }: { src?: string; duration?: number }) {
+  return (
+    <span className="preview-frame">
+      {src ? <img className="preview-thumb" src={src} alt="" /> : <span className="preview-thumb" />}
+      {duration !== undefined && <span className="preview-badge">{formatDuration(duration)}</span>}
+    </span>
+  )
+}
+
+interface Extra { id: number; title: string; cover?: string }
+const LETTERS = ['A', 'B', 'C']
+
+/** Yan yana 2-3 başlık ve kapak. A, üstteki alanlardır. Videofly bunları izleyicide denemez. */
+function Variants({ title, cover, duration, tone, onTitle }: { title: string; cover?: string; duration?: number; tone: Tone; onTitle: (next: string) => void }) {
+  const t = useT()
+  const lang = useLang()
+  const s = t.research.trial.variants
+  const [extras, setExtras] = useState<Extra[]>([{ id: 1, title: '' }])
+  const [status, setStatus] = useState('')
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
+  const next = useRef(2)
+  const add = useRef<HTMLButtonElement>(null)
+  const alive = useRef(new Map<number, number>())
+  const patch = (id: number, change: Partial<Extra>) => setExtras((old) => old.map((x) => (x.id === id ? { ...x, ...change } : x)))
+
+  const choose = async (id: number, file: File) => {
+    const turn = (alive.current.get(id) ?? 0) + 1
+    alive.current.set(id, turn)
+    setProblem('')
+    try {
+      const url = await readImage(file)
+      if (alive.current.get(id) === turn) patch(id, { cover: url })
+    } catch {
+      if (alive.current.get(id) === turn) setProblem(t.research.trial.badFile)
+    }
+  }
+
+  const save = async (source: string, letter: string) => {
+    if (saving) return
+    setSaving(true)
+    setStatus('')
+    setProblem('')
+    try {
+      const made = await exportCover(source)
+      if (!made) throw new Error('size')
+      const result = await api().saveImage(fileName(`${s.fileName}-${letter}`, 'jpg'), made.url)
+      if (!result.ok) throw new Error('save')
+      if (result.value) setStatus(s.saved(letter, formatNumber(Math.round(made.bytes / 1024), lang)))
+    } catch {
+      setProblem(t.cover.problems.save)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const all: Extra[] = [{ id: 0, title, cover }, ...extras]
+  return (
+    <>
+      <h4>{s.title}</h4>
+      <p className="hint">{s.note}</p>
+      <ul className="variants">
+        {all.map((variant, i) => {
+          const letter = LETTERS[i]!
+          return (
+            <li key={variant.id}>
+              <label htmlFor={`variant-${variant.id}`}>{s.field(letter)}</label>
+              <input id={`variant-${variant.id}`} className="input" type="text" maxLength={200} value={variant.title} dir="auto" autoComplete="off" onChange={(e) => (i ? patch(variant.id, { title: e.target.value }) : onTitle(e.target.value))} />
+              {i > 0 ? <FilePick label={s.cover(letter)} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(variant.id, file)} /> : <p className="hint">{s.first}</p>}
+              <div className="preview" data-theme={tone}>
+                <Thumbnail src={variant.cover} duration={duration} />
+                <p className="preview-title" dir="auto">{variant.title}</p>
+              </div>
+              <button type="button" className="button is-small" aria-disabled={!variant.cover || saving || undefined} onClick={() => variant.cover && void save(variant.cover, letter)}>{s.save(letter)}</button>
+              {i > 0 && extras.length > 1 ? (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setExtras((old) => old.filter((x) => x.id !== variant.id))
+                    add.current?.focus()
+                  }}
+                >
+                  {s.remove(letter)}
+                </button>
+              ) : (
+                <span />
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <button ref={add} type="button" className="button is-small" aria-disabled={extras.length >= 2 || undefined} onClick={() => extras.length < 2 && setExtras([...extras, { id: next.current++, title: '' }])}>{s.add}</button>
+      {problem && <p className="hint" role="alert">{problem}</p>}
+      <p className="hint" role="status">{status}</p>
+    </>
+  )
+}
+
+/** flat: katlanır bölüm olmadan, araç seçicinin altında gösterilir. */
+export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: boolean }) {
   const t = useT()
   const lang = useLang()
   const s = t.research.trial
@@ -47,25 +153,45 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
   const [cover, setCover] = useState<string>()
   const [bad, setBad] = useState(false)
   const [size, setSize] = useState<Size>(() => (window.innerWidth < 760 ? 'phone' : 'large'))
+  const [time, setTime] = useState(current?.duration === undefined ? '' : formatDuration(current.duration))
+  const duration = parseDuration(time)
   const [tone, setTone] = useState<Tone>(appTone)
   const [order, setOrder] = useState<string[]>()
   const [reveal, setReveal] = useState(false)
   const [cut, setCut] = useState<number | null>(null)
   const mine = useRef<HTMLParagraphElement>(null)
   const latest = useRef(0)
+  const region = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
 
   const around = neighbours(back, watched, ideas, 6).filter((v) => v.url !== current?.url).slice(0, 4)
-  const own: Neighbour = { url: 'mine', title, thumb: cover, author: current?.author ?? s.yourChannel, duration: current?.duration }
+  const own: Neighbour = { url: 'mine', title, thumb: cover, author: current?.author ?? s.yourChannel, duration }
   const plain = [...around.slice(0, 2), own, ...around.slice(2)]
   const listed = order ? [...plain].sort((a, b) => order.indexOf(a.url) - order.indexOf(b.url)) : plain
   const marked = !order || reveal
 
   useLayoutEffect(() => {
-    const measure = () => setCut(mine.current ? cutIndex(mine.current) : null)
+    // Yan yana düzende geniş yerleşim sütuna sığmaz: dizilişi bozmadan küçültülür. Tek sütunda yana kaydırılır.
+    const fit = () => {
+      const box = region.current
+      const ul = list.current
+      if (!box?.clientWidth || !ul) return
+      const scale = window.innerWidth <= 760 ? 1 : Math.min(1, box.clientWidth / ul.offsetWidth)
+      ul.style.transform = scale < 1 ? `scale(${scale})` : ''
+      ul.style.marginBottom = scale < 1 ? `${(scale - 1) * ul.offsetHeight}px` : ''
+    }
+    const measure = () => {
+      fit()
+      setCut(mine.current ? cutIndex(mine.current) : null)
+    }
     measure()
+    // Gizli panelde ölçü alınamaz; görünür olunca yeniden ölçülür.
+    const seen = new ResizeObserver(measure)
+    for (const element of [region.current, list.current, mine.current]) if (element) seen.observe(element)
     // Yazı tipi sonradan yüklenirse kesim yeri kayar.
     void document.fonts.ready.then(measure)
-  }, [open, title, size, order])
+    return () => seen.disconnect()
+  }, [open, flat, title, size, order])
 
   // "Listede dene": kapak yapıcıdan görsel, yükleme denetiminden başlık gelir.
   const made = useStore((state) => state.trialCover)
@@ -99,10 +225,10 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
     }
   }
 
-  const choice = <V extends string>(name: string, legend: string, values: Record<V, string>, value: V, onChange: (next: V) => void) => (
+  const choice = <V extends string>(name: string, legend: string, values: Record<V, string>, value: V, onChange: (next: V) => void, wrap?: boolean) => (
     <fieldset>
       <legend className="hint">{legend}</legend>
-      <div className="segmented" style={{ ['--options' as string]: Object.keys(values).length }}>
+      <div className={wrap ? 'segmented is-wrap' : 'segmented'} style={{ ['--options' as string]: Object.keys(values).length }}>
         {(Object.keys(values) as V[]).map((key) => (
           <label key={key}>
             <input type="radio" name={name} checked={value === key} onChange={() => onChange(key)} />
@@ -114,58 +240,83 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
   )
   const length = [...title].length
 
+  const body = (
+    <>
+      <div className="tool-panes trial-panes" style={{ ['--tool-panes' as string]: '300px minmax(0, 1fr)' }}>
+        <div>
+          <div className="trial-fields">
+            <label htmlFor="trial-title">{s.field}</label>
+            <input id="trial-title" className="input" type="text" maxLength={200} value={title} dir="auto" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
+            <p className="hint">{s.chars(length)}{length > 100 && `. ${s.tooLong}`}</p>
+            <label htmlFor="trial-duration">{s.duration}</label>
+            <input id="trial-duration" className="input" type="text" inputMode="numeric" maxLength={8} value={time} autoComplete="off" aria-invalid={(!!time.trim() && duration === undefined) || undefined} aria-describedby="trial-duration-note" onChange={(e) => setTime(e.target.value)} />
+            <p id="trial-duration-note" className="hint">{time.trim() && duration === undefined ? s.badDuration : s.durationNote}</p>
+            <FilePick label={s.cover} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(file)} />
+            {bad && <p className="hint" role="alert">{s.badFile}</p>}
+            <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
+            <p className="hint">{s.local}</p>
+          </div>
+          <div className="trial-controls">
+            {choice('trial-size', s.size, s.sizes, size, setSize, true)}
+            {choice('trial-tone', s.theme, s.themes, tone, setTone)}
+          </div>
+          {!around.length && <p className="hint">{s.noNeighbours}</p>}
+          {around.length > 0 && (
+            <div className="research-actions">
+              <button type="button" className="button is-small" onClick={() => { setOrder(shuffled(plain.map((v) => v.url))); setReveal(false) }}>{s.shuffle}</button>
+              {order && (
+                <button type="button" className="button is-small" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>{s.reveal}</button>
+              )}
+            </div>
+          )}
+          <p className="hint" role="status">{order && !reveal && s.shuffled}</p>
+        </div>
+        <div className="tool-live trial-live">
+          {title && (
+            <p className="cut" role="status">
+              {cut === null ? s.fits : (<>{s.cut} <mark dir="auto">{title.slice(cut)}</mark></>)}
+            </p>
+          )}
+          <div ref={region} className="trial-scroll" tabIndex={0} role="region" aria-label={s.preview}>
+            <ul ref={list} className="preview" data-size={size} data-theme={tone}>
+              {listed.map((video) => (
+                <li key={video.url} data-mine={(video.url === 'mine' && marked) || undefined}>
+                  <Thumbnail src={video.thumb} duration={video.duration} />
+                  <div className="preview-text">
+                    <p className="preview-title" dir="auto" ref={video.url === 'mine' ? mine : undefined}>{video.title}</p>
+                    <p className="preview-meta">
+                      {video.url === 'mine' && marked && <span className="sr-only">{s.mine}</span>}
+                      {video.author && <span>{video.author}</span>}
+                      {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
+                      {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+      <Variants title={title} cover={cover} duration={duration} tone={tone} onTitle={setTitle} />
+    </>
+  )
+
+  if (flat) {
+    return (
+      <section ref={section} className="tool" aria-labelledby="trial-heading">
+        <h2 id="trial-heading">{s.title}</h2>
+        {body}
+      </section>
+    )
+  }
+
   return (
     <section ref={section} className="fold" aria-labelledby="trial-heading">
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <h3 id="trial-heading">{s.title}</h3>
         </summary>
-        <div className="trial-fields">
-          <label htmlFor="trial-title">{s.field}</label>
-          <input id="trial-title" className="input" type="text" maxLength={200} value={title} dir="auto" autoComplete="off" onChange={(e) => setTitle(e.target.value)} />
-          <p className="hint">{s.chars(length)}{length > 100 && `. ${s.tooLong}`}</p>
-          <FilePick label={s.cover} accept={COVER_TYPES.join(',')} onPick={(file) => void choose(file)} />
-          {bad && <p className="hint" role="alert">{s.badFile}</p>}
-          <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
-          <p className="hint">{s.local}</p>
-        </div>
-        <div className="trial-controls">
-          {choice('trial-size', s.size, s.sizes, size, setSize)}
-          {choice('trial-tone', s.theme, s.themes, tone, setTone)}
-        </div>
-        {!around.length && <p className="hint">{s.noNeighbours}</p>}
-        {around.length > 0 && (
-          <div className="research-actions">
-            <button type="button" className="button is-small" onClick={() => { setOrder(shuffled(plain.map((v) => v.url))); setReveal(false) }}>{s.shuffle}</button>
-            {order && (
-              <button type="button" className="button is-small" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>{s.reveal}</button>
-            )}
-          </div>
-        )}
-        <p className="hint" role="status">{order && !reveal && s.shuffled}</p>
-        <div className="trial-scroll" tabIndex={0} role="region" aria-label={s.preview}>
-          <ul className="preview" data-size={size} data-theme={tone}>
-            {listed.map((video) => (
-              <li key={video.url} data-mine={(video.url === 'mine' && marked) || undefined}>
-                {video.thumb ? <img className="preview-thumb" src={video.thumb} alt="" /> : <span className="preview-thumb" />}
-                <div className="preview-text">
-                  <p className="preview-title" dir="auto" ref={video.url === 'mine' ? mine : undefined}>{video.title}</p>
-                  <p className="preview-meta">
-                    {video.url === 'mine' && marked && <span className="sr-only">{s.mine}</span>}
-                    {video.author && <span>{video.author}</span>}
-                    {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
-                    {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-        {title && (
-          <p className="cut" role="status">
-            {cut === null ? s.fits : (<>{s.cut} <mark dir="auto">{title.slice(cut)}</mark></>)}
-          </p>
-        )}
+        {body}
       </details>
     </section>
   )

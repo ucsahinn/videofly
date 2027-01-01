@@ -1,22 +1,35 @@
 import type { CaptionWord, Clip } from '@shared/types'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api'
 import { useLang, useT } from '../i18n'
-import { captionSentences, editSentence, sentenceText } from '../lib/captionEdit'
+import { captionSentences, covers, cutPlan, fillerWords, sentencesIn, sentenceText } from '../lib/captionEdit'
 import { recoverFocus } from '../lib/focus'
 import { formatDuration, formatPercent } from '../lib/format'
 import { useStore } from '../store/store'
 
-type Draft =
-  | { status: 'idle' | 'error'; key?: string }
-  | { status: 'reading'; key: string; jobId?: string }
-  | { status: 'done'; key: string; sentences: CaptionWord[][]; texts: string[] }
+interface Done {
+  status: 'done'
+  /** Okunan aralık; yoksa bütün video. */
+  read?: Clip
+  sentences: CaptionWord[][]
+  texts: string[]
+  /** Videodan çıkarılacak cümleler. */
+  cut: number[]
+  /** Dolgu sesi listesi açık. */
+  listed: boolean
+  fillers: CaptionWord[]
+}
+
+type Draft = { status: 'idle' } | { status: 'error' } | { status: 'reading'; read?: Clip; jobId?: string } | Done
 
 const drop = (jobId: string) => void api().cancelEdit(jobId).catch(() => undefined)
 
-/** Dosya yazmadan döküm çıkarır. Kesit değişirse eski döküm kullanılmaz. */
-export function useCaptionDraft(id: string, clip: Clip | undefined) {
-  const key = clip ? `${clip.start}-${clip.end}` : ''
+/**
+ * Dosya yazmadan döküm çıkarır. Kesit, bölüm ya da çıktı değişince döküm ve düzeltmeler durur;
+ * yalnız yeni kesit okunan aralığın dışına çıkarsa kullanılmaz.
+ * `editable`: düzeltilen yazı görüntüye işlenecek.
+ */
+export function useCaptionDraft(id: string, clip: Clip | undefined, { editable, duration }: { editable: boolean; duration: number }) {
   const [draft, setDraft] = useState<Draft>({ status: 'idle' })
   const run = useRef(0)
   const pending = useRef<string | undefined>(undefined)
@@ -34,59 +47,113 @@ export function useCaptionDraft(id: string, clip: Clip | undefined) {
     run.current++
     if (pending.current) drop(pending.current)
   }, [])
+  // Süren okuma yeni kesite yetmiyorsa boşuna sürmesin.
   useEffect(() => {
-    if (draft.status !== 'idle' && draft.key !== key) stop()
-  }, [key])
+    if (draft.status === 'reading' && !covers(draft.read, clip)) stop()
+  }, [clip?.start, clip?.end])
 
   const start = async () => {
     const current = ++run.current
-    setDraft({ status: 'reading', key })
-    const result = await api().captionDraft(id, clip).catch(() => undefined)
-    if (current !== run.current) {
+    const read = clip
+    setDraft({ status: 'reading', read })
+    // Yanıt gelmeden yayımlanan taslak işi de düzenleme şeridinde görünmez.
+    const request = { downloadId: id, known: Object.keys(useStore.getState().edits) }
+    useStore.setState((s) => ({ drafting: [...s.drafting, request] }))
+    const result = await api().captionDraft(id, read).catch(() => undefined)
+    const late = current !== run.current
+    useStore.setState((s) => ({
+      drafting: s.drafting.filter((each) => each !== request),
+      ...(result?.ok && { drafts: [...s.drafts, result.value.id], edits: { [result.value.id]: result.value, ...s.edits } })
+    }))
+    if (late) {
       if (result?.ok) drop(result.value.id)
       return
     }
-    if (!result?.ok) return setDraft({ status: 'error', key })
-    const made = result.value
-    pending.current = made.id
-    useStore.setState((s) => ({ drafts: [...s.drafts, made.id], edits: { [made.id]: made, ...s.edits } }))
-    setDraft({ status: 'reading', key, jobId: made.id })
+    if (!result?.ok) return setDraft({ status: 'error' })
+    pending.current = result.value.id
+    setDraft({ status: 'reading', read, jobId: result.value.id })
   }
 
   useEffect(() => {
-    if (!job || job.status === 'running') return
+    if (!job || job.status === 'running' || draft.status !== 'reading') return
+    const { read } = draft
     pending.current = undefined
-    if (job.status !== 'done') return setDraft({ status: 'error', key })
+    if (job.status !== 'done') return setDraft({ status: 'error' })
     const current = run.current
     void api()
       .captionWords(job.id)
       .catch(() => undefined)
       .then((result) => {
         if (current !== run.current) return
-        if (!result?.ok) return setDraft({ status: 'error', key })
+        if (!result?.ok) return setDraft({ status: 'error' })
         const sentences = captionSentences(result.value)
-        setDraft({ status: 'done', key, sentences, texts: sentences.map(sentenceText) })
+        setDraft({ status: 'done', read, sentences, texts: sentences.map(sentenceText), cut: [], listed: false, fillers: [] })
         recoverFocus()
       })
   }, [job])
 
-  const edit = (at: number, text: string) =>
-    setDraft((d) => (d.status === 'done' ? { ...d, texts: d.texts.map((old, i) => (i === at ? text : old)) } : d))
-  const words = draft.status === 'done' && draft.key === key ? draft.sentences.flatMap((s, i) => editSentence(s, draft.texts[i] ?? '')) : undefined
+  const patch = (next: (d: Done) => Partial<Done>) => setDraft((d) => (d.status === 'done' ? { ...d, ...next(d) } : d))
+  const toggle = <T,>(list: T[], each: T) => (list.includes(each) ? list.filter((x) => x !== each) : [...list, each])
 
-  return { draft, progress: job?.progress ?? null, start, stop, edit, words }
+  const done = draft.status === 'done' ? draft : undefined
+  const stale = !!done && !covers(done.read, clip)
+  const visible = useMemo(() => (done ? sentencesIn(done.sentences, clip) : []), [done?.sentences, clip?.start, clip?.end])
+  const fillers = done ? fillerWords(done.sentences.flat()).filter((w) => visible.some((i) => done.sentences[i]!.includes(w))) : []
+  const plan = done && !stale
+    ? cutPlan({ sentences: done.sentences, texts: done.texts, cut: done.cut, fillers: done.fillers.filter((w) => fillers.includes(w)), clip, duration })
+    : undefined
+  const edited = !!done && done.texts.some((text, i) => text !== sentenceText(done.sentences[i]!))
+  const cutting = !!done && (done.cut.length > 0 || done.fillers.length > 0)
+  const words = editable ? plan?.words : undefined
+
+  return {
+    draft,
+    editable,
+    progress: job?.progress ?? null,
+    start,
+    stop,
+    stale,
+    /** Silinecek bir düzeltme ya da seçim var. */
+    changed: edited || cutting,
+    /** Eski düzeltmeler bu kesite uygulanamaz; sessizce atılmadan gönderilmez. */
+    blocked: stale && ((editable && edited) || cutting),
+    visible,
+    fillers,
+    words,
+    drop: plan?.drop.length ? plan.drop : undefined,
+    removed: plan?.removed ?? 0,
+    allCut: plan?.all ?? false,
+    /** Bütün cümleler boşaltılmış: sözcüksüz istek yazıyı motora yeniden çıkartır. */
+    emptied: !!words && !words.length && visible.some((i) => !done!.cut.includes(i)),
+    edit: (at: number, text: string) => patch((d) => ({ texts: d.texts.map((old, i) => (i === at ? text : old)) })),
+    toggleCut: (at: number) => patch((d) => ({ cut: toggle(d.cut, at) })),
+    list: () => patch(() => ({ listed: true })),
+    toggleFiller: (word: CaptionWord) => patch((d) => ({ fillers: toggle(d.fillers, word) })),
+    allFillers: () => patch((d) => ({ fillers: [...new Set([...d.fillers, ...fillers])] }))
+  }
 }
 
 export function CaptionReview({ state }: { state: ReturnType<typeof useCaptionDraft> }) {
   const t = useT()
   const lang = useLang()
   const e = t.edit
-  const { draft, progress, start, stop, edit } = state
+  const { draft, editable, progress, start, stop, stale } = state
+  const root = useRef<HTMLDivElement>(null)
+  const shown = useRef(draft.status)
+
+  // Odaktaki düğme aşama değişince kalkar: odak gövdeye düşmesin, panelde kalsın.
+  useEffect(() => {
+    if (shown.current === draft.status) return
+    shown.current = draft.status
+    if (!document.activeElement || document.activeElement === document.body) root.current?.querySelector<HTMLElement>('input, button')?.focus()
+  }, [draft.status])
+
+  const readLabel = editable ? e.review : e.cutRead
 
   return (
-    <div className="edit-review">
+    <div className="edit-review" ref={root}>
       {(draft.status === 'idle' || draft.status === 'error') && (
-        <button type="button" className="button is-small" onClick={() => void start()}>{e.review}</button>
+        <button type="button" className="button is-small" onClick={() => void start()}>{readLabel}</button>
       )}
       {draft.status === 'error' && <p className="hint" role="alert">{e.reviewFailed}</p>}
       {draft.status === 'reading' && (
@@ -95,17 +162,53 @@ export function CaptionReview({ state }: { state: ReturnType<typeof useCaptionDr
           <button type="button" className="button is-small" onClick={stop}>{e.reviewCancel}</button>
         </div>
       )}
-      {draft.status === 'done' && (
+      {draft.status === 'done' && stale && (
         <>
-          <p className="hint" role="status">{draft.sentences.length ? e.reviewNote : e.reviewNone}</p>
-          {draft.sentences.length > 0 && state.words?.length === 0 && <p className="hint" role="alert">{e.reviewEmpty}</p>}
+          {state.changed && <p className="hint" role="alert">{e.stale}</p>}
+          <button type="button" className="button is-small" onClick={() => void start()}>{state.changed ? e.reread : readLabel}</button>
+        </>
+      )}
+      {draft.status === 'done' && !stale && (
+        <>
+          <p className="hint" role="status">{!state.visible.length ? e.reviewNone : editable ? e.reviewNote : e.cutNote}</p>
+          {state.emptied && <p className="hint" role="alert">{e.reviewEmpty}</p>}
+          {state.visible.length > 0 && (
+            <>
+              <button type="button" className="button is-small" aria-expanded={draft.listed} onClick={state.list}>{e.fillers}</button>
+              {draft.listed && !state.fillers.length && <p className="hint" role="status">{e.fillersNone}</p>}
+              {draft.listed && state.fillers.length > 0 && (
+                <fieldset className="edit-fillers">
+                  <legend>{e.fillersPick}</legend>
+                  {state.fillers.map((word) => (
+                    <label key={word.start} className="check">
+                      <input type="checkbox" checked={draft.fillers.includes(word)} onChange={() => state.toggleFiller(word)} />
+                      <span dir="auto">{word.text} ({formatDuration(word.start)})</span>
+                    </label>
+                  ))}
+                  <button type="button" className="text-button" onClick={state.allFillers}>{e.fillersAll}</button>
+                </fieldset>
+              )}
+            </>
+          )}
           <ol className="edit-sentences">
-            {draft.sentences.map((sentence, i) => (
-              <li key={i}>
-                <span aria-hidden>{formatDuration(sentence[0]!.start)}</span>
-                <input className="input" type="text" dir="auto" value={draft.texts[i] ?? ''} aria-label={e.sentence(formatDuration(sentence[0]!.start))} onChange={(event) => edit(i, event.target.value)} />
-              </li>
-            ))}
+            {state.visible.map((i) => {
+              const time = formatDuration(draft.sentences[i]![0]!.start)
+              const cut = draft.cut.includes(i)
+              return (
+                <li key={i} data-cut={cut || undefined}>
+                  <span aria-hidden>{time}</span>
+                  {editable ? (
+                    <input className="input" type="text" dir="auto" value={draft.texts[i] ?? ''} aria-label={e.sentence(time)} onChange={(event) => state.edit(i, event.target.value)} />
+                  ) : (
+                    <p dir="auto">{draft.texts[i]}</p>
+                  )}
+                  <label className="check">
+                    <input type="checkbox" checked={cut} aria-label={`${e.cut}: ${time}`} onChange={() => state.toggleCut(i)} />
+                    <span>{e.cut}</span>
+                  </label>
+                </li>
+              )
+            })}
           </ol>
         </>
       )}

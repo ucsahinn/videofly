@@ -11,6 +11,7 @@ import { useStore } from '../../store/store'
 import { Select } from '../../components/controls'
 import { Failed } from './Failed'
 import { Fold } from './Fold'
+import { Outliers } from './Outliers'
 
 export function Niche() {
   const t = useT()
@@ -103,6 +104,7 @@ export function Niche() {
             ) : (
               <p className="hint">{result.channels.length ? t.research.noSmall : n.none}</p>
             )}
+            <Outliers niche={result} channels={channels} />
           </>
         )}
       </Fold>

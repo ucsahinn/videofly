@@ -116,7 +116,7 @@ export const en: Dict = {
   },
   list: {
     afterQueue: 'When finished', afterQueues: { none: 'Do nothing', sleep: 'Put the computer to sleep', shutdown: 'Shut down the computer' },
-    afterWaiting: { sleep: 'The computer will sleep when downloads finish.', shutdown: 'The computer will shut down when downloads finish.' },
+    afterWaiting: { sleep: 'The computer will sleep when the work is done.', shutdown: 'The computer will shut down when the work is done.' },
     countdown: { sleep: (n: number) => `The computer will sleep in ${n} seconds.`, shutdown: (n: number) => `The computer will shut down in ${n} seconds.` },
     countdownCancel: 'Cancel', afterFailed: 'Could not set this. Try again.',
     label: 'Downloads', count: (n, kind = 'video') => counted(n, kind), running: (n, kind = 'video') => `${counted(n, kind)} downloading`,
@@ -205,7 +205,7 @@ export const en: Dict = {
   settings: {
     fileName: 'File name', fileNames: { title: 'Title', channel: 'Channel and title', date: 'Date and title', 'date-channel': 'Date, channel and title' },
     nameExample: (name: string) => `Example: ${name}`, sampleTitle: 'Cabin in the woods', sampleChannel: 'Hill House',
-    history: 'Keep download history', historyHint: 'You are told about a link you downloaded before, even after removing it from the list.',
+    history: 'Keep download history', historyHint: 'You are told about a link you downloaded before, even after removing it from the list. If you turn this off, old entries are kept until you clear the history.',
     historyClear: 'Clear history', historyClearTitle: 'Clear the history?', historyClearBody: 'The record of downloaded links is deleted. Your files are not deleted.',
     historyCleared: (n: number) => `${n} entries deleted`,
     mkv: 'Save as MKV', mkvHint: 'Writes the video to an MKV file instead of MP4.',
@@ -271,7 +271,7 @@ export const en: Dict = {
     installing: 'The update is starting. Videofly will close shortly and reopen by itself within half a minute.',
     installFailed: 'The update could not start. Close and reopen Videofly, then try again.',
     auto: 'Update Videofly automatically', autoHint: 'New versions download in the background and you are asked before installing. When off, you are asked before downloading too.',
-    settingsMark: 'Settings, update ready'
+    offer: 'Update', openOffer: (v: string) => `Videofly ${v} is out, update`
   },
   diagnose: {
     intro: 'If something is not working, start here.',
@@ -293,6 +293,49 @@ export const en: Dict = {
     update: { ok: 'Videofly is up to date', warn: 'A new Videofly version is available', fail: 'Could not check for updates', next: 'See the Updates section.' }
   },
   research: {
+    rankRemove: { title: 'Stop tracking?', body: (title: string) => `The rank history collected for ${title} is deleted.` },
+    tiktokHint: 'A TikTok account link works too.',
+    tiktok: {
+      explain: 'The views of a video are divided by the median views of the same account’s videos closest to it in date (up to 10 on each side). With fewer than 5 neighbours no number is given. This is Videofly’s own estimate, not a TikTok score.',
+      engagement: 'Engagement is likes, comments, shares and saves together, divided by views. If one of them is unknown it is not calculated.',
+      medians: 'Median per video', likes: (n: string) => `${n} likes`, comments: (n: string) => `${n} comments`, shares: (n: string) => `${n} shares`,
+      saves: (n: string) => `${n} saves`, rate: (p: string) => `${p} engagement`,
+      sounds: 'Most used sounds', hashtags: 'Most used hashtags', none: 'Nothing is repeated in more than one video.',
+      used: (count: number) => `in ${count} videos`, median: (v: string) => `median ${v} views`, fromTitles: 'Hashtags are read from the video titles.',
+      headers: ['Title', 'Link', 'Views', 'Likes', 'Comments', 'Shares', 'Saves', 'Published', 'Length (s)', 'Sound']
+    },
+    outliers: {
+      go: 'Find breakout videos', cost: (n: number) => `Reads the latest videos of the first ${n} channels in the list: one request per channel, ${n} requests in total.`,
+      title: 'Breakout videos', note: 'Videos watched at least 2 times their own channel’s median. Only the latest videos of these channels are covered.',
+      loading: (n: number) => `Reading ${n} channels…`, cancel: 'Cancel', partial: 'Some channels could not be read or YouTube stopped, so the result may be incomplete.',
+      none: 'None of the latest videos of these channels is above 2 times.', noMatch: 'No video matches these filters.', clear: 'Clear filters',
+      view: 'View', list: 'List', wall: 'Cover wall',
+      min: 'Minimum multiple', minOption: (n: number) => `At least ${n} times`,
+      rate: 'Uploads per week', anyRate: 'Any frequency', rateOption: (n: number) => `At most ${n} uploads a week`,
+      headers: ['Title', 'Link', 'Channel', 'Channel link', 'Views', 'Multiple (estimate)', 'Uploads per week', 'Published']
+    },
+    sponsors: {
+      title: 'Sponsors and tags', go: (n: number) => `Read ${n} video descriptions`, cost: (n: number) => `One request per video, ${n} requests in total.`,
+      loading: (n: number) => `Reading ${n} videos…`, cancel: 'Cancel',
+      basis: (n: number) => `Covers only the ${n} videos read. Sponsorships not stated in the description are not seen.`,
+      partial: 'Some videos could not be read, so the result may be incomplete.',
+      marked: (n: number, total: number) => `${n} of ${total} videos have a sponsor or ad line or a discount code.`,
+      brands: 'Addresses in those videos', codes: 'Discount codes', lines: 'Sponsor and ad lines', tags: 'Shared tags', hashtags: 'Shared hashtags',
+      none: 'Nothing is repeated in more than one video.', count: (n: number) => `in ${n} videos`, copy: 'Copy', copied: 'Summary copied'
+    },
+    followerHistory: {
+      title: 'Follower history', chart: 'Follower count over time', one: 'Follower history needs measurements from at least two days.',
+      flat: (n: string) => `Stayed at ${n} followers across the measurements.`, change: (from: string, to: string) => `From ${from} to ${to} followers.`,
+      rounds: 'YouTube rounds follower counts, so small changes do not show.'
+    },
+    rivals: {
+      period: 'Period', periods: { '7d': 'Last 7 days', '1m': 'Last month', '3m': 'Last 3 months', '12m': 'Last 12 months', '5y': 'Last 5 years' },
+      rising: 'Rising searches', title: 'Compare terms', field: 'Other terms, separated by commas (up to 4)', go: 'Compare',
+      need: 'Type at least one more term to compare.', chart: (terms: string) => `Relative interest over time: ${terms}`,
+      line: (term: string, mean: number, peak: number, last: number) => `${term}: period average ${mean}, highest ${peak}, latest ${last}.`,
+      top: (term: string) => `Highest period average: ${term}.`,
+      scale: 'Values are relative to each other: the highest point in the comparison is 100.'
+    },
     track: {
       title: 'Rank tracking', daily: 'Check every day', dailyNote: 'Checked once a day while the app is open. At most 5 videos are tracked.',
       full: 'At most 5 videos can be checked daily. Turn one off and try again.', remove: 'Stop tracking', history: 'Rank history',
@@ -371,7 +414,7 @@ export const en: Dict = {
     momentsQueued: (n: number) => `Clips added to downloads: ${n}`,
     save: 'Save', saved: 'Saved', ideas: 'Saved ideas', note: 'Note', removeIdea: 'Remove',
     noteSaved: 'Note saved.', ideaLimit: 'You can save up to 500 videos. Remove one and try again.', showAll: (n: number) => `Show all (${n})`, showLess: 'Show fewer',
-    unsupported: { what: 'This link cannot be researched.', next: 'Paste a YouTube channel or video link, or type a word.' },
+    unsupported: { what: 'This link cannot be researched.', next: 'Paste a YouTube channel or video link or a TikTok account link, or type a word.' },
     noteFailed: 'The note was not saved. Your text is kept; return to the field to try again.',
     removeIdeaTitle: 'Remove this idea?', removeIdeaBody: (title: string) => `${title} and your note are deleted.`,
     ideaHeaders: ['Title', 'Link', 'Channel', 'Views', 'Multiple (estimate)', 'Published', 'Note'],
@@ -479,8 +522,9 @@ export const en: Dict = {
     likesPerThousand: (n: string) => `${n} likes per 1,000 views.`,
     commentsPerThousand: (n: string) => `${n} comments per 1,000 views.`,
     preflight: {
-      title: 'Before you upload', note: 'Paste the title, description and tags; they are checked with fixed rules. Nothing is stored or sent.',
+      title: 'Before you upload', note: 'Paste the title, description and tags; they are checked with fixed rules. Text is not stored unless you save it as a template; nothing is sent.',
       field: 'Title', description: 'Description', tags: 'Tags (separate with commas)', over: 'May be cut off in lists',
+      empty: 'Notes appear here as you type a title, description or tags.',
       count: (n: number) => `Notes below: ${n}.`,
       longTitle: { fact: (length: number, head: string) => `The title is ${length} characters. Its first 60: “${head}”.`, action: 'Put the main point in that part.' },
       overLimit: { fact: (length: number) => `The title is ${length} characters; YouTube accepts at most 100.`, action: 'Bring the title under 100 characters.' },
@@ -488,14 +532,56 @@ export const en: Dict = {
       chapters: { fact: 'The chapters in the description do not follow the YouTube format.' },
       links: { fact: (n: number) => `Links in the description: ${n}.`, action: 'Put the most important one first and check that each one opens.' },
       longTags: { fact: (n: number) => `The tags total ${n} characters; the limit is 500.`, action: 'Remove the least relevant tags.' },
-      repeatedTags: { fact: (tags: string) => `Repeated tags: ${tags}.`, action: 'Keep each tag once.' }
+      repeatedTags: { fact: (tags: string) => `Repeated tags: ${tags}.`, action: 'Keep each tag once.' },
+      keyword: {
+        field: 'Target keyword (optional)', note: 'Plain matching: common endings and Turkish letters are tolerated, synonyms are not looked for.',
+        results: {
+          title: { together: 'The keyword is in the title.', apart: 'The keyword’s words are in the title but not next to each other.', none: 'The keyword is not in the title.' },
+          intro: { together: 'The keyword is in the first two lines of the description.', apart: 'The keyword’s words are in the first two lines of the description but not next to each other.', none: 'The keyword is not in the description.' },
+          tags: { together: 'The keyword is in the tags.', apart: 'The keyword’s words are in the tags but not together in one tag.', none: 'The keyword is not in the tags.' }
+        },
+        later: 'The keyword is in the description but not in its first two lines (200 characters at most).'
+      },
+      hashtags: {
+        list: (n: number) => `Hashtags in the draft (${n}):`,
+        tooMany: { fact: (n: number, max: number) => `There are ${n} hashtags; above ${max}, YouTube ignores all of them.`, action: 'Use fewer hashtags.' },
+        repeated: { fact: (tags: string) => `Repeated hashtags: ${tags}.`, action: 'Write each one once.' }
+      },
+      script: {
+        title: 'Script', field: 'Text', wpm: 'Words per minute',
+        assumption: (n: number) => `${n} words is an assumption; enter your own speaking speed. This text is not stored.`,
+        badWpm: (min: number, max: number) => `Enter a number from ${min} to ${max} to get a time.`,
+        result: (count: number, time: string) => `Words: ${count}. Estimated speaking time: ${time}.`
+      },
+      templates: {
+        kinds: { description: 'Description', tags: 'Tag' },
+        title: (kind: string, n: number) => `${kind} templates (${n})`,
+        name: (kind: string) => `${kind} template name`, save: 'Save the text in the field', none: 'No saved templates.',
+        insert: 'Insert', copy: 'Copy', remove: 'Delete',
+        insertNamed: (name: string) => `Insert: ${name}`, copyNamed: (name: string) => `Copy: ${name}`, deleteNamed: (name: string) => `Delete: ${name}`,
+        saved: (name: string) => `Saved “${name}”.`, inserted: (name: string) => `Added “${name}” to the end of the field.`, copied: 'Template copied',
+        deleted: (name: string) => `Deleted “${name}”.`, undo: (name: string) => `Undo deleting “${name}”`, restored: (name: string) => `Restored “${name}”.`,
+        damaged: 'Some templates could not be read. They are removed at the next save.',
+        problems: {
+          name: () => 'Give the template a name.', text: () => 'First write the text to save in the field above.', exists: () => 'A template with this name exists; choose another name.',
+          full: (max: number) => `At most ${max} templates are kept; delete one first.`, store: () => 'Templates could not be saved to or read from this computer.',
+          long: () => 'Adding this template exceeds the field limit; shorten the text first.'
+        }
+      }
     },
     trial: {
       title: 'Title and thumbnail trial', field: 'Title', cover: 'Thumbnail image (PNG, JPEG or WebP)',
       badFile: 'This file could not be opened. Choose a PNG, JPEG or WebP image smaller than 20 MB.',
-      local: 'The image is only opened in this window and is not uploaded. The look is close to YouTube, not exact.',
+      local: 'The image is only opened in this window and is not uploaded. The large, phone, suggested and TV layouts only approximate YouTube.',
       chars: (n: number) => `${n} characters`, tooLong: 'YouTube titles can be at most 100 characters.',
-      size: 'Width', sizes: { large: 'Large', small: 'Small', phone: 'Phone' }, theme: 'Preview theme', themes: { dark: 'Dark', light: 'Light' },
+      duration: 'Video length (shown on the thumbnail)', durationNote: 'Example: 12:34. Leave empty to show no length.', badDuration: 'Write the length as 12:34 or 1:02:03.',
+      variants: {
+        title: 'Variants', note: 'Videofly does not test these variants with viewers. Save the thumbnails and upload them yourself to the A/B test in YouTube Studio (Test & Compare); that test is not available for Shorts.',
+        field: (letter: string) => `Title ${letter}`, cover: (letter: string) => `Thumbnail ${letter}`, first: 'A is the title and thumbnail above.',
+        add: 'Add a variant', remove: (letter: string) => `Remove variant ${letter}`, save: (letter: string) => `Save thumbnail ${letter} at 1280 × 720`,
+        saved: (letter: string, kb: string) => `Thumbnail ${letter} saved, ${kb} KB.`, fileName: 'thumbnail-variant'
+      },
+      size: 'Layout', sizes: { large: 'Large', phone: 'Phone', rail: 'Suggested rail', tv: 'TV' }, theme: 'Preview theme', themes: { dark: 'Dark', light: 'Light' },
       cut: 'Not visible:', fits: 'The whole title is visible.', preview: 'List preview', mine: 'Your video',
       shuffle: 'Shuffle', reveal: 'Show where it is', shuffled: 'Rows shuffled. Look for your video in the list.', yourChannel: 'Your channel',
       noNeighbours: 'There are no videos to put next to it. Research a channel or words and their videos appear here.'
@@ -506,6 +592,8 @@ export const en: Dict = {
     line: (n: number) => `Text, line ${n}`, position: 'Text position',
     positions: ['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'],
     size: 'Text size', colour: 'Colour', colours: { white: 'White', black: 'Black', yellow: 'Yellow' }, style: 'Text style', styles: { outline: 'Outline', band: 'Solid band' },
+    layer: { title: 'Logo or image layer', file: 'Image (PNG, JPEG or WebP)', remove: 'Remove the layer', size: 'Image size', x: 'Horizontal place', y: 'Vertical place', keys: 'With the preview focused, arrow keys move the image; hold Shift for bigger steps.' },
+    keep: { save: 'Save this style', apply: 'Apply saved style', note: 'Style: text size, place, colour and the image’s place. Kept on this computer only.', saved: 'Style saved.', applied: 'Saved style applied.', none: 'There is no saved style, or it could not be read.', failed: 'The style could not be saved or read.' },
     mirror: 'Mirror the picture', save: 'Save as JPEG', tryIt: 'Try in a list', fileName: 'cover', loading: 'Getting the frame…',
     note: '1280 × 720, under 2 MB.', saved: (kb: string) => `Saved, file size ${kb} KB.`,
     problems: { frame: 'The frame could not be read. Pick another moment or load an image.', file: 'This file could not be opened. Choose an image under 20 MB.', save: 'The cover could not be saved. Try again.' }
@@ -515,11 +603,16 @@ export const en: Dict = {
     captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
     captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },
     gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} seconds`,
-    advanced: 'Text and silence settings', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
+    sections: { range: 'Range and chapters', captions: 'Captions', sound: 'Sound' }, blurNote: 'Approximate view.', framePlain: 'A frame from the video', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
     review: 'Review the text', reviewing: 'Reading the speech…', reviewFailed: 'Could not get the text. Try again.', reviewCancel: 'Stop reading',
     reviewNote: 'Correct the words heard wrong. A sentence you leave empty is not written.', sentence: (time: string) => `Sentence at ${time}`,
     reviewEmpty: 'Every sentence is empty. Write at least one or turn subtitles off.',
     reviewNone: 'No speech found.',
+    cut: 'Cut from the video too', cutRead: 'Read the speech to cut sentences', cutNote: 'The sentences you mark are cut from the video.',
+    removed: (n: string) => `${n} ${n === '1' ? 'second' : 'seconds'} will be cut.`, cutAll: 'You cannot cut everything. Keep at least one sentence.',
+    fillers: 'Find filler sounds', fillersNone: 'No filler sounds found.', fillersPick: 'Choose the filler sounds to cut', fillersAll: 'Select all',
+    stale: 'The new clip goes beyond the part that was read. Reading the speech again discards your corrections and choices.',
+    reread: 'Discard corrections and read again', staleBlock: 'The corrections do not belong to this clip. Read again or restore the clip.',
     title: 'Edit', loading: 'Checking the file…', start: 'Create file', keeps: 'The original file stays; a new file is made.',
     nothing: 'Choose at least one change.', gifLength: (s: number) => `A GIF can be ${s} seconds at most; shorten the clip.`,
     output: 'Output', outputs: { mp4: 'MP4 video', mp3: 'MP3, audio only', gif: 'GIF, silent and short' },

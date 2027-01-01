@@ -1,6 +1,6 @@
 /** Başlangıç sayfası, fikirler, takip süzgeci ve yerel model için DOM'suz yardımcılar. */
 import { medianViews, recentUploads } from '@shared/insights'
-import type { Idea, ResearchVideo, SubscriptionFilter, VideoResearch, WatchedChannel } from '@shared/types'
+import type { Idea, NicheOutliers, ResearchVideo, SubscriptionFilter, VideoResearch, WatchedChannel } from '@shared/types'
 import type { Lang } from './format'
 import { csvText } from './research'
 
@@ -159,4 +159,28 @@ export function filterVideos(videos: ResearchVideo[], filter: ResultFilter, now:
     if (seconds === undefined) return false
     return filter.length === 'short' ? seconds < 240 : filter.length === 'long' ? seconds > 1200 : seconds >= 240 && seconds <= 1200
   })
+}
+
+/** Seyrek yükleyen kanalda patlayan video. Haftalık sayısı bilinmeyen kanal, sınır seçiliyse dışarıda kalır. */
+export function filterOutliers(data: NicheOutliers, min: number, maxPerWeek: number | undefined): ResearchVideo[] {
+  const perWeek = new Map(data.channels.map((c) => [c.url, c.perWeek]))
+  return data.videos.filter((v) => {
+    if ((v.multiple ?? 0) < min) return false
+    if (maxPerWeek === undefined) return true
+    const rate = perWeek.get(v.channelUrl ?? '')
+    return rate !== undefined && rate <= maxPerWeek
+  })
+}
+
+export function outliersCsv(data: NicheOutliers, videos: ResearchVideo[], headers: string[], lang: Lang): string {
+  const channels = new Map(data.channels.map((c) => [c.url, c]))
+  const decimal = (value: number | undefined) => (value === undefined ? '' : lang === 'tr' ? value.toFixed(2).replace('.', ',') : value.toFixed(2))
+  return csvText(headers, videos.map((v) => {
+    const channel = channels.get(v.channelUrl ?? '')
+    return [
+      v.title, v.url, channel?.title ?? v.author ?? '', v.channelUrl ?? '',
+      v.views === undefined ? '' : String(v.views), decimal(v.multiple), decimal(channel?.perWeek),
+      v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10)
+    ]
+  }), lang)
 }

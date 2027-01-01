@@ -12,6 +12,7 @@ import { formatAgo } from '../../lib/format'
 import { compact } from '../../lib/research'
 import { checkWatched, runResearch, unwatchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
+import { Followers } from './Followers'
 import { Explain, VideoRow } from './parts'
 import { Niche } from './Niche'
 import { Preflight } from './Preflight'
@@ -25,6 +26,7 @@ export function Home() {
   useEffect(recoverFocus, [watched, ideas])
   return (
     <>
+      <p className="hint">{t.research.tiktokHint}</p>
       <Breakouts watched={watched} />
       <Niche />
       <Preflight />
@@ -141,6 +143,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
           <p key={cover.key} className="watch-change">{t.research.coverChanged(cover.title, formatAgo(cover.at, lang))}</p>
         ))}
         {channel.error && <p data-tone="error">{errorText(t, channel.error.code, 'youtube').what} {t.subs.retryNext}</p>}
+        <Followers channel={channel} />
         <p className="watch-checked">
           {channel.checking ? t.subs.checking : channel.checkedAt ? t.subs.checked(formatAgo(channel.checkedAt, lang)) : t.subs.never}
         </p>

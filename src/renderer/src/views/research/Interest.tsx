@@ -1,77 +1,168 @@
-import { useState } from 'react'
-import type { ErrorCode, KeywordInterest } from '@shared/types'
+import { useState, type FormEvent } from 'react'
+import type { ErrorCode, InterestPeriod, KeywordInterest } from '@shared/types'
 import { api } from '../../api'
+import { Select } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
-import { interestDirection } from '../../lib/analysis'
+import { compareSummary, compareTerms, interestDirection } from '../../lib/analysis'
 import { recoverFocus } from '../../lib/focus'
 import { runResearch } from '../../store/research'
+import { CompareChart } from './CompareChart'
 import { Failed } from './Failed'
 import { Fold } from './Fold'
 import { LineChart } from './LineChart'
 
-type Reply = { status: 'loading' } | { status: 'done'; value: KeywordInterest | null } | { status: 'error'; code: ErrorCode }
+type Reply<T> = { status: 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
+type Comparison = { terms: string[]; points: { at: number; values: number[] }[] | null }
+
+const PERIODS: InterestPeriod[] = ['7d', '1m', '3m', '12m', '5y']
+
+/** Yanıtlar anahtarıyla tutulur: dönem ya da bölge değişince geri dönülen yer yeniden istenmez. */
+function useReplies<T>() {
+  const [replies, setReplies] = useState<Record<string, Reply<T>>>({})
+  const load = async (key: string, request: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: ErrorCode } }>) => {
+    const put = (next: Reply<T>) => setReplies((old) => ({ ...old, [key]: next }))
+    put({ status: 'loading' })
+    recoverFocus()
+    const result = await request().catch(() => ({ ok: false as const, error: { code: 'unknown' as const } }))
+    put(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    recoverFocus()
+  }
+  return [replies, load] as const
+}
 
 export function Interest({ term }: { term: string }) {
   const t = useT()
   const lang = useLang()
   const w = t.research.interest
+  const r = t.research.rivals
   const [geo, setGeo] = useState<'' | 'TR'>(lang === 'tr' ? 'TR' : '')
-  const [replies, setReplies] = useState<Record<string, Reply>>({})
-  const reply = replies[geo]
-
-  const load = async () => {
-    const put = (next: Reply) => setReplies((old) => ({ ...old, [geo]: next }))
-    put({ status: 'loading' })
-    recoverFocus()
-    const result = await api()
-      .keywordInterest(term, geo)
-      .catch(() => ({ ok: false as const, error: { code: 'unknown' as const, detail: '' } }))
-    put(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
-  }
+  const [period, setPeriod] = useState<InterestPeriod>('12m')
+  const [replies, loadOne] = useReplies<KeywordInterest | null>()
+  const key = `${geo} ${period}`
+  const reply = replies[key]
+  const load = () => void loadOne(key, () => api().keywordInterest(term, geo, period))
 
   const value = reply?.status === 'done' ? reply.value : null
-  const direction = value ? interestDirection(value.points) : undefined
-  const month = (at: number) => new Date(at).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { month: 'short', year: 'numeric' })
+  // Yön cümlesi son 4 haftayı 12 ayla karşılaştırır: kısa dönemde anlamı yoktur.
+  const direction = value && (period === '12m' || period === '5y') ? interestDirection(value.points) : undefined
+  const date = useDate(period)
+  const rising = value?.rising ?? []
+  const related = (value?.related ?? []).filter((item) => !rising.includes(item))
+  const words = (heading: string, items: string[]) =>
+    items.length > 0 && (
+      <>
+        <h4>{heading}</h4>
+        <ul className="words">
+          {items.map((item) => (
+            <li key={item}>
+              <button type="button" className="link" onClick={() => void runResearch(item, true)}>{item}</button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
 
   return (
     <Fold title={w.title}>
       <p className="hint">{w.note}</p>
-      <fieldset className="filters">
-        <legend className="sr-only">{w.region}</legend>
-        {([['', w.world], ['TR', w.turkey]] as const).map(([id, name]) => (
-          <label key={id} className="check">
-            <input type="radio" name="interest-geo" checked={geo === id} onChange={() => setGeo(id)} />
-            <span>{name}</span>
-          </label>
-        ))}
-      </fieldset>
-      {!reply && <button type="button" className="button is-small" onClick={() => void load()}>{w.show}</button>}
+      <div className="research-filters">
+        <fieldset className="filters">
+          <legend className="sr-only">{w.region}</legend>
+          {([['', w.world], ['TR', w.turkey]] as const).map(([id, name]) => (
+            <label key={id} className="check">
+              <input type="radio" name="interest-geo" checked={geo === id} onChange={() => setGeo(id)} />
+              <span>{name}</span>
+            </label>
+          ))}
+        </fieldset>
+        <Select<InterestPeriod> label={r.period} value={period} onChange={setPeriod} options={PERIODS.map((id) => ({ value: id, label: r.periods[id] }))} />
+      </div>
+      {!reply && <button type="button" className="button is-small" onClick={load}>{w.show}</button>}
       {reply?.status === 'loading' && <p className="hint" role="status">{w.loading}</p>}
-      {reply?.status === 'error' && <Failed code={reply.code} retry={() => void load()} />}
+      {reply?.status === 'error' && <Failed code={reply.code} retry={load} />}
       {reply?.status === 'done' && !value?.points.length && (
         <div className="research-failure">
           <p role="status">{w.none}</p>
-          <button type="button" className="button is-small" onClick={() => void load()}>{t.update.retry}</button>
+          <button type="button" className="button is-small" onClick={load}>{t.update.retry}</button>
         </div>
       )}
       {!!value?.points.length && (
         <>
           {direction && <p role="status">{w.directions[direction]}</p>}
-          <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={month(value.points[0]!.at)} to={month(value.points.at(-1)!.at)} />
-          {value.related.length > 0 && (
-            <>
-              <h4>{w.related}</h4>
-              <ul className="words">
-                {value.related.map((related) => (
-                  <li key={related}>
-                    <button type="button" className="link" onClick={() => void runResearch(related, true)}>{related}</button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={date(value.points[0]!.at)} to={date(value.points.at(-1)!.at)} />
+          {words(r.rising, rising)}
+          {words(w.related, related)}
         </>
       )}
+      <Rivals term={term} geo={geo} period={period} />
     </Fold>
+  )
+}
+
+function useDate(period: InterestPeriod) {
+  const lang = useLang()
+  const short = period === '7d' || period === '1m' || period === '3m'
+  return (at: number) =>
+    new Date(at).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', short ? { day: 'numeric', month: 'short' } : { month: 'short', year: 'numeric' })
+}
+
+function Rivals({ term, geo, period }: { term: string; geo: string; period: InterestPeriod }) {
+  const t = useT()
+  const r = t.research.rivals
+  const [field, setField] = useState('')
+  const [asked, setAsked] = useState<string[]>([])
+  const [short, setShort] = useState(false)
+  const [replies, load] = useReplies<Comparison>()
+  const date = useDate(period)
+  const key = `${geo} ${period} ${asked.join('\n')}`
+  const reply = asked.length ? replies[key] : undefined
+
+  const run = (terms: string[]) =>
+    void load(`${geo} ${period} ${terms.join('\n')}`, async () => {
+      const result = await api().compareInterest(terms, geo, period)
+      return result.ok ? { ok: true, value: { terms, points: result.value } } : result
+    })
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const terms = compareTerms(term, field)
+    setShort(terms.length < 2)
+    if (terms.length < 2 || reply?.status === 'loading') return
+    setAsked(terms)
+    run(terms)
+  }
+
+  const done = reply?.status === 'done' ? reply.value : undefined
+  const summary = done?.points ? compareSummary(done.points, done.terms) : []
+
+  return (
+    <div className="rivals">
+      <h4>{r.title}</h4>
+      <form className="inline-form" onSubmit={submit}>
+        <input className="input" type="text" maxLength={420} value={field} aria-label={r.field} placeholder={r.field} autoComplete="off" onChange={(e) => { setField(e.target.value); setShort(false) }} />
+        <button type="submit" className="button" aria-disabled={reply?.status === 'loading' || undefined}>{r.go}</button>
+      </form>
+      {short && <p className="hint" role="alert">{r.need}</p>}
+      {asked.length > 0 && !reply && <button type="button" className="button is-small" onClick={() => run(asked)}>{r.go}</button>}
+      {reply?.status === 'loading' && <p className="hint" role="status">{t.research.interest.loading}</p>}
+      {reply?.status === 'error' && <Failed code={reply.code} retry={() => run(asked)} />}
+      {done && !done.points?.length && (
+        <div className="research-failure">
+          <p role="status">{t.research.interest.none}</p>
+          <button type="button" className="button is-small" onClick={() => run(asked)}>{t.update.retry}</button>
+        </div>
+      )}
+      {done?.points && done.points.length > 1 && (
+        <>
+          <CompareChart series={done.points} terms={done.terms} label={r.chart(done.terms.join(', '))} from={date(done.points[0]!.at)} to={date(done.points.at(-1)!.at)} />
+          <p role="status">{r.top(summary[0]!.term)}</p>
+          <ul className="traces">
+            {summary.map((row) => (
+              <li key={row.term} dir="auto">{r.line(row.term, row.mean, row.peak, row.last)}</li>
+            ))}
+          </ul>
+          <p className="hint">{r.scale}</p>
+        </>
+      )}
+    </div>
   )
 }

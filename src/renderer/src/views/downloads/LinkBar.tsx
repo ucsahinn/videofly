@@ -71,7 +71,8 @@ export function LinkBar() {
       const found = links.length ? links : await clipboardLinks()
       if (!found.length) return
       const result = await add({ text: found.join('\n') })
-      if ((result.added.length || result.duplicates.length) && useStore.getState().field === value) {
+      // Daha önce inmiş bağlantıyı bildirim taşır ("Yine de indir"); alanda kalmaz.
+      if ((result.added.length || result.duplicates.length || result.seen?.length) && useStore.getState().field === value) {
         useStore.setState({ field: '' })
       }
     } finally {

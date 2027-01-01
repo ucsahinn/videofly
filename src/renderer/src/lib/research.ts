@@ -71,6 +71,15 @@ export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): s
   return csvText(headers, rows, lang)
 }
 
+export function postCsv(videos: ResearchVideo[], headers: string[], lang: Lang): string {
+  const count = (value: number | undefined) => (value === undefined ? '' : String(value))
+  return csvText(headers, videos.map((v) => [
+    v.title, v.url, count(v.views), count(v.likes), count(v.comments), count(v.shares), count(v.saves),
+    v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10),
+    v.duration === undefined ? '' : String(Math.round(v.duration)), v.sound ?? ''
+  ]), lang)
+}
+
 export const fileName = (title: string, extension = 'csv'): string =>
   `${title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'videofly'}.${extension}`
 

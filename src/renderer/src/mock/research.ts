@@ -1,10 +1,12 @@
 /** Araştır ve Düzenle için sahte veri. Sahneler: ?scene=empty, ?scene=error, ?scene=slow; metinde "hata", "yok", "yavas". */
 import { videoIdOf } from '../lib/discover'
-import { medianViews, withMultiples } from '@shared/insights'
+import { fold, medianViews, withMultiples } from '@shared/insights'
 import type { RankTrack, AppEvent, EditJob, Idea, Research, ResearchVideo, Result, VideoflyApi, WatchedChannel } from '@shared/types'
 import { still } from './thumbs'
 
 const HOUR = 3_600_000
+/** 52 nokta dönemi doldursun diye iki nokta arası saat. */
+const STEP = { '7d': 3.25, '1m': 14, '3m': 42, '12m': 168, '5y': 840 }
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const ok = <T>(value: T): Result<T> => ({ ok: true, value })
 const fail = (code: 'network' | 'unknown' | 'unsupported', detail = 'mock'): Result<never> => ({ ok: false, error: { code, detail } })
@@ -36,6 +38,17 @@ function videos(count: number, short = false): ResearchVideo[] {
 const channel = (): Research => {
   const list = videos(36)
   return { type: 'channel', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', videos: list, shorts: videos(12, true), medianViews: medianViews(list) }
+}
+
+const tiktok = (url: string): Research => {
+  const sounds = ['original sound - kuzey', 'Sakin Orman', 'Ateş Sesi']
+  const list = withMultiples(videos(18).map((v, i) => ({
+    ...v, id: `7${300000000000 + i}`, url: `${url.replace(/\/+$/, '')}/video/7${300000000000 + i}`, multiple: undefined, exact: true, duration: 15 + ((i * 11) % 80),
+    title: `${v.title} #kulübe ${i % 2 ? '#kamp' : '#doğa'}${i % 5 ? '' : ' #keşfet'}`,
+    likes: Math.round(v.views! * 0.08), comments: Math.round(v.views! * 0.004), shares: Math.round(v.views! * 0.006),
+    saves: i === 4 ? undefined : Math.round(v.views! * 0.012), sound: sounds[i % 3]
+  })))
+  return { type: 'channel', site: 'tiktok', url, title: 'Kuzey Atölyesi', videos: list, shorts: [], medianViews: medianViews(list) }
 }
 
 const video = (url: string): Research => ({
@@ -76,7 +89,8 @@ export function seedWatched(name: string): WatchedChannel[] {
   if (name !== 'quiet') list[0] = { ...list[0]!, multiple: 5.2, speeding: true }
   else list.forEach((v, i) => (list[i] = { ...v, multiple: v.multiple && Math.min(v.multiple, 2) }))
   return [
-    { id: 'w1', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(1), addedAt: Date.now() - 90 * HOUR, checkedAt: Date.now() - 12 * 60000, checking: false, medianViews: medianViews(list), videos: list },
+    { id: 'w1', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(1), addedAt: Date.now() - 90 * HOUR, checkedAt: Date.now() - 12 * 60000, checking: false, medianViews: medianViews(list), videos: list,
+      followers: Array.from({ length: 14 }, (_, i) => ({ at: Date.now() - (13 - i) * 24 * HOUR, count: 228_000 + Math.floor(i / 2) * 1000 + (i > 9 ? 2000 : 0) })) },
     { id: 'w2', url: 'https://www.youtube.com/@dogadefteri', title: 'Doğa Defteri', thumb: still(3), addedAt: Date.now() - 2 * HOUR, checking: false, videos: videos(6, true).map((v) => ({ ...v, id: `d${v.id}`, url: `${v.url}d`, multiple: undefined })), error: { code: 'network', detail: 'mock' } }
   ]
 }
@@ -144,10 +158,12 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       const done = await Promise.race([wait(name === 'slow' || text.includes('yavas') ? 4000 : 600).then(() => true), stopped])
       if (!done) return fail('unknown', 'aborted')
       if (name === 'error' || text.includes('hata')) return fail('network')
-      if (/^https?:/.test(text) && !/youtu/.test(text)) return fail('unsupported')
+      const account = /^https?:\/\/(www\.)?tiktok\.com\/@[\w.]+\/?$/.test(text)
+      if (/^https?:/.test(text) && !/youtu/.test(text) && !account) return fail('unsupported')
       if (name === 'empty' || text.includes('yok')) {
-        return ok<Research>(/\/@|\/channel\//.test(text) ? { type: 'channel', url: text, title: 'Boş kanal', videos: [], shorts: [] } : { type: 'keyword', term: text, videos: [], suggestions: [] })
+        return ok<Research>(/\/@|\/channel\//.test(text) ? { type: 'channel', ...(account && { site: 'tiktok' as const }), url: text, title: 'Boş kanal', videos: [], shorts: [] } : { type: 'keyword', term: text, videos: [], suggestions: [] })
       }
+      if (account) return ok(tiktok(text))
       if (/watch\?v=|youtu\.be\/|\/shorts\//.test(text)) return ok(video(text))
       if (/\/@|\/channel\//.test(text)) return ok(channel())
       return ok(keyword(text))
@@ -225,7 +241,7 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       return ok({
         partial: channels.length > 3,
         channels: channels.slice(0, 12).map((url, i) => ({ url, title: `Kanal ${i + 1}`, medianViews: 12_000 * (i + 1), perWeek: 0.5 + i })),
-        videos: name === 'empty' ? [] : videos(12).map((v, i) => ({ ...v, multiple: 9.4 - i * 0.6 }))
+        videos: name === 'empty' ? [] : videos(12).map((v, i) => ({ ...v, multiple: 9.4 - i * 0.6, author: `Kanal ${(i % channels.slice(0, 12).length) + 1}`, channelUrl: channels[i % channels.slice(0, 12).length] }))
       })
     },
     videoDetails: async (urls) => {
@@ -236,16 +252,16 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         partial: false,
         videos: urls.slice(0, 10).map((url, i) => ({
           url, title: `Ormanda ${i + 1}. gece`, author: 'Kuzey Atölyesi', views: 40_000 * (i + 1), publishedAt: Date.now() - i * 240 * HOUR,
-          tags: ['kulübe', 'orman', ...(i % 2 ? ['kamp'] : ['ahşap'])],
-          description: i % 3 ? '#kulübe #doğa\nYeni video her pazar.' : 'Bu video Ornek Alet sponsorluğundadır: https://ornekalet.com/kuzey\n#kulübe #işbirliği'
+          tags: name === 'empty' ? [] : ['kulübe', 'orman', ...(i % 2 ? ['kamp'] : ['ahşap'])],
+          description: name === 'empty' ? '' : i % 3 ? '#kulübe #doğa\nYeni video her pazar.' : 'Bu video Ornek Alet sponsorluğundadır: https://ornekalet.com/kuzey\n#kulübe #işbirliği'
         }))
       })
     },
-    compareInterest: async (terms) => {
+    compareInterest: async (terms, _geo, period = '12m') => {
       await wait(name === 'slow' ? 4000 : 500)
       if (name === 'error') return fail('network')
       if (name === 'empty') return ok(null)
-      return ok(Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * 168 * HOUR, values: terms.map((_t, k) => Math.round(45 + 35 * Math.sin(i / 6 + k * 1.7))) })))
+      return ok(Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * STEP[period] * HOUR, values: terms.map((_t, k) => Math.round(45 + 35 * Math.sin(i / 6 + k * 1.7))) })))
     },
     expandKeyword: async (term) => {
       await wait(name === 'slow' ? 4000 : 600)
@@ -268,7 +284,7 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     updateIdea: async (id, patch) => {
       const old = ideas.find((i) => i.id === id)
       if (!old || name === 'error') return fail('unknown')
-      const idea: Idea = { ...old, stage: patch.stage === null ? undefined : patch.stage ?? old.stage, tags: patch.tags ?? old.tags }
+      const idea: Idea = { ...old, stage: patch.stage === null ? undefined : patch.stage ?? old.stage, tags: patch.tags ? patch.tags.map((tag) => tag.trim()).filter((tag, i, all) => tag && all.findIndex((other) => fold(other.trim()) === fold(tag)) === i).slice(0, 10) : old.tags }
       keep(idea)
       return ok(idea)
     },
@@ -315,14 +331,15 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         channels: name === 'empty' ? [] : channels
       })
     },
-    keywordInterest: async (term, geo) => {
+    keywordInterest: async (term, geo, period = '12m') => {
       await wait(name === 'slow' ? 4000 : 500)
       if (name === 'error') return fail('network')
       if (name === 'empty' || term.includes('yok')) return ok(null)
       return ok({
         geo,
-        points: Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * 7 * 24 * HOUR, value: Math.min(100, Math.round(30 + 12 * Math.sin(i / 5) + (i > 46 ? (i - 46) * 9 : 0) + (geo ? 6 : 0))) })),
-        related: [`${term} kışın`, `${term} turu`, `${term} maliyeti`]
+        points: Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * STEP[period] * HOUR, value: Math.min(100, Math.round(30 + 12 * Math.sin(i / 5) + (i > 46 ? (i - 46) * 9 : 0) + (geo ? 6 : 0))) })),
+        related: [`${term} kışın`, `${term} turu`, `${term} maliyeti`, `${term} 2027`],
+        rising: [`${term} 2027`, `${term} hazır paket`]
       })
     },
     // İkinci sözcük bulunamadı, dördüncüsü okunamadı.

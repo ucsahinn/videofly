@@ -111,6 +111,17 @@ export async function commitNote(id: string): Promise<boolean> {
   }
 }
 
+/** Başarısızsa eski değer durur; başarılıysa ana sürecin döndürdüğü kayıt yazılır. */
+export async function updateIdea(id: string, patch: Parameters<ReturnType<typeof api>['updateIdea']>[1]): Promise<void> {
+  try {
+    const result = await api().updateIdea(id, patch)
+    if (!result.ok) return failed(result.error.code)
+    useStore.setState((s) => ({ ideas: s.ideas.map((i) => (i.id === id ? result.value : i)) }))
+  } catch {
+    failed('unknown')
+  }
+}
+
 export function removeIdea(idea: Idea): void {
   const t = dict()
   const run = async () => {

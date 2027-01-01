@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { FilePick } from '../components/FilePick'
 import { api } from '../api'
 import { Dialog } from '../components/Dialog'
 import { useLang, useT } from '../i18n'
-import { COLOURS, COVER_H, COVER_W, drawCover, fitJpeg, readImage, START_TEXT, type Colour, type CoverText, type Position } from '../lib/cover'
+import { clamp, COLOURS, COVER_H, COVER_W, drawCover, fitJpeg, LAYER_MAX, LAYER_MIN, layerRect, parseCoverStyle, readImage, START_LAYER, START_TEXT, STYLE_KEY, type Colour, type CoverStyle, type CoverText, type LayerPlace, type Position } from '../lib/cover'
 import { formatDuration, formatNumber } from '../lib/format'
 import { COVER_TYPES } from '../lib/insights'
 import { createSequencer, fileName } from '../lib/research'
@@ -30,10 +30,22 @@ export function CoverDialog({ id }: { id?: string }) {
   const [problem, setProblem] = useState<'frame' | 'file' | 'save'>()
   const [saved, setSaved] = useState<number>()
   const [text, setText] = useState<CoverText>(START_TEXT)
+  const [logo, setLogo] = useState<HTMLImageElement>()
+  const [place, setPlace] = useState<LayerPlace>(START_LAYER)
+  const [logoBad, setLogoBad] = useState(false)
+  const [styleNote, setStyleNote] = useState<'saved' | 'applied' | 'none' | 'failed'>()
+  const [saving, setSaving] = useState(false)
+  const logoTurn = useRef(0)
+  const move = (patch: Partial<LayerPlace>) => {
+    setSaved(undefined)
+    setStyleNote(undefined)
+    setPlace((old) => ({ ...old, ...patch }))
+  }
   const canvas = useRef<HTMLCanvasElement>(null)
   const [next] = useState(createSequencer)
   const set = (patch: Partial<CoverText>) => {
     setSaved(undefined)
+    setStyleNote(undefined)
     setText((old) => ({ ...old, ...patch }))
   }
 
@@ -88,11 +100,16 @@ export function CoverDialog({ id }: { id?: string }) {
     if (!context) return
     if (!image) return context.clearRect(0, 0, COVER_W, COVER_H)
     const font = getComputedStyle(document.documentElement).getPropertyValue('--font-title').trim() || 'sans-serif'
-    const draw = () => drawCover(context, image, text, font)
+    const draw = () => {
+      drawCover(context, image, text, font)
+      if (!logo) return
+      const at = layerRect(logo.width, logo.height, place)
+      context.drawImage(logo, at.x, at.y, at.width, at.height)
+    }
     draw()
     // Başlık yazı tipi ilk çizimden sonra yüklenebilir.
     void document.fonts.load(`700 ${text.size}px ${font}`).then(draw, () => undefined)
-  }, [image, text])
+  }, [image, text, logo, place])
 
   const choose = async (file: File) => {
     next()
@@ -106,11 +123,62 @@ export function CoverDialog({ id }: { id?: string }) {
     }
   }
 
+  // Logo yazıdan ve kareden bağımsızdır: onlar değişince yerinde kalır.
+  const chooseLogo = async (file: File) => {
+    const turn = ++logoTurn.current
+    setLogoBad(false)
+    try {
+      const picture = new Image()
+      picture.src = await readImage(file)
+      await picture.decode()
+      if (turn !== logoTurn.current) return
+      setSaved(undefined)
+      setLogo(picture)
+    } catch {
+      if (turn === logoTurn.current) setLogoBad(true)
+    }
+  }
+
+  const nudge = (event: KeyboardEvent) => {
+    const step = event.shiftKey ? 10 : 1
+    const by = { ArrowLeft: ['x', -step], ArrowRight: ['x', step], ArrowUp: ['y', -step], ArrowDown: ['y', step] }[event.key] as ['x' | 'y', number] | undefined
+    if (!logo || !by) return
+    event.preventDefault()
+    move({ [by[0]]: clamp(place[by[0]] + by[1], 0, 100) })
+  }
+
+  const keepStyle = () => {
+    const style: CoverStyle = { position: text.position, size: text.size, colour: text.colour, style: text.style, layer: place }
+    try {
+      localStorage.setItem(STYLE_KEY, JSON.stringify(style))
+      setStyleNote('saved')
+    } catch {
+      setStyleNote('failed')
+    }
+  }
+
+  const applyStyle = () => {
+    let raw: string | null
+    try {
+      raw = localStorage.getItem(STYLE_KEY)
+    } catch {
+      return setStyleNote('failed')
+    }
+    const style = parseCoverStyle(raw)
+    if (!style) return setStyleNote('none')
+    const { layer, ...rest } = style
+    set(rest)
+    setPlace(layer)
+    setStyleNote('applied')
+  }
+
   const render = () => (canvas.current && image ? fitJpeg((quality) => canvas.current!.toDataURL('image/jpeg', quality)) : null)
 
   const save = async () => {
+    if (saving || loading) return
     const made = render()
     if (!made) return setProblem('save')
+    setSaving(true)
     try {
       const result = await api().saveImage(fileName(item?.title ?? c.fileName, 'jpg'), made.url)
       if (!result.ok) return setProblem('save')
@@ -118,6 +186,8 @@ export function CoverDialog({ id }: { id?: string }) {
       if (result.value) setSaved(made.bytes)
     } catch {
       setProblem('save')
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -146,7 +216,7 @@ export function CoverDialog({ id }: { id?: string }) {
   return (
     <Dialog
       title={c.title}
-      size="large"
+      size="wide"
       onClose={close}
       footer={
         <>
@@ -154,49 +224,92 @@ export function CoverDialog({ id }: { id?: string }) {
             {problem ? c.problems[problem] : saved !== undefined ? c.saved(formatNumber(Math.round(saved / 1024), lang)) : loading ? c.loading : c.note}
           </p>
           <button type="button" className="button" disabled={!image} onClick={tryInList}>{c.tryIt}</button>
-          <button type="button" className="button is-primary" disabled={!image || loading} onClick={() => void save()}>{c.save}</button>
+          <button type="button" className="button is-primary" disabled={!image} aria-disabled={loading || saving || undefined} onClick={() => void save()}>{c.save}</button>
         </>
       }
     >
-      <canvas ref={canvas} className="cover-canvas" width={COVER_W} height={COVER_H} role="img" aria-label={c.preview} />
-      {id && !local && duration !== undefined && (
-        <label className="cover-field">
-          <span>{c.moment(formatDuration(at))}</span>
-          <input type="range" min={0} max={Math.max(0, Math.floor(duration) - 1)} value={at} aria-valuetext={formatDuration(at)} onChange={(e) => { setSaved(undefined); setAt(Number(e.target.value)) }} />
-        </label>
-      )}
-      <FilePick
-        label={id ? c.fileInstead : c.file}
-        accept={COVER_TYPES.join(',')}
-        clear={id ? { label: c.backToFrame, onClear: () => { next(); setSaved(undefined); setProblem(undefined); setLocal(undefined) } } : undefined}
-        onPick={(file) => void choose(file)}
-      />
-      {text.lines.map((line, i) => (
-        <label key={i} className="cover-field">
-          <span>{c.line(i + 1)}</span>
-          <input className="input" type="text" maxLength={60} value={line} dir="auto" autoComplete="off" onChange={(e) => set({ lines: text.lines.map((l, j) => (j === i ? e.target.value : l)) })} />
-        </label>
-      ))}
-      <div className="cover-options">
-        <fieldset className="cover-radios">
-          <legend>{c.position}</legend>
-          <div className="cover-grid">
-            {c.positions.map((name, i) => (
-              <input key={name} type="radio" name="cover-position" aria-label={name} title={name} checked={text.position === i} onChange={() => set({ position: i as Position })} />
-            ))}
+      <div className="dialog-panes cover-panes">
+        <div className="dialog-preview">
+          <canvas
+            ref={canvas}
+            className="cover-canvas"
+            width={COVER_W}
+            height={COVER_H}
+            role="img"
+            aria-label={logo ? `${c.preview}. ${c.layer.keys}` : c.preview}
+            tabIndex={logo ? 0 : undefined}
+            onKeyDown={nudge}
+          />
+          {id && !local && duration !== undefined && (
+            <label className="cover-field">
+              <span>{c.moment(formatDuration(at))}</span>
+              <input type="range" min={0} max={Math.max(0, Math.floor(duration) - 1)} value={at} aria-valuetext={formatDuration(at)} onChange={(e) => { setSaved(undefined); setAt(Number(e.target.value)) }} />
+            </label>
+          )}
+          <FilePick
+            label={id ? c.fileInstead : c.file}
+            accept={COVER_TYPES.join(',')}
+            clear={id ? { label: c.backToFrame, onClear: () => { next(); setSaved(undefined); setProblem(undefined); setLocal(undefined) } } : undefined}
+            onPick={(file) => void choose(file)}
+          />
+        </div>
+        <div className="cover-side">
+          {text.lines.map((line, i) => (
+            <label key={i} className="cover-field">
+              <span>{c.line(i + 1)}</span>
+              <input className="input" type="text" maxLength={60} value={line} dir="auto" autoComplete="off" onChange={(e) => set({ lines: text.lines.map((l, j) => (j === i ? e.target.value : l)) })} />
+            </label>
+          ))}
+          <div className="cover-options">
+            <fieldset className="cover-radios">
+              <legend>{c.position}</legend>
+              <div className="cover-grid">
+                {c.positions.map((name, i) => (
+                  <input key={name} type="radio" name="cover-position" aria-label={name} title={name} checked={text.position === i} onChange={() => set({ position: i as Position })} />
+                ))}
+              </div>
+            </fieldset>
+            <div className="cover-looks">
+              {radios('cover-colour', c.colour, colours, text.colour, (colour) => set({ colour }))}
+              {radios('cover-style', c.style, c.styles, text.style, (style) => set({ style }))}
+            </div>
           </div>
-        </fieldset>
-        {radios('cover-colour', c.colour, colours, text.colour, (colour) => set({ colour }))}
-        {radios('cover-style', c.style, c.styles, text.style, (style) => set({ style }))}
+          <label className="cover-field">
+            <span>{c.size}</span>
+            <input type="range" min={60} max={200} step={5} value={text.size} onChange={(e) => set({ size: Number(e.target.value) })} />
+          </label>
+          <details className="cover-layer">
+            <summary>{c.layer.title}</summary>
+            <FilePick
+              label={c.layer.file}
+              accept={COVER_TYPES.join(',')}
+              clear={{ label: c.layer.remove, onClear: () => { logoTurn.current++; setLogo(undefined); setLogoBad(false); setSaved(undefined) } }}
+              onPick={(file) => void chooseLogo(file)}
+            />
+            {logoBad && <p className="hint" role="alert">{c.problems.file}</p>}
+            {logo && (
+              <>
+                <p className="hint">{c.layer.keys}</p>
+                {([['size', c.layer.size, LAYER_MIN, LAYER_MAX], ['x', c.layer.x, 0, 100], ['y', c.layer.y, 0, 100]] as const).map(([key, label, min, max]) => (
+                  <label key={key} className="cover-field">
+                    <span>{label}</span>
+                    <input type="range" min={min} max={max} value={place[key]} aria-valuetext={`%${place[key]}`} onChange={(e) => move({ [key]: Number(e.target.value) })} />
+                  </label>
+                ))}
+              </>
+            )}
+          </details>
+          <label className="check">
+            <input type="checkbox" checked={text.mirror} onChange={(e) => set({ mirror: e.target.checked })} />
+            <span>{c.mirror}</span>
+          </label>
+          <div className="cover-style">
+            <button type="button" className="text-button" onClick={keepStyle}>{c.keep.save}</button>
+            <button type="button" className="text-button" onClick={applyStyle}>{c.keep.apply}</button>
+            <p className="hint" role={styleNote === 'failed' ? 'alert' : 'status'}>{styleNote ? c.keep[styleNote] : c.keep.note}</p>
+          </div>
+        </div>
       </div>
-      <label className="cover-field">
-        <span>{c.size}</span>
-        <input type="range" min={60} max={200} step={5} value={text.size} onChange={(e) => set({ size: Number(e.target.value) })} />
-      </label>
-      <label className="check">
-        <input type="checkbox" checked={text.mirror} onChange={(e) => set({ mirror: e.target.checked })} />
-        <span>{c.mirror}</span>
-      </label>
     </Dialog>
   )
 }

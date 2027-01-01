@@ -128,7 +128,7 @@ export const tr = {
   },
   list: {
     afterQueue: 'Bitince', afterQueues: { none: 'Bir şey yapma', sleep: 'Bilgisayarı uyut', shutdown: 'Bilgisayarı kapat' },
-    afterWaiting: { sleep: 'İndirmeler bitince bilgisayar uyutulacak.', shutdown: 'İndirmeler bitince bilgisayar kapatılacak.' },
+    afterWaiting: { sleep: 'İşler bitince bilgisayar uyutulacak.', shutdown: 'İşler bitince bilgisayar kapatılacak.' },
     countdown: { sleep: (n: number) => `Bilgisayar ${n} saniye içinde uyutulacak.`, shutdown: (n: number) => `Bilgisayar ${n} saniye içinde kapatılacak.` },
     countdownCancel: 'Vazgeç', afterFailed: 'Ayarlanamadı. Yeniden deneyin.',
     label: 'İndirilenler', count: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]}`, running: (n: number, kind: CountKind = 'video') => `${n} ${COUNTED[kind]} iniyor`,
@@ -217,7 +217,7 @@ export const tr = {
   settings: {
     fileName: 'Dosya adı', fileNames: { title: 'Başlık', channel: 'Kanal ve başlık', date: 'Tarih ve başlık', 'date-channel': 'Tarih, kanal ve başlık' },
     nameExample: (name: string) => `Örnek: ${name}`, sampleTitle: 'Ormanda kulübe', sampleChannel: 'Dağ Evi',
-    history: 'İndirme geçmişini tut', historyHint: 'Listeden kaldırılsa da daha önce indirilen bağlantı size söylenir.',
+    history: 'İndirme geçmişini tut', historyHint: 'Listeden kaldırılsa da daha önce indirilen bağlantı size söylenir. Kapatırsanız eski kayıtlar, geçmişi temizleyene kadar saklanır.',
     historyClear: 'Geçmişi temizle', historyClearTitle: 'Geçmiş temizlensin mi?', historyClearBody: 'Daha önce indirilen bağlantıların kaydı silinir. Dosyalarınız silinmez.',
     historyCleared: (n: number) => `${n} kayıt silindi`,
     mkv: 'MKV olarak kaydet', mkvHint: 'Videoyu MP4 yerine MKV dosyasına yazar.',
@@ -283,7 +283,7 @@ export const tr = {
     installing: 'Güncelleme başlıyor. Videofly birazdan kapanır ve yarım dakika içinde kendiliğinden açılır.',
     installFailed: 'Güncelleme başlatılamadı. Videofly’ı kapatıp açtıktan sonra yeniden deneyin.',
     auto: 'Videofly’ı kendiliğinden güncelle', autoHint: 'Yeni sürüm arka planda indirilir, kurulmadan önce size sorulur. Kapalıyken indirmeden önce de sorulur.',
-    settingsMark: 'Ayarlar, güncelleme hazır'
+    offer: 'Güncelle', openOffer: (v: string) => `Videofly ${v} çıktı, güncelle`
   },
   diagnose: {
     intro: 'Bir şey çalışmıyorsa buradan başlayın.',
@@ -305,6 +305,49 @@ export const tr = {
     update: { ok: 'Videofly güncel', warn: 'Videofly için yeni sürüm var', fail: 'Güncelleme denetlenemedi', next: 'Güncelleme bölümüne bakın.' }
   },
   research: {
+    rankRemove: { title: 'Takip kaldırılsın mı?', body: (title: string) => `${title} için biriken sıra geçmişi silinir.` },
+    tiktokHint: 'TikTok hesap bağlantısı da araştırılır.',
+    tiktok: {
+      explain: 'Videonun izlenmesi, aynı hesabın ona en yakın tarihli videolarının (her iki yandan en çok 10) ortanca izlenmesine bölünür. En az 5 komşu yoksa sayı verilmez. Bu Videofly’ın kendi tahminidir; TikTok’un puanı değildir.',
+      engagement: 'Etkileşim; beğeni, yorum, paylaşım ve kaydetme toplamının izlenmeye oranıdır. Biri bilinmiyorsa hesaplanmaz.',
+      medians: 'Video başına ortanca', likes: (n: string) => `${n} beğeni`, comments: (n: string) => `${n} yorum`, shares: (n: string) => `${n} paylaşım`,
+      saves: (n: string) => `${n} kaydetme`, rate: (p: string) => `${p} etkileşim`,
+      sounds: 'En çok kullanılan sesler', hashtags: 'En çok kullanılan etiketler', none: 'Birden çok videoda yinelenen yok.',
+      used: (count: number) => `${count} videoda`, median: (v: string) => `ortanca ${v} izlenme`, fromTitles: 'Etiketler video başlıklarından okunur.',
+      headers: ['Başlık', 'Bağlantı', 'İzlenme', 'Beğeni', 'Yorum', 'Paylaşım', 'Kaydetme', 'Yayın tarihi', 'Süre (sn)', 'Ses']
+    },
+    outliers: {
+      go: 'Patlayan videoları bul', cost: (n: number) => `Listedeki ilk ${n} kanalın son videolarına bakılır; kanal başına bir istek, toplam ${n} istek yapılır.`,
+      title: 'Patlayan videolar', note: 'Kendi kanalının ortancasının en az 2 katı izlenen videolar. Yalnız bu kanalların son videolarını kapsar.',
+      loading: (n: number) => `${n} kanal okunuyor…`, cancel: 'Vazgeç', partial: 'Kanalların bir kısmı okunamadı ya da YouTube durdurdu, sonuç eksik olabilir.',
+      none: 'Bu kanalların son videolarında 2 katı aşan yok.', noMatch: 'Bu süzgeçlere uyan video yok.', clear: 'Süzgeçleri kaldır',
+      view: 'Görünüm', list: 'Liste', wall: 'Kapak duvarı',
+      min: 'En az kat', minOption: (n: number) => `En az ${n} kat`,
+      rate: 'Haftalık yükleme', anyRate: 'Her sıklıkta', rateOption: (n: number) => `Haftada en çok ${n} yükleme`,
+      headers: ['Başlık', 'Bağlantı', 'Kanal', 'Kanal bağlantısı', 'İzlenme', 'Kat (tahmin)', 'Haftalık yükleme', 'Yayın tarihi']
+    },
+    sponsors: {
+      title: 'Sponsorlar ve etiketler', go: (n: number) => `${n} videonun açıklamasını oku`, cost: (n: number) => `Video başına bir istek, toplam ${n} istek yapılır.`,
+      loading: (n: number) => `${n} video okunuyor…`, cancel: 'Vazgeç',
+      basis: (n: number) => `Yalnız okunan ${n} videoyu kapsar. Açıklamada belirtilmeyen sponsorluklar görülmez.`,
+      partial: 'Videoların bir kısmı okunamadı, sonuç eksik olabilir.',
+      marked: (n: number, total: number) => `${total} videonun ${n} tanesinde sponsor ya da reklam satırı veya indirim kodu var.`,
+      brands: 'Bu videolardaki adresler', codes: 'İndirim kodları', lines: 'Sponsor ve reklam satırları', tags: 'Ortak etiketler', hashtags: 'Ortak konu etiketleri',
+      none: 'Birden çok videoda yinelenen yok.', count: (n: number) => `${n} videoda`, copy: 'Kopyala', copied: 'Özet kopyalandı'
+    },
+    followerHistory: {
+      title: 'Takipçi geçmişi', chart: 'Zaman içinde takipçi sayısı', one: 'Takipçi geçmişi için en az iki günlük ölçüm gerekir.',
+      flat: (n: string) => `Ölçümler boyunca ${n} takipçide kaldı.`, change: (from: string, to: string) => `${from} takipçiden ${to} takipçiye.`,
+      rounds: 'YouTube takipçi sayısını yuvarlar; küçük değişimler görünmez.'
+    },
+    rivals: {
+      period: 'Dönem', periods: { '7d': 'Son 7 gün', '1m': 'Son 1 ay', '3m': 'Son 3 ay', '12m': 'Son 12 ay', '5y': 'Son 5 yıl' },
+      rising: 'Yükselen aramalar', title: 'Sözcükleri karşılaştır', field: 'Diğer sözcükler, virgülle ayırın (en çok 4)', go: 'Karşılaştır',
+      need: 'Karşılaştırmak için en az bir sözcük daha yazın.', chart: (terms: string) => `Zaman içinde göreli ilgi: ${terms}`,
+      line: (term: string, mean: number, peak: number, last: number) => `${term}: dönem ortalaması ${mean}, en yüksek ${peak}, son değer ${last}.`,
+      top: (term: string) => `Dönem ortalaması en yüksek olan: ${term}.`,
+      scale: 'Değerler birbirine göredir: karşılaştırmadaki en yüksek nokta 100’dür.'
+    },
     track: {
       title: 'Sıra takibi', daily: 'Her gün denetle', dailyNote: 'Uygulama açıkken günde bir kez bakılır. En çok 5 video takip edilir.',
       full: 'En çok 5 video her gün denetlenebilir. Birini kapatıp yeniden deneyin.', remove: 'Takipten kaldır', history: 'Sıra geçmişi',
@@ -383,7 +426,7 @@ export const tr = {
     momentsQueued: (n: number) => `${n} kesit indirmeye eklendi`,
     save: 'Kaydet', saved: 'Kaydedildi', ideas: 'Kaydedilenler', note: 'Not', removeIdea: 'Kaldır',
     noteSaved: 'Not kaydedildi.', ideaLimit: 'En çok 500 video kaydedilir. Birini kaldırıp yeniden deneyin.', showAll: (n: number) => `Hepsini göster (${n})`, showLess: 'Daha az göster',
-    unsupported: { what: 'Bu bağlantı araştırılamıyor.', next: 'YouTube kanalı ya da video bağlantısı yapıştırın, ya da sözcük yazın.' },
+    unsupported: { what: 'Bu bağlantı araştırılamıyor.', next: 'YouTube kanalı ya da video bağlantısı veya TikTok hesap bağlantısı yapıştırın, ya da sözcük yazın.' },
     noteFailed: 'Not kaydedilemedi. Yazdığınız duruyor; alana dönüp yeniden deneyin.',
     removeIdeaTitle: 'Kayıt kaldırılsın mı?', removeIdeaBody: (title: string) => `${title} ve yazdığınız not silinir.`,
     ideaHeaders: ['Başlık', 'Bağlantı', 'Kanal', 'İzlenme', 'Kat (tahmin)', 'Yayın tarihi', 'Not'],
@@ -491,8 +534,9 @@ export const tr = {
     likesPerThousand: (n: string) => `1000 izlenme başına ${n} beğeni.`,
     commentsPerThousand: (n: string) => `1000 izlenme başına ${n} yorum.`,
     preflight: {
-      title: 'Yüklemeden önce', note: 'Başlığı, açıklamayı ve etiketleri yapıştırın; sabit kurallarla denetlenir. Hiçbir şey saklanmaz ya da gönderilmez.',
+      title: 'Yüklemeden önce', note: 'Başlığı, açıklamayı ve etiketleri yapıştırın; sabit kurallarla denetlenir. Şablon olarak kaydetmediğiniz metin saklanmaz; hiçbir şey gönderilmez.',
       field: 'Başlık', description: 'Açıklama', tags: 'Etiketler (virgülle ayırın)', over: 'Listede kesilebilir',
+      empty: 'Başlık, açıklama veya etiket yazdıkça notlar burada görünür.',
       count: (n: number) => `Aşağıda ${n} not var.`,
       longTitle: { fact: (length: number, head: string) => `Başlık ${length} karakter. İlk 60 karakteri: “${head}”.`, action: 'Asıl sözü bu bölüme alın.' },
       overLimit: { fact: (length: number) => `Başlık ${length} karakter; YouTube en çok 100 kabul eder.`, action: 'Başlığı 100 karakterin altına indirin.' },
@@ -500,14 +544,56 @@ export const tr = {
       chapters: { fact: 'Açıklamadaki bölümler YouTube biçimine uymuyor.' },
       links: { fact: (n: number) => `Açıklamada ${n} bağlantı var.`, action: 'En önemlisini üste alın ve hepsinin açıldığını denetleyin.' },
       longTags: { fact: (n: number) => `Etiketler toplam ${n} karakter; sınır 500.`, action: 'En az ilgili etiketleri çıkarın.' },
-      repeatedTags: { fact: (tags: string) => `Yinelenen etiketler: ${tags}.`, action: 'Her etiketi bir kez bırakın.' }
+      repeatedTags: { fact: (tags: string) => `Yinelenen etiketler: ${tags}.`, action: 'Her etiketi bir kez bırakın.' },
+      keyword: {
+        field: 'Hedef sözcük (isteğe bağlı)', note: 'Düz eşleştirme yapılır: Türkçe ekler ve harfler hoş görülür, eş anlamlılar aranmaz.',
+        results: {
+          title: { together: 'Hedef sözcük başlıkta geçiyor.', apart: 'Hedef sözcükler başlıkta var ama yan yana değil.', none: 'Hedef sözcük başlıkta geçmiyor.' },
+          intro: { together: 'Hedef sözcük açıklamanın ilk iki satırında geçiyor.', apart: 'Hedef sözcükler açıklamanın ilk iki satırında var ama yan yana değil.', none: 'Hedef sözcük açıklamada geçmiyor.' },
+          tags: { together: 'Hedef sözcük etiketlerde geçiyor.', apart: 'Hedef sözcükler etiketlerde var ama aynı etikette yan yana değil.', none: 'Hedef sözcük etiketlerde geçmiyor.' }
+        },
+        later: 'Hedef sözcük açıklamada var ama ilk iki satırda (en çok 200 karakter) değil.'
+      },
+      hashtags: {
+        list: (n: number) => `Taslaktaki # etiketleri (${n}):`,
+        tooMany: { fact: (n: number, max: number) => `${n} # etiketi var; ${max} sayısı aşılınca YouTube hiçbirini dikkate almaz.`, action: 'Etiket sayısını azaltın.' },
+        repeated: { fact: (tags: string) => `Yinelenen # etiketleri: ${tags}.`, action: 'Her birini bir kez yazın.' }
+      },
+      script: {
+        title: 'Konuşma metni', field: 'Metin', wpm: 'Dakikadaki sözcük sayısı',
+        assumption: (n: number) => `${n} sözcük bir varsayımdır; kendi konuşma hızınızı yazın. Bu metin saklanmaz.`,
+        badWpm: (min: number, max: number) => `Süre için ${min} ile ${max} arasında bir sayı yazın.`,
+        result: (count: number, time: string) => `${count} sözcük, tahmini konuşma süresi ${time}.`
+      },
+      templates: {
+        kinds: { description: 'Açıklama', tags: 'Etiket' },
+        title: (kind: string, n: number) => `${kind} şablonları (${n})`,
+        name: (kind: string) => `${kind} şablonunun adı`, save: 'Alandaki metni kaydet', none: 'Kayıtlı şablon yok.',
+        insert: 'Ekle', copy: 'Kopyala', remove: 'Sil',
+        insertNamed: (name: string) => `Ekle: ${name}`, copyNamed: (name: string) => `Kopyala: ${name}`, deleteNamed: (name: string) => `Sil: ${name}`,
+        saved: (name: string) => `“${name}” kaydedildi.`, inserted: (name: string) => `“${name}” alanın sonuna eklendi.`, copied: 'Şablon kopyalandı',
+        deleted: (name: string) => `“${name}” silindi.`, undo: (name: string) => `“${name}” şablonunu geri al`, restored: (name: string) => `“${name}” geri alındı.`,
+        damaged: 'Bazı şablonlar okunamadı. Bir sonraki kayıtta silinirler.',
+        problems: {
+          name: () => 'Şablona bir ad yazın.', text: () => 'Önce üstteki alana kaydedilecek metni yazın.', exists: () => 'Bu adda bir şablon var; başka bir ad yazın.',
+          full: (max: number) => `En çok ${max} şablon saklanır; önce birini silin.`, store: () => 'Şablonlar bu bilgisayara kaydedilemedi ya da okunamadı.',
+          long: () => 'Şablon eklenince alan sınırı aşılıyor; önce metni kısaltın.'
+        }
+      }
     },
     trial: {
       title: 'Başlık ve kapak denemesi', field: 'Başlık', cover: 'Kapak görseli (PNG, JPEG ya da WebP)',
       badFile: 'Bu dosya açılamadı. 20 MB’tan küçük bir PNG, JPEG ya da WebP görseli seçin.',
-      local: 'Görsel yalnız bu pencerede açılır, hiçbir yere yüklenmez. Görünüm YouTube’a yaklaşıktır.',
+      local: 'Görsel yalnız bu pencerede açılır, hiçbir yere yüklenmez. Geniş, telefon, önerilen sütunu ve televizyon yerleşimleri YouTube’a yaklaşık olarak çizilir.',
       chars: (n: number) => `${n} karakter`, tooLong: 'YouTube başlıkları en çok 100 karakter olabilir.',
-      size: 'Genişlik', sizes: { large: 'Geniş', small: 'Dar', phone: 'Telefon' }, theme: 'Önizleme teması', themes: { dark: 'Koyu', light: 'Açık' },
+      duration: 'Video süresi (kapağın üstünde görünür)', durationNote: 'Örnek: 12:34. Boş bırakırsanız süre gösterilmez.', badDuration: 'Süreyi 12:34 ya da 1:02:03 biçiminde yazın.',
+      variants: {
+        title: 'Varyantlar', note: 'Videofly bu varyantları izleyicilerle denemez. Kapakları kaydedip YouTube Studio’daki A/B testine (Test & Compare) siz yükleyin; Shorts için bu test yoktur.',
+        field: (letter: string) => `${letter} başlığı`, cover: (letter: string) => `${letter} kapağı`, first: 'A, yukarıdaki başlık ve kapaktır.',
+        add: 'Varyant ekle', remove: (letter: string) => `${letter} varyantını kaldır`, save: (letter: string) => `${letter} kapağını 1280 × 720 kaydet`,
+        saved: (letter: string, kb: string) => `${letter} kapağı kaydedildi, ${kb} KB.`, fileName: 'kapak-varyanti'
+      },
+      size: 'Yerleşim', sizes: { large: 'Geniş', phone: 'Telefon', rail: 'Önerilen sütunu', tv: 'Televizyon' }, theme: 'Önizleme teması', themes: { dark: 'Koyu', light: 'Açık' },
       cut: 'Görünmeyen kısım:', fits: 'Başlığın tamamı görünüyor.', preview: 'Liste önizlemesi', mine: 'Sizin videonuz',
       shuffle: 'Karıştır', reveal: 'Yerini göster', shuffled: 'Satırlar karıştırıldı. Videonuzu listede arayın.', yourChannel: 'Kanalınız',
       noNeighbours: 'Yanına koyacak video yok. Bir kanal ya da sözcük araştırınca onun videoları burada görünür.'
@@ -518,6 +604,8 @@ export const tr = {
     line: (n: number) => `Yazı, ${n}. satır`, position: 'Yazının yeri',
     positions: ['Sol üst', 'Üst orta', 'Sağ üst', 'Sol orta', 'Orta', 'Sağ orta', 'Sol alt', 'Alt orta', 'Sağ alt'],
     size: 'Yazı boyutu', colour: 'Renk', colours: { white: 'Beyaz', black: 'Siyah', yellow: 'Sarı' }, style: 'Yazı biçimi', styles: { outline: 'Kenar çizgisi', band: 'Düz şerit' },
+    layer: { title: 'Logo ya da görsel katmanı', file: 'Görsel (PNG, JPEG ya da WebP)', remove: 'Katmanı kaldır', size: 'Görsel boyutu', x: 'Yatay yeri', y: 'Dikey yeri', keys: 'Önizleme odaktayken ok tuşları görseli taşır; Shift ile hızlanır.' },
+    keep: { save: 'Bu biçimi kaydet', apply: 'Kayıtlı biçimi uygula', note: 'Biçim: yazı boyutu, yeri, rengi ve görselin yeri. Yalnız bu bilgisayarda saklanır.', saved: 'Biçim kaydedildi.', applied: 'Kayıtlı biçim uygulandı.', none: 'Kayıtlı biçim yok ya da okunamadı.', failed: 'Biçim kaydedilemedi ya da okunamadı.' },
     mirror: 'Görüntüyü yatay çevir', save: 'JPEG olarak kaydet', tryIt: 'Listede dene', fileName: 'kapak', loading: 'Kare alınıyor…',
     note: '1280 × 720, 2 MB altında.', saved: (kb: string) => `Kaydedildi, dosya boyutu ${kb} KB.`,
     problems: { frame: 'Kare alınamadı. Başka bir an seçin ya da görsel yükleyin.', file: 'Bu dosya açılamadı. 20 MB’tan küçük bir görsel seçin.', save: 'Kapak kaydedilemedi. Yeniden deneyin.' }
@@ -527,11 +615,16 @@ export const tr = {
     captionSize: 'Yazı boyu', captionSizes: { s: 'Küçük', m: 'Orta', l: 'Büyük' },
     captionPlace: 'Yazının yeri', captionPlaces: { bottom: 'Altta', middle: 'Ortada', top: 'Üstte' },
     gap: 'En kısa sessizlik', gapDefault: 'Varsayılan', gapValue: (n: string) => `${n} saniye`,
-    advanced: 'Yazı ve sessizlik ayarları', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
+    sections: { range: 'Kesit ve bölümler', captions: 'Altyazı', sound: 'Ses' }, blurNote: 'Yaklaşık görünüm.', framePlain: 'Videodan bir kare', frame: 'Önizleme anı', frameAlt: 'Videodan bir kare ve kırpılacak alan', frameFailed: 'Kare alınamadı. Başka bir an seçin.',
     review: 'Yazıyı gözden geçir', reviewing: 'Konuşma okunuyor…', reviewFailed: 'Yazı çıkarılamadı. Yeniden deneyin.', reviewCancel: 'Okumayı durdur',
     reviewNote: 'Yanlış duyulan sözcükleri düzeltin. Boş bıraktığınız cümle yazılmaz.', sentence: (time: string) => `${time} anındaki cümle`,
     reviewEmpty: 'Tüm cümleler boş. En az bir cümle yazın ya da altyazıyı kapatın.',
     reviewNone: 'Konuşma bulunamadı.',
+    cut: 'Videodan da çıkar', cutRead: 'Konuşmayı oku, cümle çıkar', cutNote: 'İşaretlediğiniz cümleler videodan çıkarılır.',
+    removed: (n: string) => `${n} saniye çıkarılacak.`, cutAll: 'Her şeyi çıkaramazsınız. En az bir cümle bırakın.',
+    fillers: 'Dolgu seslerini bul', fillersNone: 'Dolgu sesi bulunamadı.', fillersPick: 'Çıkarmak istediğiniz dolgu seslerini seçin', fillersAll: 'Hepsini seç',
+    stale: 'Yeni kesit, okunan bölümün dışına çıkıyor. Konuşma yeniden okunursa düzeltmeleriniz ve seçimleriniz silinir.',
+    reread: 'Düzeltmeleri sil ve yeniden oku', staleBlock: 'Düzeltmeler bu kesite ait değil. Yeniden okutun ya da kesiti geri alın.',
     title: 'Düzenle', loading: 'Dosya inceleniyor…', start: 'Dosyayı oluştur', keeps: 'Özgün dosya değişmez, yeni bir dosya oluşur.',
     nothing: 'En az bir işlem seçin.', gifLength: (s: number) => `GIF en çok ${s} saniye olabilir, kesiti kısaltın.`,
     output: 'Çıktı', outputs: { mp4: 'MP4 video', mp3: 'MP3, yalnız ses', gif: 'GIF, sessiz ve kısa' },

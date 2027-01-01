@@ -1,13 +1,12 @@
 import type { Idea } from '@shared/types'
 import { useEffect, useId, useState } from 'react'
-import { api } from '../../api'
 import { CommitInput, Select } from '../../components/controls'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
 import { filterIdeas, IDEA_STAGES, ideasCsv, ideaTagList, ideaTags, type IdeaStage } from '../../lib/discover'
 import { compact, fileName, multipleNumber } from '../../lib/research'
-import { add, dict, toast } from '../../store/actions'
-import { commitNote, draftNote, removeIdea, runResearch, saveCsv } from '../../store/research'
+import { add } from '../../store/actions'
+import { commitNote, draftNote, removeIdea, runResearch, saveCsv, updateIdea } from '../../store/research'
 import { useStore } from '../../store/store'
 
 /** Başlangıç ekranı uzamasın: önce bu kadarı görünür. */
@@ -63,15 +62,6 @@ export function Saved({ ideas }: { ideas: Idea[] }) {
   )
 }
 
-async function updateIdea(id: string, patch: Parameters<ReturnType<typeof api>['updateIdea']>[1], apply: Partial<Idea>): Promise<void> {
-  try {
-    await api().updateIdea(id, patch)
-    useStore.setState((s) => ({ ideas: s.ideas.map((i) => (i.id === id ? { ...i, ...apply } : i)) }))
-  } catch {
-    toast(dict().subs.operationFailed)
-  }
-}
-
 function SavedIdea({ idea }: { idea: Idea }) {
   const t = useT()
   const lang = useLang()
@@ -122,14 +112,14 @@ function SavedIdea({ idea }: { idea: Idea }) {
           <Select<IdeaStage | ''>
             label={`${t.research.stage}: ${idea.title}`}
             value={idea.stage ?? ''}
-            onChange={(value) => void updateIdea(idea.id, { stage: value || null }, { stage: value || undefined })}
+            onChange={(value) => void updateIdea(idea.id, { stage: value || null })}
             options={[{ value: '', label: t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
           />
           <CommitInput
             label={`${t.research.tags}: ${idea.title}`}
             placeholder={`${t.research.tags} (${t.research.tagsHint})`}
             value={(idea.tags ?? []).join(', ')}
-            onCommit={(text) => { const tags = ideaTagList(text); void updateIdea(idea.id, { tags }, { tags }) }}
+            onCommit={(text) => void updateIdea(idea.id, { tags: ideaTagList(text) })}
           />
         </div>
         <div className="watch-actions">
