@@ -141,6 +141,48 @@
   text-overflow: ellipsis;
 }
 
+.opt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.opt-field .input {
+  width: 100%;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.opt-when {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.opt-when .tiles > div {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.opt-problem {
+  color: var(--error);
+  font-size: 13px;
+}
+
+/* Saatli indirmede açıklama düğmelerin altında, kendi satırında. */
+.dialog-foot:has(> .opt-keep) {
+  flex-wrap: wrap;
+}
+
+.opt-keep {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: right;
+}
+
 .opt-loading {
   display: flex;
   align-items: center;
@@ -159,6 +201,10 @@
 
   .opt-qualities > div {
     --tile-min: 112px;
+  }
+
+  .opt-when .tiles > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

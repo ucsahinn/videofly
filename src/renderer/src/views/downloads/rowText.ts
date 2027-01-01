@@ -3,6 +3,7 @@ import type { ThumbState } from '../../components/Thumb'
 import { siteName, type Dict } from '../../i18n'
 import { formatBytes, formatPercent, formatRemaining, formatSpeed, type Lang } from '../../lib/format'
 import { audioLabel } from '../../lib/preset'
+import { isScheduled, startsText } from '../../lib/schedule'
 import { isUnnamed } from '../../lib/sites'
 
 export function thumbState(item: Download): ThumbState {
@@ -35,6 +36,7 @@ export function metaParts(item: Download, t: Dict, lang: Lang, position = 0): st
     ].filter(Boolean)
   }
   if (item.status === 'paused') return [t.status.paused, percent ?? ''].filter(Boolean)
+  if (item.status === 'queued' && isScheduled(item)) return [startsText(item.startAt, Date.now(), lang)]
   if (item.status === 'queued' && (item.heldUntil ?? 0) > Date.now()) return [t.row.held(siteName(item.site))]
   if (item.status === 'queued' && position) return [t.row.queuePosition(position)]
   if (item.status !== 'done') return [t.status[item.status]]

@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import type { Clip, Preset, Quality, Result, VideoAnalysis, VideoOption } from '@shared/types'
 import { api } from '../api'
 import { Dialog } from '../components/Dialog'
 import { Thumb } from '../components/Thumb'
 import { siteName, useLang, useT } from '../i18n'
+import { schedule as scheduleWords } from '../i18n/schedule'
 import { formatBytes, formatDuration } from '../lib/format'
 import { originalLanguages } from '../lib/languages'
 import { AUDIO_FORMATS, audioLabel, codecLabel } from '../lib/preset'
+import { buttonText, clockText, MAX_LEAD, MIN_LEAD, timeProblem, toLocalInput, tomorrowMorning, tonight, whenTime, type When } from '../lib/schedule'
 import { siteOfUrl } from '../lib/sites'
 import { add, toast } from '../store/actions'
 import { useStore, type Dialog as DialogState } from '../store/store'
@@ -64,6 +66,87 @@ export function OptionsDialog({ request }: { request: Request }) {
   )
 }
 
+/** "Ne zaman" seçiminin durumu; pencere açık durdukça geçerlilik saatle birlikte yenilenir. */
+function useWhen(initial: When, initialAt?: number) {
+  const [when, setWhen] = useState<When>(initial)
+  const [custom, setCustom] = useState(() => toLocalInput(initialAt ?? Date.now() + 3_600_000))
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (when === 'now') return
+    const timer = setInterval(() => setTick((n) => n + 1), 5000)
+    return () => clearInterval(timer)
+  }, [when])
+  const now = Date.now()
+  const at = whenTime(when, custom, now)
+  const problem = when === 'now' ? null : timeProblem(at, now)
+  return { when, setWhen, custom, setCustom, now, at, problem }
+}
+
+function WhenField({ state }: { state: ReturnType<typeof useWhen> }) {
+  const lang = useLang()
+  const words = scheduleWords[lang]
+  const reason = useId()
+  const { when, setWhen, custom, setCustom, now, problem } = state
+  const label = (value: When) =>
+    value === 'tonight' ? words.tonight(clockText(tonight(now), lang))
+      : value === 'morning' ? words.morning(clockText(tomorrowMorning(now), lang))
+        : words[value]
+  return (
+    <div className="opt-when">
+      <Tiles name="when" legend={words.when} values={['now', 'tonight', 'morning', 'pick'] as const} value={when} label={label} onChange={setWhen} />
+      {when === 'pick' && (
+        <label className="opt-field">
+          <span>{words.pickLabel}</span>
+          <input
+            type="datetime-local"
+            className="input"
+            value={custom}
+            min={toLocalInput(now + MIN_LEAD + 59_999)}
+            max={toLocalInput(now + MAX_LEAD)}
+            aria-invalid={!!problem}
+            aria-describedby={problem ? reason : undefined}
+            onChange={(e) => setCustom(e.target.value)}
+          />
+        </label>
+      )}
+      {problem && <p id={reason} className="opt-problem" role="alert">{words.problems[problem]}</p>}
+    </div>
+  )
+}
+
+/** Bekleyen indirmelerin saatini değiştirir. */
+export function ScheduleDialog({ ids, startAt, onClose }: { ids: string[]; startAt: number; onClose: () => void }) {
+  const t = useT()
+  const lang = useLang()
+  const words = scheduleWords[lang]
+  const state = useWhen('pick', startAt)
+  const { when, at, now, problem, custom } = state
+  const save = () => {
+    // Pencere beklerken saat geçmiş olabilir: basıldığı anda yeniden hesaplanır.
+    const time = whenTime(when, custom, Date.now())
+    if (when !== 'now' && timeProblem(time, Date.now())) return
+    onClose()
+    void api().schedule(ids, time).catch(() => toast(words.failed))
+  }
+  return (
+    <Dialog
+      title={words.change}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="button" onClick={onClose}>{t.confirm.cancel}</button>
+          <button type="button" className="button is-primary" disabled={!!problem} onClick={save}>
+            {when === 'now' ? words.startNow : at !== null && !problem ? buttonText(at, now, lang) : words.change}
+          </button>
+          {when !== 'now' && <p className="opt-keep">{words.keepOpen}</p>}
+        </>
+      }
+    >
+      <WhenField state={state} />
+    </Dialog>
+  )
+}
+
 function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request }) {
   const t = useT()
   const lang = useLang()
@@ -77,6 +160,9 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
     const end = Math.min(total, request.clip.end)
     return { start: Math.max(0, Math.min(request.clip.start, end - 1)), end }
   })
+  const [fileTitle, setFileTitle] = useState('')
+  const time = useWhen('now')
+  const words = scheduleWords[lang]
   const set = (patch: Partial<Preset>) => setPreset((p) => ({ ...p, ...patch }))
 
   const heights = analysis.videoOptions.filter((o, i, all) => all.findIndex((x) => x.height === o.height) === i)
@@ -111,9 +197,12 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
   const [submitting, setSubmitting] = useState(false)
   const submit = async () => {
     if (submitting) return
+    // Pencere açık beklerken saat geçmiş olabilir: basıldığı anda yeniden hesaplanır.
+    const startAt = whenTime(time.when, time.custom, Date.now())
+    if (time.when !== 'now' && timeProblem(startAt, Date.now())) return
     setSubmitting(true)
     try {
-      const result = await add({ text: analysis.url, preset, clip: clip ?? undefined, folder, allowDuplicate: request.again })
+      const result = await add({ text: analysis.url, preset, clip: clip ?? undefined, folder, allowDuplicate: request.again, startAt: startAt ?? undefined, fileTitle: fileTitle.trim() || undefined })
       if ((result.added.length || result.duplicates.length) && useStore.getState().dialog === request) close()
     } finally {
       setSubmitting(false)
@@ -144,7 +233,10 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
         <>
           <p className="dialog-note" aria-live="polite">{summary}</p>
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          <button type="button" className="button is-primary" disabled={submitting} onClick={() => void submit()}>{t.options.download}</button>
+          <button type="button" className="button is-primary" disabled={submitting || !!time.problem} onClick={() => void submit()}>
+            {time.at !== null && !time.problem ? buttonText(time.at, time.now, lang) : t.options.download}
+          </button>
+          {time.when !== 'now' && <p className="opt-keep">{words.keepOpen}</p>}
         </>
       }
     >
@@ -244,6 +336,13 @@ function Form({ analysis, request }: { analysis: VideoAnalysis; request: Request
             </span>
             <button type="button" className="button is-small" onClick={() => void changeFolder()}>{t.options.change}</button>
           </div>
+
+          <label className="opt-field">
+            <span>{words.fileName}</span>
+            <input type="text" className="input" dir="auto" maxLength={150} placeholder={analysis.title} value={fileTitle} onChange={(e) => setFileTitle(e.target.value)} />
+          </label>
+
+          <WhenField state={time} />
         </div>
       </div>
     </Dialog>

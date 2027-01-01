@@ -1,13 +1,17 @@
-import { ArrowDown, ArrowUp, ArrowUpToLine, Captions, Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X, Image as ImageIcon } from 'lucide-react'
-import { memo, useId, type MouseEvent } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpToLine, CalendarClock, Captions, Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Zap, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X, Image as ImageIcon } from 'lucide-react'
+import { memo, useEffect, useId, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
 import { IconButton } from '../../components/controls'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
+import { ScheduleDialog } from '../../dialogs/OptionsDialog'
 import { errorText, siteName, useLang, useT } from '../../i18n'
+import { schedule as scheduleWords } from '../../i18n/schedule'
 import { formatDuration } from '../../lib/format'
 import { canRetry } from '../../lib/list'
+import { isScheduled, nextTextChange } from '../../lib/schedule'
 import { canConnect } from '../../lib/sites'
 import { canTranscribe } from '../../lib/captions'
 import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast, transcribe, reorder } from '../../store/actions'
@@ -24,6 +28,40 @@ function shownRows({ downloads, list, expanded }: State) {
   if (shown?.downloads !== downloads || shown.list !== list || shown.expanded !== expanded)
     shown = { downloads, list, expanded, rows: buildRows(Object.values(downloads), list, expanded) }
   return shown.rows
+}
+
+/** Saatli satır, metni değişeceği anda (gece yarısı, saatin kendisi) yeniden çizilir. */
+export function useTextClock(at: number | undefined) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!at || at <= Date.now()) return
+    const timer = setTimeout(() => setTick((n) => n + 1), nextTextChange(at, Date.now()) - Date.now() + 100)
+    return () => clearTimeout(timer)
+  }, [at, tick])
+}
+
+/** Saati değiştirme penceresi ve "Şimdi başlat"; satır menüsü ile grup menüsü ortak kullanır. */
+export function useScheduleMenu(items: Download[]) {
+  const words = scheduleWords[useLang()]
+  const [editing, setEditing] = useState(false)
+  const waiting = items.filter((item) => isScheduled(item))
+  const ids = waiting.map((item) => item.id)
+  const entries: MenuEntry[] = waiting.length
+    ? [
+        { type: 'item', label: words.startNow, icon: <Zap size={15} />, onSelect: () => void api().schedule(ids, null).catch(() => toast(words.failed)) },
+        { type: 'item', label: words.change, icon: <CalendarClock size={15} />, onSelect: () => setEditing(true) },
+        { type: 'separator' }
+      ]
+    : []
+  // Pencere satırın içinde çizilemez (görünüm etkisizleşir); tıklama ve tuşlar da listeye sızmamalı.
+  const keepKeys = (event: KeyboardEvent) => event.key !== 'Escape' && event.key !== 'Tab' && event.stopPropagation()
+  const dialog = editing && waiting.length > 0 && createPortal(
+    <div onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onKeyDown={keepKeys} onPaste={(e) => e.stopPropagation()}>
+      <ScheduleDialog ids={ids} startAt={Math.min(...waiting.map((item) => item.startAt!))} onClose={() => setEditing(false)} />
+    </div>,
+    document.querySelector('.app') ?? document.body
+  )
+  return { entries, dialog }
 }
 
 interface Props {
@@ -128,9 +166,11 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, le
 })
 
 function Details({ item, tab }: { item: Download; tab: number }) {
+  useTextClock(item.startAt)
   const position = useStore((s) => {
     if (item.status !== 'queued') return 0
-    const queued = queuedIds(s.downloads)
+    // Saatini bekleyenler sıradakilerin numarasını kaydırmaz.
+    const queued = queuedIds(s.downloads).filter((id) => !isScheduled(s.downloads[id]!))
     return queued.length > 1 ? queued.indexOf(item.id) + 1 : 0
   })
   const t = useT()
@@ -157,7 +197,8 @@ function Details({ item, tab }: { item: Download; tab: number }) {
   }
 
   return (
-    <p className="row-meta" data-tone={item.missing ? 'warn' : undefined}>
+    // 'wait' renk vermez; dar kartta saatin kırpılmayıp alt satıra geçmesini sağlar.
+    <p className="row-meta" data-tone={item.missing ? 'warn' : item.status === 'queued' && isScheduled(item) ? 'wait' : undefined}>
       {item.missing && <FileWarning size={14} aria-hidden />}
       {metaParts(item, t, lang, position).map((part, i) => (
         <span key={i}>{part}</span>
@@ -180,14 +221,16 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
     { type: 'item', label: t.row.openInBrowser, icon: <ExternalLink size={15} />, onSelect: () => void api().openExternal(item.url) },
     { type: 'item', label: t.row.again, icon: <Settings2 size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'options', url: item.url, preset: item.preset, again: true } }) }
   ]
+  const timed = useScheduleMenu([item])
   // Ada ve boyuta göre sıralamada sıra ekranda görünmez; hareketler orada sunulmaz.
-  const targets = useStore((s) => (item.status === 'queued' && showsQueueOrder(s.list.sort) ? JSON.stringify(queueMoves(shownRows(s), s.downloads, item.id)) : ''))
+  const targets = useStore((s) => (item.status === 'queued' && !isScheduled(item) && showsQueueOrder(s.list.sort) ? JSON.stringify(queueMoves(shownRows(s), s.downloads, item.id)) : ''))
   const movable: Partial<Record<'next' | 'up' | 'down', string | null>> = targets ? JSON.parse(targets) : {}
   const moves = ([['next', t.row.next, ArrowUpToLine], ['up', t.row.up, ArrowUp], ['down', t.row.down, ArrowDown]] as const).flatMap(([step, label, Icon]): MenuEntry[] => {
     const before = movable[step]
     return before === undefined ? [] : [{ type: 'item', label, icon: <Icon size={15} />, onSelect: () => void reorder([item.id], before) }]
   })
   if (moves.length) entries.unshift(...moves, { type: 'separator' })
+  entries.unshift(...timed.entries)
   // Liste satırında yeniden indirme seçenekleri anlamsız; yerine takip durur.
   if (item.status === 'choose' && item.collection) {
     entries.pop()
@@ -197,7 +240,8 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
       if (!result.ok) return toast(errorText(t, result.error.code, item.site).what)
       toast(t.collection.followed, { actions: [{ label: t.collection.seeFollowing, run: () => useStore.setState({ view: 'subscriptions' }) }] })
     }
-    entries.unshift({ type: 'item', label: followed ? t.collection.following : t.collection.follow, icon: <Rss size={15} />, onSelect: () => !followed && void follow() })
+    // Instagram profili takip edilemez: her denetimde bütün profili çekmek hesabı zorlar.
+    if (item.site !== 'instagram') entries.unshift({ type: 'item', label: followed ? t.collection.following : t.collection.follow, icon: <Rss size={15} />, onSelect: () => !followed && void follow() })
   }
   if (done) entries.push({ type: 'item', label: t.row.edit, icon: <Scissors size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'edit', id: item.id } }) })
   if (done && item.preset.kind !== 'audio') entries.push({ type: 'item', label: t.cover.title, icon: <ImageIcon size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'cover', id: item.id } }) })
@@ -261,6 +305,7 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
       <Menu className="icon-button" label={t.row.more} tip={t.row.more} tabIndex={tab} entries={entries}>
         <MoreHorizontal size={18} />
       </Menu>
+      {timed.dialog}
     </>
   )
 }

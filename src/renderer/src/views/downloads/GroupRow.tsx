@@ -9,10 +9,12 @@ import { siteName, useLang, useT } from '../../i18n'
 import { formatRemaining, formatSpeed } from '../../lib/format'
 import { summarize, type GroupSummary, type ListRow } from '../../lib/groups'
 import { canRetry } from '../../lib/list'
+import { isScheduled, startsText } from '../../lib/schedule'
 import { canConnect } from '../../lib/sites'
 import { removeItems, showInFolder, toast } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { toggleGroup } from './DownloadList'
+import { useScheduleMenu, useTextClock } from './DownloadRow'
 
 interface Props {
   row: Extract<ListRow, { type: 'group' }>
@@ -47,12 +49,19 @@ export function GroupRow({ row, index, top, left, width, height, active, onSelec
   const remaining = members.filter((m) => !['done', 'error', 'paused'].includes(m.status))
   const held = remaining.length > 0 && remaining.every((m) => m.status === 'queued' && (m.heldUntil ?? 0) > Date.now())
 
+  // Kalanların hepsi saatini bekliyorsa en erken saat yazılır.
+  const startAt = remaining.length > 0 && remaining.every((m) => m.status === 'queued' && isScheduled(m)) ? Math.min(...remaining.map((m) => m.startAt!)) : undefined
+  const waiting = held || startAt !== undefined
+  useTextClock(startAt)
+  const timed = useScheduleMenu(members)
+
   const of = (...statuses: string[]) => members.filter((m) => statuses.includes(m.status)).map((m) => m.id)
   const finished = members.find((m) => m.status === 'done' && !m.missing)
   const connect = members.find((m) => m.status === 'error' && canConnect(m.error?.code, m.site))
   const toggle = () => toggleGroup(group.id, !open)
 
   const entries: MenuEntry[] = [
+    ...timed.entries,
     { type: 'item', label: t.row.copyLink, icon: <Copy size={15} />, onSelect: () => void api().copyText(group.url).then(() => toast(t.row.copied)) },
     { type: 'item', label: t.row.openInBrowser, icon: <ExternalLink size={15} />, onSelect: () => void api().openExternal(group.url) },
     { type: 'separator' },
@@ -106,13 +115,19 @@ export function GroupRow({ row, index, top, left, width, height, active, onSelec
           <span id={heading}>{group.title}</span>
         </h3>
         <p className="row-meta">
-          <span>{t.group.progress(summary.done, summary.total, audio, downloading ? 'running' : summary.queued && !held ? 'queued' : 'idle', downloading)}</span>
+          <span>{t.group.progress(summary.done, summary.total, audio, downloading ? 'running' : summary.queued && !waiting ? 'queued' : 'idle', downloading)}</span>
           {summary.speed > 0 && <span>{formatSpeed(summary.speed, lang)}</span>}
           {summary.eta !== undefined && <span>{formatRemaining(summary.eta, lang)}</span>}
           {!summary.running && summary.paused > 0 && <span>{t.status.paused}</span>}
-          {held && <span>{t.row.held(siteName(remaining[0]!.site))}</span>}
-          {!held && !summary.running && !summary.paused && summary.queued > 0 && <span>{t.status.queued}</span>}
+          {held && startAt === undefined && <span>{t.row.held(siteName(remaining[0]!.site))}</span>}
+          {!waiting && !summary.running && !summary.paused && summary.queued > 0 && <span>{t.status.queued}</span>}
         </p>
+        {/* Kendi satırında: dar kartta sayıların yanında kırpılıp kaybolmasın. */}
+        {startAt !== undefined && (
+          <p className="row-meta" data-tone="wait">
+            <span>{startsText(startAt, Date.now(), lang)}</span>
+          </p>
+        )}
         {summary.errors > 0 && (
           <p className="group-failed">
             <span data-tone="error">{t.group.errors(summary.errors)}</span>
@@ -149,6 +164,7 @@ export function GroupRow({ row, index, top, left, width, height, active, onSelec
         <Menu className="icon-button" label={t.row.more} tip={t.row.more} tabIndex={tab} entries={entries}>
           <MoreHorizontal size={18} />
         </Menu>
+        {timed.dialog}
       </div>
     </div>
   )
