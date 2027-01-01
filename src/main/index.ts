@@ -171,8 +171,8 @@ async function main(): Promise<void> {
   })
 
   const activity = () => {
-    const { active, progress } = queue.activity()
-    const wanted = active > 0 && settings().preventSleep
+    const { awake, progress } = queue.activity()
+    const wanted = awake && settings().preventSleep
     if (wanted && blocker === undefined) blocker = powerSaveBlocker.start('prevent-app-suspension')
     else if (!wanted && blocker !== undefined) {
       powerSaveBlocker.stop(blocker)

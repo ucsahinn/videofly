@@ -21,7 +21,7 @@ import { albumArtist, albumTitle, numberPrefix, SECTIONS, selectEntries, stripTo
 import { writeM3u8 } from './lib/m3u8'
 import { SITE_IDS, channelRoot, extractUrls, isProfileUrl, knownSite, parseHttpUrl, normalizeUrl, siteFolder, siteOf } from './lib/urls'
 import { absolutePath, toClip, toPreset } from './settings'
-import { toPublic, toPublicSub, type Expand, type Store, type StoredDownload } from './store'
+import { START_MAX, toFileTitle, toPublic, toPublicSub, type Expand, type Store, type StoredDownload } from './store'
 
 export interface CookieLease { args: string[]; done: () => Promise<void> }
 
@@ -79,6 +79,7 @@ export interface EntryOptions {
   group?: Omit<Group, 'folder' | 'total'>
   numbered?: boolean
   asAlbum?: boolean
+  startAt?: number
   /** Numara ve parça sırası için asıl liste konumları (verilmezse dizideki sıra). */
   chosen?: Map<string, { position: number; size: number }>
   albumArtist?: string
@@ -97,6 +98,18 @@ const MAX_RETRIES = 3
 const RETRY_DELAYS = [3_000, 10_000, 30_000]
 const EMIT_INTERVAL = 200
 const MAX_ADD = 5000
+/** Arayüz en az 1 dakika sonrasını sunar; istek yoldayken geçen süre onu geçersiz kılmasın. */
+const START_MIN = 1_000
+/** Bundan uzaktaki saat için bilgisayar uyanık tutulmaz. */
+const AWAKE_FOR = 12 * 60 * 60_000
+/** Bilgisayar uyuyup uyanınca ya da saat değişince en geç bu sürede fark edilir; uzun setTimeout de taşmaz. */
+const CLOCK_POLL = 60_000
+
+function toStartAt(value: unknown): number | undefined {
+  if (typeof value !== 'number') return undefined
+  const ahead = value - Date.now()
+  return ahead >= START_MIN && ahead <= START_MAX ? value : undefined
+}
 
 const newId = () => randomBytes(5).toString('hex')
 const ITEM_ID = /^[0-9a-f]{10}$/
@@ -154,6 +167,8 @@ export class Queue {
   private next = new Map<string, number>()
   private wake: NodeJS.Timeout | undefined
   private wakeTime = 0
+  /** En yakın kullanıcı saati için tek zamanlayıcı. */
+  private alarm: NodeJS.Timeout | undefined
 
   constructor(private readonly deps: QueueDeps) {
     this.pacing = { ...PACING, ...deps.pacing }
@@ -216,9 +231,11 @@ export class Queue {
     return this.refreshing
   }
 
-  activity(): { active: number; progress: number | null } {
+  /** awake: iş sürüyor ya da saatli indirme yakında başlayacak; uyuyan bilgisayarda saati kaçar. */
+  activity(): { active: number; progress: number | null; awake: boolean } {
     const values = [...this.jobs.keys()].map((id) => this.find(id)?.progress ?? 0)
-    return { active: values.length, progress: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null }
+    const soon = this.items.some((i) => i.startAt && i.status === 'queued' && i.startAt - Date.now() <= AWAKE_FOR)
+    return { active: values.length, awake: values.length > 0 || soon, progress: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null }
   }
 
   private publish(item: StoredDownload): void {
@@ -321,7 +338,25 @@ export class Queue {
   }
 
   /** Henüz başlamamış öğelerin saatini değiştirir; null hemen başlatır. */
-  schedule(_ids: string[], _startAt: number | null): void {}
+  schedule(ids: string[], startAt: number | null): void {
+    const at = toStartAt(startAt)
+    if (startAt !== null && at === undefined) return
+    for (const item of this.items.filter((i) => ids.includes(i.id))) {
+      if (item.status !== 'analyzing' && item.status !== 'queued' && item.status !== 'paused') continue
+      // Süren iş saate alınmaz; duraklatılanın henüz sönmemiş işi engel değil.
+      if (item.status !== 'paused' && this.jobs.has(item.id)) continue
+      clearTimeout(this.waiting.get(item.id))
+      this.waiting.delete(item.id)
+      delete item.heldUntil
+      if (at === undefined) delete item.startAt
+      else item.startAt = at
+      // Çözülmemiş satır adını ve kapağını saati beklemeden alır (takip videosu indirme yolundan geçer).
+      item.status = item.analyzed || (item.subscriptionId && !item.expand) ? 'queued' : 'analyzing'
+      item.attempts = 0
+      this.changed(item)
+    }
+    this.pump()
+  }
 
   add(req: AddRequest): AddResult {
     const { urls, invalid } = extractUrls(String(req.text ?? ''))
@@ -332,6 +367,8 @@ export class Queue {
     const base = absolutePath(req.folder) ? req.folder : this.settings.folder
     // Sınırı aşanlar geçersiz sayısına yazılır ki sessizce kaybolmasın.
     result.invalid += Math.max(0, urls.length - MAX_ADD)
+    const startAt = toStartAt(req.startAt)
+    const fileTitle = urls.length === 1 ? toFileTitle(req.fileTitle) : undefined
     const byUrl = this.byUrl(preset.kind)
     const history = this.settings.keepHistory && !req.allowDuplicate ? this.deps.history : undefined
     // Hatalı satır byUrl'de yoktur ama listededir.
@@ -359,6 +396,7 @@ export class Queue {
       const known = this.seen.get(url)
       const item = this.build(url, preset, this.targetFolder(base, siteOf(url)), {
         status: 'analyzing', listUrl, clip, baseFolder: base, then,
+        ...(startAt && { startAt }), ...(fileTitle && { fileTitle }),
         ...(known && { title: known.title, author: known.author, duration: known.duration, thumb: known.thumb })
       })
       const profile = isProfileUrl(url)
@@ -444,7 +482,8 @@ export class Queue {
       const folder = options.exact ? options.folder : this.targetFolder(options.folder, site, options.collectionTitle)
       const shared = {
         title: entry.title, thumb: entry.thumb, subscriptionId: options.subscriptionId,
-        collectionTitle: options.collectionTitle, baseFolder: options.folder, then: options.then
+        collectionTitle: options.collectionTitle, baseFolder: options.folder, then: options.then,
+        ...(options.startAt && { startAt: options.startAt })
       }
       let item: StoredDownload
       if (list) {
@@ -708,6 +747,8 @@ export class Queue {
     if (analysis.type === 'collection') {
       if (!analysis.entries.length) throw new EngineError('no_video', 'Liste boş')
       item.analyzed = true
+      // Dosya adı tek videoya verilir; liste satırında anlamı yok.
+      delete item.fileTitle
       if (item.expand) return this.expand(item, analysis, item.expand)
       item.status = 'choose'
       this.deps.store.setList(item.id, { analysis, thumbs: this.collected.get(item.id) ?? [] })
@@ -779,7 +820,8 @@ export class Queue {
   }
 
   private later(item: StoredDownload, delay: number): void {
-    item.status = 'queued'
+    // Saatli satır saati gelmeden de yeniden çözülebilsin.
+    item.status = item.startAt && !item.analyzed ? 'analyzing' : 'queued'
     this.waiting.set(item.id, setTimeout(() => {
       this.waiting.delete(item.id)
       this.pump()
@@ -891,6 +933,12 @@ export class Queue {
 
   pump(): void {
     if (this.closing) return
+    const now = Date.now()
+    for (const item of this.items) {
+      if (!item.startAt || item.startAt > now) continue
+      delete item.startAt
+      this.changed(item)
+    }
     const free = (i: StoredDownload) => !this.jobs.has(i.id) && !this.analyses.has(i.id) && !this.waiting.has(i.id)
     for (const item of this.items) {
       if (this.analyses.size >= ANALYSIS_LIMIT) break
@@ -902,10 +950,20 @@ export class Queue {
     }
     for (const item of this.items) {
       if (this.jobs.size >= this.settings.concurrent) break
-      if (item.status !== 'queued' || !free(item) || !this.admit(item)) continue
+      // Saati gelmemiş satır yuva tutmaz, arkasındakini de bekletmez.
+      if (item.status !== 'queued' || item.startAt || !free(item) || !this.admit(item)) continue
       this.start(this.jobs, item, (signal) => this.job(item, signal))
     }
+    this.setAlarm()
     this.deps.onActivity()
+  }
+
+  private setAlarm(): void {
+    clearTimeout(this.alarm)
+    this.alarm = undefined
+    const next = this.items.reduce((min, i) => Math.min(min, i.startAt ?? Infinity), Infinity)
+    if (next === Infinity) return
+    this.alarm = setTimeout(() => this.pump(), Math.min(CLOCK_POLL, Math.max(1, next - Date.now())))
   }
 
   private async job(item: StoredDownload, signal: AbortSignal): Promise<void> {
@@ -928,15 +986,16 @@ export class Queue {
         item.status = 'downloading'
         this.changed(item)
       }
-      const pending = this.items.filter((i) => i.status === 'queued' || i.status === 'downloading').length
+      const pending = this.items.filter((i) => (i.status === 'queued' && !i.startAt) || i.status === 'downloading').length
       const limit = this.settings.speedLimitKBps
       const via = limit > 0 ? await this.deps.throttle?.route(this.settings.proxy) : undefined
       if (limit <= 0) this.direct.add(item.id)
       const result = await download(this.deps.engines, {
         id: item.id,
         url: item.url,
-        title: item.title,
-        naming: { pattern: this.settings.fileName, author: item.author && stripTopic(item.author), prefix: item.naming?.prefix },
+        title: item.fileTitle ?? item.title,
+        // Kullanıcının verdiği ada kanal ya da tarih eklenmez.
+        naming: item.fileTitle ? { pattern: 'title' } : { pattern: this.settings.fileName, author: item.author && stripTopic(item.author), prefix: item.naming?.prefix },
         videoId: item.videoId,
         preset: presetFor(item, this.settings.language),
         clip: item.clip,
@@ -1097,6 +1156,7 @@ export class Queue {
       numbered: choice.numbered,
       asAlbum: choice.asAlbum,
       chosen: new Map(chosen.map((c) => [c.entry.id, c])),
+      startAt: item.startAt,
       albumArtist: albumArtist(chosen.map((c) => c.entry.author), analysis.author),
       // Elle seçilen öğe, daha önce inmiş olsa da indirilir; "tümü" kopyaları atlar.
       allowDuplicate: Array.isArray(choice.entryIds)
@@ -1123,7 +1183,8 @@ export class Queue {
       numbered: options.numbered,
       asAlbum: options.asAlbum,
       albumArtist: albumArtist(analysis.entries.map((e) => e.author), analysis.author),
-      subscriptionId: options.subscriptionId
+      subscriptionId: options.subscriptionId,
+      startAt: row.startAt
     })
   }
 
@@ -1203,6 +1264,8 @@ export class Queue {
     const targets = this.items.filter((i) => ids.includes(i.id))
     this.unthrottleNow(targets.filter((i) => i.status === 'error').map((i) => i.site))
     for (const item of targets) {
+      // Yeniden dene "şimdi" demektir.
+      if (item.status === 'error') delete item.startAt
       const present = !!item.filePath && existsSync(item.filePath)
       if (item.status === 'error' && present) {
         // Silinemediği için kalan kayıt: dosya yerinde, yeniden indirmeye gerek yok.
@@ -1314,6 +1377,7 @@ export class Queue {
     this.flushPlaylists()
     this.deps.history?.flush()
     clearTimeout(this.wake)
+    clearTimeout(this.alarm)
     for (const timer of this.waiting.values()) clearTimeout(timer)
     for (const { controller } of [...this.jobs.values(), ...this.analyses.values()]) controller.abort()
   }

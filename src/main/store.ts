@@ -2,11 +2,23 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameS
 import { dirname, join } from 'node:path'
 import type { CollectionAnalysis, Download, EditSteps, Section, Settings, Subscription, WatchedChannel } from '@shared/types'
 import { toSteps } from './edits'
+import { safeName, truncate } from './lib/filenames'
 import { toSections } from './lib/lists'
 import { channelRoot, isChannelUrl } from './lib/urls'
 import { applySettings, isObject, toCount, toFilter } from './settings'
 
 export const SCHEMA_VERSION = 1
+
+/** Saat en çok bu kadar ileri verilebilir. */
+export const START_MAX = 30 * 24 * 60 * 60_000
+
+/** Kullanıcının verdiği dosya adı: denetim karakterleri atılır; ada çevrilemeyen yok sayılır. */
+export function toFileTitle(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const clean = value.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim()
+  const title = truncate(clean, 150).trim()
+  return safeName(title, 150, '') ? title : undefined
+}
 
 /** Arayüze gönderilmeyen alanlar. */
 export interface Internal {
@@ -96,6 +108,8 @@ export function toPublic(item: StoredDownload): Download {
   const { videoId: _v, analyzed: _a, originalLang: _o, availableAudio: _av, live: _l, collectionTitle: _c, naming: _nm, expand: _e, baseFolder: _b, botRetried: _br, thumbSource: _t, files: _f, attempts: _n, netRetried: _r, then, thenDone, ...rest } = item
   // Yalnız sırada beklerken anlamlı.
   if (rest.status !== 'queued') delete rest.heldUntil
+  // Hata alan satır saat beklemiyor görünür; ağ denemesi için saat kayıtta kalır.
+  if (rest.status === 'error') delete rest.startAt
   return then && !thenDone && !rest.missing ? { ...rest, editPending: true } : rest
 }
 
@@ -118,7 +132,9 @@ function revive(item: StoredDownload): StoredDownload {
     // Takip videosu indirme yolundan geçer: canlı ve yayınlanmamış denetimi yalnız orada.
     : item.status === 'analyzing' ? (item.analyzed || (item.subscriptionId && !item.expand) ? 'queued' : 'analyzing')
     : item.status
-  return { ...item, status, then: toSteps(item.then), thenDone: item.thenDone === true || undefined, speed: undefined, eta: undefined, attempts: 0, botRetried: 0, heldUntil: undefined }
+  // Geçmiş saat kalır: açılışta hemen başlar.
+  const startAt = typeof item.startAt === 'number' && item.startAt > 0 && item.startAt <= Date.now() + START_MAX ? item.startAt : undefined
+  return { ...item, status, startAt, fileTitle: toFileTitle(item.fileTitle), then: toSteps(item.then), thenDone: item.thenDone === true || undefined, speed: undefined, eta: undefined, attempts: 0, botRetried: 0, heldUntil: undefined }
 }
 
 /** Sekme bilgisi olmayan eski takipler: o gün neyi izliyorsa onu izlemeyi sürdürür. */

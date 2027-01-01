@@ -10,7 +10,7 @@ import { withoutCredentials } from './lib/proxy'
 import { extractUrls, isLocalHost, normalizeUrl, parseHttpUrl, siteOf } from './lib/urls'
 import type { Queue } from './queue'
 import { absolutePath, isObject, toClip, toCount, toFilter, toPreset } from './settings'
-import { migrateSub, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
+import { migrateSub, toFileTitle, toPublic, toPublicSub, toWatched, type Expand, type Naming, type Store, type StoredDownload, type StoredSubscription } from './store'
 
 const str = (v: unknown, max = 500): string | undefined => (typeof v === 'string' ? v.slice(0, max) : undefined)
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
@@ -175,7 +175,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas }: 
       progress: done ? 1 : null, folder: folderFrom(raw.folder), subscriptionId: subscriptionIds.get(raw.subscriptionId),
       createdAt: num(raw.createdAt) ?? Date.now(), finishedAt: num(raw.finishedAt),
       group, groupIndex: group ? num(raw.groupIndex) : undefined, naming: toNaming(raw.naming), expand: toExpand(raw.expand, folderFrom),
-      then: done ? undefined : toSteps(raw.then), collectionTitle: group?.title
+      then: done ? undefined : toSteps(raw.then), fileTitle: done ? undefined : toFileTitle(raw.fileTitle), collectionTitle: group?.title
     }
     restored.push(item)
     result.added.push(item.id)
