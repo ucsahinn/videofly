@@ -6,7 +6,7 @@ import { Dialog } from '../components/Dialog'
 import { errorText, useLang, useT } from '../i18n'
 import { cutRequest, keepEdit } from '../lib/captionEdit'
 import { formatBytes, formatDuration } from '../lib/format'
-import { useKept } from '../lib/kept'
+import { keepNow, useKept } from '../lib/kept'
 import { addPart, estimateSize, hull, movePart, producedSeconds, record, removePart, setPart, splitPart, splitTarget, type Part, type Step } from '../lib/parts'
 import { burnNote, busyWith, editBlock, editRequest, editRules, losslessBlock, GIF_SECONDS, HEADLINE_LIMIT, type EditForm, type EditSource, type Shape } from '../lib/research'
 import { createClock, mergeRanges, silenceCuts, total as sum, SILENCE_MIN } from '../lib/timeline'
@@ -134,7 +134,12 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   useEffect(() => {
     // Yeni okuma bitene kadar eski düzeltmeler durur.
     if (review.draft.status !== 'done') return
-    useStore.setState((s) => ({ reviews: keepEdit(s.reviews, id, review.kept && { form, review: review.kept }) }))
+    useStore.setState((s) => {
+      const old = s.reviews[id]
+      // Süren işe giren düzeltmeler pencere yeniden açılınca işten kopmaz; yoksa iş bitince silinmezdi.
+      const job = old && old.review === review.kept ? old.job : undefined
+      return { reviews: keepEdit(s.reviews, id, review.kept && { form, review: review.kept, ...(job && { job }) }) }
+    })
   }, [form, review.draft])
   const shape: Shape = form.shape ?? '9:16'
   const cuts = cuttable ? review.drop : undefined
@@ -204,7 +209,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
       const result = await start()
       if (!result.ok) return setError(result.error.code)
       // Dosya istendi: sonraki açılışta yalnız parçalar durur, eski seçimler gizlice sürmez.
-      keep({ parts: form.parts, separate: form.separate })
+      keepNow(`edit-${id}`, { parts: form.parts, separate: form.separate })
       // Olay yanıttan önce gelmiş olabilir: daha yeni durumun üstüne yazılmaz.
       useStore.setState((s) => {
         const edits = { [result.value.id]: result.value, ...s.edits }
@@ -291,7 +296,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
             <span>{t.parts.lossless}</span>
           </label>
           <p id="edit-lossless" className="hint edit-reason">
-            {!noLossless ? t.parts.losslessHint
+            {!noLossless ? (parts.length > 1 && !form.separate ? t.parts.losslessJoin : t.parts.losslessHint)
               : noLossless === 'busy' ? t.parts.losslessOff.busy(busyWith(planned).map((key) => t.parts.busy[key]).join(', '))
               : t.parts.losslessOff[noLossless]}
           </p>

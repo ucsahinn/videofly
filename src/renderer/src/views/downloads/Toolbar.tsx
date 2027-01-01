@@ -6,7 +6,7 @@ import { Menu } from '../../components/Menu'
 import { useLang, useT } from '../../i18n'
 import { focusList } from '../../lib/focus'
 import { formatSpeed } from '../../lib/format'
-import { canRetry, countKind, counts, stateCounts, type KindFilter, type Layout, type ListView, type Sort, type StateFilter } from '../../lib/list'
+import { canRetry, clearable, countKind, counts, stateCounts, type KindFilter, type Layout, type ListView, type Sort, type StateFilter } from '../../lib/list'
 import { EMPTY_SELECTION } from '../../lib/selection'
 import { removeItems, removeRecords } from '../../store/actions'
 import { useStore } from '../../store/store'
@@ -24,7 +24,7 @@ export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next:
   const waiting = Object.values(downloads).filter((d) => d.status === 'queued').length
   const speed = Object.values(downloads).reduce((sum, d) => sum + (d.status === 'downloading' ? (d.speed ?? 0) : 0), 0)
   const amounts = stateCounts(Object.values(downloads), list.kind)
-  const done = useStore((s) => counts(s.downloads).done)
+  const done = useStore((s) => clearable(s.downloads, s.edits).length)
   const failed = useStore((s) => Object.values(s.downloads).filter(canRetry).length)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
@@ -131,7 +131,7 @@ export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next:
           <button
             type="button"
             className="text-button"
-            onClick={() => removeRecords(Object.values(useStore.getState().downloads).filter((d) => d.status === 'done').map((d) => d.id))}
+            onClick={() => removeRecords(clearable(useStore.getState().downloads, useStore.getState().edits))}
           >
             <Eraser size={15} aria-hidden /> {t.list.clearDone}
           </button>

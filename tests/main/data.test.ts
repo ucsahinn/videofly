@@ -63,6 +63,8 @@ describe('yedek', () => {
     expect(to.events.some((e) => e.type === 'subscription')).toBe(true)
     expect(to.store.state.subscriptions[0]!.seen).toHaveLength(3000)
     expect(to.store.state.downloads[0]!.subscriptionId).toBe(to.store.state.subscriptions[0]!.id)
+    // Dosyası bu bilgisayarda yok: "Yeniden indir" sunulur.
+    expect(to.store.state.downloads[0]!.missing).toBe(true)
   })
 
   it('vekil parolası dışa aktarılmaz', async () => {

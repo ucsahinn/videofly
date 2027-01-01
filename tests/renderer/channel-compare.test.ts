@@ -75,6 +75,9 @@ describe('abone çizgisi', () => {
     expect(subscriberChange(fresh.followers!, 28, NOW)).toBeUndefined()
     expect(subscriberTrend([fresh], 28, NOW)).toBeUndefined()
     expect(subscriberTrend([fresh], 0, NOW)).toBeDefined()
+    // Taban aralıktan birkaç saat önceyse de ikisi aynı oranı gösterir.
+    const early = followers([7.2, 100], [6, 110], [0.1, 120])
+    expect(subscriberTrend([channel({ followers: early })], 7, NOW)!.lines[0]!.parts.at(-1)!.at(-1)!.ratio).toBeCloseTo(subscriberChange(early, 7, NOW)!.ratio!)
   })
 })
 

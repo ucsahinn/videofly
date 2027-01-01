@@ -71,6 +71,17 @@ describe('saatli indirme', () => {
     expect(store.state.downloads.map((d) => [d.status, d.startAt])).toEqual([['done', undefined], ['error', undefined]])
   })
 
+  it('saatinden önce ağ yüzünden düşen iş saatinde yeniden denenir', async () => {
+    const { queue, store } = setup()
+    queue.add({ text: url(1), startAt: NOW + 5 * MIN })
+    await wait()
+    const item = store.state.downloads[0]!
+    Object.assign(item, { status: 'error', error: { code: 'network', detail: '' }, attempts: 4 })
+    await wait(5 * MIN)
+    expect(jobs).toHaveLength(1)
+    expect(item.error).toBeUndefined()
+  })
+
   it('bekleyen saatli satır yuva tutmaz', async () => {
     const { queue, store } = setup()
     store.state.settings.concurrent = 1

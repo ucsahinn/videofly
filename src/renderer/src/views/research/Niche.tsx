@@ -37,10 +37,10 @@ export function Niche({ flat }: { flat?: boolean }) {
   const root = useRef<HTMLDivElement>(null)
 
   // Yalnız arama başka yerden başlatılınca; geri dönünce yarım kalan yazı silinmesin.
-  const shownTerm = useRef(term)
+  const [shownTerm, setShownTerm] = useKept('niche-shown', term)
   useEffect(() => {
-    if (shownTerm.current !== term) setField(term)
-    shownTerm.current = term
+    if (shownTerm !== term) setField(term)
+    setShownTerm(term)
   }, [term])
   useEffect(() => {
     if (!reveal) return

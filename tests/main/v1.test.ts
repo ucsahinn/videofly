@@ -222,9 +222,11 @@ describe('ağ geri gelince', () => {
     const dir = tempDir()
     const store = new Store(join(dir, 's.json'), defaultSettings(dir, 'tr'), 60_000)
     store.state.downloads = [broken()]
-    setup({ store, online: () => true, pacing: { netPollMs: 5 } })
+    const { queue } = setup({ store, online: () => true, pacing: { netPollMs: 5 } })
     await wait(30)
     expect(store.state.downloads[0]!.status).toBe('error')
+    // Denenmeyecek satır "işler bitince uyut"u bekletmez.
+    expect(queue.busy()).toBe(false)
   })
 })
 

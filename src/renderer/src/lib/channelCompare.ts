@@ -31,7 +31,10 @@ export interface CompareCells {
   median?: { value: number; count: number }
 }
 
-export function subscriberChange(points: NonNullable<WatchedChannel['followers']>, range: Range, now: number): SubscriberChange | undefined {
+type Points = NonNullable<WatchedChannel['followers']>
+
+/** Aralığın ilk ve son ölçümü; tablo da çizgi de buradan başlar. */
+function ends(points: Points, range: Range, now: number): { base: Points[number]; last: Points[number] } | undefined {
   const last = points.at(-1)
   let base = points[0]
   if (!last || !base) return undefined
@@ -41,8 +44,14 @@ export function subscriberChange(points: NonNullable<WatchedChannel['followers']
     base = points.filter((p) => Math.abs(p.at - from) <= BASE_SLACK).sort((a, b) => Math.abs(a.at - from) - Math.abs(b.at - from))[0]
     if (!base) return undefined
   }
+  return last.at - base.at < MIN_SPAN ? undefined : { base, last }
+}
+
+export function subscriberChange(points: Points, range: Range, now: number): SubscriberChange | undefined {
+  const found = ends(points, range, now)
+  if (!found) return undefined
+  const { base, last } = found
   const span = last.at - base.at
-  if (span < MIN_SPAN) return undefined
   const change = last.count - base.count
   return { change, ratio: base.count > 0 ? change / base.count : undefined, days: Math.max(1, Math.round(span / DAY)) }
 }
@@ -89,17 +98,16 @@ export interface Trend {
 }
 
 export function subscriberTrend(channels: WatchedChannel[], range: Range, now: number): Trend | undefined {
-  const start = range ? now - range * DAY : -Infinity
   const picked = channels.map((c) => {
     // Tablonun "ölçüm az" dediği kanal burada da çizilmez; 7 günün bir günü 7 gün gibi görünmesin.
-    const known = subscriberChange(c.followers ?? [], range, now)
-    const points = known ? (c.followers ?? []).filter((p) => p.at >= start && p.count > 0) : []
+    const base = ends(c.followers ?? [], range, now)?.base
+    const points = base ? c.followers!.filter((p) => p.at >= base.at && p.count > 0) : []
     return { id: c.id, points: points.length > 1 ? points : [] }
   })
   const all = picked.flatMap((c) => c.points)
   if (!all.length) return undefined
   const to = Math.max(now, ...all.map((p) => p.at))
-  const from = range ? start : Math.min(...all.map((p) => p.at))
+  const from = Math.min(range ? now - range * DAY : Infinity, ...all.map((p) => p.at))
   const lines = picked.map(({ id, points }) => ({
     id,
     parts: segments(points).map((part) => part.map((p) => ({ x: (p.at - from) / (to - from || 1), ratio: p.count / points[0]!.count - 1 })))

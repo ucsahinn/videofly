@@ -1,4 +1,4 @@
-import type { Download, Status } from '@shared/types'
+import type { Download, EditJob, Status } from '@shared/types'
 
 export type StateFilter = 'all' | 'active' | 'done' | 'error'
 export type KindFilter = 'all' | 'video' | 'audio'
@@ -30,6 +30,12 @@ function haystack(item: Download): string {
 /** `videos`: seçim bekleyen liste satırları sayılmaz. */
 export interface Counts { total: number; videos: number; running: number; done: number }
 const counted = new WeakMap<Record<string, Download>, Counts>()
+/** Dosyası üzerinde iş bekleyen ya da süren satır temizlenmez: kaydı gidince işi de iptal olur. */
+export function clearable(downloads: Record<string, Download>, edits: Record<string, EditJob>): string[] {
+  const busy = new Set(Object.values(edits).flatMap((j) => (j.status === 'running' ? [j.downloadId] : [])))
+  return Object.values(downloads).filter((d) => d.status === 'done' && !d.editPending && !busy.has(d.id)).map((d) => d.id)
+}
+
 export function counts(downloads: Record<string, Download>): Counts {
   let result = counted.get(downloads)
   if (!result) {

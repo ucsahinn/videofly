@@ -174,7 +174,7 @@ export async function importData({ store, queue, emit, updateSettings, ideas, sa
     if (group) group.id = groupIds.get(group.id) ?? group.id
     const item: StoredDownload = {
       id: randomBytes(5).toString('hex'), url, site: siteOf(url), title: str(raw.title) ?? url,
-      author: str(raw.author), duration: num(raw.duration), status: done ? 'done' : 'paused', preset, clip,
+      author: str(raw.author), duration: num(raw.duration), status: done ? 'done' : 'paused', missing: done || undefined, preset, clip,
       progress: done ? 1 : null, folder: folderFrom(raw.folder), subscriptionId: subscriptionIds.get(raw.subscriptionId),
       createdAt: num(raw.createdAt) ?? Date.now(), finishedAt: num(raw.finishedAt),
       group, groupIndex: group ? num(raw.groupIndex) : undefined, naming: toNaming(raw.naming), expand: toExpand(raw.expand, folderFrom),

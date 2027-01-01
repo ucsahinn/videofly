@@ -344,11 +344,8 @@ export class Research {
     this.current?.abort()
     this.current = undefined
     const term = input.trim()
-    if (!term) {
-      this.niche?.abort()
-      this.rank?.abort()
-      return cancelled
-    }
+    // Niş ve sıra aramasının kendi durdurması var; buradan kesilmez.
+    if (!term) return cancelled
     const controller = new AbortController()
     this.current = controller
     const signal = AbortSignal.any([controller.signal, this.quit.signal])

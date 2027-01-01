@@ -86,7 +86,8 @@ function useTheme() {
 function useDropTarget() {
   const [over, setOver] = useState(false)
   useEffect(() => {
-    const accepts = (e: DragEvent) => !!e.dataTransfer?.types.some((type) => type === 'text/plain' || type === 'text/uri-list')
+    // Açık pencerede bağlantı alınmaz; oradaki sürükleme (parça sırası) pencerenin kendi işidir.
+    const accepts = (e: DragEvent) => !useStore.getState().dialog && !!e.dataTransfer?.types.some((type) => type === 'text/plain' || type === 'text/uri-list')
     const enter = (e: DragEvent) => {
       if (!accepts(e)) return
       e.preventDefault()

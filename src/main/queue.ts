@@ -455,8 +455,8 @@ export class Queue {
   /** İndirme, bekletilen deneme ya da indirme sonrası düzenleme sürüyor mu. Duraklatılan iş sayılmaz. */
   busy(): boolean {
     return this.jobs.size > 0 || this.analyses.size > 0 || this.following.size > 0 ||
-      // Bağlantı gelince yeniden denenecekler.
-      (!!this.netTimer && this.netFailed().length > 0) ||
+      // Bağlantı gelince yeniden denenecekler. Bağlantı hiç kopmadıysa (site kapalı) denenmez: bilgisayarı uyutmayı bekletmesin.
+      (!!this.netTimer && this.wasOffline && this.netFailed().length > 0) ||
       this.items.some((i) => i.status === 'queued' || i.status === 'analyzing' || i.status === 'downloading' || i.status === 'processing')
   }
 
@@ -965,6 +965,12 @@ export class Queue {
     for (const item of this.items) {
       if (!item.startAt || item.startAt > now) continue
       delete item.startAt
+      // Saatinden önceki çözümleme ağ yüzünden düştüyse iş yine saatinde denenir.
+      if (item.status === 'error' && item.error?.code === 'network') {
+        item.status = 'queued'
+        item.error = undefined
+        item.attempts = 0
+      }
       this.changed(item)
     }
     const free = (i: StoredDownload) => !this.jobs.has(i.id) && !this.analyses.has(i.id) && !this.waiting.has(i.id)
@@ -1303,7 +1309,7 @@ export class Queue {
         item.status = 'done'
         item.error = undefined
         this.changed(item)
-      } else if (item.status === 'done' && item.filePath && !present) {
+      } else if (item.status === 'done' && !present) {
         item.status = 'queued'
         item.progress = null
         item.attempts = 0

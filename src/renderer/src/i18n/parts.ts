@@ -23,6 +23,7 @@ export const parts = {
     results: { one: 'Tek dosya', many: 'Ayrı dosyalar' },
     lossless: 'Hızlı kes',
     losslessHint: 'Kalite aynı kalır, saniyeler sürer; başlangıç birkaç saniye öne kayabilir',
+    losslessJoin: 'Kalite aynı kalır, saniyeler sürer; her parça birkaç saniye erken başlayabilir. Yakın parçaların arasında attığınız yer geri gelebilir, tam kesim için bunu kapatın',
     losslessOff: {
       noCut: 'Önce bir kesit ya da parça seçin.',
       output: 'Yalnız MP4 video için kullanılır.',
@@ -72,6 +73,7 @@ export const parts = {
     results: { one: 'One file', many: 'Separate files' },
     lossless: 'Quick cut',
     losslessHint: 'Quality stays the same and it takes seconds; the start may move a few seconds earlier',
+    losslessJoin: 'Quality stays the same and it takes seconds; each part may start a few seconds earlier. What you cut between close parts can come back, turn this off for exact cuts',
     losslessOff: {
       noCut: 'Pick a clip or a part first.',
       output: 'Only works for MP4 video.',

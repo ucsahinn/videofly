@@ -4,7 +4,7 @@ import { folderName, formatBytes, formatDuration, formatPercent, formatRemaining
 import { extractLinks } from '@/lib/links'
 import { QUALITIES, presetSentence, qualityChoices } from '@/lib/preset'
 import { languageLabel, splitLanguages } from '@/lib/languages'
-import { counts, visibleIds, type ListView } from '@/lib/list'
+import { clearable, counts, visibleIds, type ListView } from '@/lib/list'
 import { EMPTY_SELECTION, select, selectAll } from '@/lib/selection'
 
 describe('biçimleme', () => {
@@ -138,5 +138,13 @@ describe('languages', () => {
     const { featured, rest } = splitLanguages(options, ['de'], ['ja'], true)
     expect(featured.map((o) => o.code)).toEqual(['de', 'tr', 'en', 'ja-orig', 'fr'])
     expect(rest.map((o) => o.code)).toEqual(['ab'])
+  })
+})
+
+describe('tamamlananları temizle', () => {
+  it('üzerinde düzenleme bekleyen ya da süren satıra dokunmaz', () => {
+    const rows = { a: { id: 'a', status: 'done' }, b: { id: 'b', status: 'done', editPending: true }, c: { id: 'c', status: 'done' }, d: { id: 'd', status: 'error' } }
+    const edits = { j: { id: 'j', downloadId: 'c', status: 'running' }, k: { id: 'k', downloadId: 'a', status: 'done' } }
+    expect(clearable(rows as never, edits as never)).toEqual(['a'])
   })
 })
