@@ -233,6 +233,8 @@ export function registerIpc(deps: IpcDeps): void {
   handle('showEdit', (jobId) => deps.edits.showResult(jobId))
 
   handle('saveIdea', (video) => deps.ideas.save(video))
+  handle('captionDraft', (id, clip) => deps.edits.captionDraft(id, clip))
+  handle('captionWords', (id) => deps.edits.captionWords(id))
   handle('updateIdea', (id, patch) => deps.ideas.update(text(id, 20), object(patch)))
   handle('noteIdea', (id, note) => deps.ideas.note(text(id, 20), text(note, 2000)))
   handle('removeIdea', (id) => deps.ideas.remove(text(id, 20)))

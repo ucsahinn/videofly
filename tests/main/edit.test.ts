@@ -50,7 +50,7 @@ describe('düzenleme kurucuları', () => {
     const args = encodeArgs({ ...plan, clip: { start: 2, end: 8 } }, 'graph.txt', maps)
     expect(args.join(' ')).toContain('-ss 2.000 -t 6.000')
     expect(args.join(' ')).toContain('-c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p')
-    expect(args.join(' ')).toContain('-c:a aac -b:a 192k -movflags +faststart')
+    expect(args.join(' ')).toContain('-c:a aac -aac_coder fast -b:a 192k -movflags +faststart')
     expect(args.at(-1)).toBe('out.mp4')
   })
 

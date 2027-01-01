@@ -169,4 +169,55 @@ describe.skipIf(!ready)('düzenleme (gerçek FFmpeg)', () => {
     expect(part()).toBe(false)
     expect(hash(source)).toBe(original)
   }, 30_000)
+
+  describe('biçim, başlık ve düzeltilmiş sözcükler', () => {
+    const words = [[0.2, 'Ağaç'], [0.9, 'ışığı,'], [1.6, 'İstanbul'], [2.3, 'şöleni'], [3.1, 'ğüşıöç'], [3.8, 'ĞÜŞİÖÇ'], [4.5, 'çok'], [5.2, 'güzel.']]
+      .map(([start, text]) => ({ start: start as number, end: (start as number) + 0.6, text: text as string }))
+    const long = 'İstanbul’da ışıklı şöleni ÇOK GÜZEL geçen yılın EN BÜYÜK anları ğüşıöç burada'
+    let plain: string
+
+    beforeAll(() => {
+      plain = join(dir, 'duz.mp4')
+      make('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30:duration=6', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=6',
+        // Mono ve sessiz başlangıç bilerek: AAC'nin varsayılan yöntemi bu kaynakta takılıyordu.
+        '-af', "volume=0:enable='lt(t,2)'", '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', plain)
+      add('d', plain)
+      // Önceki test kapanışı dener; kapanmış kuyruk iş almaz.
+      edits = new Edits({
+        item: (id) => items.get(id),
+        engines: new Engines({ user: join(dir, 'yok'), bundled: bin, temp: join(dir, 'tmp') }),
+        temp: join(dir, 'tmp'),
+        language: () => 'tr',
+        emit: (e: AppEvent) => void (e.type === 'edit' && jobs.set(e.job.id, e.job)),
+        show: () => undefined,
+        log: () => undefined
+      })
+    })
+
+    const shapes = [['9:16', 1920], ['1:1', 1080], ['4:5', 1350]] as const
+
+    it.each(shapes)('%s: bulanık ve kırpma, altyazı ve başlıkla', async (shape, height) => {
+      for (const mode of ['blur', 'crop'] as const) {
+        const captionStyle = mode === 'blur' ? 'words' as const : 'lines' as const
+        const out = await produce({ id: 'd', output: 'mp4', vertical: { mode, position: 0.5, shape }, burnSubtitles: true, words, captionStyle, headline: long })
+        expect(picture(out)).toMatchObject({ width: 1080, height })
+        keepFrame(out, `${shape.replace(':', 'x')}-${mode}.png`)
+        keepFrame(out, `${shape.replace(':', 'x')}-${mode}-4s.png`, '4.6')
+      }
+    }, 120_000)
+
+    it('2. saniyeden başlayan kesit, baştaki sessizlik kesimi, üst ve orta yer', async () => {
+      const clipped = await produce({ id: 'd', output: 'mp4', clip: { start: 2, end: 6 }, burnSubtitles: true, words, headline: 'Kesit başlığı: şölen', captionLook: { size: 'l', place: 'top' } })
+      keepFrame(clipped, 'clip-top-large.png', '0.5')
+      const cut = await produce({ id: 'd', output: 'mp4', cutSilence: true, silenceGap: 0.5, burnSubtitles: true, words, captionStyle: 'words', headline: 'Sessizlik kesildi', captionLook: { size: 's', place: 'middle' } })
+      expect(Number(inspect(cut).format.duration)).toBeLessThan(4.5)
+      keepFrame(cut, 'cut-middle-small.png', '0.5')
+      const middle = await produce({ id: 'd', output: 'mp4', vertical: { mode: 'blur', position: 0.5 }, burnSubtitles: true, words, captionLook: { size: 'm', place: 'middle' } })
+      keepFrame(middle, '9x16-lines-middle.png')
+      const top = await produce({ id: 'd', output: 'mp4', vertical: { mode: 'crop', position: 0.5, shape: '1:1' }, burnSubtitles: true, words, captionStyle: 'words', headline: long, captionLook: { size: 'l', place: 'top' } })
+      keepFrame(top, '1x1-words-top.png')
+      const gif = await produce({ id: 'd', output: 'gif', headline: 'Yalnız başlık {\\an2} \\N' })
+      keepFrame(gif, 'gif-headline.png')
+    }, 120_000)
+  })
 })

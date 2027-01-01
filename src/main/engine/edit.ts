@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import type { EditRequest } from '@shared/types'
 import { FORMAT_GUARD, type EnginePaths } from './args'
+import { captionLayout, SHAPE_HEIGHT, type Shape } from './captions'
 import type { Chapter } from './clip'
 import { EngineError, errorDetail, mapError } from './errors'
 import { parseProbe } from './ffmpeg'
@@ -244,10 +245,10 @@ export function selectExpr(ranges: Range[], slack: number): string {
   return `if(lt(t,${(ranges[mid]!.start - slack).toFixed(4)}),${selectExpr(ranges.slice(0, mid), slack)},${selectExpr(ranges.slice(mid), slack)})`
 }
 
-export function silenceArgs(input: string, clip?: Range): string[] {
+export function silenceArgs(input: string, clip?: Range, gap = SILENCE_MIN): string[] {
   return [
     '-hide_banner', '-nostats', ...inputArgs(input, clip), '-map', '0:a:0', '-vn', '-sn', '-dn',
-    '-af', `${SYNC},silencedetect=noise=${SILENCE_DB}dB:d=${SILENCE_MIN}`, '-f', 'null', '-'
+    '-af', `${SYNC},silencedetect=noise=${SILENCE_DB}dB:d=${gap}`, '-f', 'null', '-'
   ]
 }
 
@@ -261,25 +262,36 @@ export function toneFilter(hdr: string): string {
   return `zscale=tin=${hdr}:pin=bt2020:min=bt2020nc:t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p`
 }
 
+/** Kırpma oranı ve bulanık arka planın küçük boyu; 9:16 bugünkü süzgecin aynısıdır. */
+const SHAPES: Record<Shape, { w: string; h: string; back: string }> = {
+  '9:16': { w: 'ih*9/16', h: 'iw*16/9', back: '270:480' },
+  '1:1': { w: 'ih', h: 'iw', back: '270:270' },
+  '4:5': { w: 'ih*4/5', h: 'iw*5/4', back: '272:340' }
+}
+
 /** Dikey yerleşim; giriş ve çıkış tek görüntü akışı. */
 export function verticalFilter(vertical: NonNullable<EditRequest['vertical']>): string {
+  const shape = vertical.shape ?? '9:16'
+  const { w, h, back } = SHAPES[shape]
+  const size = `1080:${SHAPE_HEIGHT[shape]}`
   if (vertical.mode === 'crop') {
     const x = Math.min(1, Math.max(0, vertical.position)).toFixed(4)
-    return `crop=w='min(iw,ih*9/16)':h='min(ih,iw*16/9)':x='(iw-ow)*${x}':y='(ih-oh)/2',scale=1080:1920,setsar=1`
+    return `crop=w='min(iw,${w})':h='min(ih,${h})':x='(iw-ow)*${x}':y='(ih-oh)/2',scale=${size},setsar=1`
   }
   // Bulanıklık küçük görüntüde yapılır: aynı sonuç, çok daha hızlı.
   return 'split[back][front];' +
-    '[back]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,gblur=sigma=8,scale=1080:1920[blurred];' +
-    '[front]scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2[whole];' +
+    `[back]scale=${back}:force_original_aspect_ratio=increase,crop=${back},gblur=sigma=8,scale=${size}[blurred];` +
+    `[front]scale=${size}:force_original_aspect_ratio=decrease:force_divisible_by=2[whole];` +
     '[blurred][whole]overlay=(W-w)/2:(H-h)/2,setsar=1'
 }
 
-/** Ölçüler libass'ın 384x288 betik alanına göredir. */
-export function subtitleFilter(name: string, portrait: boolean, offset: number): string {
-  // Dikeyde alt kısım uygulama düğmeleriyle kapanır: yazı yukarıda durur.
-  const style = portrait
-    ? 'FontName=Segoe UI,FontSize=11,Bold=1,Outline=1,Shadow=0,MarginL=20,MarginR=20,MarginV=60'
-    : 'FontName=Segoe UI,FontSize=18,Outline=1,Shadow=0,MarginV=18'
+/** force_style hizayı eski SSA sayılarıyla okur (numpad değil): 10 orta, 6 üst. */
+const FORCE_ALIGNMENT = { bottom: '', middle: ',Alignment=10', top: ',Alignment=6' }
+
+export function subtitleFilter(name: string, portrait: boolean, offset: number, layout = captionLayout('lines', portrait)): string {
+  const { size, outline, side, marginV, place } = layout
+  const style = `FontName=Segoe UI,FontSize=${size}${portrait ? ',Bold=1' : ''},Outline=${outline},Shadow=0` +
+    `${portrait ? `,MarginL=${side},MarginR=${side}` : ''},MarginV=${marginV}${FORCE_ALIGNMENT[place]}`
   // Konuşmadan üretilen ASS kendi biçimini taşır.
   const burn = name.endsWith('.ass') ? `subtitles=f=${name}` : `subtitles=f=${name}:charenc=UTF-8:force_style='${style}'`
   // Kesitte kareler 0'dan başlar; altyazı kaynak zamanında işlenip geri kaydırılır.
@@ -295,6 +307,9 @@ export interface Plan {
   vertical?: EditRequest['vertical']
   /** İş klasöründeki (ffmpeg'in çalışma klasörü) yalın ASCII adlı altyazı. */
   subtitle?: string
+  captionLook?: EditRequest['captionLook']
+  /** İş klasöründeki açılış başlığı ASS'i; bottom: kapladığı yükseklik (görüntüye oranla). */
+  headline?: { file: string; bottom: number }
   /** Sessizlik kesiminde korunacak aralıklar (kesit zamanında). */
   keep?: Range[]
   loudness?: boolean
@@ -313,8 +328,14 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
     if (video.hdr) steps.push(toneFilter(video.hdr))
     steps.push("scale='trunc(iw*sar/2)*2':'trunc(ih/2)*2',setsar=1")
     if (plan.vertical) steps.push(verticalFilter(plan.vertical))
-    if (plan.subtitle) steps.push(subtitleFilter(plan.subtitle, !!plan.vertical || video.height > video.width, plan.clip?.start ?? 0))
+    if (plan.subtitle) {
+      const portrait = !!plan.vertical || video.height > video.width
+      const layout = captionLayout('lines', portrait, plan.vertical?.shape, plan.captionLook, plan.headline?.bottom)
+      steps.push(subtitleFilter(plan.subtitle, portrait, plan.clip?.start ?? 0, layout))
+    }
     if (keep) steps.push(`select='${selectExpr(keep, 0.25 / video.fps)}',setpts=N/FRAME_RATE/TB`)
+    // Kesimden sonra: zamanlar çıktınınkidir, başlık gerçekten ilk saniyelerde görünür.
+    if (plan.headline) steps.push(`subtitles=f=${plan.headline.file}`)
     if (format === 'gif') {
       steps.push(
         `trim=duration=${GIF_SECONDS},fps=${GIF_FPS},scale='min(${GIF_WIDTH},iw)':-2:flags=lanczos`,
@@ -351,7 +372,8 @@ export function encodeArgs(plan: Plan, graphFile: string, maps: string[]): strin
       ? ['-loop', '0']
       : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p',
           ...(plan.source.video?.hdr ? ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709'] : []),
-          '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']
+          // fast: varsayılan yöntem, sessiz bölümlü mono seste 192k ile hiç bitmeyebiliyor (ölçüldü: 12 kaynağın 8'i).
+          '-c:a', 'aac', '-aac_coder', 'fast', '-b:a', '192k', '-movflags', '+faststart']
   return [
     '-n', '-v', 'error', '-nostats', '-progress', 'pipe:1', ...inputArgs(plan.input, plan.clip),
     '-/filter_complex', graphFile, ...maps, '-map_metadata', '0', '-map_chapters', '-1', ...codec, plan.output

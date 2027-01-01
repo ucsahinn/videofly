@@ -3,11 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
-import type { AppEvent, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
-import { toAss, toSrt, type Word } from './engine/captions'
+import type { AppEvent, CaptionWord, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
+import { captionLayout, type CaptionLayout, clean, headlineAss, SHAPE_HEIGHT, sentences, toAss, toSrt, type Word } from './engine/captions'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
-  decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
+  decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, keepRanges, outFraction, parseSilences, pickSubtitle,
   plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
 import { FORMAT_GUARD } from './engine/args'
@@ -40,6 +40,8 @@ interface Task {
   split?: boolean
   /** Konuşmayı yanına SRT olarak yazma işi. */
   srt?: boolean
+  /** Dosya yazmadan döküm: sözcükler bellekte tutulur. */
+  draft?: boolean
   /** İndirme sonrası düzenleme: konuşma bulunamazsa altyazısız sürer. */
   lenient?: boolean
   /** Bu işin açtığı klasör ve içine yazdıkları; iptal ve hatada yalnız bunlar silinir. */
@@ -51,8 +53,11 @@ interface Task {
 const CHAPTER_LIMIT = 200
 /** Altyazı konuşmadan çıkarılırken ilerlemenin bu kadarı döküme ayrılır. */
 const SPEECH_SHARE = 0.6
-/** Satır başına karakter: dikey görüntü dardır. */
-const LINE = { portrait: 28, wide: 42 }
+/** Arayüzden gelen düzeltilmiş döküm ve açılış yazısı için sınırlar. */
+const WORD_LIMIT = 20_000
+const WORD_CHARS = 100
+const HEADLINE_CHARS = 80
+const DRAFT_KEPT = 5
 
 const fail = (code: ErrorCode, detail: string): { ok: false; error: { code: ErrorCode; detail: string } } => ({ ok: false, error: { code, detail } })
 const invalid = (what: string): never => {
@@ -60,6 +65,22 @@ const invalid = (what: string): never => {
 }
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
+/** Metin altyazıyla aynı temizlikten geçer: ASS komutu olamaz. */
+const typed = (text: string): string => clean(text.replace(INVISIBLE, ''))
+
+function parseWords(raw: unknown): CaptionWord[] {
+  if (!Array.isArray(raw) || !raw.length || raw.length > WORD_LIMIT) return invalid('words')
+  let from = 0
+  return Array.from(raw, (word: unknown) => {
+    if (!isObject(word) || !finite(word.start) || !finite(word.end) || word.start < from || word.end <= word.start) return invalid('words')
+    if (typeof word.text !== 'string' || word.text.length > WORD_CHARS) return invalid('words')
+    const text = typed(word.text)
+    if (!text) return invalid('words')
+    from = word.start
+    return { start: word.start, end: word.end, text }
+  })
+}
 
 /** Arayüzden gelen istek güvenilmez: yalnız bilinen alanlar, doğru türde alınır. */
 export function parseEditRequest(raw: unknown): EditRequest {
@@ -75,7 +96,27 @@ export function parseEditRequest(raw: unknown): EditRequest {
   if (vertical !== undefined) {
     if (!isObject(vertical) || (vertical.mode !== 'blur' && vertical.mode !== 'crop')) return invalid('vertical')
     if (!finite(vertical.position) || vertical.position < 0 || vertical.position > 1) return invalid('position')
-    req.vertical = { mode: vertical.mode, position: vertical.position }
+    const shape = vertical.shape
+    if (shape !== undefined && shape !== '9:16' && shape !== '1:1' && shape !== '4:5') return invalid('shape')
+    req.vertical = { mode: vertical.mode, position: vertical.position, ...(shape && { shape }) }
+  }
+  const { headline, words, captionLook: look, silenceGap: gap } = raw
+  if (headline !== undefined) {
+    if (typeof headline !== 'string' || headline.length > HEADLINE_CHARS) return invalid('headline')
+    const text = typed(headline)
+    if (text) req.headline = text
+  }
+  if (words !== undefined) req.words = parseWords(words)
+  if (look !== undefined) {
+    if (!isObject(look)) return invalid('captionLook')
+    const { size, place } = look
+    if (size !== 's' && size !== 'm' && size !== 'l') return invalid('captionLook')
+    if (place !== 'bottom' && place !== 'middle' && place !== 'top') return invalid('captionLook')
+    req.captionLook = { size, place }
+  }
+  if (gap !== undefined) {
+    if (!finite(gap) || gap < 0.3 || gap > 3) return invalid('silenceGap')
+    req.silenceGap = gap
   }
   const style = raw.captionStyle
   if (style !== undefined && style !== 'lines' && style !== 'words') return invalid('captionStyle')
@@ -88,10 +129,10 @@ export function parseEditRequest(raw: unknown): EditRequest {
   return req
 }
 
-/** İndirme sonrası uygulanacak adımlar: kimlik ve kesit taşımaz. */
+/** İndirme sonrası uygulanacak adımlar: kimlik, kesit ve sözcük taşımaz. */
 export function parseSteps(raw: unknown): EditSteps {
   if (!isObject(raw)) return invalid('then')
-  const { id: _id, clip: _clip, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined })
+  const { id: _id, clip: _clip, words: _words, ...steps } = parseEditRequest({ ...raw, id: 'then', clip: undefined, words: undefined })
   return steps
 }
 
@@ -105,13 +146,13 @@ export function toSteps(raw: unknown): EditSteps | undefined {
 }
 
 const LABELS = {
-  tr: { vertical: 'dikey', clip: 'kesit', burn: 'altyazılı', chapters: 'bölümler', chapter: 'Bölüm', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
-  en: { vertical: 'vertical', clip: 'clip', burn: 'subtitled', chapters: 'chapters', chapter: 'Chapter', silence: 'no silence', loudness: 'leveled', other: 'edited' }
+  tr: { vertical: 'dikey', square: 'kare', clip: 'kesit', burn: 'altyazılı', chapters: 'bölümler', chapter: 'Bölüm', silence: 'sessizliksiz', loudness: 'ses ayarlı', other: 'düzenlenmiş' },
+  en: { vertical: 'vertical', square: 'square', clip: 'clip', burn: 'subtitled', chapters: 'chapters', chapter: 'Chapter', silence: 'no silence', loudness: 'leveled', other: 'edited' }
 }
 
 function labelOf(req: EditRequest, language: 'tr' | 'en'): string {
   const l = LABELS[language]
-  if (req.output !== 'mp3' && req.vertical) return l.vertical
+  if (req.output !== 'mp3' && req.vertical) return req.vertical.shape === '1:1' ? l.square : l.vertical
   if (req.clip) return l.clip
   if (req.output !== 'mp3' && req.burnSubtitles) return l.burn
   return req.cutSilence ? l.silence : req.loudness ? l.loudness : l.other
@@ -121,6 +162,7 @@ export class Edits {
   private waiting: Task[] = []
   private current?: Task
   private finished = new Map<string, string>()
+  private drafts = new Map<string, CaptionWord[]>()
   private closed = false
 
   constructor(private readonly deps: EditDeps) {}
@@ -225,6 +267,31 @@ export class Edits {
     }
   }
 
+  /** Konuşmayı düzeltilsin diye yazıya çevirir; dosya yazmaz, sözcükler captionWords ile alınır. */
+  async captionDraft(id: unknown, clip?: unknown): Promise<Result<EditJob>> {
+    try {
+      const req = parseEditRequest({ id, clip, output: 'mp4' })
+      const { file, title } = this.source(req.id)
+      const source = await this.probe(file)
+      this.source(req.id)
+      this.checkSpeech(source)
+      this.checkClip(req, source)
+      return this.enqueue(req, file, title, { draft: true })
+    } catch (e) {
+      return { ok: false, error: toFailure(e) }
+    }
+  }
+
+  captionWords(jobId: unknown): Result<CaptionWord[]> {
+    const words = typeof jobId === 'string' ? this.drafts.get(jobId) : undefined
+    if (!words) return fail('unavailable', 'Döküm bulunamadı')
+    return { ok: true, value: words.map((w) => ({ ...w })) }
+  }
+
+  private checkClip(req: EditRequest, source: SourceInfo): void {
+    if (req.clip && source.duration && req.clip.start > source.duration - 0.1) invalid('clip')
+  }
+
   private checkSpeech(source: SourceInfo): void {
     this.deps.engines.whisper()
     if (!source.hasAudio) throw new EngineError('no_video', 'Dosyada ses yok')
@@ -245,12 +312,12 @@ export class Edits {
       if (!source.hasAudio) throw new EngineError('no_video', 'Dosyada ses yok')
     } else {
       if (!source.video) throw new EngineError('no_video', 'Dosyada görüntü yok')
-      if (req.burnSubtitles && !this.subtitleOf(file, source)) {
+      if (req.burnSubtitles && !req.words && !this.subtitleOf(file, source)) {
         if (!req.transcribe) throw new EngineError('unavailable', 'Altyazı bulunamadı')
         this.checkSpeech(source)
       }
     }
-    if (req.clip && source.duration && req.clip.start > source.duration - 0.1) invalid('clip')
+    this.checkClip(req, source)
   }
 
   cancel(jobId: unknown): void {
@@ -320,11 +387,13 @@ export class Edits {
     const { job, abort } = task
     const work = join(this.deps.temp, `edit-${job.id}`)
     try {
-      const path = task.srt ? await this.writeTranscript(task, work) : task.split ? await this.split(task, work) : await this.process(task, work)
-      this.finished.set(job.id, path)
+      const path = task.draft ? await this.draft(task, work)
+        : task.srt ? await this.writeTranscript(task, work)
+          : task.split ? await this.split(task, work) : await this.process(task, work)
+      if (path) this.finished.set(job.id, path)
       // Biten işin dosyaları artık silinmez.
       task.made = undefined
-      Object.assign(job, { status: 'done', progress: 1, filePath: path })
+      Object.assign(job, { status: 'done', progress: 1, ...(path && { filePath: path }) })
     } catch (e) {
       if (abort.signal.aborted) job.status = 'cancelled'
       else {
@@ -436,7 +505,23 @@ export class Edits {
     const plan: Plan = {
       input: file, output: '', format: req.output, source, clip,
       vertical: visual ? req.vertical : undefined,
+      captionLook: req.captionLook,
       loudness: req.loudness && source.hasAudio
+    }
+    const video = source.video
+    const portrait = !!plan.vertical || (!!video && video.height > video.width)
+    if (visual && req.headline && video) {
+      // Boyut süzgeç zincirindekiyle aynı: dikey yerleşim ya da çifte yuvarlanmış kaynak.
+      const [width, height] = plan.vertical
+        ? [1080, SHAPE_HEIGHT[plan.vertical.shape ?? '9:16']]
+        : [Math.trunc(video.width / 2) * 2, Math.trunc(video.height / 2) * 2]
+      const { ass, bottom } = headlineAss(req.headline, width, height)
+      await writeFile(join(work, 'headline.ass'), ass, 'utf8')
+      plan.headline = { file: 'headline.ass', bottom }
+    }
+    const captions = (words: Word[], keepAll?: boolean): Promise<string | undefined> => {
+      const layout = captionLayout(req.captionStyle ?? 'lines', portrait, plan.vertical?.shape, req.captionLook, plan.headline?.bottom)
+      return this.writeCaptions(words, req.captionStyle, portrait, layout, work, keepAll)
     }
     let length = clip ? clip.end - clip.start : source.duration
     /** İlerlemenin dökümden sonra kalan payı kodlamaya verilir. */
@@ -445,7 +530,12 @@ export class Edits {
     let burned = visual && !!req.burnSubtitles
     if (burned) {
       try {
-        if (this.subtitleOf(file, source)) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
+        if (req.words) {
+          // Kesit dışındaki sözcük komşu satıra karışmasın: dökümde olduğu gibi yalnız aralıktakiler.
+          const words = clip ? req.words.filter((w) => w.end > clip.start && w.start < clip.end) : req.words
+          plan.subtitle = await captions(words, true)
+          if (!plan.subtitle) throw new EngineError('unavailable', 'Konuşma bulunamadı')
+        } else if (this.subtitleOf(file, source)) plan.subtitle = await this.prepareSubtitle(file, source, work, signal)
         else {
           spent = SPEECH_SHARE
           // Kesim yoksa gif yalnız ilk saniyeleri gösterir: gerisi boşuna okunmaz.
@@ -454,8 +544,7 @@ export class Edits {
             ? { start, end: start + Math.min(length || GIF_SECONDS, GIF_SECONDS) }
             : clip
           const { words } = await this.listen(task, file, range, range ? range.end - range.start : length, work, spent)
-          const portrait = !!plan.vertical || (!!source.video && source.video.height > source.video.width)
-          plan.subtitle = await this.writeCaptions(words, req.captionStyle, portrait, work)
+          plan.subtitle = await captions(words)
           if (!plan.subtitle) throw new EngineError('unavailable', 'Konuşma bulunamadı')
         }
       } catch (e) {
@@ -468,7 +557,7 @@ export class Edits {
     }
     if (req.cutSilence && source.hasAudio && length > 0) {
       const lines: string[] = []
-      const found = await run(paths.ffmpeg, silenceArgs(file, clip), {
+      const found = await run(paths.ffmpeg, silenceArgs(file, clip, req.silenceGap), {
         ...this.options(signal),
         onStderr: (line) => void (isSilenceLine(line) && lines.push(line))
       })
@@ -495,7 +584,7 @@ export class Edits {
     await this.encode(task, plan, work, length, (fraction) => spent + fraction * (1 - spent))
 
     // Ad yayımlama anında seçilir; denetimle yeniden adlandırma arasında bekleme yok.
-    const label = ` (${labelOf({ ...req, burnSubtitles: burned }, this.deps.language())})`
+    const label = ` (${labelOf({ ...req, burnSubtitles: burned, cutSilence: !!plan.keep, loudness: plan.loudness }, this.deps.language())})`
     const stem = basename(file, extname(file))
     const name = freeBaseName({ dir, title: `${truncate(stem, 140 - label.length)}${label}`, suffixes: [ext], exists: existsSync, join })
     const target = join(dir, name + ext)
@@ -520,12 +609,35 @@ export class Edits {
   }
 
   /** Konuşulan söz yoksa undefined. */
-  private async writeCaptions(words: Word[], style: EditRequest['captionStyle'], portrait: boolean, work: string): Promise<string | undefined> {
-    const srt = toSrt(words, portrait ? LINE.portrait : LINE.wide)
+  private async writeCaptions(
+    words: Word[], style: EditRequest['captionStyle'], portrait: boolean, layout: CaptionLayout, work: string, keepAll?: boolean
+  ): Promise<string | undefined> {
+    const srt = toSrt(words, layout.chars, keepAll)
     if (!srt) return undefined
     const name = style === 'words' ? 'captions.ass' : 'subs.srt'
-    await writeFile(join(work, name), style === 'words' ? toAss(words, portrait) : srt, 'utf8')
+    await writeFile(join(work, name), style === 'words' ? toAss(words, portrait, layout, keepAll) : srt, 'utf8')
     return name
+  }
+
+  private async draft(task: Task, work: string): Promise<undefined> {
+    const { req, job, file, abort } = task
+    this.source(req.id)
+    const source = await this.probe(file, abort.signal)
+    this.checkSpeech(source)
+    this.checkClip(req, source)
+    const clip = req.clip && { start: req.clip.start, end: source.duration ? Math.min(req.clip.end, source.duration) : req.clip.end }
+    const { words } = await this.listen(task, file, clip, clip ? clip.end - clip.start : source.duration, work, 1)
+    let from = 0
+    // Dönen liste olduğu gibi `words` olarak geri gönderilebilmeli: sıralı ve sınırlar içinde.
+    const draft = sentences(words).flat().map((w) => {
+      const start = (from = Math.max(from, w.start))
+      return { start, end: Math.max(w.end, start + 0.05), text: w.text.slice(0, WORD_CHARS) }
+    })
+    if (!draft.length) throw new EngineError('unavailable', 'Konuşma bulunamadı')
+    if (draft.length > WORD_LIMIT) throw new EngineError('unsupported', 'Düzeltmek için çok uzun: daha kısa bir kesit seçin')
+    this.drafts.set(job.id, draft)
+    for (const id of [...this.drafts.keys()].slice(0, -DRAFT_KEPT)) this.drafts.delete(id)
+    return undefined
   }
 
   private async writeTranscript(task: Task, work: string): Promise<string> {

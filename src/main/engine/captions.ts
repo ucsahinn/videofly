@@ -1,5 +1,6 @@
 /** Konuşmadan altyazı: whisper çıktısını okuma, uydurma ayıklama, SRT ve sözcük vurgulu ASS. */
 
+import type { EditRequest } from '@shared/types'
 import { EngineError } from './errors'
 
 /** Zamanlar saniye. */
@@ -65,9 +66,9 @@ const key = (words: Word[]): string => words.map((w) => w.text).join(' ').toLowe
 
 /**
  * Sözcükleri cümlelere böler; yalnız ayraç içi olanları ([Müzik]) ve arka arkaya yinelenen
- * aynı cümleyi (whisper'ın sessizlikte uydurduğu) atar.
+ * aynı cümleyi (whisper'ın sessizlikte uydurduğu) atar. keepAll: kullanıcının yazdığı metinden hiçbir şey atılmaz.
  */
-export function sentences(words: Word[]): Word[][] {
+export function sentences(words: Word[], keepAll = false): Word[][] {
   const all: Word[][] = []
   let current: Word[] = []
   const flush = (): void => {
@@ -81,6 +82,7 @@ export function sentences(words: Word[]): Word[][] {
     if (/[.!?…\])♪]$/.test(word.text)) flush()
   }
   flush()
+  if (keepAll) return all
   const kept: Word[][] = []
   let before = ''
   for (const sentence of all) {
@@ -113,9 +115,9 @@ const stamp = (seconds: number): string => {
 }
 
 /** En çok iki satırlık parçalar; boş döküm boş metin verir. */
-export function toSrt(words: Word[], width = 42): string {
+export function toSrt(words: Word[], width = 42, keepAll = false): string {
   const cues: Word[][] = []
-  for (const sentence of sentences(words)) {
+  for (const sentence of sentences(words, keepAll)) {
     let cue: Word[] = []
     for (const word of sentence) {
       if (cue.length && (wrap([...cue, word], width).length > 2 || word.end - cue[0]!.start > CUE_MAX)) {
@@ -133,9 +135,9 @@ export function toSrt(words: Word[], width = 42): string {
 }
 
 /** 3-4 sözcüklük öbekler: cümle eşit parçalara bölünür, sığmayan erken kapanır. */
-function groups(words: Word[], chars: number): Word[][] {
+function groups(words: Word[], chars: number, keepAll: boolean): Word[][] {
   const out: Word[][] = []
-  for (const sentence of sentences(words)) {
+  for (const sentence of sentences(words, keepAll)) {
     const size = Math.ceil(sentence.length / Math.ceil(sentence.length / GROUP))
     let group: Word[] = []
     for (const word of sentence) {
@@ -156,11 +158,39 @@ const assTime = (seconds: number): string => {
   return `${Math.floor(cs / 360_000)}:${pad(Math.floor(cs / 6000) % 60)}:${pad(Math.floor(cs / 100) % 60)}.${pad(cs % 100)}`
 }
 
-/** Ölçüler subtitleFilter ile aynı 384x288 betik alanında; konuşulan sözcük vurgu renginde. */
-export function toAss(words: Word[], portrait: boolean): string {
+export type Shape = NonNullable<NonNullable<EditRequest['vertical']>['shape']>
+type Look = NonNullable<EditRequest['captionLook']>
+
+/** Dikey yerleşimin çıktı yüksekliği; genişlik hep 1080. */
+export const SHAPE_HEIGHT: Record<Shape, number> = { '9:16': 1920, '1:1': 1080, '4:5': 1350 }
+
+/** Ölçüler libass'ın 384x288 betik alanına göredir. */
+export interface CaptionLayout { size: number; outline: number; side: number; marginV: number; place: Look['place']; chars: number }
+
+const LOOK_SIZE = { s: 0.8, m: 1, l: 1.3 }
+const round = (n: number): number => Math.round(n * 100) / 100
+
+/** headlineBottom: üstteki başlığın kapladığı yükseklik (görüntüye oranla); üstteki altyazı onun altına iner. */
+export function captionLayout(
+  style: 'lines' | 'words', portrait: boolean, shape: Shape = '9:16', look?: Look, headlineBottom = 0
+): CaptionLayout {
+  const words = style === 'words'
   // Dikeyde alt kısım uygulama düğmeleriyle kapanır: yazı yukarıda durur.
-  const [size, side, bottom, chars] = portrait ? [14, 20, 60, 24] : [20, 10, 18, 40]
-  const all = groups(words, chars)
+  const [size, side, bottom, chars] = portrait ? [words ? 14 : 11, 20, 60, words ? 24 : 28] : [words ? 20 : 18, 10, 18, words ? 40 : 42]
+  // Yazı boyu yükseklikle ölçeklenir: kısa karede (1:1, 4:5) genişliğe göre aynı kalsın diye büyütülür.
+  const grow = portrait ? SHAPE_HEIGHT['9:16'] / SHAPE_HEIGHT[shape] : 1
+  const scale = LOOK_SIZE[look?.size ?? 'm']
+  const place = look?.place ?? 'bottom'
+  let marginV = portrait && shape !== '9:16' ? 24 : bottom
+  if (place === 'top') marginV = Math.max(portrait && shape === '9:16' ? 40 : 18, headlineBottom ? Math.ceil(headlineBottom * 288) + 6 : 0)
+  return { size: round(size * grow * scale), outline: round(grow), side, marginV, place, chars: Math.round(chars / scale) }
+}
+
+/** Ölçüler subtitleFilter ile aynı; konuşulan sözcük vurgu renginde. */
+export function toAss(words: Word[], portrait: boolean, layout = captionLayout('words', portrait), keepAll = false): string {
+  const { size, outline, side, marginV, place, chars } = layout
+  const alignment = { bottom: 2, middle: 5, top: 8 }[place]
+  const all = groups(words, chars, keepAll)
   const events = all.flatMap((group, g) => {
     return group.map((word, i) => {
       const end = group[i + 1]?.start ?? holdUntil(word.end, all[g + 1]?.[0]!.start)
@@ -168,12 +198,74 @@ export function toAss(words: Word[], portrait: boolean): string {
       return `Dialogue: 0,${assTime(word.start)},${assTime(end)},D,,0,0,0,,${text}`
     })
   })
+  return assFile([384, 288], `D,Segoe UI,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,${outline},0,${alignment},${side},${side},${marginV},1`, events)
+}
+
+function assFile([width, height]: [number, number], style: string, events: string[], info: string[] = []): string {
   return [
-    '[Script Info]', 'ScriptType: v4.00+', 'PlayResX: 384', 'PlayResY: 288', 'ScaledBorderAndShadow: yes', '',
+    '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${width}`, `PlayResY: ${height}`, 'ScaledBorderAndShadow: yes', ...info, '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: D,Segoe UI,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,1,0,2,${side},${side},${bottom},1`,
+    `Style: ${style}`,
     '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
     ...events, ''
   ].join('\n')
+}
+
+// ---- açılış başlığı ----
+
+export const HEADLINE_SECONDS = 4
+const HEADLINE_LINES = 3
+
+/** Segoe UI Bold'da karakterin yazı boyuna oranla yaklaşık genişliği; taşmasın diye cömert. */
+function advance(char: string): number {
+  if (/[ ıiIİjl.,:;'’!|()\[\]]/.test(char)) return 0.25
+  if (/[MWmw@%—]/.test(char)) return 0.75
+  if (/[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]|\p{Extended_Pictographic}/u.test(char)) return 1
+  return /\p{Lu}/u.test(char) ? 0.56 : 0.46
+}
+const measure = (text: string): number => [...text].reduce((sum, c) => sum + advance(c), 0)
+
+/** Sözcük sınırından böler; satıra tek başına sığmayan sözcük harf harf bölünür. */
+function fit(text: string, room: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    const joined = line ? `${line} ${word}` : word
+    if (measure(joined) <= room) {
+      line = joined
+      continue
+    }
+    if (line) lines.push(line)
+    line = ''
+    for (const char of word) {
+      if (line && measure(line + char) > room) {
+        lines.push(line)
+        line = ''
+      }
+      line += char
+    }
+  }
+  if (line) lines.push(line)
+  return lines
+}
+
+/**
+ * İlk saniyelerde üstte duran yazı; ölçüler görüntünün gerçek pikselleridir. En çok 3 satır: sığmazsa küçülür.
+ * text, clean'den geçmiş olmalı. bottom: yazının alt kenarı (görüntü yüksekliğine oranla).
+ */
+export function headlineAss(text: string, width: number, height: number): { ass: string; lines: string[]; bottom: number } {
+  const side = Math.round(width * 0.055)
+  // Tam dikey görüntünün üstünde uygulama başlıkları durur.
+  const top = Math.round(height * (height / width > 1.5 ? 0.12 : 0.06))
+  let size = Math.max(8, Math.round(Math.min(width, height) * 0.075))
+  let lines = fit(text, (width - 2 * side) / size)
+  while (lines.length > HEADLINE_LINES && size > 8) {
+    size = Math.floor(size * 0.92)
+    lines = fit(text, (width - 2 * side) / size)
+  }
+  const style = `H,Segoe UI,${size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,${Math.max(1, Math.round(size / 14))},0,8,${side},${side},${top},1`
+  const event = `Dialogue: 0,${assTime(0)},${assTime(HEADLINE_SECONDS)},H,,0,0,0,,${lines.join('\\N')}`
+  // Satırları biz böleriz (WrapStyle 2): libass dördüncü satır açmasın.
+  return { ass: assFile([width, height], style, [event], ['WrapStyle: 2']), lines, bottom: (top + lines.length * size) / height }
 }
