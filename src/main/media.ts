@@ -211,8 +211,10 @@ export class Media {
       const args = silenceArgs(file, undefined, gap).slice(0, -3)
       const filter = args.indexOf('-af') + 1
       args[filter] = `${args[filter]},aresample=${PCM_RATE}`
+      // Bozuk zaman damgaları sessizlikle doldurulur: küçük bir dosya diski dolduramasın.
+      const limit = Math.ceil((source.duration ? source.duration * 1.1 + 60 : 12 * 3600) * PCM_RATE * 2)
       const lines: string[] = []
-      await this.ffmpeg(['-y', '-nostdin', ...args, '-ac', '1', '-c:a', 'pcm_s16le', '-f', 's16le', pcm], {
+      await this.ffmpeg(['-y', '-nostdin', ...args, '-ac', '1', '-c:a', 'pcm_s16le', '-f', 's16le', '-fs', String(limit), pcm], {
         ...this.options(signal),
         onStderr: (line) => void (isSilenceLine(line) && lines.push(line))
       })

@@ -166,19 +166,26 @@ export const plainSrt = (text: string): string => text.replace(/<\/?[a-zA-Z][^<>
 /** Genişliği olmayan boşluklar; emoji ve Farsça birleştiricileri dışında. */
 export const INVISIBLE = /[\u200B\u2060\uFEFF]/g
 
-/** Biçimli altyazı aynı satırı gölge için aynı anda birkaç kez yazabilir: işlenince üst üste binerdi. */
+/** FFmpeg altyazı dosyasını içeriğinden tanır: metindeki "<MPD" dosyayı başka adreslere bağlanan bir listeye çevirirdi. */
+export const noMarkup = (text: string): string => text.replace(/<(?=\S)/g, '‹')
+
+/**
+ * Biçimli altyazı aynı satırı gölge için aynı anda birkaç kez yazabilir: işlenince üst üste binerdi.
+ * Bloklar baştan kurulur; numara ve saat dışında kalan yabancı metin dosyaya geçmez.
+ */
 export function uniqueSrt(text: string): string {
   let last: { start: number; body: string } | undefined
   const kept: string[] = []
   for (const block of text.replace(INVISIBLE, '').split(/\r?\n(?:[ \t]*\r?\n)+/)) {
     // Saat en çok 4 hane: sınırsız tekrar, art arda rakam dolu bozuk altyazıda uygulamayı dondurur.
-    const at = /(\d{1,4}):(\d\d):(\d\d)[,.](\d{3})\s*-->[^\n]*\n([\s\S]*)/.exec(block)
+    const at = /(\d{1,4}):(\d\d):(\d\d)[,.](\d{3})[ \t]*-->[ \t]*(\d{1,4}:\d\d:\d\d[,.]\d{3})[^\n]*\n([\s\S]*)/.exec(block)
     if (!at) continue
     const start = Number(at[1]) * 3600 + Number(at[2]) * 60 + Number(at[3]) + Number(at[4]) / 1000
-    const body = at[5]!.replace(/\s+/g, ' ').trim()
+    const body = at[6]!.replace(/\s+/g, ' ').trim()
     if (!body || (last?.body === body && start - last.start < 0.3)) continue
     last = { start, body }
-    kept.push(block.trim())
+    const from = `${at[1]}:${at[2]}:${at[3]},${at[4]}`
+    kept.push(`${kept.length + 1}\n${from} --> ${at[5]}\n${noMarkup(at[6]!.trim())}`)
   }
   return kept.length ? `${kept.join('\n\n')}\n` : ''
 }

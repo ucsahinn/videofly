@@ -258,6 +258,27 @@ describe('kuyrukta instagram profili', () => {
     expect(item.heldUntil).toBeGreaterThan(Date.now())
   })
 
+  it('profiller tek tek listelenir; 429 sıradakini de bekletir', async () => {
+    const urls: string[] = []
+    let release = () => {}
+    const gate = new Promise<void>((done) => (release = done))
+    const request = async (url: string) => {
+      urls.push(url)
+      await gate
+      return { status: 429, body: '' }
+    }
+    const { queue, store } = setup({ instagram: { request, signedIn: () => true }, pacing: { botRetryMs: 60_000, botDelayMs: 60_000 } })
+    queue.add({ text: 'https://www.instagram.com/bir\nhttps://www.instagram.com/iki' })
+    await until(() => urls.length === 1)
+    await new Promise((done) => setTimeout(done, 30))
+    expect(urls).toHaveLength(1)
+    release()
+    await until(() => store.state.downloads.some((d) => (d.heldUntil ?? 0) > Date.now()))
+    await new Promise((done) => setTimeout(done, 30))
+    expect(urls.length).toBeLessThanOrEqual(2)
+    expect(store.state.downloads.every((d) => d.status === 'queued' || d.status === 'analyzing')).toBe(true)
+  })
+
   it('takip ve diğer sekmeler profile hatasında kalır; istek atılmaz', async () => {
     const { source, urls } = fake([])
     const { queue, store } = setup({ instagram: source })

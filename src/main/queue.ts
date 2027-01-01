@@ -797,7 +797,7 @@ export class Queue {
     item.speed = item.eta = undefined
     const attempts = item.attempts ?? 0
     // Instagram toplu indirmede doğrulama istemez, 429 verir: aynı bekletme düzeni.
-    const slowed = failure.code === 'bot_check' || (failure.code === 'rate_limited' && item.site === 'instagram' && !!item.group)
+    const slowed = failure.code === 'bot_check' || (failure.code === 'rate_limited' && item.site === 'instagram' && (!!item.group || this.listable(item.url)))
     if (slowed) this.strike(item.site)
     const tried = item.botRetried ?? 0
     if (slowed && tried < (item.group || item.expand ? BOT_RETRIES.length : 1)) {
@@ -970,7 +970,10 @@ export class Queue {
     const free = (i: StoredDownload) => !this.jobs.has(i.id) && !this.analyses.has(i.id) && !this.waiting.has(i.id)
     for (const item of this.items) {
       if (this.analyses.size >= ANALYSIS_LIMIT) break
-      if (item.status !== 'analyzing' || !free(item) || !this.admit(item)) continue
+      if (item.status !== 'analyzing' || !free(item)) continue
+      // Profil listeleri tek tek: içe aktarılan uzun bir liste hesabı kısıtlatmasın.
+      if (this.listable(item.url) && this.items.some((i) => this.analyses.has(i.id) && this.listable(i.url))) continue
+      if (!this.admit(item)) continue
       this.start(this.analyses, item, async (signal) => {
         const parsed = await this.resolve(item, signal)
         if (parsed) this.apply(item, parsed)

@@ -108,7 +108,10 @@ describe('düzenleme kurucuları', () => {
     expect(decodeText(Uint8Array.from([0xf0, 0xfe, 0xfd, 0xdd]), 'tr')).toBe('ğşıİ')
     const cue = (n: number, at: string, body: string) => `${n}\n00:00:0${at} --> 00:00:09,000\n${body}`
     expect(uniqueSrt([cue(1, '1,000', 'a\u200b b'), cue(2, '1,100', 'a b'), cue(3, '5,000', 'a b'), cue(4, '6,000', '\u200b')].join('\n\n')))
-      .toBe(`${cue(1, '1,000', 'a b')}\n\n${cue(3, '5,000', 'a b')}\n`)
+      .toBe(`${cue(1, '1,000', 'a b')}\n\n${cue(2, '5,000', 'a b')}\n`)
+    // FFmpeg dosyayı içeriğinden tanır: saatin önündeki ve metindeki işaretleme listeye dönüşemez.
+    const hostile = uniqueSrt(`<MPD\nprofiles="x">\n${cue(1, '1,000', 'bir <MPD\n<BaseURL\n>x 1 < 2')}`)
+    expect(hostile).toBe(`${cue(1, '1,000', 'bir ‹MPD\n‹BaseURL\n>x 1 < 2')}\n`)
     expect(plainSrt('<font size="90"><i>a</i></font> {\\an8}b 1 < 2')).toBe('a b 1 < 2')
   })
 
