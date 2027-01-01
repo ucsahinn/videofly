@@ -92,6 +92,7 @@ type ResearchApi = Pick<
   | 'editInfo' | 'edit' | 'transcribe' | 'captionDraft' | 'captionWords' | 'cancelEdit' | 'showEdit' | 'splitChapters'
   | 'expandKeyword' | 'rankTracks' | 'trackRank' | 'removeRank'
   | 'saveIdea' | 'noteIdea' | 'updateIdea' | 'removeIdea' | 'searchSubtitles'
+  | 'nicheOutliers' | 'videoDetails' | 'compareInterest'
   | 'researchNiche' | 'keywordInterest' | 'searchRank' | 'showsAds' | 'viewHistory' | 'videoFrame' | 'saveImage'
 >
 
@@ -217,6 +218,35 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
     },
     captionDraft: async (id) => start({ id: `j${Date.now()}`, downloadId: id, title: 'Altyazı taslağı', status: 'running', progress: 0 }, ''),
     captionWords: async () => ok('Ormanda tek başıma bir kulübe kurdum. Bu ilk gece çok soğuktu.'.split(' ').map((text, i) => ({ start: i * 0.5, end: i * 0.5 + 0.4, text }))),
+    nicheOutliers: async (channels) => {
+      await wait(name === 'slow' ? 4000 : 700)
+      if (!channels.length) return fail('unknown', 'aborted')
+      if (name === 'error') return fail('network')
+      return ok({
+        partial: channels.length > 3,
+        channels: channels.slice(0, 12).map((url, i) => ({ url, title: `Kanal ${i + 1}`, medianViews: 12_000 * (i + 1), perWeek: 0.5 + i })),
+        videos: name === 'empty' ? [] : videos(12).map((v, i) => ({ ...v, multiple: 9.4 - i * 0.6 }))
+      })
+    },
+    videoDetails: async (urls) => {
+      await wait(name === 'slow' ? 4000 : 700)
+      if (!urls.length) return fail('unknown', 'aborted')
+      if (name === 'error') return fail('bot_check')
+      return ok({
+        partial: false,
+        videos: urls.slice(0, 10).map((url, i) => ({
+          url, title: `Ormanda ${i + 1}. gece`, author: 'Kuzey Atölyesi', views: 40_000 * (i + 1), publishedAt: Date.now() - i * 240 * HOUR,
+          tags: ['kulübe', 'orman', ...(i % 2 ? ['kamp'] : ['ahşap'])],
+          description: i % 3 ? '#kulübe #doğa\nYeni video her pazar.' : 'Bu video Ornek Alet sponsorluğundadır: https://ornekalet.com/kuzey\n#kulübe #işbirliği'
+        }))
+      })
+    },
+    compareInterest: async (terms) => {
+      await wait(name === 'slow' ? 4000 : 500)
+      if (name === 'error') return fail('network')
+      if (name === 'empty') return ok(null)
+      return ok(Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * 168 * HOUR, values: terms.map((_t, k) => Math.round(45 + 35 * Math.sin(i / 6 + k * 1.7))) })))
+    },
     expandKeyword: async (term) => {
       await wait(name === 'slow' ? 4000 : 600)
       if (name === 'error') return fail('network')
