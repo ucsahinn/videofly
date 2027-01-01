@@ -250,3 +250,18 @@ export function groupSame(rows: { label: string; detail: string }[]): { labels: 
   for (const row of rows) groups.set(row.detail, [...(groups.get(row.detail) ?? []), row.label])
   return [...groups].map(([detail, labels]) => ({ labels, detail }))
 }
+
+export const SMALL_CHANNEL = 10_000
+export type NicheSort = 'views' | 'ratio'
+type NicheChannel = NicheResearch['channels'][number]
+
+export const viewsPerFollower = (c: Pick<NicheChannel, 'followers' | 'medianViews'>): number | undefined =>
+  c.followers ? c.medianViews / c.followers : undefined
+
+/** Orana göre sıralamada takipçisi bilinmeyenler sona kalır; küçük kanal süzgeci onları almaz. */
+export function nicheChannels(channels: NicheChannel[], sort: NicheSort, smallOnly: boolean): NicheChannel[] {
+  const score = (c: NicheChannel) => (sort === 'views' ? c.medianViews : (viewsPerFollower(c) ?? -1))
+  return channels
+    .filter((c) => !smallOnly || (c.followers !== undefined && c.followers < SMALL_CHANNEL))
+    .sort((a, b) => score(b) - score(a))
+}

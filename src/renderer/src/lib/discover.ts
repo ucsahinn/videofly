@@ -63,7 +63,21 @@ export function ideaFrom(video: ResearchVideo | VideoResearch): Omit<Idea, 'save
   return { id: videoIdOf(url) ?? ('id' in video ? video.id : url), url, title, thumb, author, channelUrl, views, multiple, publishedAt }
 }
 
-export function ideasCsv(ideas: Idea[], headers: string[], lang: Lang): string {
+export type IdeaStage = NonNullable<Idea['stage']>
+export const IDEA_STAGES: IdeaStage[] = ['idea', 'writing', 'filmed', 'published']
+
+export function filterIdeas(ideas: Idea[], stage: IdeaStage | '', tag: string): Idea[] {
+  return ideas.filter((i) => (!stage || i.stage === stage) && (!tag || !!i.tags?.includes(tag)))
+}
+
+export const ideaTags = (ideas: Idea[]): string[] =>
+  [...new Set(ideas.flatMap((i) => i.tags ?? []))].sort((a, b) => a.localeCompare(b, 'tr'))
+
+/** Virgülle yazılan etiketler: boş ve yinelenen atılır, en çok 10. */
+export const ideaTagList = (text: string): string[] =>
+  [...new Set(text.split(/[,\n]/).map((t) => t.trim()).filter(Boolean))].slice(0, 10)
+
+export function ideasCsv(ideas: Idea[], headers: string[], lang: Lang, stages: Record<IdeaStage, string>): string {
   return csvText(
     headers,
     ideas.map((i) => [
@@ -73,7 +87,9 @@ export function ideasCsv(ideas: Idea[], headers: string[], lang: Lang): string {
       i.views === undefined ? '' : String(i.views),
       i.multiple === undefined ? '' : lang === 'tr' ? i.multiple.toFixed(2).replace('.', ',') : i.multiple.toFixed(2),
       i.publishedAt === undefined ? '' : new Date(i.publishedAt).toISOString().slice(0, 10),
-      i.note
+      i.note,
+      i.stage ? stages[i.stage] : '',
+      (i.tags ?? []).join(', ')
     ]),
     lang
   )

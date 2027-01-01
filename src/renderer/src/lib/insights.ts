@@ -292,3 +292,18 @@ export function shuffled<T>(items: T[], random: () => number = Math.random): T[]
 export const COVER_TYPES = ['image/png', 'image/jpeg', 'image/webp']
 export const COVER_BYTES = 20 * 1024 * 1024
 export const coverOk = (file: { type: string; size: number }): boolean => COVER_TYPES.includes(file.type) && file.size > 0 && file.size <= COVER_BYTES
+
+/** Video boyunca konuşma hızı: eşit dilimlerde dakikadaki sözcük. Üç dilim çıkmıyorsa yoktur. */
+export function paceSeries(lines: TranscriptLine[], duration: number | undefined): { values: number[]; end: number } | undefined {
+  const end = duration || (lines.at(-1)?.start ?? 0) + 5
+  const size = Math.max(60, Math.ceil(end / 30))
+  // Yarımdan kısa son parça bir önceki dilime katılır.
+  const count = Math.round(end / size)
+  if (count < 3) return undefined
+  const words = Array<number>(count).fill(0)
+  for (const line of lines) {
+    const at = Math.min(count - 1, Math.floor(line.start / size))
+    words[at] = words[at]! + (line.text.replace(/\[[^\]]*\]|\([^)]*\)/g, ' ').match(/[\p{L}\p{N}]+(?:['’]\p{L}+)?/gu)?.length ?? 0)
+  }
+  return { values: words.map((n, i) => Math.round(n / (((i === count - 1 ? end : (i + 1) * size) - i * size) / 60))), end }
+}

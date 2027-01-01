@@ -1,3 +1,4 @@
+import { nameExample } from '../../lib/research'
 import { ArrowDownToLine, CircleUserRound, FolderArchive, Monitor, RefreshCw, SlidersHorizontal, Stethoscope, Wifi } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Preset, Result, SiteId } from '@shared/types'
@@ -80,6 +81,9 @@ function Downloading() {
       <Row name={t.settings.concurrent} hint={t.settings.concurrentHint}>
         <Select label={t.settings.concurrent} value={s.concurrent} options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: String(n) }))} onChange={(concurrent) => void updateSettings({ concurrent })} />
       </Row>
+      <Row name={t.settings.fileName} hint={t.settings.nameExample(nameExample(s.fileName, { title: t.settings.sampleTitle, channel: t.settings.sampleChannel, date: '2026-03-14' }))}>
+        <Select label={t.settings.fileName} value={s.fileName} options={(['title', 'channel', 'date', 'date-channel'] as const).map((value) => ({ value, label: t.settings.fileNames[value] }))} onChange={(fileName) => void updateSettings({ fileName })} />
+      </Row>
       <Advanced>
         <Toggle name={t.settings.perSite} hint={t.settings.perSiteHint} checked={s.subfolderPerSite} onChange={(subfolderPerSite) => void updateSettings({ subfolderPerSite })} />
         <Toggle name={t.settings.perList} hint={t.settings.perListHint} checked={s.subfolderPerCollection} onChange={(subfolderPerCollection) => void updateSettings({ subfolderPerCollection })} />
@@ -144,6 +148,12 @@ function Quality() {
             </fieldset>
             <Toggle child name={t.settings.autoSubs} hint={t.settings.autoSubsHint} checked={subs.auto} onChange={(auto) => setSubs({ auto })} />
             <Toggle child name={t.settings.embedSubs} hint={t.settings.embedSubsHint} checked={subs.embed} onChange={(embed) => setSubs({ embed })} />
+          </>
+        )}
+        {preset.kind === 'video' && (
+          <>
+            <Toggle name={t.settings.mkv} hint={preset.compat === 'universal' ? t.settings.mkvUniversal : t.settings.mkvHint} off={preset.compat === 'universal'} checked={preset.compat !== 'universal' && preset.container === 'mkv'} onChange={(mkv) => updatePreset({ container: mkv ? 'mkv' : 'auto' })} />
+            <Toggle name={t.settings.fromStart} hint={t.settings.fromStartHint} checked={!!preset.liveFromStart} onChange={(liveFromStart) => updatePreset({ liveFromStart })} />
           </>
         )}
         {flags.map(([key, name, hint]) => (
@@ -273,6 +283,14 @@ function Data() {
     const result = await api().exportData(kind)
     if (!failed(result) && result.ok && result.value) toast(t.settings.exported)
   }
+  const keepHistory = useStore((s) => s.settings.keepHistory)
+  const clear = () =>
+    useStore.setState({
+      dialog: {
+        type: 'confirm', title: t.settings.historyClearTitle, body: t.settings.historyClearBody, action: t.settings.historyClear,
+        run: () => void api().clearHistory().then((n) => toast(t.settings.historyCleared(n)), () => toast(t.subs.operationFailed))
+      }
+    })
   const importData = async () => {
     const result = await api().importData()
     if (failed(result) || !result.ok || !result.value) return
@@ -289,6 +307,10 @@ function Data() {
   }
   return (
     <Section id="data">
+      <Toggle name={t.settings.history} hint={t.settings.historyHint} checked={keepHistory} onChange={(value) => void updateSettings({ keepHistory: value })} />
+      <Row name={t.settings.historyClear}>
+        <button type="button" className="button is-small" onClick={clear}>{t.settings.historyClear}</button>
+      </Row>
       <Row name={t.settings.links} hint={t.settings.linksHint}>
         <button type="button" className="button is-small" onClick={() => void exportData('links')}>{t.settings.export}</button>
       </Row>

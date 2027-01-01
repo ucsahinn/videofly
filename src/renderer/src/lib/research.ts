@@ -1,5 +1,5 @@
 /** Araştır ve Düzenle ekranlarının DOM'suz yardımcıları. Hesaplar @shared/insights'tadır. */
-import type { Clip, EditRequest, ResearchComment, ResearchVideo, TranscriptLine, VideoResearch } from '@shared/types'
+import type { Clip, EditRequest, ResearchComment, ResearchVideo, TranscriptLine, VideoResearch, CaptionWord, Settings } from '@shared/types'
 import { fold } from '@shared/insights'
 import { formatDuration, formatNumber, type Lang } from './format'
 
@@ -139,7 +139,17 @@ export interface EditForm {
   silence: boolean
   loudness: boolean
   output: EditRequest['output']
+  shape?: Shape
+  headline?: string
+  captionSize?: CaptionLook['size']
+  captionPlace?: CaptionLook['place']
+  /** Yoksa motorun kendi değeri. */
+  silenceGap?: number
 }
+
+export type Shape = NonNullable<NonNullable<EditRequest['vertical']>['shape']>
+export type CaptionLook = NonNullable<EditRequest['captionLook']>
+export const HEADLINE_LIMIT = 80
 
 export interface EditSource {
   duration: number; hasAudio: boolean; hasSubtitles: boolean; audioOnly: boolean
@@ -154,21 +164,29 @@ export function editRules(form: Pick<EditForm, 'output'>, source: EditSource) {
   return {
     transcribe,
     mp4: !source.audioOnly, mp3: source.hasAudio, gif: !source.audioOnly,
-    vertical: picture, burn: (picture && source.hasSubtitles) || transcribe, silence: sound, loudness: sound
+    headline: picture, vertical: picture, burn: (picture && source.hasSubtitles) || transcribe, silence: sound, loudness: sound
   }
 }
 
-export function editRequest(id: string, form: EditForm, source: EditSource): EditRequest {
+export function editRequest(id: string, form: EditForm, source: EditSource, words?: CaptionWord[]): EditRequest {
   const rules = editRules(form, source)
   const trimmed = form.clip && (form.clip.start > 0 || form.clip.end < Math.floor(source.duration)) ? form.clip : undefined
+  const headline = form.headline?.trim()
+  const burn = rules.burn && form.burn
+  const look: CaptionLook = { size: form.captionSize ?? 'm', place: form.captionPlace ?? 'bottom' }
   return {
     id,
     output: form.output,
     ...(trimmed && { clip: trimmed }),
-    ...(rules.vertical && form.vertical !== 'off' && { vertical: { mode: form.vertical, position: form.position } }),
-    ...(rules.burn && form.burn && { burnSubtitles: true }),
-    ...(rules.transcribe && form.burn && { transcribe: true, captionStyle: form.captionStyle }),
-    ...(rules.silence && form.silence && { cutSilence: true }),
+    ...(rules.vertical && form.vertical !== 'off' && {
+      vertical: { mode: form.vertical, position: form.position, ...(form.shape && form.shape !== '9:16' && { shape: form.shape }) }
+    }),
+    ...(rules.headline && headline && { headline }),
+    ...(burn && { burnSubtitles: true }),
+    ...(rules.transcribe && burn && { transcribe: true, captionStyle: form.captionStyle }),
+    ...(burn && (look.size !== 'm' || look.place !== 'bottom') && { captionLook: look }),
+    ...(rules.transcribe && burn && words?.length && { words }),
+    ...(rules.silence && form.silence && { cutSilence: true, ...(form.silenceGap !== undefined && { silenceGap: form.silenceGap }) }),
     ...(rules.loudness && form.loudness && { loudness: true })
   }
 }
@@ -192,4 +210,27 @@ export function editBlock(form: EditForm, source: EditSource): EditBlock {
     if (length > GIF_SECONDS) return 'gifLength'
   }
   return form.output === 'mp4' && Object.keys(request).length === 2 ? 'nothing' : null
+}
+
+/** Yorum yazanlardan biri: kişi başına bir hak, kanal sahibi ve adsız yorumlar dışarıda. */
+export function commentAuthors(comments: ResearchComment[]): string[] {
+  const owners = new Set(comments.filter((c) => c.byOwner).map((c) => c.author))
+  return [...new Set(comments.flatMap((c) => (c.author && !owners.has(c.author) ? [c.author] : [])))]
+}
+
+/** Yansız seçim: aralığa tam bölünmeyen sayılar atılır. */
+export function randomIndex(length: number): number {
+  const limit = Math.floor(2 ** 32 / length) * length
+  const box = new Uint32Array(1)
+  do crypto.getRandomValues(box)
+  while (box[0]! >= limit)
+  return box[0]! % length
+}
+
+export const jsonText = (rows: unknown): string => `${JSON.stringify(rows, null, 2)}\n`
+
+/** Ayarlardaki adlandırma biçiminin örneği. */
+export function nameExample(pattern: Settings['fileName'], sample: { title: string; channel: string; date: string }): string {
+  const name = pattern === 'channel' || pattern === 'date-channel' ? `${sample.channel} - ${sample.title}` : sample.title
+  return `${pattern.startsWith('date') ? `${sample.date} ` : ''}${name}.mp4`
 }

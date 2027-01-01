@@ -27,11 +27,13 @@ async function show(id: string): Promise<void> {
 export function EditJobs() {
   const t = useT()
   const edits = useStore((s) => s.edits)
-  const jobs = Object.values(edits)
+  const drafts = useStore((s) => s.drafts)
+  // Yazı taslağı düzenleme penceresinde izlenir; burada listelenmez.
+  const jobs = Object.values(edits).filter((job) => !drafts.includes(job.id))
   const seen = useRef(new Map<string, EditJob['status']>())
 
   useEffect(() => {
-    for (const job of Object.values(edits)) {
+    for (const job of jobs) {
       const before = seen.current.get(job.id)
       seen.current.set(job.id, job.status)
       if (before === job.status) continue
@@ -39,7 +41,7 @@ export function EditJobs() {
       else if (job.status === 'error') useStore.setState({ announcement: dict().edit.failedAnnounce(job.title) })
     }
     recoverFocus()
-  }, [edits])
+  }, [edits, drafts])
 
   if (!jobs.length) return null
   return (

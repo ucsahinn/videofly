@@ -1,3 +1,4 @@
+import { queuedIds, reordered } from '../lib/queue'
 import type { AddRequest, AddResult, Download, ErrorCode, Settings, Shortcuts, Preset } from '@shared/types'
 import { api } from '../api'
 import { dictionaries } from '../i18n'
@@ -212,6 +213,27 @@ export function clearLogs(): void {
   })
 }
 
+export async function reorder(ids: string[], before: string | null): Promise<void> {
+  try {
+    await api().reorder(ids, before)
+  } catch {
+    return void toast(dict().subs.operationFailed)
+  }
+  useStore.setState((s) => {
+    const downloads = reordered(s.downloads, ids, before)
+    return { downloads, announcement: dict().row.queuePosition(queuedIds(downloads).indexOf(ids[0]!) + 1) }
+  })
+}
+
+function offerSeen(seen: NonNullable<AddResult['seen']>, request: AddRequest): void {
+  const [first] = seen
+  if (!first) return
+  const t = dict()
+  const redo = () => void add({ ...request, text: seen.map((item) => item.url).join('\n'), allowDuplicate: true })
+  const text = seen.length === 1 ? t.toast.seen(first.title, new Date(first.at).toLocaleDateString(useStore.getState().settings.language)) : t.toast.seenMany(seen.length)
+  toast(text, { actions: [{ label: t.toast.anyway, run: redo }], sticky: true })
+}
+
 export function reportAdd(result: AddResult, request: AddRequest): void {
   const t = dict()
   const { downloads } = useStore.getState()
@@ -220,6 +242,7 @@ export function reportAdd(result: AddResult, request: AddRequest): void {
     offerList(downloads[id])
   }
   offerDuplicates(result.duplicates, request)
+  offerSeen(result.seen ?? [], request)
   if (result.invalid) toast(t.link.invalid(result.invalid))
   if (result.added.length) {
     useStore.setState((s) => ({ announcement: t.link.added(result.added.length), list: { ...s.list, state: 'all', kind: 'all', query: '' } }))

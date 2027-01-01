@@ -24,7 +24,7 @@ export function rowTitle(item: Download, t: Dict): string {
 }
 
 /** Durum satırı; her parça ayrı gösterilir. */
-export function metaParts(item: Download, t: Dict, lang: Lang): string[] {
+export function metaParts(item: Download, t: Dict, lang: Lang, position = 0): string[] {
   const percent = item.progress === null ? null : formatPercent(item.progress, lang)
   if (item.status === 'downloading') {
     return [
@@ -36,6 +36,7 @@ export function metaParts(item: Download, t: Dict, lang: Lang): string[] {
   }
   if (item.status === 'paused') return [t.status.paused, percent ?? ''].filter(Boolean)
   if (item.status === 'queued' && (item.heldUntil ?? 0) > Date.now()) return [t.row.held(siteName(item.site))]
+  if (item.status === 'queued' && position) return [t.row.queuePosition(position)]
   if (item.status !== 'done') return [t.status[item.status]]
   if (item.missing) return [t.status.missing]
 

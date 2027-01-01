@@ -3,11 +3,12 @@ import { lengthPatterns, medianViews, recentUploads, titlePatterns } from '@shar
 import type { ChannelResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
-import { compact, fileName, multipleNumber, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
-import { saveCsv, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
+import { compact, fileName, multipleNumber, jsonText, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
+import { saveCsv, saveFile, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { channelAudit, channelTopic } from '../../lib/analysis'
 import { findNiche, useNiche } from '../../store/niche'
+import { Hooks } from './Hooks'
 import { ChannelAudit } from './Audit'
 import { Explain, VideoList } from './parts'
 import { WhatWorks } from './WhatWorks'
@@ -55,6 +56,11 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
   }
   const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))
 
+  const json = () => {
+    const rows = sortVideos(listed, sort).map(({ thumb: _thumb, ...video }) => video)
+    void saveFile(fileName(data.title, 'json'), jsonText(rows), t.research.jsonSaved)
+  }
+
   return (
     <article>
       <div className="section-head">
@@ -67,6 +73,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
           )}
           {topic && <button type="button" className="button is-small" title={topic} onClick={similar}>{t.research.niche.similar}</button>}
           <button type="button" className="button is-small" disabled={!listed.length} onClick={csv}>{t.research.csv}</button>
+          <button type="button" className="button is-small" disabled={!listed.length} onClick={json}>{t.research.json}</button>
         </div>
       </div>
 
@@ -86,6 +93,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
       <Explain />
       {tab === 'videos' && videos.length > 0 && <WhatWorks data={data} />}
       {videos.length > 0 && <ChannelAudit found={channelAudit(videos)} />}
+      {videos.length > 1 && <Hooks key={`${data.url} ${tab}`} videos={sortVideos(videos, 'multiple').slice(0, 3)} />}
       <VideoList videos={videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.research.noVideos} />
     </article>
   )

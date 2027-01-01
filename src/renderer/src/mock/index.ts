@@ -130,6 +130,11 @@ export function createMockApi(search: string): VideoflyApi {
         result.duplicates.push({ url, existingId: existing.id })
         continue
       }
+      // Adresinde "eski" geçen bağlantı daha önce inmiş sayılır.
+      if (url.includes('eski') && !request.allowDuplicate) {
+        (result.seen ??= []).push({ url, title: 'Ormanda kulübe, ilk gece', at: Date.now() - 40 * 86_400_000 })
+        continue
+      }
       const item = makeDownload(downloads.length + 1, {
         url, site: siteOf(url), title: url, status: 'analyzing', progress: null, thumb: undefined, duration: undefined, author: undefined,
         media: undefined, filePath: undefined, preset: request.preset ?? settings.preset, clip: request.clip, createdAt: Date.now(), editPending: request.then ? true : undefined
@@ -235,7 +240,8 @@ export function createMockApi(search: string): VideoflyApi {
       downloads = [...rest.slice(0, at), ...moved, ...rest.slice(at)]
     },
     setAfterQueue: async (action) => {
-      after = { action }
+      // ?scene=countdown: seçince sayım hemen başlar.
+      after = { action, ...(name === 'countdown' && action !== 'none' && { at: Date.now() + 60_000 }) }
       emit({ type: 'after-queue', after })
       return { ok: true, value: after }
     },

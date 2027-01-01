@@ -1,4 +1,4 @@
-import { Captions, Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X, Image as ImageIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpToLine, Captions, Copy, ExternalLink, FileWarning, Folder, Info, ListVideo, MoreHorizontal, Pause, Play, RotateCw, Rss, Scissors, Settings2, Stethoscope, Trash2, X, Image as ImageIcon } from 'lucide-react'
 import { memo, useId, type MouseEvent } from 'react'
 import type { Download, SiteId } from '@shared/types'
 import { api } from '../../api'
@@ -10,9 +10,10 @@ import { formatDuration } from '../../lib/format'
 import { canRetry } from '../../lib/list'
 import { canConnect } from '../../lib/sites'
 import { canTranscribe } from '../../lib/captions'
-import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast, transcribe } from '../../store/actions'
+import { add, deleteFiles, openFile, removeItems, runDiagnosis, showInFolder, toast, transcribe, reorder } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { ChooseActions } from './ChooseActions'
+import { moveBefore, queuedIds } from '../../lib/queue'
 import { metaParts, thumbState, rowTitle } from './rowText'
 
 interface Props {
@@ -112,6 +113,11 @@ export const DownloadRow = memo(function DownloadRow({ id, child, index, top, ac
 })
 
 function Details({ item, tab }: { item: Download; tab: number }) {
+  const position = useStore((s) => {
+    if (item.status !== 'queued') return 0
+    const queued = queuedIds(s.downloads)
+    return queued.length > 1 ? queued.indexOf(item.id) + 1 : 0
+  })
   const t = useT()
   const lang = useLang()
 
@@ -138,7 +144,7 @@ function Details({ item, tab }: { item: Download; tab: number }) {
   return (
     <p className="row-meta" data-tone={item.missing ? 'warn' : undefined}>
       {item.missing && <FileWarning size={14} aria-hidden />}
-      {metaParts(item, t, lang).map((part, i) => (
+      {metaParts(item, t, lang, position).map((part, i) => (
         <span key={i}>{part}</span>
       ))}
     </p>
@@ -159,6 +165,14 @@ function Actions({ item, tab }: { item: Download; tab: number }) {
     { type: 'item', label: t.row.openInBrowser, icon: <ExternalLink size={15} />, onSelect: () => void api().openExternal(item.url) },
     { type: 'item', label: t.row.again, icon: <Settings2 size={15} />, onSelect: () => useStore.setState({ dialog: { type: 'options', url: item.url, preset: item.preset, again: true } }) }
   ]
+  // Sıra yalnız birden çok bekleyen varken anlamlıdır.
+  const waiting = useStore((s) => (item.status === 'queued' ? queuedIds(s.downloads).join(' ') : ''))
+  const queued = waiting ? waiting.split(' ') : []
+  const moves = ([['next', t.row.next, ArrowUpToLine], ['up', t.row.up, ArrowUp], ['down', t.row.down, ArrowDown]] as const).flatMap(([step, label, Icon]): MenuEntry[] => {
+    const before = moveBefore(queued, item.id, step)
+    return before === undefined ? [] : [{ type: 'item', label, icon: <Icon size={15} />, onSelect: () => void reorder([item.id], before) }]
+  })
+  if (moves.length) entries.unshift(...moves, { type: 'separator' })
   // Liste satırında yeniden indirme seçenekleri anlamsız; yerine takip durur.
   if (item.status === 'choose' && item.collection) {
     entries.pop()

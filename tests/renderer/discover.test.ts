@@ -42,7 +42,7 @@ describe('fikirler', () => {
     expect(ideaFrom(video('x', { url: 'https://youtu.be/q' })).id).toBe('q')
   })
   it('CSV notu taşır ve formülü etkisizleştirir', () => {
-    const csv = ideasCsv([{ id: 'a', url: 'u', title: 't', multiple: 3.5, savedAt: 0, note: '=SUM(1)' }], ['a'], 'tr')
+    const csv = ideasCsv([{ id: 'a', url: 'u', title: 't', multiple: 3.5, savedAt: 0, note: '=SUM(1)' }], ['a'], 'tr', { idea: 'Fikir', writing: 'Yazılıyor', filmed: 'Çekildi', published: 'Yayında' })
     expect(csv).toContain('"3,50";"";"\'=SUM(1)"')
   })
 })

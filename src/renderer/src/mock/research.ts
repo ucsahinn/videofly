@@ -83,7 +83,7 @@ export function seedWatched(name: string): WatchedChannel[] {
 
 export function seedIdeas(name: string): Idea[] {
   if (name === 'empty') return []
-  return videos(5).slice(3).map((v, i) => ({ id: videoIdOf(v.url)!, url: v.url, title: v.title, thumb: v.thumb, author: 'Kuzey Atölyesi', views: v.views, multiple: v.multiple ?? 2.4, publishedAt: v.publishedAt, savedAt: Date.now() - i * HOUR, note: i ? '' : 'Girişteki soru güzel; benzerini dene.' }))
+  return videos(5).slice(3).map((v, i) => ({ id: videoIdOf(v.url)!, url: v.url, title: v.title, thumb: v.thumb, author: 'Kuzey Atölyesi', views: v.views, multiple: v.multiple ?? 2.4, publishedAt: v.publishedAt, savedAt: Date.now() - i * HOUR, note: i ? '' : 'Girişteki soru güzel; benzerini dene.', ...(!i && { stage: 'writing' as const, tags: ['kulübe', 'kış'] }) }))
 }
 
 type ResearchApi = Pick<
@@ -274,9 +274,9 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       const stopped = new Promise<false>((resolve) => (stopNiche = () => resolve(false)))
       if (!(await Promise.race([wait(name === 'slow' ? 6000 : 900).then(() => true), stopped]))) return fail('unknown', 'aborted')
       if (name === 'error') return fail('network')
-      const channels = ['Kuzey Atölyesi', 'Doğa Defteri', 'Yörünge'].map((title, i) => {
-        const list = videos(4 - i).map((v) => ({ ...v, id: `n${i}${v.id}`, author: title, multiple: undefined }))
-        return { url: i ? `https://www.youtube.com/@kanal${i}` : 'https://www.youtube.com/@kuzeyatolyesi', title, followers: i === 2 ? undefined : 236_000 >> i, videos: list, medianViews: medianViews(list) ?? 0 }
+      const channels = ['Kuzey Atölyesi', 'Doğa Defteri', 'Yörünge', 'Küçük Tezgâh'].map((title, i) => {
+        const list = videos(Math.max(2, 4 - i)).map((v) => ({ ...v, id: `n${i}${v.id}`, author: title, multiple: undefined }))
+        return { url: i ? `https://www.youtube.com/@kanal${i}` : 'https://www.youtube.com/@kuzeyatolyesi', title, followers: i === 2 ? undefined : i === 3 ? 6400 : 236_000 >> i, videos: list, medianViews: medianViews(list) ?? 0 }
       })
       return ok({
         term,
@@ -296,12 +296,26 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
       })
     },
     // İkinci sözcük bulunamadı, dördüncüsü okunamadı.
-    searchRank: async (_url, terms) => {
+    searchRank: async (url, terms, title) => {
       stopRank?.()
       const stopped = new Promise<false>((resolve) => (stopRank = () => resolve(false)))
       if (!(await Promise.race([wait(name === 'slow' ? 4000 : 600).then(() => true), stopped]))) return fail('unknown', 'aborted')
       if (name === 'error') return fail('network')
-      return ok(terms.flatMap((term, i) => (i === 3 ? [] : [{ term, position: i === 1 ? null : 3 + i * 7 }])))
+      const found = terms.flatMap((term, i) => (i === 3 ? [] : [{ term, position: i === 1 ? null : 3 + i * 7 }]))
+      const id = videoIdOf(url)
+      if (id && found.length) {
+        const old = tracks.find((t) => t.id === id)
+        const merged = [...(old?.terms ?? [])]
+        for (const { term, position } of found) {
+          const at = merged.findIndex((t) => t.term === term)
+          const points = [...(merged[at]?.points ?? []), { at: Date.now(), position }]
+          if (at < 0) merged.push({ term, points })
+          else merged[at] = { term, points }
+        }
+        const next: RankTrack = { id, url, title: title ?? old?.title ?? url, daily: old?.daily ?? false, terms: merged }
+        tracks = old ? tracks.map((t) => (t.id === id ? next : t)) : [...tracks, next]
+      }
+      return ok(found)
     },
     showsAds: async () => {
       await wait(400)

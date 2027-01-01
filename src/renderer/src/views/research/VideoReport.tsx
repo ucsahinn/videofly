@@ -1,3 +1,4 @@
+import { LineChart } from './LineChart'
 import { Copy, ExternalLink, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
@@ -9,8 +10,8 @@ import { chapterDraft, chapterProblem, chapterText, commentRepeats, videoAudit, 
 import { ideaFrom } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
-import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
-import { hook, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
+import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
+import { hook, paceSeries, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
@@ -302,6 +303,7 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
 
   const pace = value ? wordsPerMinute(value.lines, data.duration) : undefined
   const first = value ? hook(value.lines) : ''
+  const series = value?.lines.length ? paceSeries(value.lines, data.duration) : undefined
 
   return (
     <section aria-labelledby="transcript-heading">
@@ -314,6 +316,13 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
         <>
           {value.auto && <p className="hint">{t.research.autoTranscript}</p>}
           {pace !== undefined && <p>{t.research.pace(formatNumber(pace, lang))}</p>}
+          {series && (
+            <>
+              <h4>{t.research.paceTitle}</h4>
+              <LineChart values={series.values} label={t.research.paceChart} from={formatDuration(0)} to={formatDuration(series.end)} />
+              <p className="hint">{t.research.paceRange(Math.min(...series.values), Math.max(...series.values))}</p>
+            </>
+          )}
           {first && (
             <>
               <div className="section-head">
@@ -385,11 +394,15 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
   const lang = useLang()
   const [filter, setFilter] = useState<CommentFilter>('all')
   const [phrase, setPhrase] = useState<string>()
+  const [picked, setPicked] = useState<string>()
   const { state, fetch } = comments
   const filtered = state.status === 'done' ? filterComments(state.value, filter) : []
   const shown = phrase ? withPhrase(filtered, phrase) : filtered
   const repeats = state.status === 'done' ? commentRepeats(state.value, lang) : []
   const questions = state.status === 'done' ? filterComments(state.value, 'questions').length : 0
+  const authors = state.status === 'done' ? commentAuthors(state.value) : []
+  const pick = () => setPicked(authors[randomIndex(authors.length)])
+  const json = () => void saveFile(fileName(title, 'json'), jsonText(shown), t.research.jsonSaved)
   const csv = () => {
     const rows = shown.map((c) => [c.text, c.author ?? '', String(c.likes), c.byOwner ? t.research.yes : ''])
     void saveFile(fileName(title), csvText(t.research.commentHeaders, rows, lang), t.research.csvSaved)
@@ -442,7 +455,21 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
               <button type="button" className="text-button" onClick={() => setPhrase(undefined)}>{t.research.clearFilters}</button>
             </p>
           )}
-          {shown.length > 0 && <button type="button" className="button is-small" onClick={csv}>{t.research.commentCsv}</button>}
+          {shown.length > 0 && (
+            <div className="research-actions">
+              <button type="button" className="button is-small" onClick={csv}>{t.research.commentCsv}</button>
+              <button type="button" className="button is-small" onClick={json}>{t.research.commentJson}</button>
+            </div>
+          )}
+          {state.value.length > 0 && (authors.length ? (
+            <div className="pick">
+              <button type="button" className="button is-small" onClick={pick}>{picked ? t.research.pick.again : t.research.pick.go}</button>
+              <p className="pick-result" role="status" dir="auto">{picked && t.research.pick.result(picked)}</p>
+              <p className="hint">{t.research.pick.note(authors.length)}</p>
+            </div>
+          ) : (
+            <p className="hint">{t.research.pick.none}</p>
+          ))}
           {!shown.length && <p className="hint" role="status">{t.research.noComments}</p>}
           <ul className="comments">
             {shown.map((comment, i) => (

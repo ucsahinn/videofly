@@ -1,3 +1,4 @@
+import { AfterQueueMenu } from './AfterQueueChoice'
 import { ArrowDownWideNarrow, Eraser, ListFilter, Pause, Play, RotateCw, Search, Trash2 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { api } from '../../api'
@@ -105,6 +106,7 @@ export function Toolbar() {
           </Menu>
         </>
       )}
+      <AfterQueueMenu />
       {failed > 0 && (
         <button
           type="button"

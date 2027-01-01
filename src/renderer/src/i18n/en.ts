@@ -105,6 +105,7 @@ export const en: Dict = {
   },
   botCheck: { youtube: 'YouTube is asking for verification right now.', connect: 'Connecting your account makes this rarer.' },
   row: {
+    next: 'Make next', up: 'Move up', down: 'Move down', queuePosition: (n: number) => `Queued, number ${n}`,
     pause: 'Pause', resume: 'Resume', retry: 'Retry', open: 'Open', folder: 'Show in folder', more: 'More actions',
     verticalFollows: 'Vertical version follows',
     transcribe: 'Make captions from speech',
@@ -114,6 +115,10 @@ export const en: Dict = {
     copied: 'Copied', held: (site) => `${site} slowed things down, continuing shortly`, siteProfile: (site) => `${site} profile`, siteVideo: (site) => `${site} video`, siteAudio: (site) => `${site} track`, progress: (title) => `${title}, download progress`
   },
   list: {
+    afterQueue: 'When finished', afterQueues: { none: 'Do nothing', sleep: 'Put the computer to sleep', shutdown: 'Shut down the computer' },
+    afterWaiting: { sleep: 'The computer will sleep when downloads finish.', shutdown: 'The computer will shut down when downloads finish.' },
+    countdown: { sleep: (n: number) => `The computer will sleep in ${n} seconds.`, shutdown: (n: number) => `The computer will shut down in ${n} seconds.` },
+    countdownCancel: 'Cancel', afterFailed: 'Could not set this. Try again.',
     label: 'Downloads', count: (n, kind = 'video') => counted(n, kind), running: (n, kind = 'video') => `${counted(n, kind)} downloading`,
     subtitleLimit: (n: number) => `Showing the first ${n} lines. Type something more specific.`,
     inSubtitles: 'Found in subtitles', searchingSubtitles: 'Searching subtitles…', subtitlesFailed: 'Could not search the subtitles. Change the search and try again.',
@@ -133,6 +138,8 @@ export const en: Dict = {
     get: 'Download', added: 'Added', again: 'Download again'
   },
   toast: {
+    seen: (title: string, date: string) => `${title} was downloaded before (${date}).`,
+    seenMany: (n: number) => `${n} links were downloaded before.`, anyway: 'Download anyway',
     duplicate: 'You already downloaded this video', listed: 'This video is already in the list',
     duplicates: (n: number) => `${n.toLocaleString('en-US')} links were already downloaded`, listedMany: (n: number) => `${n.toLocaleString('en-US')} links are already in the list`,
     againAll: 'Download all again', againDone: (n: number) => `Download finished ones again (${n})`,
@@ -196,6 +203,14 @@ export const en: Dict = {
     changeFolder: 'Change folder', remove: 'Stop following', invalid: 'Enter a valid link.'
   },
   settings: {
+    fileName: 'File name', fileNames: { title: 'Title', channel: 'Channel and title', date: 'Date and title', 'date-channel': 'Date, channel and title' },
+    nameExample: (name: string) => `Example: ${name}`, sampleTitle: 'Cabin in the woods', sampleChannel: 'Hill House',
+    history: 'Keep download history', historyHint: 'You are told about a link you downloaded before, even after removing it from the list.',
+    historyClear: 'Clear history', historyClearTitle: 'Clear the history?', historyClearBody: 'The record of downloaded links is deleted. Your files are not deleted.',
+    historyCleared: (n: number) => `${n} entries deleted`,
+    mkv: 'Save as MKV', mkvHint: 'Writes the video to an MKV file instead of MP4.',
+    mkvUniversal: 'With compatibility set to “Plays everywhere” the file is MP4.',
+    fromStart: 'Record live streams from the start', fromStartHint: 'Tries to download a live stream from its beginning, not from now.',
     advanced: 'Advanced settings',
     title: 'Settings', sections: 'Settings sections',
     download: 'Downloading', quality: 'Format and quality', accounts: 'Accounts', app: 'Application', network: 'Network', update: 'Updates', diagnose: 'Diagnostics', data: 'Data',
@@ -278,6 +293,29 @@ export const en: Dict = {
     update: { ok: 'Videofly is up to date', warn: 'A new Videofly version is available', fail: 'Could not check for updates', next: 'See the Updates section.' }
   },
   research: {
+    track: {
+      title: 'Rank tracking', daily: 'Check every day', dailyNote: 'Checked once a day while the app is open. At most 5 videos are tracked.',
+      full: 'At most 5 videos can be checked daily. Turn one off and try again.', remove: 'Stop tracking', history: 'Rank history',
+      chart: (term: string) => `Position for the search ${term}, higher is better`, none: 'No measurement yet.',
+      up: (n: number) => `Up ${n}`, down: (n: number) => `Down ${n}`, same: 'No change', entered: 'Entered the top 50', left: 'Left the top 50'
+    },
+    branches: {
+      title: 'Suggestion branches', note: 'What YouTube suggests when letters and question words are added. Search counts are not published, so none are shown.',
+      go: 'Get suggestion branches', loading: 'Collecting suggestions…', cancel: 'Cancel', none: 'No suggestions found.',
+      groups: { question: 'As questions', letter: 'With letters' }, copy: 'Copy', copied: 'Suggestions copied', headers: ['Suggestion', 'Type']
+    },
+    stage: 'Stage', stageNone: 'No stage', stages: { idea: 'Idea', writing: 'Writing', filmed: 'Filmed', published: 'Published' },
+    tagsHint: 'Separate with commas, at most 10.', allStages: 'All stages', allTags: 'All tags', stageFilter: 'Filter by stage', tagFilter: 'Filter by tag',
+    noIdeas: 'No saved video matches this filter.', ideaExtra: ['Stage', 'Tags'],
+    sortBy: 'Sort', nicheSorts: { views: 'By median views', ratio: 'By views per follower' },
+    smallOnly: 'Small channels (under 10,000 followers)', noSmall: 'No channel under 10,000 followers found.', perFollower: (n: string) => `${n} views per follower`,
+    paceTitle: 'Speaking pace', paceChart: 'Words per minute across the video', paceRange: (low: number, high: number) => `Between ${low} and ${high} words per minute.`,
+    hooks: {
+      title: 'Compare openings', note: 'Shows the first 30 seconds of the 3 videos with the highest multiple.', loading: (n: number, total: number) => `Getting transcript ${n} of ${total}…`,
+      cancel: 'Cancel', none: 'This video has no subtitles.', failed: 'Could not get the transcript.'
+    },
+    pick: { go: 'Pick a random commenter', again: 'Pick again', result: (name: string) => `Picked: ${name}`, note: (n: number) => `Only among the ${n} people in the loaded comments, one entry each. The channel owner is excluded.`, none: 'There is nobody to pick.' },
+    json: 'Save as JSON', commentJson: 'Save comments as JSON', jsonSaved: 'JSON saved',
     field: 'Channel or video link, or words', placeholder: 'Type a channel, a video link or words', go: 'Research', clear: 'Clear research',
     drop: 'Drop to research', loading: 'Researching…', ready: 'Research result is ready', back: 'Back', inspect: 'Inspect',
     watched: 'Watched channels', noWatched: 'You are not watching any channel yet. Research a channel and press “Watch channel” to see its new videos and their pace without downloading.',
@@ -473,12 +511,21 @@ export const en: Dict = {
     problems: { frame: 'The frame could not be read. Pick another moment or load an image.', file: 'This file could not be opened. Choose an image under 20 MB.', save: 'The cover could not be saved. Try again.' }
   },
   edit: {
+    shape: 'Shape', headline: 'Opening text', headlineHint: 'Stays at the top for the first 4 seconds.',
+    captionSize: 'Text size', captionSizes: { s: 'Small', m: 'Medium', l: 'Large' },
+    captionPlace: 'Text position', captionPlaces: { bottom: 'Bottom', middle: 'Middle', top: 'Top' },
+    gap: 'Shortest silence', gapDefault: 'Default', gapValue: (n: string) => `${n} seconds`,
+    advanced: 'Text and silence settings', frame: 'Preview moment', frameAlt: 'A frame of the video with the crop area', frameFailed: 'Could not get a frame. Pick another moment.',
+    review: 'Review the text', reviewing: 'Reading the speech…', reviewFailed: 'Could not get the text. Try again.', reviewCancel: 'Stop reading',
+    reviewNote: 'Correct the words heard wrong. A sentence you leave empty is not written.', sentence: (time: string) => `Sentence at ${time}`,
+    reviewEmpty: 'Every sentence is empty. Write at least one or turn subtitles off.',
+    reviewNone: 'No speech found.',
     title: 'Edit', loading: 'Checking the file…', start: 'Create file', keeps: 'The original file stays; a new file is made.',
     nothing: 'Choose at least one change.', gifLength: (s: number) => `A GIF can be ${s} seconds at most; shorten the clip.`,
     output: 'Output', outputs: { mp4: 'MP4 video', mp3: 'MP3, audio only', gif: 'GIF, silent and short' },
     clip: 'Keep only a part', chapters: 'Chapters',
     split: 'Split into chapters', splitHint: (n) => `Each of the ${n} chapters becomes its own file. The other options here are not applied.`,
-    vertical: 'Vertical (9:16)', verticals: { off: 'Off', blur: 'Blurred fill', crop: 'Crop' },
+    vertical: 'Vertical or square', verticals: { off: 'Off', blur: 'Blurred fill', crop: 'Crop' },
     position: 'Crop position', positionValue: (n: number) => `${n} percent from the left`,
     burn: 'Burn subtitles into the picture', noSubtitles: 'There are no subtitles in or next to this file.', noPicture: 'This output has no picture.',
     silence: 'Cut out silences', loudness: 'Even out the volume', noAudio: 'The file has no sound.', gifSilent: 'GIFs are silent.',

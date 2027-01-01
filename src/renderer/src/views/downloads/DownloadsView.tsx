@@ -1,3 +1,4 @@
+import { AfterQueueNotice } from './AfterQueueChoice'
 import { useMemo } from 'react'
 import { useT } from '../../i18n'
 import { buildRows } from '../../lib/groups'
@@ -47,6 +48,7 @@ export function DownloadsView() {
       ) : (
         <>
           <Toolbar />
+          <AfterQueueNotice />
           <div className="scroller" onClick={(event) => event.target === event.currentTarget && useStore.setState({ selection: EMPTY_SELECTION })}>
             <div className="column">
               {rows.length ? (

@@ -2,7 +2,7 @@ import type { AudioFormat, Preset, Quality } from '@shared/types'
 import { folderName, type Lang } from './format'
 
 export const QUALITIES: Quality[] = ['best', 4320, 2160, 1440, 1080, 720, 480, 360]
-export const AUDIO_FORMATS: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav']
+export const AUDIO_FORMATS: AudioFormat[] = ['original', 'mp3', 'm4a', 'opus', 'wav', 'flac']
 
 export function qualityLabel(quality: Quality, lang: Lang): string {
   if (quality === 'best') return lang === 'tr' ? 'En yüksek' : 'Highest'

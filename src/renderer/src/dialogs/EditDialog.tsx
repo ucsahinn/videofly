@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Clip, ErrorCode, Result, VideoflyApi } from '@shared/types'
 import { api } from '../api'
+import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
-import { errorText, useT } from '../i18n'
-import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, type EditForm, type EditSource } from '../lib/research'
+import { errorText, useLang, useT } from '../i18n'
+import { burnNote, editBlock, editRequest, editRules, GIF_SECONDS, HEADLINE_LIMIT, type CaptionLook, type EditForm, type EditSource, type Shape } from '../lib/research'
 import { useStore } from '../store/store'
+import { CaptionReview, useCaptionDraft } from './CaptionReview'
 import { ClipRange } from './ClipRange'
+import { CropPreview } from './CropPreview'
 import './edit.css'
 
 type Info = Extract<Awaited<ReturnType<VideoflyApi['editInfo']>>, { ok: true }>['value']
@@ -56,6 +59,7 @@ const failureText = (t: ReturnType<typeof useT>, code: ErrorCode): string => {
 
 function Form({ id, title, info, audioOnly, initial }: { id: string; title: string; info: Info; audioOnly: boolean; initial?: Clip }) {
   const t = useT()
+  const lang = useLang()
   const source: EditSource = { duration: info.duration, hasAudio: info.hasAudio, hasSubtitles: info.hasSubtitles, audioOnly }
   const total = Math.floor(info.duration)
   const [form, setForm] = useState<EditForm>({ clip: initial && total > 1 ? { start: Math.max(0, Math.min(initial.start, total - 1)), end: Math.min(initial.end, total) } : null, vertical: 'off', position: 0.5, burn: false, captionStyle: 'lines', silence: false, loudness: false, output: audioOnly ? 'mp3' : 'mp4' })
@@ -68,6 +72,12 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
   const rules = editRules(form, source)
   const block = editBlock(form, source)
   const note = burnNote(form, source)
+  const request = editRequest(id, form, source)
+  const review = useCaptionDraft(id, request.clip)
+  const shape: Shape = form.shape ?? '9:16'
+  const reviewable = rules.transcribe && form.burn
+  // Bütün cümleler boşaltılmışsa gönderilmez: sözcüksüz istek yazıyı motora yeniden çıkartır.
+  const emptied = reviewable && review.draft.status === 'done' && review.draft.sentences.length > 0 && review.words?.length === 0
 
   const setOutput = (output: EditForm['output']) => {
     // GIF kısa olmalı: uzun videoda kesit kendiliğinden açılır.
@@ -76,7 +86,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
     set({ output, ...(output === 'gif' && tooLong && { clip: { start, end: Math.min(total, start + GIF_SECONDS) } }) })
   }
 
-  const submit = () => (block ? undefined : run(() => api().edit(editRequest(id, form, source))))
+  const submit = () => (block || emptied ? undefined : run(() => api().edit(editRequest(id, form, source, review.words))))
   const run = async (start: () => ReturnType<VideoflyApi['edit']>) => {
     if (sending) return
     setSending(true)
@@ -126,7 +136,7 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
             {error ? failureText(t, error) : block === 'nothing' ? t.edit.nothing : block === 'gifLength' ? t.edit.gifLength(GIF_SECONDS) : t.edit.keeps}
           </p>
           <button type="button" className="button" onClick={close}>{t.confirm.cancel}</button>
-          <button type="button" className="button is-primary" disabled={!!block || sending} onClick={() => void submit()}>{t.edit.start}</button>
+          <button type="button" className="button is-primary" disabled={!!block || emptied} aria-disabled={sending || undefined} onClick={() => void submit()}>{t.edit.start}</button>
         </>
       }
     >
@@ -185,6 +195,19 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
               </label>
             ))}
             {!rules.vertical && <p className="hint edit-reason">{t.edit.noPicture}</p>}
+            {rules.vertical && form.vertical !== 'off' && (
+              <div className="edit-shapes" role="radiogroup" aria-label={t.edit.shape}>
+                {(['9:16', '1:1', '4:5'] as const).map((value) => (
+                  <label key={value} className="check">
+                    <input type="radio" name="shape" checked={shape === value} onChange={() => set({ shape: value })} />
+                    <span>{value}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            {rules.vertical && form.vertical === 'crop' && (
+              <CropPreview id={id} duration={info.duration} start={form.clip?.start ?? 0} shape={shape} position={form.position} />
+            )}
             {rules.vertical && form.vertical === 'crop' && (
               <label className="edit-position">
                 <span>{t.edit.position}</span>
@@ -200,6 +223,41 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
           )}
         </div>
       </div>
+      {reviewable && <CaptionReview state={review} />}
+      {(rules.headline || (rules.silence && form.silence)) && (
+        <details className="edit-advanced">
+          <summary>{t.edit.advanced}</summary>
+          <div className="edit-group">
+            {rules.headline && (
+              <div>
+                <label className="edit-field">
+                  <span>{t.edit.headline}</span>
+                  <input className="input" type="text" dir="auto" maxLength={HEADLINE_LIMIT} value={form.headline ?? ''} onChange={(e) => set({ headline: e.target.value })} />
+                </label>
+                <p className="hint">{t.edit.headlineHint}</p>
+              </div>
+            )}
+            {rules.burn && form.burn && (
+              <>
+                <div className="edit-field">
+                  <span>{t.edit.captionSize}</span>
+                  <Select<CaptionLook['size']> label={t.edit.captionSize} value={form.captionSize ?? 'm'} onChange={(captionSize) => set({ captionSize })} options={(['s', 'm', 'l'] as const).map((value) => ({ value, label: t.edit.captionSizes[value] }))} />
+                </div>
+                <div className="edit-field">
+                  <span>{t.edit.captionPlace}</span>
+                  <Select<CaptionLook['place']> label={t.edit.captionPlace} value={form.captionPlace ?? 'bottom'} onChange={(captionPlace) => set({ captionPlace })} options={(['bottom', 'middle', 'top'] as const).map((value) => ({ value, label: t.edit.captionPlaces[value] }))} />
+                </div>
+              </>
+            )}
+            {rules.silence && form.silence && (
+              <div className="edit-field">
+                <span>{t.edit.gap}</span>
+                <Select<number> label={t.edit.gap} value={form.silenceGap ?? 0} onChange={(gap) => set({ silenceGap: gap || undefined })} options={[0, 0.3, 0.5, 1, 1.5, 2, 3].map((value) => ({ value, label: value ? t.edit.gapValue(value.toLocaleString(lang)) : t.edit.gapDefault }))} />
+              </div>
+            )}
+          </div>
+        </details>
+      )}
     </Dialog>
   )
 }

@@ -710,3 +710,77 @@
   padding: 0;
   list-style: none;
 }
+
+.track {
+  margin-block: 12px 20px;
+}
+
+.track h4 {
+  margin-bottom: 4px;
+}
+
+.track-actions,
+.idea-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.track .heatmap {
+  flex-basis: 100%;
+  width: 100%;
+}
+
+.idea-meta {
+  margin-bottom: 8px;
+}
+
+.idea-meta .input {
+  flex: 1;
+  min-width: 180px;
+}
+
+.branches,
+.hooks {
+  margin-block: 24px;
+}
+
+.branches h4 {
+  margin-top: 12px;
+}
+
+.openings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-block: 12px;
+}
+
+.pick-result {
+  font-weight: 600;
+}
+
+.check-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.research-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}

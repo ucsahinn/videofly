@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis, Clip, EditJob, Research } from '@shared/types'
+import type { AfterQueue, AppEvent, CollectionEntry, Diagnostic, Download, ErrorCode, Preset, Snapshot, SiteId, CollectionAnalysis, Clip, EditJob, Research } from '@shared/types'
 import { DEFAULT_PRESET } from '@shared/types'
 import { api } from '../api'
 import type { ListView } from '../lib/list'
@@ -46,6 +46,10 @@ export interface ResearchState {
 
 export interface State extends Omit<Snapshot, 'downloads'> {
   downloads: Record<string, Download>
+  /** Yazı taslağı işlerinin kimlikleri: iş listesinde görünmez. */
+  drafts: string[]
+  /** Kuyruk bitince yapılacak olan. */
+  after: AfterQueue
   view: View
   research: ResearchState
   /** Bu oturumdaki düzenleme işleri; pencere kapansa da kalır. */
@@ -73,7 +77,7 @@ export interface State extends Omit<Snapshot, 'downloads'> {
 }
 
 const INITIAL: State = {
-  downloads: {}, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
+  downloads: {}, drafts: [], after: { action: 'none' }, subscriptions: [], ideas: [], watched: [], accounts: [], appVersion: '', maximized: false,
   settings: {
     language: 'tr', theme: 'system', folder: '', subfolderPerSite: false, subfolderPerCollection: true, fileName: 'title', keepHistory: true, preset: DEFAULT_PRESET,
     concurrent: 3, speedLimitKBps: 0, proxy: '', watchClipboard: true, autoDownloadClipboard: false, notifications: true,
@@ -120,6 +124,9 @@ function applyDownloads(items: Iterable<Download>): void {
 export function applyEvent(event: AppEvent): void {
   const state = useStore.getState()
   switch (event.type) {
+    case 'after-queue':
+      useStore.setState({ after: event.after })
+      break
     case 'download':
       applyDownloads([event.item])
       break

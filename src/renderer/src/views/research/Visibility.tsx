@@ -7,6 +7,8 @@ import { videoIdOf } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatAgo } from '../../lib/format'
 import { compact, createSequencer } from '../../lib/research'
+import { loadTracks, useTracks } from '../../store/tracks'
+import { TrackCard } from './Tracks'
 import { Failed } from './Failed'
 import { Fold } from './Fold'
 import { LineChart } from './LineChart'
@@ -24,6 +26,9 @@ export function Visibility({ data }: { data: VideoResearch }) {
   const [rank, setRank] = useState<Rank>({ status: 'idle' })
   const [ads, setAds] = useState<Ads>({ status: 'idle' })
   const [next] = useState(createSequencer)
+  const videoId = videoIdOf(data.url)
+  const track = useTracks((s) => s.list.find((item) => item.id === videoId))
+  useEffect(() => void loadTracks(), [])
 
   useEffect(recoverFocus, [rank.status, ads.status])
 
@@ -34,8 +39,9 @@ export function Visibility({ data }: { data: VideoResearch }) {
     if (!asked.length) return
     const current = next()
     setRank({ status: 'loading' })
-    const result = await api().searchRank(data.url, asked).catch(() => failure)
+    const result = await api().searchRank(data.url, asked, data.title).catch(() => failure)
     if (!current()) return
+    if (result.ok) void loadTracks()
     setRank(result.ok ? { status: 'done', asked, found: result.value } : { status: 'error', code: result.error.code })
   }
 
@@ -82,6 +88,14 @@ export function Visibility({ data }: { data: VideoResearch }) {
             )
           })}
         </ul>
+      )}
+
+      {track && (
+        <>
+          <h4>{t.research.track.history}</h4>
+          <p className="hint">{t.research.track.dailyNote}</p>
+          <TrackCard track={track} charts />
+        </>
       )}
 
       <h4>{w.ads}</h4>
