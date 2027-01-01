@@ -12,6 +12,13 @@
 - **Kaydedilenler**: araştırmada beğendiğiniz videoyu notunuzla saklayın, CSV olarak alın. Yedeğe de girer.
 - Araştırma listeleri kata, yaşa ve süreye göre süzülür. İzlenen kanallar tabloda karşılaştırılır. Döküm metin ya da SRT olarak kaydedilir.
 - **Konuşmadan altyazı**: altyazısı olmayan videonun konuşması bilgisayarınızda yazıya çevrilir; görüntüye işlenir ya da SRT dosyası olarak kaydedilir. İsterseniz konuşulan sözcük vurgulanır. Gereken her şey Videofly'la birlikte gelir, ses dışarı gitmez.
+- **Niş bul**: bir konuyu ve yakın aramaları tarar; sonuçlarda öne çıkan kanalları ve ortanca izlenmelerini listeler. Kanal raporundaki "Benzer kanalları bul" aynı işi o kanal için yapar.
+- **Arama ilgisi ve sırası**: bir sözcüğe ilginin son bir yıldaki seyri Google Trends'ten gelir (0-100 arası görelidir, arama sayısı değildir). Videonun seçtiğiniz sözcüklerde ilk 50 sonuçtaki sırası da görünür.
+- **Kapak yap**: inen videonun karesinden ya da kendi görselinizden yazılı, 2 MB altında kapak. "Başlık ve kapak denemesi" onu YouTube listesindeki hâliyle gösterir.
+- **Kanalda ne tutuyor** ve **Denetim**: kanalın hangi sözcük, süre ve yayın saatinde daha çok izlendiği; başlık ve açıklamadaki eksikler. "Yüklemeden önce" kendi metninizi aynı kurallarla denetler. Puan verilmez.
+- **YouTube Studio dosyası**: dışa aktardığınız CSV'den çok gösterilip az tıklanan videoları bulur; dosya bilgisayardan çıkmaz.
+- Video raporunda tanıtım, indirim kodu ve bağlantılar, reklam işareti, yorumlarda sık geçenler, bölüm taslağı ve kendi RPM değerinizle gelir hesabı. Yorumlar CSV olarak alınır.
+- İzlenen kanallarda videonun izlenme çizgisi ve kapak değişikliği görünür.
 - Yedekten gelen takipler kapalı eklenir; başlatılıp başlatılmayacağı sorulur. Başkasından aldığınız bir yedek kendiliğinden indirme başlatamaz.
 - **Takip süzgeci**: yeni videolar başlıktaki sözcüğe ve süreye göre seçilir; atlananların sayısı yazar.
 - **Bölümlere ayır**: Düzenle penceresinde her bölüm ayrı MP4 ya da MP3 olur.
