@@ -48,9 +48,11 @@ Neden Electron: site oturumları için gerçek tarayıcı bölümü gerekiyor. R
 
 - Renk: siyah, sarı, beyaz (kullanıcı kararı, 27.12.2026). Koyu tema zemin `#0A0A0A`, yüzey `#181818`, çizgi `#2E2E2E`, metin `#F7F7F7`, ikincil `#ABABAB`; vurgu sarı `#FFC542` (üstünde `#0A0A0A` metin). Açık tema zemin `#F3F3F3`, yüzey `#FFFFFF`, çizgi `#D9D9D9`, metin `#0A0A0A`, ikincil `#555555`. Başarı `#58CFA0`/`#0C6B48`, hata `#FF8A80`/`#B3261E`.
 - Yazı: başlık ve öğe adları Bricolage Grotesque, arayüz Onest. Orantılı rakam kullanılır (Onest tabular "1" boşluk açıyor); canlı değerlerin titremesini en az genişlik önler.
-- Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar.
+- Yerleşim: sola dayalı tek sütun. Üstte bağlantı alanı, hemen altında tercih bir **cümle** olarak durur: "Video olarak, en yüksek kalitede, özgün biçimde, Videofly klasörüne indir". Altı çizili her parça bir menü açar. Önizlemeli pencereler iki sütundur, 760 px altında teke iner; önizleme, ayar değiştirilirken ekranda kalır.
 - Boş ekran bir davettir, servis logosu duvarı değil.
-- Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme, kart ızgarası, gradyan süs yok.
+- Büyük harf etiket, orta noktayla dizilmiş meta, ok eklenmiş düğme, gradyan süs yok. Kart ızgarası yok; tek istisna kapak duvarıdır: yan yana duran video kapakları, altında başlık, kat ve eylemler. Duvardaki öğenin çerçevesi, zemini, gölgesi ve iç boşluğu olmaz. Kapaklar karşılaştırılan şeyin kendisidir.
+- Karşılaştırılan sayılar cümleye gömülmez; büyük değer, altında kısa adıyla, kutusuz yan yana durur. Bilinmeyen sayı için uydurma değer yazılmaz.
+- Araştır'ın araçları arama alanının altında hep görünür; araç kapalı başlık arkasına saklanmaz. Katlama yalnız açıklama ve ek ayar içindir.
 - Metin: düz Türkçe, fiille başlar. Hata ne olduğunu ve ne yapılacağını söyler.
 
 ## Listeler, kanallar ve müzik

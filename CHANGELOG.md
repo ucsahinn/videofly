@@ -35,6 +35,7 @@
 - İzlenen kanalların takipçi geçmişi: günde en çok bir ölçüm, uygulama açıkken.
 - En yüksek katlı 3 videonun açılışı yan yana karşılaştırılır. Dökümde konuşma hızı görünür.
 - Yüklenen yorumlardan rastgele yorumcu seçilir. Araştırma listeleri ve yorumlar JSON olarak da kaydedilir.
+- **Güncelleme haberi** saat başı, uyanınca ve pencereye dönünce denetlenir (önceden günde birdi). Yeni sürüm varken üstte "Güncelle" düğmesi durur.
 - Yayın hazırlığı: başlık ve kapak çeşitleri, süre rozeti, önerilen video ve televizyon önizlemesi, hedef sözcük denetimi, açıklama şablonları, metnin okunma süresi, kapağa logo.
 - **Düzenle** ekleri: altyazıyı işlemeden önce düzeltme, dökümde seçilen cümleleri videodan çıkarma, 1:1 ve 4:5, açılış yazısı, altyazı boyu ve yeri, atılacak en kısa sessizlik, kırpma önizlemesi.
 - **İndirme** ekleri: geçmiş (listeden kaldırılan bağlantı da hatırlanır, kapatılabilir), sıra değiştirme, işler bitince uyutma ya da kapatma, dosya adı kalıpları, FLAC, MKV, canlı yayını baştan kaydetme.

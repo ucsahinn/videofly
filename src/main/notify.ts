@@ -69,7 +69,7 @@ export function createBreakoutNotifier(settings: () => Settings, icon: string, s
   }
 }
 
-/** Yeni sürüm:pencereye bakılmıyorsa sürüm başına bir bildirim; soru pencerede bekler. */
+/** Yeni sürüm: pencereye bakılmıyorsa sürüm başına bir bildirim; soru pencerede bekler. */
 export function createUpdateNotifier(settings: () => Settings, icon: string, focused: () => boolean, show: () => void): (update: AppUpdate) => void {
   let told: string | undefined
   return ({ state, version }) => {

@@ -13,8 +13,13 @@ import type { ProxyAuth } from './lib/proxy'
 /** Deponun değişmez numarası (ucsahinn/videofly): hesap adı el değiştirse de başkasının deposuna gidilmez. */
 export const LATEST_RELEASE = 'https://api.github.com/repositories/1511998602/releases/latest'
 const MAX_SIZE = 600 * 1024 * 1024
-const DAY = 86_400_000
+/** İnemeyen sürüm arka planda saat başı baştan indirilmez. */
+const RETRY_DOWNLOAD = 86_400_000
 const START_DELAY = 4_000
+/** Yeni sürüm aynı saat içinde duyulsun; istek tek ve küçüktür. */
+const CHECK_EVERY = 3_600_000
+/** Uyanma ve pencereye dönüş art arda gelebilir. */
+const NUDGE_GAP = 10 * 60_000
 /** NSIS: güncelleme kipi (kullanıcı verisi ve kısayollar korunur), sessiz kurulum, bitince uygulamayı aç. */
 export const INSTALL_ARGS = ['--updated', '/S', '--force-run']
 const OWN_FILE = /^Videofly-Kurulum-(\d+\.\d+\.\d+)\.exe(\.part)?$/
@@ -116,6 +121,8 @@ export class AppUpdater {
   private downloading: Promise<void> | undefined
   private ready: { file: string; sha256: string; version: string } | undefined
   private installing = false
+  private lastCheck = 0
+  private failed: { version: string; at: number } | undefined
   private readonly stopped = new AbortController()
   private timers: ReturnType<typeof setTimeout>[] = []
 
@@ -130,11 +137,11 @@ export class AppUpdater {
     this.deps.emit(next)
   }
 
-  /** Açılıştan az sonra ve her gün; ayar kapalıysa yalnız sorulur, onaysız indirilmez. */
+  /** Açılıştan az sonra ve saatte bir; ayar kapalıysa yalnız sorulur, onaysız indirilmez. */
   start(delay = START_DELAY): void {
     void this.sweep()
     const tick = () => void this.check(false)
-    this.timers = [setTimeout(tick, delay), setInterval(tick, DAY)]
+    this.timers = [setTimeout(tick, delay), setInterval(tick, CHECK_EVERY)]
     for (const timer of this.timers) timer.unref?.()
   }
 
@@ -142,6 +149,11 @@ export class AppUpdater {
     this.stopped.abort()
     for (const timer of this.timers) clearTimeout(timer)
     this.timers = []
+  }
+
+  /** Bilgisayar uyandı ya da pencereye dönüldü: saat başı beklenmez. */
+  nudge(now = Date.now()): void {
+    if (now - this.lastCheck >= NUDGE_GAP) void this.check(false)
   }
 
   /** Yeni sürüm varsa indirmeyi de başlatır; indirme bitmeden döner. */
@@ -158,7 +170,8 @@ export class AppUpdater {
 
   private async look(manual: boolean): Promise<Result<AppUpdate>> {
     const before = this.state
-    if (!this.ready) this.set({ state: 'checking' })
+    this.lastCheck = Date.now()
+    if (!this.ready && (manual || before.state !== 'available')) this.set({ state: 'checking' })
     try {
       const release = await latestRelease(this.deps, 30_000, this.stopped.signal)
       const checkedAt = Date.now()
@@ -177,7 +190,7 @@ export class AppUpdater {
         if ((await hashFile(file).catch(() => '')) === release.sha256) {
           this.ready = { file, sha256: release.sha256, version: release.version }
           this.set({ state: 'ready', ...info })
-        } else if (!manual && !this.deps.auto()) {
+        } else if (!manual && (!this.deps.auto() || (this.failed?.version === release.version && checkedAt - this.failed.at < RETRY_DOWNLOAD))) {
           this.set({ state: 'available', ...info })
         } else {
           this.set({ state: 'downloading', progress: 0, ...info })
@@ -188,7 +201,8 @@ export class AppUpdater {
     } catch (e) {
       const failure = this.failure(e)
       this.deps.log(`güncelleme denetlenemedi: ${failure.detail}`)
-      this.set(this.ready ? before : { state: 'error', error: failure.code, checkedAt: Date.now() })
+      // Duyurulmuş sürüm, arka plandaki bir bağlantı kopmasıyla ekrandan kalkmaz.
+      this.set(this.ready || (!manual && before.state === 'available') ? before : { state: 'error', error: failure.code, checkedAt: Date.now() })
       return { ok: false, error: failure }
     }
   }
@@ -241,6 +255,7 @@ export class AppUpdater {
       if (this.stopped.signal.aborted) return
       const failure = this.failure(e)
       this.deps.log(`güncelleme indirilemedi: ${failure.detail}`)
+      this.failed = { version: release.version, at: Date.now() }
       this.set({ state: 'error', error: failure.code, ...info })
     }
   }

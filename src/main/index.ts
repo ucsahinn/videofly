@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { release } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { app, BrowserWindow, nativeTheme, net, powerSaveBlocker, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, net, powerMonitor, powerSaveBlocker, protocol, session, shell } from 'electron'
 import type { AppEvent, Diagnostic, Settings } from '@shared/types'
 import { Accounts, PARTITION } from './accounts/accounts'
 import { SiteWindows } from './accounts/sitewindow'
@@ -488,6 +488,9 @@ async function main(): Promise<void> {
   checkEngine()
   setInterval(checkEngine, 6 * 3_600_000).unref()
   updater?.start()
+  app.on('browser-window-focus', () => updater?.nudge())
+  // Ağ uyanıştan birkaç saniye sonra gelir.
+  powerMonitor.on('resume', () => setTimeout(() => updater?.nudge(), 15_000).unref())
 }
 
 if (app.requestSingleInstanceLock()) {

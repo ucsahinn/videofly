@@ -236,6 +236,45 @@ describe('uygulama güncellemesi', () => {
     expect(off.updater.get().state).toBe('ready')
   })
 
+  it('uyanınca ya da pencereye dönünce denetler, art arda gelen dönüşlerde yinelemez', async () => {
+    const { updater, seen } = await setup({ auto: false })
+    updater.nudge()
+    await vi.waitFor(() => expect(updater.get().state).toBe('available'))
+    updater.nudge()
+    await updater.check(false)
+    expect(seen).toHaveLength(2)
+    updater.nudge(Date.now() + 11 * 60_000)
+    await vi.waitFor(() => expect(seen).toHaveLength(3))
+  })
+
+  it('duyurulan sürüm arka plandaki hatayla kaybolmaz ve yanıp sönmez', async () => {
+    const options: Options = { auto: false }
+    const { updater, events } = await setup(options)
+    await updater.check(false)
+    events.length = 0
+    options.status = 500
+    await updater.check(false)
+    expect(events.map((e) => e.state)).toEqual(['available'])
+    await updater.check()
+    expect(updater.get().state).toBe('error')
+  })
+
+  it('inemeyen sürüm arka planda yeniden indirilmez, yalnız duyurulur', async () => {
+    const options: Options = { download: 'tampered' }
+    const { updater, seen } = await setup(options)
+    await updater.check(false)
+    await updater.settled()
+    expect(updater.get().state).toBe('error')
+    await updater.check(false)
+    await updater.settled()
+    expect(updater.get().state).toBe('available')
+    expect(seen.filter((s) => s.url === '/file')).toHaveLength(1)
+    options.download = 'ok'
+    await updater.check()
+    await updater.settled()
+    expect(updater.get().state).toBe('ready')
+  })
+
   it('kapanışta indirme kesilir, yeni denetim yapılmaz', async () => {
     const { updater, dir, seen } = await setup()
     await updater.check()
