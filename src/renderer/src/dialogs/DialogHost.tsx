@@ -2,6 +2,7 @@ import { Dialog } from '../components/Dialog'
 import { useT } from '../i18n'
 import { useStore } from '../store/store'
 import { CollectionById, CollectionPicker } from './CollectionDialog'
+import { CoverDialog } from './CoverDialog'
 import { EditDialog } from './EditDialog'
 import { OptionsDialog } from './OptionsDialog'
 import { UpdateDialog } from './UpdateDialog'
@@ -16,6 +17,7 @@ export function DialogHost() {
   if (dialog.type === 'edit') return <EditDialog key={`${dialog.id}:${dialog.clip?.start}`} id={dialog.id} clip={dialog.clip} />
   if (dialog.type === 'collection') return <CollectionById key={dialog.id} id={dialog.id} />
   if (dialog.type === 'collectionPreview') return <CollectionPicker analysis={dialog.analysis} id={null} />
+  if (dialog.type === 'cover') return <CoverDialog key={dialog.id ?? 'file'} id={dialog.id} />
   if (dialog.type === 'update') return <UpdateDialog onClose={close} />
   return (
     <Dialog

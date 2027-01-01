@@ -4,7 +4,8 @@ import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
 import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
 import { api } from '../../api'
 import { Thumb } from '../../components/Thumb'
-import { errorText, useLang, useT } from '../../i18n'
+import { useLang, useT } from '../../i18n'
+import { chapterDraft, chapterProblem, chapterText, commentRepeats, videoAudit, withPhrase } from '../../lib/analysis'
 import { ideaFrom } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
@@ -13,9 +14,12 @@ import { hook, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
+import { VideoAudit } from './Audit'
+import { Failed } from './Failed'
 import { Heatmap } from './Heatmap'
 import { Explain, Multiple, SaveIdea } from './parts'
 import { TitleTrial } from './TitleTrial'
+import { ViewLine, Visibility } from './Visibility'
 
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
@@ -64,11 +68,14 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     perHour !== undefined && t.research.perHour(n(Math.round(perHour))),
     ratio !== undefined && t.research.engagement(percent(ratio, lang)),
     data.likes !== undefined && t.research.likes(n(data.likes)),
+    data.likes !== undefined && !!data.views && t.research.likesPerThousand(formatNumber((data.likes * 1000) / data.views, lang, 1)),
     data.comments !== undefined && t.research.commentCount(n(data.comments)),
+    data.comments !== undefined && !!data.views && t.research.commentsPerThousand(formatNumber((data.comments * 1000) / data.views, lang, 1)),
     data.followers !== undefined && t.research.followers(compact(data.followers, lang)),
     data.publishedAt !== undefined && t.research.published(new Date(data.publishedAt).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'long', year: 'numeric' }))
   ].filter((s): s is string => !!s)
   const moments = peaks(data.heatmap)
+  const captions = transcript.state.status === 'done' ? !!transcript.state.value?.lines.length : undefined
   const similar = similarQuery(data.title, data.tags, data.author, lang)
   const [queued, setQueued] = useState<Record<string, boolean>>({})
   const range = (m: Clip): Clip => ({ start: Math.floor(m.start), end: Math.min(Math.ceil(m.end), Math.ceil(data.duration ?? m.end)) })
@@ -156,6 +163,8 @@ export function VideoReport({ data }: { data: VideoResearch }) {
       </div>
       <p className="hint">{t.research.promptNote}</p>
 
+      {watched && <ViewLine url={data.url} />}
+
       <section aria-labelledby="replay-heading">
         <h3 id="replay-heading">{t.research.replay}</h3>
         {data.heatmap.length ? (
@@ -219,19 +228,10 @@ export function VideoReport({ data }: { data: VideoResearch }) {
 
       <TranscriptSection data={data} transcript={transcript} />
       <CommentSection title={data.title} comments={comments} />
+      <VideoAudit found={videoAudit(data, captions)} captions={captions} />
+      <Visibility data={data} />
       <TitleTrial current={data} />
     </article>
-  )
-}
-
-function Failed({ code, retry }: { code: ErrorCode; retry: () => void }) {
-  const t = useT()
-  const message = code === 'unknown' ? { what: t.subs.operationFailed, next: '' } : errorText(t, code, 'youtube')
-  return (
-    <div className="research-failure">
-      <p role="alert">{message.what} {message.next}</p>
-      <button type="button" className="button is-small" onClick={retry}>{t.update.retry}</button>
-    </div>
   )
 }
 
@@ -343,6 +343,7 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
               </li>
             ))}
           </ol>
+          <Chapters data={data} lines={value.lines} />
           {!query.trim() && value.lines.length > opening(value.lines).length && (
             <button type="button" className="text-button is-accent" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? t.research.onlyOpening : t.research.allTranscript}
@@ -354,12 +355,41 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
   )
 }
 
+function Chapters({ data, lines }: { data: VideoResearch; lines: Transcript['lines'] }) {
+  const t = useT()
+  const w = t.research.chapters
+  const [draft] = useState(() => chapterDraft(lines, data.duration, w.intro))
+  const [text, setText] = useState(() => (draft ? chapterText(draft) : ''))
+  const problem = chapterProblem(text, data.duration)
+  return (
+    <details className="explain">
+      <summary>{w.title}</summary>
+      {draft ? (
+        <>
+          <p>{w.note}</p>
+          <textarea className="input chapter-draft" rows={Math.min(12, draft.length + 1)} value={text} aria-label={w.title} onChange={(e) => setText(e.target.value)} />
+          {problem && <p role="status">{w.problems[problem]}</p>}
+          <button type="button" className="button is-small" onClick={() => void copyText(text, w.copied)}>
+            <Copy size={15} aria-hidden /> {w.copy}
+          </button>
+        </>
+      ) : (
+        <p>{w.none}</p>
+      )}
+    </details>
+  )
+}
+
 function CommentSection({ title, comments }: { title: string; comments: ReturnType<typeof useLazy<ResearchComment[]>> }) {
   const t = useT()
   const lang = useLang()
   const [filter, setFilter] = useState<CommentFilter>('all')
+  const [phrase, setPhrase] = useState<string>()
   const { state, fetch } = comments
-  const shown = state.status === 'done' ? filterComments(state.value, filter) : []
+  const filtered = state.status === 'done' ? filterComments(state.value, filter) : []
+  const shown = phrase ? withPhrase(filtered, phrase) : filtered
+  const repeats = state.status === 'done' ? commentRepeats(state.value, lang) : []
+  const questions = state.status === 'done' ? filterComments(state.value, 'questions').length : 0
   const csv = () => {
     const rows = shown.map((c) => [c.text, c.author ?? '', String(c.likes), c.byOwner ? t.research.yes : ''])
     void saveFile(fileName(title), csvText(t.research.commentHeaders, rows, lang), t.research.csvSaved)
@@ -382,6 +412,36 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
               </label>
             ))}
           </fieldset>
+          {(repeats.length > 0 || questions > 0) && (
+            <details className="explain">
+              <summary>{t.research.repeats.title}</summary>
+              <p>{t.research.repeats.note}</p>
+              <ul className="words">
+                {repeats.map((r) => (
+                  <li key={r.phrase}>
+                    <button type="button" className="link" aria-pressed={phrase === r.phrase} onClick={() => { setPhrase(phrase === r.phrase ? undefined : r.phrase); setFilter('all') }}>
+                      {r.phrase}
+                    </button>{' '}
+                    {t.research.repeats.count(r.count)}
+                  </li>
+                ))}
+                {questions > 0 && (
+                  <li>
+                    <button type="button" className="link" aria-pressed={!phrase && filter === 'questions'} onClick={() => { setPhrase(undefined); setFilter('questions') }}>
+                      {t.research.repeats.questions}
+                    </button>{' '}
+                    {t.research.repeats.count(questions)}
+                  </li>
+                )}
+              </ul>
+            </details>
+          )}
+          {phrase && (
+            <p role="status">
+              {t.research.repeats.filtered(phrase, shown.length)}{' '}
+              <button type="button" className="text-button" onClick={() => setPhrase(undefined)}>{t.research.clearFilters}</button>
+            </p>
+          )}
           {shown.length > 0 && <button type="button" className="button is-small" onClick={csv}>{t.research.commentCsv}</button>}
           {!shown.length && <p className="hint" role="status">{t.research.noComments}</p>}
           <ul className="comments">

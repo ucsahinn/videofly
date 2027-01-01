@@ -369,7 +369,8 @@ export const en: Dict = {
       quarterTitle: (n: number) => `typical title ${n} characters`,
       words: 'Words repeated in titles',
       word: (count: number, multiple: string, rest: string) => `in ${count} videos, median ${multiple}×; the others ${rest}×`,
-      weekdays: 'Upload day', weekdayNote: (n: number) => `${n} videos with exact dates, in this computer’s time zone.`,
+      weekdays: 'Upload day', weekdayNote: (n: number, zone: string) => `${n} videos with exact dates, in this computer’s time zone (${zone}).`,
+      hours: 'Publish time', same: (labels: string, detail: string) => `No difference, each has ${detail}: ${labels}.`,
       weekday: (count: number) => `${count} videos`, weekdayMultiple: (multiple: string) => `median ${multiple}×`,
       best: '3 videos that did best', worst: '3 videos that did worst',
       revenue: 'Revenue calculator', rpm: 'Your RPM (your income per 1000 views)', rpmInvalid: 'Type a number greater than zero, for example 1.5.',
@@ -377,6 +378,79 @@ export const en: Dict = {
       revenueRecent: (n: number, v: string, atLeast: boolean) => `${atLeast ? 'At least ' : ''}${n} videos uploaded in the last 30 days, at their views today: ${v}.`,
       revenueMedian: (v: string) => `A median video: ${v}.`,
       copy: 'Copy report', copied: 'Report copied'
+    },
+    coverChanged: (title: string, ago: string) => `Cover changed (${ago}): ${title}`,
+    niche: {
+      title: 'Find a niche', intro: 'Searches the topic and searches close to it, then collects the channels in the results. Up to 7 searches, so it takes a while.',
+      field: 'Topic', go: 'Search', similar: 'Find similar channels',
+      loading: (term: string) => `Searching for “${term}”, this can take up to a minute…`,
+      basis: (channels: number, videos: number) => `Based only on the ${videos} results seen in these searches. Channels found: ${channels}.`,
+      partial: 'Some branches could not be read, so the result may be incomplete.', branches: 'Searched branches', channels: 'Channels', none: 'No channels were found in these searches.',
+      median: (v: string) => `Median views ${v}`, recent: (n: number) => `Uploads in the last 30 days: ${n}`,
+      seen: (n: number) => `Videos seen in the searches: ${n}`, best: 'Most viewed:', watched: 'Watching',
+      copy: 'Copy list', copied: 'List copied',
+      headers: ['Channel', 'Link', 'Subscribers', 'Videos seen', 'Median views', 'Most viewed video', 'Video link']
+    },
+    interest: {
+      title: 'Search interest', note: 'This is the relative interest from 0 to 100 that Google Trends gives for YouTube search, not a search count. It is requested only when you press the button.',
+      region: 'Region', world: 'World', turkey: 'Türkiye', show: 'Show interest', loading: 'Asking Google…', none: 'Google did not provide it just now.',
+      directions: { rising: 'Interest is rising: the mean of the last 4 weeks is above the 12-month mean.', falling: 'Interest is falling: the mean of the last 4 weeks is below the 12-month mean.', flat: 'Interest is steady: the last 4 weeks are close to the 12-month mean.' },
+      chart: 'Relative interest over time', related: 'Related searches'
+    },
+    rank: {
+      title: 'Search position and ads', note: 'The first 50 results of a YouTube search are checked for each term. Positions can differ by person and time.',
+      term: (n: number) => `Search term ${n}`, go: 'Check positions', loading: 'Searching…',
+      position: (n: number) => `Position ${n}`, absent: 'Not in the first 50 results', unread: 'Could not be read',
+      ads: 'Are ads shown', adsNote: 'Ads being shown does not prove that the channel earns from this video.', adsCheck: 'Check for ads', adsLoading: 'Reading the page…',
+      adsYes: 'This video shows an ad slot.', adsNo: 'This video shows no ad slot.', adsUnknown: 'It could not be determined.',
+      viewsTitle: 'Views in the last 72 hours', views: (from: string, to: string, n: number) => `From ${from} to ${to} views, ${n} measurements.`
+    },
+    audit: {
+      title: 'Audit', note: 'Fixed rules applied to the loaded data. This is not a score.', clean: 'Nothing is caught by these rules.',
+      captionsUnknown: 'Get the transcript to check captions.',
+      longTitles: { fact: (n: number, total: number) => `${n} of ${total} titles are longer than 60 characters.`, action: 'Put the main point in the first 60 characters; the rest may be cut in lists.' },
+      capsTitles: { fact: (n: number, total: number) => `${n} of ${total} titles are written entirely in capitals.`, action: 'Capitalise only the word you want to stress.' },
+      irregular: { fact: (n: number, total: number, typical: string) => `${n} of ${total} gaps between uploads are over twice the usual ${typical} days.`, action: 'Pick a publishing day you can keep and prepare a few videos ahead.' },
+      weak: { fact: (n: number, total: number) => `${n} of ${total} videos are under half of the median views.`, action: 'Compare their titles and covers side by side with the best ones.' },
+      emptyIntro: { fact: 'The first two lines of the description do not say what the video is.', action: 'Write what happens in the video in the first two lines.' },
+      noChapters: { fact: 'The video is longer than 8 minutes and has no chapters.', action: 'Add at least 3 chapters to the description, starting at 0:00.' },
+      noTags: { fact: 'The video has no tags.', action: 'Add a few tags for the topic and its common misspellings.' },
+      noCaptions: { fact: 'The video has no captions.', action: 'Upload captions in YouTube Studio or correct the automatic ones.' },
+      longTitle: { fact: 'The title is longer than 60 characters.', action: 'Put the main point in the first 60 characters.' }
+    },
+    studio: {
+      title: 'YouTube Studio file',
+      export: 'In Studio open Analytics, then “Advanced mode”, export as CSV from the top right and choose “Table data.csv” inside the downloaded zip.',
+      local: 'The file is read only in this window and is not sent anywhere.', file: 'CSV file',
+      bad: 'This file could not be read. Choose the “Table data.csv” file exported from Studio.',
+      read: (n: number) => `Videos read: ${n}.`, missing: (list: string) => `Columns not found in the file: ${list}.`,
+      columns: { title: 'Video title', views: 'Views', impressions: 'Impressions', ctr: 'Impressions click-through rate', duration: 'Average view duration' },
+      medians: (impressions: string, ctr: string) => `The median of this file is ${impressions} impressions and a ${ctr}% click-through rate.`,
+      weakCover: 'Shown often, clicked rarely: the title and cover are worth changing', underShown: 'Clicked often, shown rarely', noRows: 'No video falls in this group.', all: 'All videos',
+      impressions: (v: string) => `${v} impressions`, ctr: (v: string) => `${v}% clicked`, duration: (v: string) => `${v} average view`
+    },
+    repeats: {
+      title: 'Frequent in comments', note: 'Words and pairs found in at least 3 comments, and questions. Press one to filter the comments.',
+      count: (n: number) => `${n} comments`, questions: 'Questions', filtered: (phrase: string, n: number) => `Showing ${n} comments with “${phrase}”.`
+    },
+    chapters: {
+      title: 'Chapter draft', note: 'A draft made from pauses in speech and even spacing. Correct the titles yourself.',
+      intro: 'Intro', copy: 'Copy chapters', copied: 'Chapters copied', none: 'This video is too short for 3 chapters of at least 10 seconds.',
+      problems: { first: 'The first chapter must start at 0:00.', count: 'YouTube needs at least 3 chapters.', gap: 'Chapters must be in order and at least 10 seconds apart.', title: 'Write a chapter name next to every time.' }
+    },
+    likesPerThousand: (n: string) => `${n} likes per 1,000 views.`,
+    commentsPerThousand: (n: string) => `${n} comments per 1,000 views.`,
+    preflight: {
+      title: 'Before you upload', note: 'Paste the title, description and tags; they are checked with fixed rules. Nothing is stored or sent.',
+      field: 'Title', description: 'Description', tags: 'Tags (separate with commas)', over: 'May be cut off in lists',
+      count: (n: number) => `Notes below: ${n}.`,
+      longTitle: { fact: (length: number, head: string) => `The title is ${length} characters. Its first 60: “${head}”.`, action: 'Put the main point in that part.' },
+      overLimit: { fact: (length: number) => `The title is ${length} characters; YouTube accepts at most 100.`, action: 'Bring the title under 100 characters.' },
+      capsWords: { fact: (words: string) => `Words entirely in capitals: ${words}.`, action: 'Write those that are not abbreviations in lower case.' },
+      chapters: { fact: 'The chapters in the description do not follow the YouTube format.' },
+      links: { fact: (n: number) => `Links in the description: ${n}.`, action: 'Put the most important one first and check that each one opens.' },
+      longTags: { fact: (n: number) => `The tags total ${n} characters; the limit is 500.`, action: 'Remove the least relevant tags.' },
+      repeatedTags: { fact: (tags: string) => `Repeated tags: ${tags}.`, action: 'Keep each tag once.' }
     },
     trial: {
       title: 'Title and thumbnail trial', field: 'Title', cover: 'Thumbnail image (PNG, JPEG or WebP)',
@@ -388,6 +462,15 @@ export const en: Dict = {
       shuffle: 'Shuffle', reveal: 'Show where it is', shuffled: 'Rows shuffled. Look for your video in the list.', yourChannel: 'Your channel',
       noNeighbours: 'There are no videos to put next to it. Research a channel or words and their videos appear here.'
     }
+  },
+  cover: {
+    title: 'Make a cover', preview: 'Cover preview', moment: (at: string) => `Frame: ${at}`, file: 'Choose an image (PNG, JPEG or WebP)', fileInstead: 'Or choose an image from your computer',
+    line: (n: number) => `Text, line ${n}`, position: 'Text position',
+    positions: ['Top left', 'Top centre', 'Top right', 'Middle left', 'Centre', 'Middle right', 'Bottom left', 'Bottom centre', 'Bottom right'],
+    size: 'Text size', colour: 'Colour', colours: { white: 'White', black: 'Black', yellow: 'Yellow' }, style: 'Text style', styles: { outline: 'Outline', band: 'Solid band' },
+    mirror: 'Mirror the picture', save: 'Save as JPEG', tryIt: 'Try in a list', fileName: 'cover', loading: 'Getting the frame…',
+    note: '1280 × 720, under 2 MB.', saved: (kb: string) => `Saved, file size ${kb} KB.`,
+    problems: { frame: 'The frame could not be read. Pick another moment or load an image.', file: 'This file could not be opened. Choose an image under 20 MB.', save: 'The cover could not be saved. Try again.' }
   },
   edit: {
     title: 'Edit', loading: 'Checking the file…', start: 'Create file', keeps: 'The original file stays; a new file is made.',

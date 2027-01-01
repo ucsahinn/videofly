@@ -4,8 +4,11 @@ import type { ChannelResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER, type ResultFilter } from '../../lib/discover'
 import { compact, fileName, multipleNumber, sameChannel, sortVideos, toCsv, type SortKey } from '../../lib/research'
-import { saveCsv, unwatchChannel, watchChannel } from '../../store/research'
+import { saveCsv, showResearchStart, unwatchChannel, watchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
+import { channelAudit, channelTopic } from '../../lib/analysis'
+import { findNiche, useNiche } from '../../store/niche'
+import { ChannelAudit } from './Audit'
 import { Explain, VideoList } from './parts'
 import { WhatWorks } from './WhatWorks'
 
@@ -44,6 +47,12 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
     await watchChannel(data.url)
     setAdding(false)
   }
+  const topic = channelTopic(data.videos, data.title, lang)
+  const similar = () => {
+    useNiche.setState({ open: true, reveal: true })
+    showResearchStart()
+    void findNiche(topic)
+  }
   const csv = () => void saveCsv(fileName(data.title), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))
 
   return (
@@ -56,6 +65,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
           ) : (
             <button type="button" className="button is-small is-primary" aria-disabled={adding || undefined} onClick={() => void watch()}>{t.research.watch}</button>
           )}
+          {topic && <button type="button" className="button is-small" title={topic} onClick={similar}>{t.research.niche.similar}</button>}
           <button type="button" className="button is-small" disabled={!listed.length} onClick={csv}>{t.research.csv}</button>
         </div>
       </div>
@@ -75,6 +85,7 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
       {sentences.length > 0 && <p className="summary">{sentences.join(' ')}</p>}
       <Explain />
       {tab === 'videos' && videos.length > 0 && <WhatWorks data={data} />}
+      {videos.length > 0 && <ChannelAudit found={channelAudit(videos)} />}
       <VideoList videos={videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.research.noVideos} />
     </article>
   )

@@ -4,7 +4,8 @@ import { medianViews } from '@shared/insights'
 import type { ChannelResearch, ResearchVideo } from '@shared/types'
 import { useLang, useT } from '../../i18n'
 import { formatDuration, formatNumber } from '../../lib/format'
-import { extremes, markdown, parseRpm, quarters, revenue, uploadFacts, weekdays, wordRows } from '../../lib/insights'
+import { groupSame } from '../../lib/analysis'
+import { extremes, markdown, parseRpm, publishHours, quarters, revenue, uploadFacts, weekdays, wordRows } from '../../lib/insights'
 import { compact, multipleNumber } from '../../lib/research'
 import { copyText } from '../../store/research'
 import { VideoRow } from './parts'
@@ -30,6 +31,7 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
   const compare = quarters(videos, now)
   const words = wordRows(videos, now, lang)
   const days = weekdays(videos, now)
+  const hours = publishHours(videos, now)
   const ends = extremes(videos, now)
   const rpm = parseRpm(state.rpm)
   const money = rpm === undefined ? undefined : revenue(videos, rpm, now)
@@ -52,9 +54,18 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
       )
     : []
   const wordLines = words.map((row) => `${row.word}: ${w.word(row.count, times(row.multiple), times(row.rest))}`)
-  const dayLines = days?.rows.map((row) =>
-    `${dayName(row.day)}: ${list([w.weekday(row.count), row.multiple !== undefined && w.weekdayMultiple(times(row.multiple))]).join(', ')}`
-  ) ?? []
+  const detail = (row: { count: number; multiple?: number }) =>
+    list([w.weekday(row.count), row.multiple !== undefined && w.weekdayMultiple(times(row.multiple))]).join(', ')
+  const clock = (hour: number) => `${String(hour).padStart(2, '0')}:00`
+  const grouped = (rows: { label: string; detail: string }[]) => {
+    const groups = groupSame(rows)
+    const [only] = groups
+    if (only && groups.length === 1 && rows.length > 1) return [w.same(only.labels.join(', '), only.detail)]
+    return groups.map((g) => `${g.labels.join(', ')}: ${g.detail}`)
+  }
+  const dayLines = grouped(days?.rows.map((row) => ({ label: dayName(row.day), detail: detail(row) })) ?? [])
+  const hourLines = grouped(hours?.map((row) => ({ label: `${clock(row.from)}-${clock(row.from + 3)}`, detail: detail(row) })) ?? [])
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const moneyLines = money
     ? list([
         money.recent !== undefined && w.revenueRecent(money.recentCount, amount(money.recent), facts.atLeast),
@@ -69,6 +80,7 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
       { heading: w.quarters, lines: quarterLines },
       { heading: w.words, lines: wordLines },
       { heading: w.weekdays, lines: dayLines },
+      { heading: w.hours, lines: hourLines },
       { heading: w.best, lines: ends?.best.map(row) ?? [] },
       { heading: w.worst, lines: ends?.worst.map(row) ?? [] },
       { heading: w.revenue, lines: moneyLines.length ? [`${w.rpm}: ${state.rpm.trim()}`, ...moneyLines, w.revenueNote] : [] }
@@ -83,6 +95,17 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
         <ul className="traces">
           {items.map((item) => (
             <li key={item} dir="auto">{item}</li>
+          ))}
+        </ul>
+      </>
+    )
+  const compactLines = (heading: string, items: string[]) =>
+    items.length > 0 && (
+      <>
+        <h4>{heading}</h4>
+        <ul className="slots">
+          {items.map((item) => (
+            <li key={item}>{item}</li>
           ))}
         </ul>
       </>
@@ -113,8 +136,9 @@ export function WhatWorks({ data }: { data: ChannelResearch }) {
         {lines(w.words, wordLines)}
         {days && (
           <>
-            {lines(w.weekdays, dayLines)}
-            <p className="hint">{w.weekdayNote(days.total)}</p>
+            {compactLines(w.weekdays, dayLines)}
+            {compactLines(w.hours, hourLines)}
+            <p className="hint">{w.weekdayNote(days.total, zone)}</p>
           </>
         )}
         {ends && rows(w.best, ends.best)}

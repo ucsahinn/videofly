@@ -69,7 +69,7 @@ const keyword = (term: string): Research => ({
 export function seedWatched(name: string): WatchedChannel[] {
   if (name === 'empty') return []
   const list = videos(10)
-  list[0] = { ...list[0]!, perHour: 1240, renames: [{ at: Date.now() - 5 * HOUR, from: 'Kulübe yapımı 1. bölüm' }] }
+  list[0] = { ...list[0]!, perHour: 1240, coverChanges: [Date.now() - 30 * HOUR], renames: [{ at: Date.now() - 5 * HOUR, from: 'Kulübe yapımı 1. bölüm' }] }
   list[2] = { ...list[2]!, perHour: 3900, speeding: name !== 'quiet' }
   // ?scene=quiet: öne çıkan video yok.
   if (name !== 'quiet') list[1] = { ...list[1]!, multiple: 3.6 }
@@ -99,6 +99,8 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
   let watched = seedWatched(name)
   const jobs = new Map<string, EditJob>()
   let abort: (() => void) | undefined
+  let stopNiche: (() => void) | undefined
+  let stopRank: (() => void) | undefined
   const push = (item: WatchedChannel) => {
     watched = watched.map((w) => (w.id === item.id ? item : w))
     emit({ type: 'watched', item })
@@ -163,7 +165,10 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         { text: 'Bu çatı kışın kar yükünü taşır mı?', likes: 812, author: 'Ayşe', byOwner: false },
         { text: 'Harika olmuş, emeğine sağlık.', likes: 2400, author: 'Mert', byOwner: false },
         { text: 'Teşekkürler, ikinci bölüm haftaya.', likes: 390, author: 'Kuzey Atölyesi', byOwner: true },
-        { text: 'Hangi baltayı kullandın, link atar mısın', likes: 57, author: 'Deniz', byOwner: false }
+        { text: 'Hangi baltayı kullandın, link atar mısın', likes: 57, author: 'Deniz', byOwner: false },
+        { text: 'Çatı işçiliği çok temiz, kar yükünü de anlatır mısın?', likes: 41, author: 'Ece', byOwner: false },
+        { text: 'Kar yükünü hesapladın mı', likes: 18, author: 'Ali', byOwner: false },
+        { text: 'Çatı için hangi tahtayı aldın?', likes: 9, author: 'Su', byOwner: false }
       ])
     },
     saveText: async (fileName) => ok(`D:\\${fileName}`),
@@ -228,13 +233,63 @@ export function researchMock(params: URLSearchParams, emit: (e: AppEvent) => voi
         { downloadId: 'd9', title: 'Stüdyo sohbeti: bir mimar evini nasıl kurar?', start: 312, text: `Sonra ${query} konusuna dönüyoruz.` }
       ])
     },
-    // Sözleşmede olup arayüzde henüz kullanılmayanlar: veri yokmuş gibi yanıtlar.
-    researchNiche: async () => fail('unsupported'),
-    keywordInterest: async () => ok(null),
-    searchRank: async (_url, terms) => ok(terms.map((term) => ({ term, position: null }))),
-    showsAds: async () => ok(null),
-    viewHistory: async () => ok([]),
-    videoFrame: async () => fail('unsupported'),
+    researchNiche: async (term) => {
+      stopNiche?.()
+      if (!term) return fail('unknown', 'aborted')
+      const stopped = new Promise<false>((resolve) => (stopNiche = () => resolve(false)))
+      if (!(await Promise.race([wait(name === 'slow' ? 6000 : 900).then(() => true), stopped]))) return fail('unknown', 'aborted')
+      if (name === 'error') return fail('network')
+      const channels = ['Kuzey Atölyesi', 'Doğa Defteri', 'Yörünge'].map((title, i) => {
+        const list = videos(4 - i).map((v) => ({ ...v, id: `n${i}${v.id}`, author: title, multiple: undefined }))
+        return { url: i ? `https://www.youtube.com/@kanal${i}` : 'https://www.youtube.com/@kuzeyatolyesi', title, followers: i === 2 ? undefined : 236_000 >> i, videos: list, medianViews: medianViews(list) ?? 0 }
+      })
+      return ok({
+        term,
+        partial: true,
+        branches: [term, `${term} nasıl yapılır`, `${term} fiyatları`].map((t, i) => ({ term: t, medianViews: i === 2 ? undefined : 91_000 - i * 20_000, recent: i === 2 ? undefined : 6 - i, results: 20 })),
+        channels: name === 'empty' ? [] : channels
+      })
+    },
+    keywordInterest: async (term, geo) => {
+      await wait(name === 'slow' ? 4000 : 500)
+      if (name === 'error') return fail('network')
+      if (name === 'empty' || term.includes('yok')) return ok(null)
+      return ok({
+        geo,
+        points: Array.from({ length: 52 }, (_, i) => ({ at: Date.now() - (51 - i) * 7 * 24 * HOUR, value: Math.min(100, Math.round(30 + 12 * Math.sin(i / 5) + (i > 46 ? (i - 46) * 9 : 0) + (geo ? 6 : 0))) })),
+        related: [`${term} kışın`, `${term} turu`, `${term} maliyeti`]
+      })
+    },
+    // İkinci sözcük bulunamadı, dördüncüsü okunamadı.
+    searchRank: async (_url, terms) => {
+      stopRank?.()
+      const stopped = new Promise<false>((resolve) => (stopRank = () => resolve(false)))
+      if (!(await Promise.race([wait(name === 'slow' ? 4000 : 600).then(() => true), stopped]))) return fail('unknown', 'aborted')
+      if (name === 'error') return fail('network')
+      return ok(terms.flatMap((term, i) => (i === 3 ? [] : [{ term, position: i === 1 ? null : 3 + i * 7 }])))
+    },
+    showsAds: async () => {
+      await wait(400)
+      if (name === 'error') return fail('network')
+      return ok(name === 'empty' ? null : true)
+    },
+    viewHistory: async () => {
+      if (name === 'empty') return ok([])
+      return ok(Array.from({ length: 12 }, (_, i) => ({ at: Date.now() - (11 - i) * 6 * HOUR, views: 310_000 + i * i * 850 })))
+    },
+    videoFrame: async (_id, at) => {
+      await wait(name === 'slow' ? 2000 : 200)
+      if (name === 'error') return fail('unknown')
+      const canvas = document.createElement('canvas')
+      canvas.width = 640
+      canvas.height = 360
+      const context = canvas.getContext('2d')!
+      context.fillStyle = `hsl(${(at * 7) % 360} 30% 35%)`
+      context.fillRect(0, 0, 640, 360)
+      context.fillStyle = '#d9c7a3'
+      context.fillRect(60 + (at % 200), 120, 180, 240)
+      return ok(canvas.toDataURL('image/jpeg'))
+    },
     saveImage: async (fileName) => ok(`D:\\${fileName}`),
     cancelEdit: async (id) => {
       const current = jobs.get(id)

@@ -634,3 +634,72 @@
   max-width: 70ch;
   overflow-wrap: anywhere;
 }
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inline-form .input {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+
+/* Satırın tamamını kaplayan alt bilgi. */
+.traces .traces-line {
+  flex-basis: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.traces .row-meta {
+  flex-wrap: wrap;
+}
+
+.rank-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+  margin-bottom: 8px;
+}
+
+.chapter-draft {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  margin: 8px 0;
+  padding: 8px 12px;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.words button[aria-pressed='true'] {
+  font-weight: 700;
+}
+
+.preflight-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 560px;
+  margin-bottom: 8px;
+}
+
+.preflight-fields .chapter-draft {
+  margin: 0;
+}
+
+/* Gün ve saat: tam genişlikte satırlar yerine yan yana akan kısa kayıtlar. */
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}

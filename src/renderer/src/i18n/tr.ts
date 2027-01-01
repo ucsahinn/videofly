@@ -381,7 +381,8 @@ export const tr = {
       quarterTitle: (n: number) => `tipik başlık ${n} karakter`,
       words: 'Başlıklarda yinelenen sözcükler',
       word: (count: number, multiple: string, rest: string) => `${count} videoda, ortanca ${multiple} kat; kalanlarda ${rest} kat`,
-      weekdays: 'Yayın günü', weekdayNote: (n: number) => `Kesin tarihi bilinen ${n} video, bu bilgisayarın saat dilimine göre.`,
+      weekdays: 'Yayın günü', weekdayNote: (n: number, zone: string) => `Kesin tarihi bilinen ${n} video, bu bilgisayarın saat dilimine (${zone}) göre.`,
+      hours: 'Yayın saati', same: (labels: string, detail: string) => `Fark yok, her biri ${detail}: ${labels}.`,
       weekday: (count: number) => `${count} video`, weekdayMultiple: (multiple: string) => `ortanca ${multiple} kat`,
       best: 'En çok tutan 3 video', worst: 'En az tutan 3 video',
       revenue: 'Gelir hesabı', rpm: 'RPM’iniz (1000 izlenme başına geliriniz)', rpmInvalid: 'Sıfırdan büyük bir sayı yazın, örneğin 1,5.',
@@ -389,6 +390,79 @@ export const tr = {
       revenueRecent: (n: number, v: string, atLeast: boolean) => `Son 30 günde yayınlanan ${atLeast ? 'en az ' : ''}${n} videonun bugünkü izlenmesiyle: ${v}.`,
       revenueMedian: (v: string) => `Ortanca bir videoda: ${v}.`,
       copy: 'Raporu kopyala', copied: 'Rapor kopyalandı'
+    },
+    coverChanged: (title: string, ago: string) => `Kapak değişti (${ago}): ${title}`,
+    niche: {
+      title: 'Niş bul', intro: 'Konuyu ve ona yakın aramaları tarar, sonuçlardaki kanalları toplar. En çok 7 arama yapılır, biraz sürer.',
+      field: 'Konu', go: 'Ara', similar: 'Benzer kanalları bul',
+      loading: (term: string) => `“${term}” için aramalar yapılıyor, bu bir dakikayı bulabilir…`,
+      basis: (channels: number, videos: number) => `Yalnız bu aramalarda görülen ${videos} sonuca dayanır. Bulunan kanal sayısı ${channels}.`,
+      partial: 'Dalların bir kısmı okunamadı, sonuç eksik olabilir.', branches: 'Aranan dallar', channels: 'Kanallar', none: 'Bu aramalarda kanal bulunamadı.',
+      median: (v: string) => `Ortanca izlenme ${v}`, recent: (n: number) => `Son 30 günde ${n} yükleme`,
+      seen: (n: number) => `Aramalarda ${n} videosu görüldü`, best: 'En çok izlenen:', watched: 'İzleniyor',
+      copy: 'Listeyi kopyala', copied: 'Liste kopyalandı',
+      headers: ['Kanal', 'Bağlantı', 'Abone', 'Görülen video', 'Ortanca izlenme', 'En çok izlenen video', 'Video bağlantısı']
+    },
+    interest: {
+      title: 'Arama ilgisi', note: 'Google Trends’in YouTube araması için verdiği 0-100 arası göreli ilgidir, arama sayısı değildir. Yalnız düğmeye basınca istenir.',
+      region: 'Bölge', world: 'Dünya', turkey: 'Türkiye', show: 'İlgiyi göster', loading: 'Google’dan alınıyor…', none: 'Google şu an vermedi.',
+      directions: { rising: 'İlgi yükseliyor: son 4 haftanın ortalaması 12 aylık ortalamanın üstünde.', falling: 'İlgi düşüyor: son 4 haftanın ortalaması 12 aylık ortalamanın altında.', flat: 'İlgi yatay: son 4 hafta 12 aylık ortalamaya yakın.' },
+      chart: 'Zaman içinde göreli ilgi', related: 'İlgili aramalar'
+    },
+    rank: {
+      title: 'Arama sırası ve reklam', note: 'Her sözcük için YouTube aramasının ilk 50 sonucuna bakılır. Sıra kişiye ve zamana göre değişebilir.',
+      term: (n: number) => `Arama sözcüğü ${n}`, go: 'Sırayı ara', loading: 'Aramalar yapılıyor…',
+      position: (n: number) => `${n}. sırada`, absent: 'İlk 50 sonuçta yok', unread: 'Okunamadı',
+      ads: 'Reklam çıkıyor mu', adsNote: 'Reklam çıkması kanalın bu videodan para kazandığını kanıtlamaz.', adsCheck: 'Reklamı denetle', adsLoading: 'Sayfa okunuyor…',
+      adsYes: 'Bu videoda reklam yeri görünüyor.', adsNo: 'Bu videoda reklam yeri görünmüyor.', adsUnknown: 'Anlaşılamadı.',
+      viewsTitle: 'Son 72 saatte izlenme', views: (from: string, to: string, n: number) => `${from} izlenmeden ${to} izlenmeye, ${n} ölçüm.`
+    },
+    audit: {
+      title: 'Denetim', note: 'Yüklenen veriye uygulanan sabit kurallardır; puan değildir.', clean: 'Bu kurallara takılan bir şey yok.',
+      captionsUnknown: 'Altyazı denetimi için dökümü getirin.',
+      longTitles: { fact: (n: number, total: number) => `${total} başlığın ${n} tanesi 60 karakterden uzun.`, action: 'Asıl sözü ilk 60 karaktere alın; kalanı listede kesilebilir.' },
+      capsTitles: { fact: (n: number, total: number) => `${total} başlığın ${n} tanesi tümüyle büyük harf.`, action: 'Yalnız vurgulamak istediğiniz sözcüğü büyük yazın.' },
+      irregular: { fact: (n: number, total: number, typical: string) => `${total} yükleme aralığının ${n} tanesi alışılmış ${typical} günün iki katından uzun.`, action: 'Tutturabileceğiniz bir yayın günü seçip birkaç videoyu önceden hazırlayın.' },
+      weak: { fact: (n: number, total: number) => `${total} videonun ${n} tanesi ortanca izlenmenin yarısının altında.`, action: 'Bu videoların başlık ve kapaklarını en çok tutanlarla yan yana karşılaştırın.' },
+      emptyIntro: { fact: 'Açıklamanın ilk iki satırı videoyu anlatmıyor.', action: 'İlk iki satıra videoda ne olduğunu bir iki cümleyle yazın.' },
+      noChapters: { fact: 'Video 8 dakikadan uzun ve bölümü yok.', action: 'Açıklamaya 0:00 ile başlayan en az 3 bölüm ekleyin.' },
+      noTags: { fact: 'Videoda etiket yok.', action: 'Konuyu ve yaygın yazım yanlışlarını anlatan birkaç etiket ekleyin.' },
+      noCaptions: { fact: 'Videoda altyazı yok.', action: 'YouTube Studio’da altyazı yükleyin ya da otomatik altyazıyı düzeltin.' },
+      longTitle: { fact: 'Başlık 60 karakterden uzun.', action: 'Asıl sözü ilk 60 karaktere alın.' }
+    },
+    studio: {
+      title: 'YouTube Studio dosyası',
+      export: 'Studio’da Analiz sayfasından “Gelişmiş mod”u açın, sağ üstten CSV olarak dışa aktarın ve inen zip dosyasındaki “Table data.csv” dosyasını seçin.',
+      local: 'Dosya yalnız bu pencerede okunur, hiçbir yere gönderilmez.', file: 'CSV dosyası',
+      bad: 'Bu dosya okunamadı. Studio’dan dışa aktarılan “Table data.csv” dosyasını seçin.',
+      read: (n: number) => `${n} video okundu.`, missing: (list: string) => `Dosyada bulunamayan sütunlar: ${list}.`,
+      columns: { title: 'Video başlığı', views: 'Görüntüleme', impressions: 'Gösterim', ctr: 'Gösterim tıklama oranı', duration: 'Ortalama görüntüleme süresi' },
+      medians: (impressions: string, ctr: string) => `Bu dosyanın ortancası ${impressions} gösterim ve yüzde ${ctr} tıklama oranıdır.`,
+      weakCover: 'Çok gösterilip az tıklananlar: başlığı ve kapağı değiştirmeye değer', underShown: 'Çok tıklanıp az gösterilenler', noRows: 'Bu gruba giren video yok.', all: 'Bütün videolar',
+      impressions: (v: string) => `${v} gösterim`, ctr: (v: string) => `tıklama %${v}`, duration: (v: string) => `ortalama ${v} izlenmiş`
+    },
+    repeats: {
+      title: 'Sık geçenler', note: 'En az 3 yorumda geçen sözcük ve ikililer ile sorular. Birine basınca yorumlar süzülür.',
+      count: (n: number) => `${n} yorum`, questions: 'Sorular', filtered: (phrase: string, n: number) => `“${phrase}” geçen ${n} yorum gösteriliyor.`
+    },
+    chapters: {
+      title: 'Bölüm taslağı', note: 'Konuşmadaki duraklamalardan ve eşit aralıklardan çıkarılmış bir taslaktır. Başlıkları kendiniz düzeltin.',
+      intro: 'Giriş', copy: 'Bölümleri kopyala', copied: 'Bölümler kopyalandı', none: 'Bu video en az 10 saniyelik 3 bölüm için kısa.',
+      problems: { first: 'İlk bölüm 0:00 ile başlamalı.', count: 'YouTube en az 3 bölüm ister.', gap: 'Bölümler sırayla ve en az 10 saniye aralıklı olmalı.', title: 'Her saatin yanına bir bölüm adı yazın.' }
+    },
+    likesPerThousand: (n: string) => `1000 izlenme başına ${n} beğeni.`,
+    commentsPerThousand: (n: string) => `1000 izlenme başına ${n} yorum.`,
+    preflight: {
+      title: 'Yüklemeden önce', note: 'Başlığı, açıklamayı ve etiketleri yapıştırın; sabit kurallarla denetlenir. Hiçbir şey saklanmaz ya da gönderilmez.',
+      field: 'Başlık', description: 'Açıklama', tags: 'Etiketler (virgülle ayırın)', over: 'Listede kesilebilir',
+      count: (n: number) => `Aşağıda ${n} not var.`,
+      longTitle: { fact: (length: number, head: string) => `Başlık ${length} karakter. İlk 60 karakteri: “${head}”.`, action: 'Asıl sözü bu bölüme alın.' },
+      overLimit: { fact: (length: number) => `Başlık ${length} karakter; YouTube en çok 100 kabul eder.`, action: 'Başlığı 100 karakterin altına indirin.' },
+      capsWords: { fact: (words: string) => `Tümüyle büyük harf sözcükler: ${words}.`, action: 'Kısaltma olmayanları küçük harfle yazın.' },
+      chapters: { fact: 'Açıklamadaki bölümler YouTube biçimine uymuyor.' },
+      links: { fact: (n: number) => `Açıklamada ${n} bağlantı var.`, action: 'En önemlisini üste alın ve hepsinin açıldığını denetleyin.' },
+      longTags: { fact: (n: number) => `Etiketler toplam ${n} karakter; sınır 500.`, action: 'En az ilgili etiketleri çıkarın.' },
+      repeatedTags: { fact: (tags: string) => `Yinelenen etiketler: ${tags}.`, action: 'Her etiketi bir kez bırakın.' }
     },
     trial: {
       title: 'Başlık ve kapak denemesi', field: 'Başlık', cover: 'Kapak görseli (PNG, JPEG ya da WebP)',
@@ -400,6 +474,15 @@ export const tr = {
       shuffle: 'Karıştır', reveal: 'Yerini göster', shuffled: 'Satırlar karıştırıldı. Videonuzu listede arayın.', yourChannel: 'Kanalınız',
       noNeighbours: 'Yanına koyacak video yok. Bir kanal ya da sözcük araştırınca onun videoları burada görünür.'
     }
+  },
+  cover: {
+    title: 'Kapak yap', preview: 'Kapak önizlemesi', moment: (at: string) => `Kare: ${at}`, file: 'Görsel seçin (PNG, JPEG ya da WebP)', fileInstead: 'Ya da bilgisayardan bir görsel seçin',
+    line: (n: number) => `Yazı, ${n}. satır`, position: 'Yazının yeri',
+    positions: ['Sol üst', 'Üst orta', 'Sağ üst', 'Sol orta', 'Orta', 'Sağ orta', 'Sol alt', 'Alt orta', 'Sağ alt'],
+    size: 'Yazı boyutu', colour: 'Renk', colours: { white: 'Beyaz', black: 'Siyah', yellow: 'Sarı' }, style: 'Yazı biçimi', styles: { outline: 'Kenar çizgisi', band: 'Düz şerit' },
+    mirror: 'Görüntüyü yatay çevir', save: 'JPEG olarak kaydet', tryIt: 'Listede dene', fileName: 'kapak', loading: 'Kare alınıyor…',
+    note: '1280 × 720, 2 MB altında.', saved: (kb: string) => `Kaydedildi, dosya boyutu ${kb} KB.`,
+    problems: { frame: 'Kare alınamadı. Başka bir an seçin ya da görsel yükleyin.', file: 'Bu dosya açılamadı. 20 MB’tan küçük bir görsel seçin.', save: 'Kapak kaydedilemedi. Yeniden deneyin.' }
   },
   edit: {
     title: 'Düzenle', loading: 'Dosya inceleniyor…', start: 'Dosyayı oluştur', keeps: 'Özgün dosya değişmez, yeni bir dosya oluşur.',

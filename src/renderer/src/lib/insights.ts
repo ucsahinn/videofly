@@ -78,7 +78,7 @@ const TOKEN = /([\p{L}\p{N}]+)(?:['’]\p{L}+)?/gu
 const YEAR = /^(19|20)\d\d$/
 
 /** Anlam taşıyan sözcükler: yazıldığı hâli ve karşılaştırma anahtarı. Yıl dışındaki çıplak sayılar (bölüm no, adet) sayılmaz. */
-function terms(text: string): { key: string; text: string }[] {
+export function terms(text: string): { key: string; text: string }[] {
   return Array.from(text.normalize('NFC').matchAll(TOKEN), (m) => ({ key: fold(m[1]!), text: m[1]! })).filter(
     ({ key }) => key.length > 1 && !STOP.has(key) && (!/^\p{N}+$/u.test(key) || YEAR.test(key))
   )
@@ -126,6 +126,19 @@ export function weekdays(videos: ResearchVideo[], now: number): { total: number;
     return [{ day, count: list.length, multiple: typical(measured(list, now).map((v) => v.multiple!), 3) }]
   })
   return { total: dated.length, rows }
+}
+
+/** from: aralığın başladığı saat (0, 3, ... 21), bu bilgisayarın saat dilimine göre. */
+export interface HourRange { from: number; count: number; multiple?: number }
+
+export function publishHours(videos: ResearchVideo[], now: number): HourRange[] | undefined {
+  const dated = videos.filter((v) => v.exact && v.publishedAt !== undefined)
+  if (dated.length < WEEKDAY_MIN) return undefined
+  return Array.from({ length: 8 }, (_, i) => i * 3).flatMap((from) => {
+    const list = dated.filter((v) => Math.floor(new Date(v.publishedAt!).getHours() / 3) * 3 === from)
+    if (!list.length) return []
+    return [{ from, count: list.length, multiple: typical(measured(list, now).map((v) => v.multiple!), 3) }]
+  })
 }
 
 /** Kullanıcının yazdığı gelir; "1,5" ve "1.5" geçerli. Varsayılan yoktur. */

@@ -1,0 +1,57 @@
+.cover-canvas {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.cover-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 10px 0;
+}
+
+.cover-field .input,
+.cover-field input[type='range'] {
+  width: 100%;
+  max-width: 560px;
+}
+
+.cover-field input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.cover-field input[type='file'] {
+  max-width: 100%;
+}
+
+.cover-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 32px;
+}
+
+.cover-radios {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  gap: 4px;
+}
+
+.cover-grid input {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+}

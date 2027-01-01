@@ -195,6 +195,9 @@ function Form({ id, title, info, audioOnly, initial }: { id: string; title: stri
           {option('burn', t.edit.burn, note ? t.edit[note] : undefined, captionStyles)}
           {option('silence', t.edit.silence, soundReason)}
           {option('loudness', t.edit.loudness, soundReason)}
+          {!audioOnly && (
+            <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover', id } })}>{t.cover.title}</button>
+          )}
         </div>
       </div>
     </Dialog>

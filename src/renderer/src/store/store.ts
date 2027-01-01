@@ -15,6 +15,7 @@ export type Dialog =
   | { type: 'collection'; id: string }
   | { type: 'collectionPreview'; analysis: CollectionAnalysis }
   | { type: 'update' }
+  | { type: 'cover'; id?: string }
   | { type: 'confirm'; title: string; body: string; action: string; run: () => void }
 
 export interface Toast {
@@ -59,6 +60,9 @@ export interface State extends Omit<Snapshot, 'downloads'> {
   list: ListView
   selection: Selection
   dialog: Dialog | null
+  /** Kapak yapıcıdan başlık denemesine geçen görsel. */
+  trialCover?: string
+  trialTitle?: string
   listSearchOpen: boolean
   /** Açılıp kapatılan gruplar; uygulama açık kaldıkça hatırlanır. */
   expanded: Record<string, boolean>

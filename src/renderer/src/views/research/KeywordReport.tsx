@@ -5,6 +5,7 @@ import { useLang, useT } from '../../i18n'
 import { filterVideos, NO_RESULT_FILTER } from '../../lib/discover'
 import { compact, fileName, sortVideos, toCsv, type SortKey } from '../../lib/research'
 import { runResearch, saveCsv } from '../../store/research'
+import { Interest } from './Interest'
 import { Explain, VideoList } from './parts'
 
 export function KeywordReport({ data }: { data: KeywordResearch }) {
@@ -47,6 +48,8 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
           </ul>
         </section>
       )}
+
+      <Interest term={data.term} />
 
       {data.videos.some((v) => v.multiple !== undefined) && <Explain />}
       <VideoList videos={data.videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.search.none} />

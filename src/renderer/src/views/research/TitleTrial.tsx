@@ -1,27 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import type { VideoResearch } from '@shared/types'
 import { useLang, useT } from '../../i18n'
-import { coverOk, COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
+import { readImage } from '../../lib/cover'
+import { COVER_TYPES, neighbours, shuffled, type Neighbour } from '../../lib/insights'
 import { compact, formatAge } from '../../lib/research'
 import { useStore } from '../../store/store'
 
 type Size = 'large' | 'small' | 'phone'
 type Tone = 'dark' | 'light'
-
-/**
- * Seçilen kapak yalnız bellekte okunur. data: adresi kullanılır: içerik güvenlik ilkesi blob: görsele izin vermez.
- * Tarayıcı çözemiyorsa (adı .png olan başka dosya) hata döner.
- */
-async function readCover(file: File): Promise<string> {
-  if (!coverOk(file)) throw new Error('type')
-  ;(await createImageBitmap(file)).close()
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
-}
 
 /** line-clamp'in gerçekte nerede kestiği: üç noktaya yer kalacak son karakterin ardı. null: başlık sığıyor. */
 function cutIndex(element: HTMLElement): number | null {
@@ -80,6 +66,23 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
     void document.fonts.ready.then(measure)
   }, [open, title, size, order])
 
+  // "Listede dene": kapak yapıcıdan görsel, yükleme denetiminden başlık gelir.
+  const made = useStore((state) => state.trialCover)
+  const typed = useStore((state) => state.trialTitle)
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!made && !typed) return
+    if (made) {
+      latest.current++
+      setBad(false)
+      setCover(made)
+    }
+    if (typed) setTitle(typed)
+    setOpen(true)
+    useStore.setState({ trialCover: undefined, trialTitle: undefined })
+    requestAnimationFrame(() => section.current?.scrollIntoView({ block: 'start' }))
+  }, [made, typed])
+
   // Yalnız son seçilen dosya gösterilir.
   useEffect(() => () => void latest.current++, [])
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -88,7 +91,7 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
     if (!file) return
     setBad(false)
     try {
-      const url = await readCover(file)
+      const url = await readImage(file)
       if (turn === latest.current) setCover(url)
     } catch {
       if (turn !== latest.current) return
@@ -113,8 +116,8 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
   const length = [...title].length
 
   return (
-    <section className="fold" aria-labelledby="trial-heading">
-      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <section ref={section} className="fold" aria-labelledby="trial-heading">
+      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <h3 id="trial-heading">{s.title}</h3>
         </summary>
@@ -125,6 +128,7 @@ export function TitleTrial({ current }: { current?: VideoResearch }) {
           <label htmlFor="trial-cover">{s.cover}</label>
           <input id="trial-cover" type="file" accept={COVER_TYPES.join(',')} onChange={(e) => void choose(e)} />
           {bad && <p className="hint" role="alert">{s.badFile}</p>}
+          <button type="button" className="button is-small" onClick={() => useStore.setState({ dialog: { type: 'cover' } })}>{t.cover.title}</button>
           <p className="hint">{s.local}</p>
         </div>
         <div className="trial-controls">

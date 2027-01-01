@@ -12,6 +12,9 @@ import { add } from '../../store/actions'
 import { checkWatched, commitNote, draftNote, removeIdea, runResearch, saveCsv, unwatchChannel } from '../../store/research'
 import { useStore } from '../../store/store'
 import { Explain, VideoRow } from './parts'
+import { Niche } from './Niche'
+import { Preflight } from './Preflight'
+import { Studio } from './Studio'
 import { TitleTrial } from './TitleTrial'
 
 export function Home() {
@@ -40,7 +43,10 @@ export function Home() {
       {watched.length > 1 && <Comparison watched={watched} />}
       {ideas.length > 0 && <Saved ideas={ideas} />}
       <Trends />
+      <Niche />
+      <Preflight />
       <TitleTrial />
+      <Studio />
     </>
   )
 }
@@ -192,6 +198,10 @@ function Watched({ channel }: { channel: WatchedChannel }) {
     )
     .sort((a, b) => b.at - a.at)
     .slice(0, 3)
+  const covers = channel.videos
+    .flatMap((video) => (video.coverChanges ?? []).map((at) => ({ key: `${video.id}-${at}`, at, title: video.title })))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 3)
 
   return (
     <li className="watch" aria-busy={channel.checking}>
@@ -210,6 +220,9 @@ function Watched({ channel }: { channel: WatchedChannel }) {
         )}
         {renames.map((rename) => (
           <p key={rename.key}>{t.research.renamed(rename.from, rename.to)}</p>
+        ))}
+        {covers.map((cover) => (
+          <p key={cover.key}>{t.research.coverChanged(cover.title, formatAgo(cover.at, lang))}</p>
         ))}
         {channel.error && <p data-tone="error">{errorText(t, channel.error.code, 'youtube').what} {t.subs.retryNext}</p>}
         <p className="watch-checked">
