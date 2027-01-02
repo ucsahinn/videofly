@@ -59,7 +59,7 @@ describe.skipIf(!ready)('bozuk sunucu (gerçek yt-dlp)', () => {
   async function fetch(path: string, clip?: Clip): Promise<{ folder: string; result: Promise<unknown> }> {
     const folder = join(dir, `out${runs++}`)
     const result = download(new Engines({ user: join(dir, 'yok'), bundled: bin, temp: join(dir, 'tmp') }), {
-      id: `job${runs}`, url: `${base}/${path}`, title: 't', folder, clip,
+      id: `job${runs}`, url: `${base}/${path}`, title: 't', folder, clip, duration: 8,
       preset: { ...DEFAULT_PRESET, embedThumbnail: false, embedMetadata: false },
       context: {}, rateKBps: 0, proxy: '', cookieArgs: [], signal: new AbortController().signal,
       onProgress: () => undefined, onProcessing: () => undefined, log: () => undefined
@@ -82,6 +82,12 @@ describe.skipIf(!ready)('bozuk sunucu (gerçek yt-dlp)', () => {
     const { folder, result } = await fetch('page/v.mp4')
     await expect(result).rejects.toMatchObject({ code: 'unsupported' })
     // Bozuk veri kalırsa yeniden deneme "zaten indirildi" der.
+    expect(files(folder)).toEqual([])
+  }, 60_000)
+
+  it('yarısı inen kesit indirilmiş sayılmaz', async () => {
+    const { folder, result } = await fetch('cut/v.mp4', { start: 0, end: 8 })
+    await expect(result).rejects.toMatchObject({ code: 'network' })
     expect(files(folder)).toEqual([])
   }, 60_000)
 

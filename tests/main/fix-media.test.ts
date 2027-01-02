@@ -51,6 +51,10 @@ describe.skipIf(!ready)('zor girdiler (gerçek FFmpeg)', () => {
     add('late-sound.mkv', ...picture, '-itsoffset', '2.5', ...tone(1.5), ...codecs)
     // Baştan sona dijital sessizlik.
     add('silent.mp4', ...picture, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '4', ...codecs)
+    // Dizini olmayan kapsayıcı, anahtar kareler 4 sn arayla.
+    add('stream.ts', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=10', ...tone(10), ...codecs, '-g', '120', '-keyint_min', '120', '-sc_threshold', '0')
+    // Görüntü 1. saniyede biter, ses sürer.
+    add('long-sound.mp4', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=1', ...tone(4), ...codecs)
     edits = new Edits({
       item: (id) => items.get(id),
       engines: new Engines({ user: join(dir, 'yok'), bundled: bin, temp: join(dir, 'tmp') }),
@@ -76,6 +80,20 @@ describe.skipIf(!ready)('zor girdiler (gerçek FFmpeg)', () => {
     // Yalnız ses istenirse de açılabilen, aralık kadar uzun bir dosya.
     const sound = await produce({ id, clip, output: 'mp3' })
     expect(Number(inspect(sound).format.duration)).toBeCloseTo(1, 0)
+  }, 60_000)
+
+  it('.ts dosyasında kesim istenen yerden başlar', async () => {
+    for (const lossless of [undefined, true] as const) {
+      const out = await produce({ id: 'stream.ts', clip: { start: 1, end: 3 }, output: 'mp4', lossless })
+      const video = inspect(out).streams.find((s) => s.codec_type === 'video') as { start_time?: string }
+      expect(Number(video.start_time)).toBeLessThan(0.2)
+    }
+  }, 60_000)
+
+  it('görüntünün bittiği yerden sonrası: video açık nedenle reddedilir, ses kesilir', async () => {
+    const clip = { start: 2, end: 3 }
+    await expect(produce({ id: 'long-sound.mp4', clip, output: 'mp4' })).rejects.toThrow('no_video')
+    expect(Number(inspect(await produce({ id: 'long-sound.mp4', clip, output: 'mp3' })).format.duration)).toBeCloseTo(1, 0)
   }, 60_000)
 
   it('kısa ve tam sessiz aralıkta ses dengeleme işi düşürmez', async () => {

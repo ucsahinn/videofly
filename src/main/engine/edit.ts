@@ -33,6 +33,8 @@ export interface SourceInfo {
     rate: string; fps: number
     hdr?: 'smpte2084' | 'arib-std-b67'
     codec?: string
+    /** Görüntünün bittiği an; her kapsayıcı yazmaz. */
+    end?: number
   }
   /** Bütün ses akışlarının codec'leri. */
   audioCodecs?: string[]
@@ -42,6 +44,8 @@ export interface SourceInfo {
 }
 
 interface Stream {
+  start_time?: string
+  duration?: string
   codec_type?: string
   codec_name?: string
   width?: number
@@ -72,7 +76,8 @@ export function parseSource(json: string, file: string): SourceInfo {
       rate: usable ? stream.avg_frame_rate! : (media.fps ?? 0) > 60 ? '60' : '30',
       fps: usable ? media.fps! : (media.fps ?? 0) > 60 ? 60 : 30,
       hdr: stream.color_transfer === 'smpte2084' || stream.color_transfer === 'arib-std-b67' ? stream.color_transfer : undefined,
-      codec: stream.codec_name
+      codec: stream.codec_name,
+      end: Number(stream.duration) > 0 ? (Number(stream.start_time) || 0) + Number(stream.duration) : undefined
     }
   }
   return {

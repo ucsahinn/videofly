@@ -36,7 +36,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const key = event.key.toLowerCase()
   const typing = isTextTarget(event.target)
   // Ekran değişince kapanan alan odak kaybını bildirmez: yazılan ayar önce kaydedilsin.
-  if (ctrl && typing && (key === ',' || key === 'f')) (event.target as HTMLElement).blur()
+  if (ctrl && typing && (key === 'f' || (key === ',' && state.view !== 'settings'))) (event.target as HTMLElement).blur()
 
   if (ctrl && key === ',') useStore.setState({ view: 'settings' })
   else if (ctrl && key === 'f') {

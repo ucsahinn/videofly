@@ -163,6 +163,8 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
       toast(`${t.analysis.unknown.what} ${t.analysis.unknown.next}`)
     } finally {
       setRetrying(false)
+      // Düğme işi bitince kaybolur ya da kilitliyken odağı bırakır: klavye sekmelerden sürer.
+      requestAnimationFrame(() => { if (document.activeElement === document.body) document.querySelector<HTMLElement>('.section-tabs [aria-selected="true"], .picker-tools input')?.focus() })
     }
   }
 
@@ -325,6 +327,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
           ))}
         </div>
         <Entries
+          searching={!!query.trim()}
           key={section ?? 'all'}
           label={section ? t.collection.sections[section] : analysis.title}
           shorts={section === 'shorts'}
@@ -345,6 +348,8 @@ const LIST_ROW = 70
 const CAPTION = 40
 
 interface EntriesProps {
+  /** Boş listenin nedeni arama mı. */
+  searching: boolean
   label: string
   shorts: boolean
   kind: CollectionAnalysis['kind']
@@ -355,7 +360,7 @@ interface EntriesProps {
 }
 
 /** Sanal liste; Shorts için dikey kareli ızgara. Aynı seçim kuralları ikisinde de geçerli. */
-function Entries({ label, shorts, kind, entries, picked, resetKey, onChange }: EntriesProps) {
+function Entries({ searching, label, shorts, kind, entries, picked, resetKey, onChange }: EntriesProps) {
   const t = useT()
   const lang = useLang()
   const [active, setActive] = useState(0)
@@ -438,7 +443,7 @@ function Entries({ label, shorts, kind, entries, picked, resetKey, onChange }: E
       onScroll={(event) => setView((v) => ({ ...v, top: (event.target as HTMLElement).scrollTop }))}
       onKeyDown={onKeyDown}
     >
-      {!entries.length && <p className="nothing">{t.collection.noMatch}</p>}
+      {!entries.length && <p className="nothing">{searching ? t.collection.noMatch : t.collection.unloaded}</p>}
       <div style={{ height: rows * rowHeight }} role="presentation">
         {entries.slice(first, last).map((entry, i) => {
           const index = first + i

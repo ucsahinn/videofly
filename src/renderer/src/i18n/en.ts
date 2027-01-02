@@ -98,7 +98,7 @@ export const en: Dict = {
     }, follow: 'Follow',
     search: 'Search this list', selectNone: 'Clear selection', downloaded: 'Downloaded before',
     following: 'Following', followed: 'Added to following', seeFollowing: 'Open Following',
-    loading: 'Loading the list…', unnamed: 'Name not loaded yet', noMatch: 'No video matches that search.'
+    loading: 'Loading the list…', unnamed: 'Name not loaded yet', noMatch: 'No video matches that search.', unloaded: 'The list could not be loaded. Try again.'
   },
   group: {
     progress: (done, total, audio, state, running = total) => {

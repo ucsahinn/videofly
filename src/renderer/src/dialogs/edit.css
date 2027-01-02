@@ -702,9 +702,22 @@
 }
 
 @media (max-height: 620px) {
+  /* Altı sekme de görünsün: simge küçülür, satır sıkışır. */
+  .editor-rail {
+    gap: 0;
+    padding-block: 2px;
+  }
+
   .editor-rail button {
-    padding-block: 4px;
-    gap: 1px;
+    padding-block: 2px;
+    gap: 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .editor-rail svg {
+    width: 16px;
+    height: 16px;
   }
 
   .editor-stage {

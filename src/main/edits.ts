@@ -38,6 +38,8 @@ interface Task {
   abort: AbortController
   /** Yazılmakta olan geçici çıktı. */
   part?: string
+  /** FFmpeg'in okuyacağı dosya özgün dosya değilse. */
+  input?: string
   /** Bölümlere ayırma işi. */
   split?: boolean
   /** Konuşmayı yanına SRT olarak yazma işi. */
@@ -348,6 +350,9 @@ export class Edits {
 
   private checkClip(req: EditRequest, source: SourceInfo): void {
     if (req.clip && source.duration && req.clip.start > source.duration - 0.1) invalid('clip')
+    // Ses görüntüden uzun olabilir: yalnız ses kalan yerden görüntülü dosya çıkmaz.
+    const end = req.output === 'mp3' ? undefined : source.video?.end
+    if (end && [req.clip, ...(req.parts ?? [])].some((c) => c && c.start > end - 0.05)) throw new EngineError('no_video', 'Seçilen yerde görüntü yok, yalnız ses var')
   }
 
   private checkSpeech(source: SourceInfo): void {
@@ -647,7 +652,7 @@ export class Edits {
       const shorter = kept < length - 0.05
       cut ||= shorter
       const plan: Plan = {
-        input: file, output: '', format: req.output, source, clip: range,
+        input: task.input ?? file, output: '', format: req.output, source, clip: range,
         vertical: visual ? req.vertical : undefined,
         captionLook: req.captionLook,
         keep: shorter ? keep : undefined,
@@ -700,7 +705,7 @@ export class Edits {
     await writeList(work, segments)
     const output = (task.part = join(dirname(file), `.vf-${job.id.slice(0, 8)}.part${ext}`))
     const plan: Plan = {
-      input: file, output, format: req.output, source,
+      input: task.input ?? file, output, format: req.output, source,
       loudness: req.loudness && source.hasAudio, denoise: req.denoise && source.hasAudio
     }
     const { graph, maps } = joinGraph(plan)
@@ -733,7 +738,7 @@ export class Edits {
       read += length
       const name = `seg${index}.mkv`
       const output = made || single ? (task.part = part) : join(work, name)
-      await this.ffmpeg(task, copyArgs(file, range, output, source), output, work, length, (f) => base + f * (length / total) * share)
+      await this.ffmpeg(task, copyArgs(task.input ?? file, range, output, source), output, work, length, (f) => base + f * (length / total) * share)
       if (made) {
         const number = String(index + 1).padStart(String(ranges.length).length, '0')
         const target = join(dir, `${number} - ${moment(range.start)}-${moment(range.end)}${ext}`)
@@ -746,7 +751,7 @@ export class Edits {
     if (!single) {
       await writeList(work, segments)
       task.part = part
-      await this.ffmpeg(task, copyJoinArgs(file, 'list.txt', part, source), part, work, total, (f) => 1 - JOIN_SHARE + f * JOIN_SHARE)
+      await this.ffmpeg(task, copyJoinArgs(task.input ?? file, 'list.txt', part, source), part, work, total, (f) => 1 - JOIN_SHARE + f * JOIN_SHARE)
     }
     return publish(task, file, part, labelOf(req, this.deps.language()), ext)
   }
@@ -757,6 +762,14 @@ export class Edits {
     const shape = req.output === 'mp3' ? undefined : req.vertical?.shape
     const layout = captionLayout((req.captionStyle ?? 'lines') === 'lines' ? 'lines' : 'words', portrait, shape, req.captionLook, headlineBottom)
     return this.writeCaptions(words, req.captionStyle, portrait, layout, work, keepAll)
+  }
+
+  /** TS dosyasında konum dizini yoktur: kesim bir sonraki anahtar kareden başlardı. Kodlamadan dizinli kapsayıcıya alınır. */
+  private async seekable(file: string, work: string, signal: AbortSignal): Promise<string | undefined> {
+    if (!/\.(ts|mts|m2ts)$/i.test(file)) return undefined
+    const output = join(work, 'kaynak.mkv')
+    const { code } = await run(this.deps.engines.paths().ffmpeg, ['-y', '-v', 'error', ...FORMAT_GUARD, '-i', file, '-map', '0:V:0?', '-map', '0:a?', '-c', 'copy', output], { signal })
+    return code === 0 ? output : undefined
   }
 
   private async process(task: Task, work: string): Promise<string> {
@@ -770,6 +783,7 @@ export class Edits {
     const source = await this.probe(file, signal)
     this.check(req, file, source)
     await mkdir(work, { recursive: true })
+    if (req.clip || req.parts) task.input = await this.seekable(file, work, signal)
     if (req.lossless) return this.lossless(task, source, work)
     if (req.parts) return this.parts(task, source, work)
 
@@ -779,7 +793,7 @@ export class Edits {
       end: source.duration ? Math.min(req.clip.end, source.duration) : req.clip.end
     }
     const plan: Plan = {
-      input: file, output: '', format: req.output, source, clip,
+      input: task.input ?? file, output: '', format: req.output, source, clip,
       vertical: visual ? req.vertical : undefined,
       captionLook: req.captionLook,
       loudness: req.loudness && source.hasAudio,

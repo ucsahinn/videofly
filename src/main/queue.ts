@@ -1045,6 +1045,7 @@ export class Queue {
         videoId: item.videoId,
         preset: presetFor(item, this.settings.language),
         clip: item.clip,
+        duration: item.duration,
         folder: item.folder,
         context: { originalLang: item.originalLang, availableAudio: item.availableAudio, live: item.live, mp4Only: item.site === 'x', album: item.naming?.album },
         // Toplam sınırı yerel vekil uygular; kullanamadığı vekil türünde iş başına bölünür.

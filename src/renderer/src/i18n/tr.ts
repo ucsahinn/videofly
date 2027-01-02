@@ -114,7 +114,7 @@ export const tr = {
     }, follow: 'Takip et',
     search: 'Listede ara', selectNone: 'Seçimi temizle', downloaded: 'Daha önce indirildi',
     following: 'Takipte', followed: 'Takibe eklendi', seeFollowing: 'Takip’i aç',
-    loading: 'Liste alınıyor…', unnamed: 'Adı henüz alınmadı', noMatch: 'Bu aramayla eşleşen video yok.'
+    loading: 'Liste alınıyor…', unnamed: 'Adı henüz alınmadı', noMatch: 'Bu aramayla eşleşen video yok.', unloaded: 'Liste alınamadı. Yeniden deneyin.'
   },
   group: {
     progress: (done: number, total: number, audio: boolean, state: 'running' | 'queued' | 'idle', running = total) =>

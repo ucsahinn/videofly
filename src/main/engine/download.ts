@@ -23,6 +23,8 @@ export interface JobRequest {
   videoId?: string
   preset: Preset
   clip?: Clip
+  /** Videonun bilinen süresi. */
+  duration?: number
   folder: string
   context: ArgContext
   rateKBps: number
@@ -211,7 +213,10 @@ async function hollow(paths: EnginePaths, file: string, job: JobRequest): Promis
   // Kaynak eksik veri gönderince FFmpeg akışsız bir kapsayıcı yazıp başarıyla çıkar.
   if (!job.clip) return undefined
   const media = await probe(paths, file, job.signal)
-  return media.vcodec || media.acodec ? undefined : new EngineError('network', 'Kesit boş indi: kaynak eksik veri gönderdi')
+  if (!media.vcodec && !media.acodec) return new EngineError('network', 'Kesit boş indi: kaynak eksik veri gönderdi')
+  // Bağlantı yarıda kapanınca da FFmpeg başarıyla çıkar. Süre yuvarlak yazılmış olabilir: bir saniyelik pay.
+  const wanted = job.duration ? Math.min(job.clip.end, job.duration) - job.clip.start : 0
+  return media.duration && media.duration < wanted * 0.9 - 1 ? new EngineError('network', 'Kesit eksik indi: bağlantı yarıda kesildi') : undefined
 }
 
 export async function download(engines: Engines, job: JobRequest): Promise<JobResult> {
