@@ -4,6 +4,7 @@ import type { AudioFormat, CollectionAnalysis, CollectionChoice, CollectionEntry
 import { api } from '../api'
 import { Select } from '../components/controls'
 import { Dialog } from '../components/Dialog'
+import { useGlide } from '../components/motion'
 import { Menu } from '../components/Menu'
 import { Still } from '../components/Thumb'
 import { errorText, useLang, useT } from '../i18n'
@@ -101,6 +102,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
     () => (section ? analysis.entries.filter((e) => sectionOf(e) === section) : analysis.entries),
     [analysis, section]
   )
+  const tabMarker = useGlide<HTMLDivElement>('[aria-selected="true"]')
   const [query, setQuery] = useState('')
   const sorts = useMemo(() => availableSorts(inSection, kind), [inSection, kind])
   const [wanted, setSort] = useState<SortKey>(kind === 'channel' ? 'newest' : 'listed')
@@ -262,6 +264,7 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
         {sections.length > 0 && (
           <div className="section-bar">
             <div
+              ref={tabMarker}
               className="section-tabs"
               role="tablist"
               aria-label={t.collection.tabs}

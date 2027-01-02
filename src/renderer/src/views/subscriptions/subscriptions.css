@@ -42,7 +42,6 @@
 
 .follow-filter summary {
   color: var(--muted);
-  cursor: pointer;
 }
 
 .filter-fields {
@@ -68,18 +67,8 @@
   margin-left: -8px;
 }
 
-.sub .filter-fields {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.sub-filter {
-  padding: 8px 4px 2px;
-}
-
-.sub-filter > div:last-child {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
+.sub-filter .filter-fields {
+  margin-top: 0;
 }
 
 @media (max-width: 520px) {

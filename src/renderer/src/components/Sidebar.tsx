@@ -4,6 +4,7 @@ import { formatSpeed } from '../lib/format'
 import { setTool, showResearchStart, useTool, type Tool } from '../store/research'
 import { useStore, type View } from '../store/store'
 import { rowTitle } from '../views/downloads/rowText'
+import { useGlide } from './motion'
 import { Thumb } from './Thumb'
 import './sidebar.css'
 
@@ -50,10 +51,11 @@ export function Sidebar() {
       {!!extra?.count && <span className="side-count" aria-label={t.nav.active(extra.count)}>{extra.count}</span>}
     </button>
   )
+  const marker = useGlide<HTMLElement>('.side-item[aria-current]')
   const go = (next: View) => () => useStore.setState({ view: next })
 
   return (
-    <aside className="sidebar">
+    <aside ref={marker} className="sidebar">
       <span className="wordmark">
         <Mark />
         <span className="wordmark-text">Videofly</span>

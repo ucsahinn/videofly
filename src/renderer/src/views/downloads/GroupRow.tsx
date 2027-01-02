@@ -104,7 +104,7 @@ export function GroupRow({ row, index, top, left, width, height, active, onSelec
         <h3 dir="auto">
           <button
             type="button"
-            className="disclosure"
+            className="group-toggle"
             tabIndex={tab}
             aria-expanded={open}
             aria-label={open ? t.group.collapse(group.title) : t.group.expand(group.title)}

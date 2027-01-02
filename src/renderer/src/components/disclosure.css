@@ -1,0 +1,36 @@
+/* Açılır bölümler: tarayıcının üçgeni yerine tek ortak ok. Sınıf <details> üstünde durur. */
+.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.disclosure > summary::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  translate: 0 -2px;
+  rotate: 45deg;
+  transition: rotate var(--fast) var(--ease), translate var(--fast) var(--ease);
+}
+
+.disclosure[open] > summary::after {
+  translate: 0 2px;
+  rotate: 225deg;
+}
+
+.disclosure[open] > :not(summary) {
+  animation: appear var(--mid) var(--ease);
+}

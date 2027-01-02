@@ -7,6 +7,8 @@ import { followerWindow, groupMarks, RANGES, segments, type Mark, type Range } f
 import { useKept } from '../../lib/kept'
 import { compact } from '../../lib/research'
 import { runResearch } from '../../store/research'
+import { useDraw } from './motion'
+import { Reader } from './Reader'
 import { Chips } from './ToolParts'
 
 /** İşaretler bundan yakınsa (eksenin oranı) tek işarette toplanır. */
@@ -29,6 +31,7 @@ function History({ channel }: { channel: WatchedChannel }) {
   const t = useT()
   const lang = useLang()
   const f = t.finds.followers
+  const draw = useDraw()
   const [range, setRange] = useKept<Range>(`followers-range-${channel.id}`, 28)
   const { from, to, points, videos } = followerWindow(channel.followers ?? [], channel.videos, range, Date.now())
   const day = (at: number) => new Date(at).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', { day: 'numeric', month: 'short' })
@@ -60,7 +63,7 @@ function History({ channel }: { channel: WatchedChannel }) {
         <p role="status">{note}</p>
       </div>
       {(points.length > 0 || marks.length > 0) && (
-        <figure>
+        <figure {...draw}>
           <div className="follow-plot">
             {points.length > 0 && (
               <>
@@ -69,7 +72,7 @@ function History({ channel }: { channel: WatchedChannel }) {
               </>
             )}
             <div className="follow-area">
-              <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${f.chart(channel.title)}. ${note}`}>
+              <svg className="draws" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${f.chart(channel.title)}. ${note}`}>
                 {parts.filter((part) => part.length > 1).map((part) => (
                   <polyline key={part[0]!.at} points={part.map((p) => `${x(p.at)},${y(p.count)}`).join(' ')} />
                 ))}
@@ -77,6 +80,7 @@ function History({ channel }: { channel: WatchedChannel }) {
               {points.map((p) => (
                 <span key={p.at} className="follow-dot" aria-hidden title={`${day(p.at)}: ${f.count(count(p.count))}`} style={{ left: `${x(p.at)}%`, top: `${y(p.count)}%` }} />
               ))}
+              <Reader label={f.chart(channel.title)} xs={points.map((p) => x(p.at) / 100)} say={(i) => `${day(points[i]!.at)}: ${f.count(count(points[i]!.count))}`} />
             </div>
           </div>
           <ul className="follow-marks">

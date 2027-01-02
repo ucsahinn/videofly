@@ -1,0 +1,351 @@
+/* Hareket: yalnız transform, opaklık ve renk. Hepsi tek seferlik; boştayken döngü yoktur. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Ekran değişimi: yeni ekran yumuşakça gelir, eskisi bekletilmez. */
+.app > .view {
+  animation: appear var(--mid) var(--ease);
+}
+
+button {
+  transition: scale var(--fast) var(--ease), background-color var(--fast), border-color var(--fast), color var(--fast), box-shadow var(--fast), opacity var(--fast);
+}
+
+button:not(:disabled, [aria-disabled='true']):active {
+  scale: 0.97;
+}
+
+/* Geniş satır düğmeleri daha az esner. */
+.side-item:active,
+.menu-item:active,
+.settings-nav button:active {
+  scale: 0.99;
+}
+
+/* Kayan seçim zemini (components/motion.ts). Kap yığın bağlamıdır, zemin yazıların altında kalır. */
+.sidebar,
+.settings-nav-links,
+.segments,
+.section-tabs,
+.segmented {
+  position: relative;
+  isolation: isolate;
+}
+
+.side-item,
+.settings-nav button,
+.segments button,
+.section-tabs button,
+.segmented span {
+  position: relative;
+}
+
+.side-item[aria-current]::before,
+.settings-nav button[aria-current]::before,
+.segments button[aria-pressed='true']::before,
+.section-tabs button[aria-selected='true']::before,
+.segmented input:checked + span::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.side-item[aria-current],
+.side-item[aria-current]:hover {
+  background: none;
+}
+
+.side-item[aria-current]::before {
+  background: var(--accent);
+}
+
+.settings-nav button[aria-current],
+.settings-nav button[aria-current]:hover {
+  background: none;
+  box-shadow: none;
+}
+
+.settings-nav button[aria-current]::before {
+  background: var(--surface);
+  box-shadow: inset 3px 0 var(--focus);
+}
+
+.segments button[aria-pressed='true'] {
+  background: none;
+}
+
+.segments button[aria-pressed='true']::before {
+  background: var(--chip);
+}
+
+.section-tabs button[aria-selected='true'] {
+  border-bottom-color: transparent;
+}
+
+.section-tabs button[aria-selected='true']::before {
+  top: auto;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--focus);
+}
+
+.segmented input:checked + span {
+  background: none;
+  box-shadow: none;
+}
+
+.segmented input:checked + span::before {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+@media (max-width: 700px) {
+  .settings-nav button[aria-current]::before {
+    box-shadow: inset 0 -3px var(--focus);
+  }
+}
+
+/* Seçim kutusu, radyo ve anahtar */
+.switch {
+  transition: background-color var(--mid), border-color var(--mid), scale var(--fast);
+}
+
+.switch span {
+  transition: transform var(--mid) var(--spring), background-color var(--mid);
+}
+
+input[type='checkbox']:checked::after,
+input[type='radio']:checked::after {
+  animation: tick var(--mid) var(--spring);
+}
+
+@keyframes tick {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+/* Menü ve kutular düğmenin yanından büyür (köken bileşende ayarlanır). */
+.menu {
+  animation: pop var(--fast) var(--ease);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 -4px;
+  }
+}
+
+.menu[data-side='top'] {
+  animation-name: pop-up;
+}
+
+@keyframes pop-up {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 4px;
+  }
+}
+
+.dialog-layer {
+  animation: fade var(--mid) var(--ease);
+}
+
+.dialog {
+  animation: arrive var(--mid) var(--spring);
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 8px;
+  }
+}
+
+.toast {
+  animation: toast-in var(--slow) var(--spring);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 24px 0;
+  }
+}
+
+.is-leaving,
+.is-leaving * {
+  animation: none !important;
+  pointer-events: none !important;
+}
+
+.menu.is-leaving,
+.toast.is-leaving {
+  z-index: 40;
+}
+
+.dialog-layer.is-leaving {
+  z-index: 9;
+}
+
+/* İndirme bitti: kapakta tek bir an. Kare hafifçe büyür, onay belirip söner, çizgi erir. */
+.thumb:has(> .thumb-finish) {
+  animation: done-pop var(--slow) var(--spring);
+}
+
+@keyframes done-pop {
+  40% {
+    scale: 1.04;
+  }
+}
+
+.thumb-finish {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.thumb-finish::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  background: var(--accent);
+  animation: fade-out 700ms var(--ease) forwards;
+}
+
+.thumb-finish svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  opacity: 0;
+  animation: done-badge 1400ms var(--ease);
+}
+
+@keyframes done-badge {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  25% {
+    opacity: 1;
+    scale: 1.08;
+  }
+  35%,
+  75% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+/* Boş ekranlar parça parça gelir; liste başına bir kez. */
+.page-empty,
+.empty > * {
+  animation: appear var(--slow) var(--ease) backwards;
+}
+
+.empty > :nth-child(2) {
+  animation-delay: 60ms;
+}
+
+.empty > :nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.empty > :nth-child(n + 4) {
+  animation-delay: 160ms;
+}
+
+.settings-none {
+  animation: none;
+}
+
+.sub {
+  transition: box-shadow var(--fast), translate var(--mid) var(--ease);
+}
+
+.sub:hover {
+  translate: 0 -2px;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.row {
+  transition: box-shadow var(--fast), background-color var(--fast);
+}
+
+.thumb-play svg {
+  scale: 0.8;
+  transition: scale var(--mid) var(--spring);
+}
+
+.row:hover .thumb-play svg,
+.row:focus-within .thumb-play svg {
+  scale: 1;
+}
+
+/* Yükleme iskeleti: yalnız beklerken soluk nabız. */
+.row.is-skeleton i,
+.skeleton-line {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--chip);
+}
+
+.skeleton-line.is-block {
+  height: 44px;
+  border-radius: 12px;
+}
+
+.row-ghost {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active {
+    scale: 1 !important;
+  }
+
+  .sub:hover {
+    translate: none;
+  }
+}

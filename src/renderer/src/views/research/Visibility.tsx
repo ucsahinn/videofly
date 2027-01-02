@@ -6,7 +6,7 @@ import { recentViews } from '../../lib/analysis'
 import { videoIdOf } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatAgo } from '../../lib/format'
-import { compact, createSequencer, recall, remember } from '../../lib/research'
+import { compact, recall, remember, running, track as trackReply } from '../../lib/research'
 import { loadTracks, useTracks } from '../../store/tracks'
 import { TrackCard } from './Tracks'
 import { Failed } from './Failed'
@@ -22,12 +22,16 @@ export function Visibility({ data }: { data: VideoResearch }) {
   const t = useT()
   const w = t.research.rank
   const [terms, setTerms] = useState(() => recall<string[]>(data, 'terms') ?? Array.from({ length: TERMS }, (_, i) => data.tags[i] ?? ''))
-  const [rank, setRank] = useState<Rank>(() => recall<Rank>(data, 'rank') ?? { status: 'idle' })
-  const [ads, setAds] = useState<Ads>(() => recall<Ads>(data, 'ads') ?? { status: 'idle' })
-  const [next] = useState(createSequencer)
+  const [rank, setRank] = useState<Rank>(() => (running(data, 'rank').size ? { status: 'loading' } : undefined) ?? recall<Rank>(data, 'rank') ?? { status: 'idle' })
+  const [ads, setAds] = useState<Ads>(() => (running(data, 'ads').size ? { status: 'loading' } : undefined) ?? recall<Ads>(data, 'ads') ?? { status: 'idle' })
   const videoId = videoIdOf(data.url)
   const track = useTracks((s) => s.list.find((item) => item.id === videoId))
   useEffect(() => void loadTracks(), [])
+  useEffect(() => {
+    // Ekrandan ayrılıp dönülünce süren isteğin yanıtı da gelsin.
+    void (running(data, 'rank').get('') as Promise<Rank | undefined> | undefined)?.then((reply) => reply && setRank(reply))
+    void (running(data, 'ads').get('') as Promise<Ads> | undefined)?.then(setAds)
+  }, [data])
 
   useEffect(recoverFocus, [rank.status, ads.status])
 
@@ -36,15 +40,20 @@ export function Visibility({ data }: { data: VideoResearch }) {
     if (rank.status === 'loading') return
     const asked = [...new Set(terms.map((s) => s.trim()).filter(Boolean))]
     if (!asked.length) return
-    const current = next()
+    const ticket = {}
+    remember(data, 'rank:ticket', ticket)
     setRank({ status: 'loading' })
-    const result = await api().searchRank(data.url, asked, data.title).catch(() => failure)
-    if (!current()) return
-    if (!result.ok) return setRank({ status: 'error', code: result.error.code })
-    void loadTracks()
-    const done: Rank = { status: 'done', asked, found: result.value }
-    remember(data, 'rank', done)
-    setRank(done)
+    const reply = await trackReply(data, 'rank', '', async (): Promise<Rank | undefined> => {
+      const result = await api().searchRank(data.url, asked, data.title).catch(() => failure)
+      // Vazgeçilen aramanın yanıtı yazılmaz.
+      if (recall(data, 'rank:ticket') !== ticket) return undefined
+      if (!result.ok) return { status: 'error', code: result.error.code }
+      void loadTracks()
+      const done: Rank = { status: 'done', asked, found: result.value }
+      remember(data, 'rank', done)
+      return done
+    })
+    if (reply) setRank(reply)
   }
 
   const type = (at: number, value: string) => {
@@ -55,16 +64,21 @@ export function Visibility({ data }: { data: VideoResearch }) {
 
   // Boş liste süren aramayı keser.
   const cancel = () => {
-    next()
+    remember(data, 'rank:ticket', undefined)
+    running(data, 'rank').delete('')
     setRank({ status: 'idle' })
     void api().searchRank(data.url, []).catch(() => undefined)
   }
 
   const check = async () => {
     setAds({ status: 'loading' })
-    const result = await api().showsAds(data.url).catch(() => failure)
-    if (result.ok) remember(data, 'ads', { status: 'done', value: result.value })
-    setAds(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    setAds(await trackReply(data, 'ads', '', async (): Promise<Ads> => {
+      const result = await api().showsAds(data.url).catch(() => failure)
+      if (!result.ok) return { status: 'error', code: result.error.code }
+      const done: Ads = { status: 'done', value: result.value }
+      remember(data, 'ads', done)
+      return done
+    }))
   }
 
   return (
@@ -146,7 +160,7 @@ export function ViewLine({ url }: { url: string }) {
     <section aria-labelledby="views-heading" className="view-line">
       <h3 id="views-heading">{w.viewsTitle}</h3>
       <p>{sentence}</p>
-      <LineChart values={samples.map((s) => s.views)} label={sentence} from={formatAgo(first.at, lang)} to={formatAgo(last.at, lang)} />
+      <div className="panel"><LineChart values={samples.map((s) => s.views)} label={sentence} from={formatAgo(first.at, lang)} to={formatAgo(last.at, lang)} at={(i) => formatAgo(samples[i]!.at, lang)} /></div>
     </section>
   )
 }

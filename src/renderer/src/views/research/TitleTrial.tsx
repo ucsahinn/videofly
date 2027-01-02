@@ -402,7 +402,7 @@ export function TitleTrial({ current, flat }: { current?: VideoResearch; flat?: 
 
   return (
     <section ref={section} className="fold" aria-labelledby="trial-heading">
-      <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <details className="disclosure" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <h3 id="trial-heading">{s.title}</h3>
         </summary>

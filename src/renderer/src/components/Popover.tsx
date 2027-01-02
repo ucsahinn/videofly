@@ -1,5 +1,6 @@
 import { LoaderCircle } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { leaving } from './motion'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props {
   trigger: ReactNode
@@ -24,6 +25,14 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
   const button = useRef<HTMLButtonElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const id = useId()
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    box.current = node
+    const out = leaving(node)
+    return out && (() => {
+      out()
+      box.current = null
+    })
+  }, [])
   const close = () => {
     setOpen(false)
     button.current?.focus()
@@ -47,6 +56,8 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
       const below = a.bottom + 6 + height <= window.innerHeight - 8
       popup.style.left = `${Math.max(8, Math.min(a.left, window.innerWidth - popup.offsetWidth - 8))}px`
       popup.style.top = `${below ? a.bottom + 6 : Math.max(8, a.top - 6 - height)}px`
+      popup.dataset.side = below ? 'bottom' : 'top'
+      popup.style.transformOrigin = `left ${below ? 'top' : 'bottom'}`
     }
     place()
     // İçerik sonradan gelirse (sekme sayıları) yeniden yerleşir.
@@ -90,7 +101,7 @@ export function Popover({ trigger, label, className, tabIndex, children, open: c
       </button>
       {open && (
         <div
-          ref={box}
+          ref={attach}
           id={id}
           className="menu popbox"
           role="dialog"

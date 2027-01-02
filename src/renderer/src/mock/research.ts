@@ -83,10 +83,10 @@ export function seedWatched(name: string): WatchedChannel[] {
   if (name === 'empty') return []
   const list = videos(10)
   list[0] = { ...list[0]!, perHour: 1240, coverChanges: [Date.now() - 30 * HOUR], renames: [{ at: Date.now() - 5 * HOUR, from: 'Kulübe yapımı 1. bölüm' }] }
-  list[2] = { ...list[2]!, perHour: 3900, speeding: name !== 'quiet' }
+  list[2] = { ...list[2]!, perHour: 3900, speeding: name !== 'quiet', ageRank: { hours: 24, rank: 3, of: 10 } }
   // ?scene=quiet: öne çıkan video yok.
   if (name !== 'quiet') list[1] = { ...list[1]!, multiple: 3.6 }
-  if (name !== 'quiet') list[0] = { ...list[0]!, multiple: 5.2, speeding: true }
+  if (name !== 'quiet') list[0] = { ...list[0]!, multiple: 5.2, speeding: true, ageRank: { hours: 24, rank: 1, of: 10 } }
   else list.forEach((v, i) => (list[i] = { ...v, multiple: v.multiple && Math.min(v.multiple, 2) }))
   return [
     { id: 'w1', url: 'https://www.youtube.com/@kuzeyatolyesi', title: 'Kuzey Atölyesi', thumb: still(1), addedAt: Date.now() - 90 * HOUR, checkedAt: Date.now() - 12 * 60000, checking: false, medianViews: medianViews(list), videos: list,

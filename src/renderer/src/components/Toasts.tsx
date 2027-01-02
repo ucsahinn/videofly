@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useT } from '../i18n'
 import { dismissToast } from '../store/actions'
 import { useStore, type Toast } from '../store/store'
+import { leaving } from './motion'
 
 function ToastItem({ toast }: { toast: Toast }) {
   const t = useT()
@@ -16,6 +17,7 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
+      ref={leaving}
       className={toast.sticky ? 'toast is-sticky' : 'toast'}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}

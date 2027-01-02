@@ -72,8 +72,10 @@ export function Sponsors({ videos, name, flat }: { videos: { url: string }[]; na
     <>
       {!result && !loading && !error && (
         <>
-          <p className="hint">{s.cost(urls.length)}</p>
-          <button type="button" className="button is-small" onClick={() => void read(urls)}>{s.go(urls.length)}</button>
+          <div className="page-empty idle-start">
+            <p>{s.cost(urls.length)}</p>
+            <button type="button" className="button is-primary" onClick={() => void read(urls)}>{s.go(urls.length)}</button>
+          </div>
         </>
       )}
       {loading && (

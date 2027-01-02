@@ -2,6 +2,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { useT } from '../i18n'
 import { recoverFocus } from '../lib/focus'
+import { leaving } from './motion'
 
 interface Props {
   title: string
@@ -53,6 +54,12 @@ export function Dialog({ title, onClose, children, footer, size = 'medium', subt
     const blocked = [...document.querySelectorAll<HTMLElement>(BEHIND)].filter((el) => !el.inert)
     for (const el of blocked) el.inert = true
     dialog.show()
+    // Pencere, açan düğmenin yönünden büyür.
+    const from = previous?.isConnected ? previous.getBoundingClientRect() : null
+    if (from?.width) {
+      const box = dialog.getBoundingClientRect()
+      dialog.style.transformOrigin = `${from.left + from.width / 2 - box.left}px ${from.top + from.height / 2 - box.top}px`
+    }
     // show ilk odaklanabilir öğeyi seçer; güvenli seçenek varsa odak ona geçer.
     dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus()
     return () => {
@@ -85,7 +92,12 @@ export function Dialog({ title, onClose, children, footer, size = 'medium', subt
 
   return (
     // Açan düğmeye çift tıklanınca ikinci vuruş arka plana düşer; pencereyi kapatmaz.
-    <div className="dialog-layer" onMouseDown={(event) => event.target === event.currentTarget && event.detail < 2 && onClose()}>
+    <div ref={leaving} className="dialog-layer" onMouseDown={(event) => {
+      if (event.target !== event.currentTarget) return
+      // Boşluğa basmak odağı sayfaya düşürmesin: kapanışta açan düğmeye döner, çift vuruşta pencerede kalır.
+      event.preventDefault()
+      if (event.detail < 2) onClose()
+    }}>
       <dialog ref={ref} className={`dialog dialog-${size}`} aria-labelledby={heading}>
         <div className="dialog-box">
           <header className="dialog-head">

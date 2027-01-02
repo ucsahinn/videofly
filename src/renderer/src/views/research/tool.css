@@ -40,7 +40,7 @@
   max-width: 100%;
   padding: 4px 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 16px;
   background: var(--surface);
   font: 500 13px/1.4 var(--font-ui);
   text-align: start;
@@ -54,9 +54,9 @@
 }
 
 .chip[aria-pressed='true'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .panel {

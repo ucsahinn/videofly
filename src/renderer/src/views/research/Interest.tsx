@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { ErrorCode, InterestPeriod, KeywordInterest } from '@shared/types'
 import { api } from '../../api'
 import { Select } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
-import { recall, remember } from '../../lib/research'
+import { recall, remember, running, track } from '../../lib/research'
 import { compareSummary, compareTerms, interestDirection } from '../../lib/analysis'
 import { recoverFocus } from '../../lib/focus'
 import { runResearch } from '../../store/research'
@@ -18,15 +18,27 @@ const PERIODS: InterestPeriod[] = ['7d', '1m', '3m', '12m', '5y']
 
 /** Yanıtlar anahtarıyla tutulur: dönem ya da bölge değişince geri dönülen yer yeniden istenmez. */
 function useReplies<T>(report: object, name: string) {
-  const [replies, setReplies] = useState<Record<string, Reply<T>>>(() => recall<Record<string, Reply<T>>>(report, name) ?? {})
+  const saved = () => recall<Record<string, Reply<T>>>(report, name) ?? {}
+  const [replies, setReplies] = useState<Record<string, Reply<T>>>(() => ({
+    ...saved(),
+    ...Object.fromEntries([...running(report, name).keys()].map((key): [string, Reply<T>] => [key, { status: 'loading' }]))
+  }))
+  const put = (key: string, next: Reply<T>) => setReplies((old) => ({ ...old, [key]: next }))
+  useEffect(() => {
+    // Ekrandan ayrılıp dönülünce süren isteğin yanıtı da gelsin.
+    for (const [key, pending] of running(report, name)) void (pending as Promise<Reply<T>>).then((reply) => put(key, reply))
+  }, [report, name])
   const load = async (key: string, request: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: ErrorCode } }>) => {
-    const put = (next: Reply<T>) => setReplies((old) => ({ ...old, [key]: next }))
-    put({ status: 'loading' })
+    put(key, { status: 'loading' })
     recoverFocus()
-    const result = await request().catch(() => ({ ok: false as const, error: { code: 'unknown' as const } }))
-    // Ekran bu arada kapandıysa da yanıt rapora yazılır.
-    if (result.ok) remember(report, name, { ...recall<object>(report, name), [key]: { status: 'done', value: result.value } })
-    put(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    const reply = await track(report, name, key, async (): Promise<Reply<T>> => {
+      const result = await request().catch(() => ({ ok: false as const, error: { code: 'unknown' as const } }))
+      if (!result.ok) return { status: 'error', code: result.error.code }
+      // Ekran bu arada kapandıysa da yanıt rapora yazılır.
+      remember(report, name, { ...recall<object>(report, name), [key]: { status: 'done', value: result.value } })
+      return { status: 'done', value: result.value }
+    })
+    put(key, reply)
     recoverFocus()
   }
   return [replies, load] as const
@@ -71,10 +83,10 @@ export function Interest({ report }: { report: { term: string } }) {
       <h3 id="interest-heading">{w.title}</h3>
       <p className="panel-lead">{w.note}</p>
       <div className="research-filters">
-        <fieldset className="filters">
+        <fieldset className="segmented">
           <legend className="sr-only">{w.region}</legend>
           {([['', w.world], ['TR', w.turkey]] as const).map(([id, name]) => (
-            <label key={id} className="check">
+            <label key={id}>
               <input type="radio" name="interest-geo" checked={geo === id} onChange={() => setGeo(id)} />
               <span>{name}</span>
             </label>
@@ -96,8 +108,7 @@ export function Interest({ report }: { report: { term: string } }) {
           {direction && <p className="interest-direction" role="status">{w.directions[direction]}</p>}
           <div className="split interest-split">
             <div className="interest-chart">
-              <span className="compare-scale" aria-hidden><span>{Math.max(...value.points.map((p) => p.value))}</span><span>0</span></span>
-              <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={date(value.points[0]!.at)} to={date(value.points.at(-1)!.at)} />
+              <LineChart values={value.points.map((p) => p.value)} label={w.chart} from={date(value.points[0]!.at)} to={date(value.points.at(-1)!.at)} at={(i) => date(value.points[i]!.at)} />
             </div>
             <div>
               {words(r.rising, rising)}
@@ -168,7 +179,7 @@ function Rivals({ report, geo, period }: { report: { term: string }; geo: string
       )}
       {done?.points && done.points.length > 1 && (
         <>
-          <CompareChart series={done.points} terms={done.terms} label={r.chart(done.terms.join(', '))} from={date(done.points[0]!.at)} to={date(done.points.at(-1)!.at)} />
+          <CompareChart series={done.points} terms={done.terms} label={r.chart(done.terms.join(', '))} from={date(done.points[0]!.at)} to={date(done.points.at(-1)!.at)} at={(i) => date(done.points![i]!.at)} />
           <p role="status">{r.top(summary[0]!.term)}</p>
           <ul className="traces">
             {summary.map((row) => (

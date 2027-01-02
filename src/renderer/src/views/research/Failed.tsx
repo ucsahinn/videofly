@@ -7,7 +7,7 @@ export function Failed({ code, retry }: { code: ErrorCode; retry: () => void }) 
   return (
     <div className="research-failure">
       <p role="alert">{message.what} {message.next}</p>
-      <button type="button" className="button is-small" onClick={retry}>{t.update.retry}</button>
+      <button type="button" className="button is-small is-primary" onClick={retry}>{t.update.retry}</button>
     </div>
   )
 }

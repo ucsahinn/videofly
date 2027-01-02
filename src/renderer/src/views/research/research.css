@@ -70,8 +70,7 @@
   margin-bottom: 8px;
 }
 
-.research-loading,
-.research-failure {
+.research-loading {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -79,12 +78,31 @@
   padding: 24px 0;
 }
 
-.research-failure {
-  padding: 8px 0;
+/* Hata ve bekleyen iş, boş sayfa yüzeyinde ortada durur. */
+.research-failure,
+.idle-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 32px 24px;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: center;
 }
 
-.research-view > .scroller .research-failure p {
-  flex-basis: 100%;
+.research-failure p,
+.idle-start p {
+  max-width: 52ch;
+  margin: 0;
+}
+
+/* Panel zaten yüzeydir. */
+.panel .research-failure,
+.panel .idle-start {
+  background: var(--bg);
 }
 
 .section-head {
@@ -847,13 +865,6 @@
   margin: 12px 0 8px;
 }
 
-.compare-chart > svg {
-  display: block;
-  width: 100%;
-  height: 160px;
-  border-bottom: 1px solid var(--edge);
-}
-
 .compare-chart figcaption {
   display: flex;
   justify-content: space-between;
@@ -917,4 +928,50 @@
 
 .research-form[hidden] {
   display: none;
+}
+
+/* Görünüm seçiciler sessizdir; sarı yalnız seçili çipte ve ana düğmede. */
+.research-view .segmented input:checked + span {
+  color: var(--text);
+}
+
+/* Zemin ortak kayan katmandadır (styles/motion.css). */
+.research-view .segmented input:checked + span::before {
+  background: var(--chip);
+  box-shadow: none;
+}
+
+.research-view .segmented.comment-filter {
+  grid-template-columns: repeat(3, auto);
+  width: fit-content;
+  max-width: 100%;
+}
+
+.age-rank {
+  overflow-wrap: anywhere;
+}
+
+.age-rank[data-top] {
+  color: var(--mark);
+  font-weight: 600;
+}
+
+.report-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+}
+
+.report-tabs .presets {
+  margin: 0;
+}
+
+.listed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }

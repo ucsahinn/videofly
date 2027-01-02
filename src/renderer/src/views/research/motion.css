@@ -1,0 +1,184 @@
+/* Araştır'ın hareketi: rapor sırayla gelir, grafik bir kez çizilir. Yalnız opacity, translate, clip-path ve renk oynar.
+   "Hareketi azalt" açıkken base.css hepsini kapatır. */
+.arrive[data-enter] > :not(.report),
+.arrive[data-enter] > .report > * {
+  animation: report-arrive var(--mid, 220ms) var(--ease) backwards;
+}
+
+.arrive[data-enter] > .report > :nth-child(2),
+.arrive[data-enter] > :not(.report):nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.arrive[data-enter] > .report > :nth-child(3),
+.arrive[data-enter] > :not(.report):nth-child(3) {
+  animation-delay: 90ms;
+}
+
+.arrive[data-enter] > .report > :nth-child(4),
+.arrive[data-enter] > :not(.report):nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.arrive[data-enter] > .report > :nth-child(n + 5),
+.arrive[data-enter] > :not(.report):nth-child(n + 5) {
+  animation-delay: 150ms;
+}
+
+@keyframes report-arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+/* Görünüm değiştirilince yeni panel belirir; ilk kurulumda oynamaz. */
+.view-panel.is-switched:not([hidden]) {
+  animation: panel-appear var(--mid, 220ms) var(--ease);
+}
+
+@keyframes panel-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+[data-draw='wait'] .draws {
+  opacity: 0;
+}
+
+[data-draw='in'] .draws {
+  animation: wipe var(--slow, 360ms) var(--ease) backwards;
+}
+
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+.count {
+  position: relative;
+  display: inline-block;
+}
+
+.count-final {
+  opacity: 0;
+}
+
+.count-live {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+}
+
+/* Açılır bölümler açılışta ve kapanışta aynı biçimde solar. */
+.research-view details::details-content {
+  opacity: 0;
+  transition: opacity var(--mid, 220ms) var(--ease), content-visibility var(--mid, 220ms) allow-discrete;
+}
+
+.research-view details[open]::details-content {
+  opacity: 1;
+}
+
+.filter-chips > * {
+  animation: chip-in var(--fast) var(--ease) backwards;
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+
+/* Okuma katmanı: grafiğin üstünde kılavuz çizgi ve değer. Ok tuşlarıyla da gezilir. */
+.reader-box {
+  position: relative;
+}
+
+.reader {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.reader-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--mark);
+  pointer-events: none;
+}
+
+.reader-value {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  width: max-content;
+  max-width: min(320px, 100%);
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--chip);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.waiting {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.waiting-title {
+  width: min(320px, 60%);
+}
+
+.waiting-tiles,
+.waiting-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 12px;
+}
+
+.waiting-cards {
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+}
+
+.waiting .waiting-tile {
+  height: 76px;
+}
+
+.waiting .waiting-chart {
+  height: 160px;
+}
+
+.waiting-hero {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 24px;
+}
+
+.waiting-hero > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.waiting-time {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* Dönem değişince aynı sayıda noktalı çizgi yeni biçimine akar. */
+.line-chart path,
+.compare-chart .compare-line {
+  transition: d var(--slow, 360ms) var(--ease);
+}

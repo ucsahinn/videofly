@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import type { Preset, Result, SiteId } from '@shared/types'
 import { api } from '../../api'
 import { CommitInput, Select } from '../../components/controls'
+import { useGlide } from '../../components/motion'
 import { siteName, useLang, useT } from '../../i18n'
 import { AUDIO_FORMATS, audioLabel, languageName, qualityChoices, qualityLabel } from '../../lib/preset'
 import { createShortcut, pickDefaultFolder, reportAdd, toast, updatePreset, updateSettings } from '../../store/actions'
@@ -31,6 +32,7 @@ export function SettingsView() {
   const query = search.trim()
   const target = useStore((s) => s.settingsSection)
   const Panel = PANELS[current]
+  const marker = useGlide<HTMLDivElement>('[aria-current]')
 
   useEffect(() => {
     if (!target) return
@@ -54,7 +56,7 @@ export function SettingsView() {
         <div className="column settings">
           <nav className="settings-nav" aria-label={t.settings.sections}>
             <h1>{t.settings.title}</h1>
-            <div className="settings-nav-links">
+            <div ref={marker} className="settings-nav-links">
               {SECTIONS.map((id) => {
                 const Icon = ICONS[id]
                 return (

@@ -209,17 +209,17 @@
   display: none;
 }
 
+/* Bilgi, düğme değil: zeminsiz ve soluk. */
 .toolbar-status .live {
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--chip);
-  font-weight: 600;
+  padding: 6px 0;
+  margin-right: 6px;
+  color: var(--muted);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
 .toolbar-status .live.is-speed {
   min-width: 12ch;
-  text-align: center;
 }
 
 .toolbar-status .live ~ .text-button:first-of-type {
@@ -709,17 +709,7 @@ h2.toolbar-summary,
   }
 }
 
-/* Tamamlanma anı: ilerleme çizgisi sağ kenarda söner. */
-.thumb-finish {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: 2px;
-  background: var(--accent);
-  animation: fade-out 700ms var(--ease) forwards;
-}
-
+/* Tamamlanma anının kendisi motion.css'te. */
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -931,7 +921,7 @@ h2.toolbar-summary,
   text-overflow: ellipsis;
 }
 
-.disclosure {
+.group-toggle {
   display: grid;
   place-items: center;
   width: 24px;
@@ -942,16 +932,16 @@ h2.toolbar-summary,
   color: var(--muted);
 }
 
-.disclosure:hover {
+.group-toggle:hover {
   background: var(--hover);
   color: var(--text);
 }
 
-.disclosure svg {
+.group-toggle svg {
   transition: rotate var(--fast) var(--ease);
 }
 
-.disclosure[aria-expanded='true'] svg {
+.group-toggle[aria-expanded='true'] svg {
   rotate: 90deg;
 }
 
@@ -1254,6 +1244,7 @@ h2.toolbar-summary,
 /* Geri sayım sürerken açık pencere bildirimin altından başlar: vazgeçme düğmesi örtülmez. */
 .app:has(.after-queue[data-counting]) .dialog-layer {
   top: calc(44px + var(--after-queue-h, 52px));
+  padding-top: 0;
 }
 
 .app:has(.after-queue[data-counting]) .dialog {
@@ -1290,11 +1281,19 @@ h2.toolbar-summary,
   font-size: 15px;
 }
 
+/* Birden çok uyarı yan yana kesilmez: alt alta, her biri bir satır. Simge ilk satırda durur. */
 .list.is-grid .row-warning {
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 6px;
 }
 
 .list.is-grid .row-warning span {
+  grid-column: 2;
+}
+
+.list.is-grid .row-warning span:only-of-type {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1422,7 +1421,7 @@ h2.toolbar-summary,
   }
 
   .toolbar-status .live {
-    padding-inline: 8px;
+    padding-inline: 0;
     font-size: 12.5px;
   }
 
@@ -1476,4 +1475,58 @@ h2.toolbar-summary,
 
 .list.is-grid .row-actions .button {
   margin-right: 0;
+}
+
+/* Alçak pencere: dört bant sıkışır, listeye en az iki satır kalsın. */
+@media (max-height: 640px) {
+  .downloads-head {
+    padding-top: 0;
+  }
+
+  .downloads-head .linkbar {
+    height: 46px;
+  }
+
+  .downloads-head .linkbar-go,
+  .downloads-head .linkbar-options {
+    height: 34px;
+  }
+
+  .downloads-head .preset-chips {
+    margin-block: 4px;
+    padding-top: 0;
+  }
+
+  .downloads-head .preset-chip {
+    height: 28px;
+    min-height: 28px;
+  }
+
+  .toolbar:not(.is-selection) {
+    gap: 2px 8px;
+    padding-block: 2px 4px;
+  }
+
+  .toolbar .segments button,
+  .toolbar .tool-button,
+  .toolbar .toolbar-search {
+    height: 30px;
+  }
+
+  .toolbar-status .live,
+  .toolbar-status .text-button {
+    min-height: 24px;
+    padding-block: 0;
+    line-height: 24px;
+  }
+
+  .downloads .list {
+    --thumb-w: 144px;
+    margin-bottom: 12px;
+  }
+
+  .downloads .list:not(.is-grid) .row {
+    padding-block: 6px;
+    height: calc(var(--thumb-w) * 9 / 16 + 12px);
+  }
 }

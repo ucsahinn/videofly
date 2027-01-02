@@ -15,7 +15,7 @@ import { channelAudit, channelTopic } from '../../lib/analysis'
 import { findNiche, useNiche } from '../../store/niche'
 import { Hooks } from './Hooks'
 import { ChannelAudit } from './Audit'
-import { Explain, VideoList } from './parts'
+import { Explain, Presets, VideoList } from './parts'
 import { Stats, type Stat } from './Stats'
 import { ViewBars } from './ViewBars'
 import { ViewPanel, ViewSwitch } from './ViewSwitch'
@@ -148,11 +148,15 @@ export function ChannelReport({ data }: { data: ChannelResearch }) {
       {tiktok && videos.length > 0 && <p className="hint">{t.research.tiktok.engagement}</p>}
       <Explain tiktok={tiktok} />
 
-      {views.length > 1 && <ViewSwitch label={t.research.reportViews.label} views={views} value={view} onChange={setPicked} />}
+      <div className="report-tabs">
+        {views.length > 1 && <ViewSwitch label={t.research.reportViews.label} views={views} value={view} onChange={setPicked} />}
+        {view === 'videos' && videos.length > 0 && <Presets videos={videos} filter={filter} onFilter={setFilter} />}
+      </div>
       {views.map(({ key }) => (
         <ViewPanel key={`${tab} ${key}`} shown={view === key}>
           {key === 'videos' ? (
             <VideoList
+              presets={false}
               videos={videos}
               listed={listed}
               filter={filter}

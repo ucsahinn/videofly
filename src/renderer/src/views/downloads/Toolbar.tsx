@@ -3,6 +3,7 @@ import { ArrowDownWideNarrow, Eraser, LayoutGrid, List, Pause, Play, RotateCw, S
 import { useEffect, useRef } from 'react'
 import { api } from '../../api'
 import { Menu } from '../../components/Menu'
+import { useGlide } from '../../components/motion'
 import { useLang, useT } from '../../i18n'
 import { focusList } from '../../lib/focus'
 import { formatSpeed } from '../../lib/format'
@@ -28,6 +29,9 @@ export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next:
   const failed = useStore((s) => Object.values(s.downloads).filter(canRetry).length)
   const searchOpen = useStore((s) => s.listSearchOpen)
   const input = useRef<HTMLInputElement>(null)
+
+  const stateMarker = useGlide<HTMLDivElement>('[aria-pressed="true"]')
+  const layoutMarker = useGlide<HTMLDivElement>('[aria-pressed="true"]')
 
   useEffect(() => {
     if (searchOpen) input.current?.focus()
@@ -61,7 +65,7 @@ export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next:
 
   return (
     <div className="toolbar">
-      <div className="segments" role="group" aria-label={t.list.state}>
+      <div ref={stateMarker} className="segments" role="group" aria-label={t.list.state}>
         {states.map(([value, label]) => (
           <button key={value} type="button" aria-pressed={list.state === value} onClick={() => patch({ state: value })}>
             {label} <span className="segment-count">{amounts[value]}</span>
@@ -104,7 +108,7 @@ export function Toolbar({ layout, onLayout }: { layout: Layout; onLayout: (next:
         >
           <ArrowDownWideNarrow size={15} aria-hidden /> {sorts.find((s) => s[0] === list.sort)?.[1]}
         </Menu>
-        <div className="segments is-icons" role="group" aria-label={t.list.layout}>
+        <div ref={layoutMarker} className="segments is-icons" role="group" aria-label={t.list.layout}>
           {layouts.map(([value, label, Icon]) => (
             <button key={value} type="button" aria-label={label} data-tip={label} aria-pressed={layout === value} onClick={() => onLayout(value)}>
               <Icon size={16} aria-hidden />

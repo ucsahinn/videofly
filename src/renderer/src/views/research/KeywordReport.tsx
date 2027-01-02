@@ -28,7 +28,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
 
   return (
     <article className="report">
-      <h2 className="keyword-term" tabIndex={-1} dir="auto">{data.term}</h2>
+      <h2 className="keyword-term" tabIndex={-1} dir="auto" title={data.term}>{data.term}</h2>
       <Stats
         items={[
           { name: k.results, value: numbers.results },
@@ -43,13 +43,14 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
       <ViewSwitch<View> label={k.switch} views={views.map((key) => ({ key, name: k.keywordViews[key] }))} value={view} onChange={setView} />
 
       <ViewPanel shown={view === 'results'}>
-        <div className="keyword-tools">
-          <button type="button" className="button is-small" disabled={!listed.length} onClick={() => void saveCsv(fileName(data.term), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))}>
-            {t.research.csv}
-          </button>
-        </div>
         {data.videos.some((v) => v.multiple !== undefined) && <Explain />}
-        <VideoList videos={data.videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.search.none} />
+        <VideoList videos={data.videos} listed={listed} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} empty={t.search.none}
+          actions={
+            <button type="button" className="button is-small" disabled={!listed.length} onClick={() => void saveCsv(fileName(data.term), toCsv(sortVideos(listed, sort), t.research.csvHeaders, lang))}>
+              {t.research.csv}
+            </button>
+          }
+        />
       </ViewPanel>
 
       <ViewPanel shown={view === 'suggestions'}>

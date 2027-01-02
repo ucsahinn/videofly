@@ -140,6 +140,12 @@
   gap: 8px;
 }
 
+@media (max-width: 900px) {
+  .cover-youtube > div {
+    flex-direction: column;
+  }
+}
+
 .cover-youtube span {
   position: relative;
   flex: none;

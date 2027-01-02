@@ -187,6 +187,15 @@ function SavedIdea({ idea, board, onRemoved }: { idea: Idea; board?: boolean; on
   const note = useStore((s) => s.noteDrafts[idea.id]) ?? idea.note
   const [added, setAdded] = useState(false)
   const [kept, setKept] = useState(false)
+  const [editing, setEditing] = useState(false)
+  // Kaydedilmemiş yazı varsa alanlar açık kalır: başarısız kayıtta gözden kaybolmasın.
+  const unsaved = useStore((s) => s.noteDrafts[idea.id] !== undefined)
+  const open = editing || unsaved
+  const card = useRef<HTMLLIElement>(null)
+  const toggle = () => {
+    setEditing(!editing)
+    if (!editing) requestAnimationFrame(() => card.current?.querySelector<HTMLElement>('.idea-fields input')?.focus())
+  }
   const Title = board ? 'h4' : 'h3'
 
   // Odaktaki alan ekrandan kalkınca ya da pencere kapanınca blur gelmez.
@@ -207,7 +216,7 @@ function SavedIdea({ idea, board, onRemoved }: { idea: Idea; board?: boolean; on
   }
 
   return (
-    <li className="idea-card" data-idea={idea.id}>
+    <li ref={card} className="idea-card" data-idea={idea.id}>
       <div
         className="idea-cover"
         draggable={board || undefined}
@@ -234,26 +243,36 @@ function SavedIdea({ idea, board, onRemoved }: { idea: Idea; board?: boolean; on
             options={[{ value: '', label: board ? t.research.stageUnset : t.research.stageNone }, ...IDEA_STAGES.map((value) => ({ value, label: t.research.stages[value] }))]}
           />
         </div>
-        <CommitInput
-          label={`${t.research.tags}: ${idea.title}`}
-          placeholder={t.research.tags}
-          value={(idea.tags ?? []).join(', ')}
-          onCommit={(text) => updateIdea(idea.id, { tags: ideaTagList(text) })}
-        />
-        <textarea
-          className="input idea-note"
-          rows={2}
-          maxLength={2000}
-          value={note}
-          aria-label={`${t.research.note}: ${idea.title}`}
-          placeholder={t.research.note}
-          onChange={(event) => { draftNote(idea.id, event.target.value); setKept(false) }}
-          onBlur={() => void commitNote(idea.id).then((saved) => saved && setKept(true))}
-        />
+        {open ? (
+          <div className="idea-fields">
+          <CommitInput
+            label={`${t.research.tags}: ${idea.title}`}
+            placeholder={t.research.tags}
+            value={(idea.tags ?? []).join(', ')}
+            onCommit={(text) => updateIdea(idea.id, { tags: ideaTagList(text) })}
+          />
+          <textarea
+            className="input idea-note"
+            rows={2}
+            maxLength={2000}
+            value={note}
+            aria-label={`${t.research.note}: ${idea.title}`}
+            placeholder={t.research.note}
+            onChange={(event) => { draftNote(idea.id, event.target.value); setKept(false) }}
+            onBlur={() => void commitNote(idea.id).then((saved) => saved && setKept(true))}
+          />
+          </div>
+        ) : (
+          <>
+            {!!idea.tags?.length && <ul className="idea-tags" aria-label={t.research.tags}>{idea.tags.map((value) => <li key={value} dir="auto">{value}</li>)}</ul>}
+            {idea.note && <p className="idea-text" dir="auto">{idea.note}</p>}
+          </>
+        )}
         <p className="hint" role="status">{kept && t.research.noteSaved}</p>
         <div className="idea-actions">
           <button type="button" className="button is-small" aria-describedby={heading} onClick={() => void runResearch(idea.url, true)}>{t.research.inspect}</button>
           <button type="button" className="button is-small" aria-describedby={heading} aria-disabled={added || undefined} onClick={() => void get()}>{added ? t.search.added : t.search.get}</button>
+          <button type="button" className="button is-small" aria-describedby={heading} aria-expanded={open} onClick={toggle}>{t.research.editIdea}</button>
           <button type="button" className="text-button" aria-describedby={heading} onClick={() => removeIdea(idea, onRemoved)}>{t.research.removeIdea}</button>
         </div>
       </div>

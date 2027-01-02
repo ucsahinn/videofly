@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { leaving } from './motion'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 export type MenuEntry =
@@ -21,6 +22,14 @@ export function Menu({ entries, children, className, label, tip, tabIndex }: Pro
   const trigger = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
   const id = useId()
+  const attach = useCallback((node: HTMLDivElement | null) => {
+    popup.current = node
+    const leave = leaving(node)
+    return leave && (() => {
+      leave()
+      popup.current = null
+    })
+  }, [])
 
   const close = useCallback((refocus = true) => {
     setOpen(false)
@@ -42,6 +51,7 @@ export function Menu({ entries, children, className, label, tip, tabIndex }: Pro
     menu.style.left = `${Math.max(8, left)}px`
     menu.style.top = `${below ? a.bottom + 6 : Math.max(8, a.top - 6 - height)}px`
     menu.dataset.side = below ? 'bottom' : 'top'
+    menu.style.transformOrigin = `${left < a.left ? 'right' : 'left'} ${below ? 'top' : 'bottom'}`
     const list = items()
     ;(list.find((el) => el.getAttribute('aria-checked') === 'true') ?? list[0])?.focus()
   }, [open])
@@ -99,7 +109,7 @@ export function Menu({ entries, children, className, label, tip, tabIndex }: Pro
         {children}
       </button>
       {open && (
-        <div ref={popup} id={id} className="menu" role="menu" popover="manual" onKeyDown={onKeyDown}>
+        <div ref={attach} id={id} className="menu" role="menu" popover="manual" onKeyDown={onKeyDown}>
           {entries.map((entry, i) => {
             if (entry.type === 'separator') return <div key={i} role="separator" className="menu-separator" />
             if (entry.type === 'heading') return <div key={i} role="presentation" className="menu-heading">{entry.label}</div>

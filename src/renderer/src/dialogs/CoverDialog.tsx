@@ -41,6 +41,7 @@ export function CoverDialog({ id }: { id?: string }) {
   const [saving, setSaving] = useState(false)
   const logoTurn = useRef(0)
   const fileTurn = useRef(0)
+  const fileFails = useRef(0)
   const move = (patch: Partial<LayerPlace>) => {
     setSaved(undefined)
     setStyleNote(undefined)
@@ -90,6 +91,7 @@ export function CoverDialog({ id }: { id?: string }) {
   useEffect(() => {
     if (!id || local) return
     const current = next()
+    const fails = fileFails.current
     setLoading(true)
     const timer = setTimeout(() => {
       api()
@@ -99,7 +101,8 @@ export function CoverDialog({ id }: { id?: string }) {
           if (!current()) return
           setLoading(false)
           if (!r?.ok) return setProblem('frame')
-          setProblem(undefined)
+          // Kare beklenirken seçilen dosya açılamadıysa uyarısı kalır.
+          setProblem((old) => (old === 'file' && fails !== fileFails.current ? old : undefined))
           setFrame(r.value)
         })
     }, FRAME_DELAY)
@@ -159,9 +162,8 @@ export function CoverDialog({ id }: { id?: string }) {
       setProblem(undefined)
     } catch {
       if (turn !== fileTurn.current) return
-      // Beklenen kare yanıtı da geçersiz sayılır: pencere yüklenir halde kalmasın.
-      next()
-      setLoading(false)
+      // Beklenen kare atılmaz: gelince çizilir ve yükleniyor durumunu o kapatır.
+      fileFails.current++
       setProblem('file')
     }
   }

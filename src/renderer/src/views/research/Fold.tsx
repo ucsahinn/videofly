@@ -5,7 +5,7 @@ export function Fold({ title, children, open, onToggle }: { title: string; child
   const heading = useId()
   return (
     <section className="fold" aria-labelledby={heading}>
-      <details open={open} onToggle={(e) => onToggle?.(e.currentTarget.open)}>
+      <details className="disclosure" open={open} onToggle={(e) => onToggle?.(e.currentTarget.open)}>
         <summary>
           <h3 id={heading}>{title}</h3>
         </summary>

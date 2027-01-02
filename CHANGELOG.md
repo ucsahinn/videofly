@@ -3,11 +3,14 @@
 ## 1.4.1
 
 - **Araştırma ve arama hızlandı**: YouTube araması motoru beklemeden açılır, niş araması birkaç isteği yan yana yürütür, son 5 dakikada bakılan kanal ve arama yeniden indirilmez. Motor artık her işte kendini baştan açmaz; bağlantı ekleme ve indirme de daha çabuk başlar.
+- **Hareketli arayüz**: ekranlar, pencereler, menüler ve satırlar yumuşakça açılıp kapanır; biten indirmenin kapağında onay belirir. Windows'ta animasyonları kapattıysanız hareket olmaz.
+- Araştırma çizimlerinde fareyle ya da ok tuşlarıyla gezip her noktanın değerini okuyabilirsiniz. Süren araştırmada gelecek raporun biçimi ve geçen süre görünür.
+- İzlenen kanalın süzgeci kendi penceresinde açılır. Kaydedilenlerde not ve etiket yazı olarak durur, "Not ve etiket" ile düzenlenir.
 - İzlenen kanalda video, kanalın önceki videolarıyla aynı yaştaki izlenmesine göre sıralanır (en çok 10 video; kayıtlar 1.4.1'den sonra birikir).
 - Saati verilen prömiyer, yayın başlamadı diye hata vermeden saatini bekler.
 - Açık bir rapor varken arama kutusuna yazmak takılmaz.
 - **Güvenlik**: kötü niyetli bir yayın listesi, kesitli indirmede bilgisayardaki bir dosyayı okutamaz. Aşırı büyük yanıt ve parantez yığını uygulamayı dondurmaz.
-- Döküm, yorumlar, arama sırası ve arama ilgisi başka rapora gidip dönünce kaybolmaz. CSV'deki yayın günü ekrandakiyle aynıdır.
+- Döküm, yorumlar, arama sırası ve arama ilgisi başka rapora gidip dönünce kaybolmaz; yanıt gelmeden ayrılsanız da. CSV'deki yayın günü ekrandakiyle aynıdır.
 - Listeye yeni giren eski videolar takipte yeni sanılıp indirilmez.
 - Motor güncellemesi dosya kilitliyse "güncel" demez; yarım kalırsa önceki motora döner. Kullanıcı adında Türkçe harf olan bilgisayarda da çalışır.
 - Otomatik güncelleme kapalıyken uygulamayı yenilemek, daha yeni indirilmiş motoru eskisiyle değiştirmez.

@@ -1,4 +1,5 @@
 /** Niş bul: konu x kanal haritası, "siz nerede olurdunuz" ve boş süzgeç açıklaması. */
+import { useDraw } from './motion'
 import { X } from 'lucide-react'
 import { useId, useRef } from 'react'
 import type { NicheResearch } from '@shared/types'
@@ -44,6 +45,7 @@ export function Blocked({ found, clearAll }: { found: { name: string; back: stri
 }
 
 export function TopicMap({ result, channels }: { result: NicheResearch; channels: NicheResearch['channels'] }) {
+  const draw = useDraw()
   const lang = useLang()
   const m = map[lang]
   const open = useNicheView((s) => s.cell)
@@ -67,14 +69,14 @@ export function TopicMap({ result, channels }: { result: NicheResearch; channels
   }
 
   return (
-    <div className="niche-map">
+    <div className="niche-map" {...draw}>
       <p className="hint">{m.note}</p>
       <p className="niche-map-legend">
         <span aria-hidden className="niche-map-scale">{[1, 2, 3, 4].map((level) => <i key={level} data-level={level} />)}</span>
         {m.legend}
       </p>
       <div className="niche-map-scroll" role="region" aria-label={m.table} tabIndex={0}>
-        <table>
+        <table className="draws">
           <thead>
             <tr>
               <th scope="col">{m.channel}</th>

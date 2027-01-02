@@ -12,7 +12,7 @@ import { hourlyAverage, observedAt } from '../../lib/quickLook'
 import { compact, formatAge, multipleNumber } from '../../lib/research'
 import { runResearch } from '../../store/research'
 import { useStore } from '../../store/store'
-import { SaveIdea } from './parts'
+import { AgeRank, SaveIdea } from './parts'
 import { Stats } from './Stats'
 
 /** Kapağa basmadan ayrıntı. İndirme durumu karttakiyle ortaktır: iki düğme aynı şeyi söyler. */
@@ -74,6 +74,7 @@ export function QuickLook({ video, state, get, onClose }: { video: ResearchVideo
             { name: s.published, value: published }
           ]}
         />
+        {video.ageRank && <p><AgeRank value={video.ageRank} /></p>}
       </div>
     </Dialog>,
     document.body

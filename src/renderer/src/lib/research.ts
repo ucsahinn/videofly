@@ -286,3 +286,20 @@ export function isoDay(at: number): string {
   const two = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }
+
+/** Rapor için süren istekler: ekrandan ayrılıp dönen aynı yanıtı bekler, ikinci istek açılmaz. */
+export function running(report: object, name: string): Map<string, Promise<unknown>> {
+  let map = recall<Map<string, Promise<unknown>>>(report, `running:${name}`)
+  if (!map) remember(report, `running:${name}`, (map = new Map()))
+  return map
+}
+
+export function track<T>(report: object, name: string, key: string, request: () => Promise<T>): Promise<T> {
+  const map = running(report, name)
+  const pending = map.get(key) as Promise<T> | undefined
+  if (pending) return pending
+  // Vazgeçilip yeniden istenmişse eskisinin bitişi yenisinin kaydını silmez.
+  const fresh: Promise<T> = request().finally(() => map.get(key) === fresh && map.delete(key))
+  map.set(key, fresh)
+  return fresh
+}

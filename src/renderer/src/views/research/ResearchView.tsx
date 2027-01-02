@@ -11,8 +11,13 @@ import { useStore } from '../../store/store'
 import { ChannelReport } from './ChannelReport'
 import { Home } from './Home'
 import { KeywordReport } from './KeywordReport'
+import { Arrive } from './motion'
 import { VideoReport } from './VideoReport'
+import { shapeOf, Waiting } from './Waiting'
 import './research.css'
+
+/** Başlangıç sayfası bir kez "gelir". */
+const HOME = {}
 
 /** Bir rapordan ayrılırken bakılan yer; "Geri" ile dönünce oraya gidilir. Başlangıç sayfası kendi yerini tutar (Home). */
 const places = new WeakMap<Research, { top: number; open: string | undefined; bars: boolean }>()
@@ -93,17 +98,18 @@ export function ResearchView() {
               <div className="research-loading">
                 <p role="status">{t.research.loading}</p>
                 <button type="button" className="button is-small" onClick={() => { returning.current = true; cancelResearch() }}>{t.confirm.cancel}</button>
+                <Waiting shape={shapeOf(extractLinks(query)[0] ?? query)} />
               </div>
             ) : error ? (
               <Failure code={error.code} query={query} />
             ) : result?.type === 'channel' ? (
-              <ChannelReport key={result.url} data={result} />
+              <Arrive key={result.url} report={result}><ChannelReport data={result} /></Arrive>
             ) : result?.type === 'video' ? (
-              <VideoReport key={result.url} data={result} />
+              <Arrive key={result.url} report={result}><VideoReport data={result} /></Arrive>
             ) : result?.type === 'keyword' ? (
-              <KeywordReport key={result.term} data={result} />
+              <Arrive key={result.term} report={result}><KeywordReport data={result} /></Arrive>
             ) : (
-              <Home />
+              <Arrive report={HOME}><Home /></Arrive>
             )}
           </div>
         </div>
@@ -164,7 +170,7 @@ function Failure({ code, query }: { code: ErrorCode; query: string }) {
       <p role="alert">
         {message.what} {message.next}
       </p>
-      <button type="button" className="button is-small" onClick={() => void runResearch(query, 'keep')}>{t.update.retry}</button>
+      <button type="button" className="button is-small is-primary" onClick={() => void runResearch(query, 'keep')}>{t.update.retry}</button>
       {site === 'youtube' && canConnect(code, 'youtube') && (
         <button type="button" className="button is-small is-outline" onClick={() => void api().openSite('youtube')}>{t.row.connectShort('YouTube')}</button>
       )}

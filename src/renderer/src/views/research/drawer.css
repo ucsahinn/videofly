@@ -3,11 +3,11 @@
   display: contents;
 }
 
-.filter-drawer .dialog-layer {
+.dialog-layer:has(.drawer-pair) {
   place-items: stretch end;
 }
 
-.filter-drawer .dialog {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .dialog {
   display: flex;
   flex-direction: column;
   width: 380px;
@@ -19,60 +19,75 @@
   animation: drawer-in 200ms var(--ease);
 }
 
-.filter-drawer .dialog-box {
+/* Kapanan kopya yeniden kayarak girmesin; sağa doğru çıkar. */
+.dialog-layer.is-leaving:has(.drawer-pair) .dialog {
+  animation: drawer-out var(--fast, 140ms) ease-in forwards;
+}
+
+.dialog-layer.is-leaving:has(.drawer-pair) .dialog-box {
+  height: 100%;
+}
+
+@keyframes drawer-out {
+  to {
+    translate: 100% 0;
+  }
+}
+
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .dialog-box {
   flex: 1;
   min-height: 0;
   max-height: none;
 }
 
-.filter-drawer .dialog-body {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .dialog-body {
   flex: 1;
 }
 
-.filter-drawer form {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) form {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.filter-drawer fieldset {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.filter-drawer legend,
-.filter-drawer .drawer-words > span {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) legend,
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .drawer-words > span {
   margin-bottom: 6px;
   padding: 0;
   font-weight: 600;
 }
 
-.filter-drawer .drawer-pair {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .drawer-pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
-.filter-drawer label {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) label {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.filter-drawer .drawer-pair span {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .drawer-pair span {
   margin-bottom: 4px;
   color: var(--muted);
   font-size: 13px;
 }
 
-.filter-drawer .input {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .input {
   width: 100%;
   min-width: 0;
 }
 
-.filter-drawer .input[aria-invalid] {
+:is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .input[aria-invalid] {
   border-color: var(--error);
 }
 
@@ -89,7 +104,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .filter-drawer .dialog {
+  :is(.filter-drawer, .dialog-layer:has(.drawer-pair)) .dialog {
     animation: none;
   }
 }

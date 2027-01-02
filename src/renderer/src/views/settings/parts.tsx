@@ -32,7 +32,7 @@ export function Advanced({ children }: { children: ReactNode }) {
   // Aramada eşleşen ayar kapalı bir bölümün içinde kalmasın.
   if (useContext(SettingsQuery)) return <>{children}</>
   return (
-    <details className="settings-advanced">
+    <details className="settings-advanced disclosure">
       <summary>{t.settings.advanced}</summary>
       {children}
     </details>

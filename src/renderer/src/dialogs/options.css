@@ -183,14 +183,8 @@
   text-align: right;
 }
 
-.opt-loading {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.opt-loading .thumb {
-  width: 160px;
+.opt-loading p {
+  color: var(--muted);
 }
 
 @media (max-width: 800px) {

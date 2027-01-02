@@ -34,7 +34,7 @@ export function Multiple({ value }: { value?: number }) {
 export function Explain({ speeding, tiktok }: { speeding?: boolean; tiktok?: boolean }) {
   const t = useT()
   return (
-    <details className="explain">
+    <details className="explain disclosure">
       <summary>{t.research.explainTitle}</summary>
       <p>{tiktok ? t.research.tiktok.explain : t.research.explain}</p>
       {speeding && <p>{t.research.speedingExplain}</p>}
@@ -73,6 +73,33 @@ useStore.subscribe((s) => {
   if (result?.type === 'video') markSeen(result.url)
 })
 
+/** İzlenen kanalda videonun, aynı yaştaki önceki videolar arasındaki yeri. Yalnız birincilik sarıdır. */
+export function AgeRank({ value }: { value: ResearchVideo['ageRank'] }) {
+  const t = useT()
+  if (!value) return null
+  return <span className="age-rank" data-top={value.rank === 1 || undefined}>{t.research.ageRank(value.hours, value.rank, value.of)}</span>
+}
+
+/** Hazır süzgeçler: kanal raporunda sekme satırında, ötekilerde listenin üstünde durur. */
+export function Presets({ videos, filter, onFilter }: { videos: ResearchVideo[]; filter: ResultFilter; onFilter: (next: ResultFilter) => void }) {
+  const t = useT()
+  const presets = resultPresets(videos, Date.now())
+  if (!presets.length) return null
+  const preset = (next: ResultFilter) => onFilter({ ...next, hidden: filter.hidden })
+  return (
+    <div className="presets" role="group" aria-label={t.research.presets.label}>
+      <button type="button" className="word-chip" aria-pressed={sameFilter(filter, NO_RESULT_FILTER)} onClick={() => preset(NO_RESULT_FILTER)}>
+        {t.research.presets.all} <small>{videos.length}</small>
+      </button>
+      {presets.map(({ key, count }) => (
+        <button key={key} type="button" className="word-chip" aria-pressed={sameFilter(filter, RESULT_PRESETS[key])} onClick={() => preset(RESULT_PRESETS[key])}>
+          {t.research.presets[key]} <small>{count}</small>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function ListViewSwitch() {
   const t = useT()
   const o = t.research.outliers
@@ -105,7 +132,7 @@ export function ListViewSwitch() {
 }
 
 /** Süzgeç durumu rapordadır: CSV de listelenenleri yazar. */
-export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empty, actions }: {
+export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empty, actions, presets = true }: {
   videos: ResearchVideo[]
   listed: ResearchVideo[]
   filter: ResultFilter
@@ -115,6 +142,7 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
   empty: string
   /** Araç satırının sonuna eklenen düğmeler (CSV, JSON). */
   actions?: ReactNode
+  presets?: boolean
 }) {
   const t = useT()
   const lang = useLang()
@@ -143,7 +171,6 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
 
   if (!videos.length) return <p className="nothing">{empty}</p>
   const has = filterable(videos)
-  const presets = resultPresets(videos, Date.now())
   const dropped = droppedCounts(videos, filter, Date.now())
   const chips = filterChips(videos, filter, { ...e.chips, quick: (key, value) => (t.research.filters[key].options as Record<string, string>)[value]! }, lang)
   const clearAll = () => {
@@ -155,7 +182,6 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
     if (chip.id === 'seen') useSeen.setState({ hide: false })
     onFilter(chip.next)
   }
-  const preset = (next: ResultFilter) => onFilter({ ...next, hidden: filter.hidden })
   const select = <K extends QuickFilter>(key: K, values: ResultFilter[K][]) =>
     has[key] && (
       <Select
@@ -167,18 +193,7 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
     )
   return (
     <>
-      {presets.length > 0 && (
-        <div className="presets" role="group" aria-label={t.research.presets.label}>
-          <button type="button" className="word-chip" aria-pressed={sameFilter(filter, NO_RESULT_FILTER)} onClick={() => preset(NO_RESULT_FILTER)}>
-            {t.research.presets.all} <small>{videos.length}</small>
-          </button>
-          {presets.map(({ key, count }) => (
-            <button key={key} type="button" className="word-chip" aria-pressed={sameFilter(filter, RESULT_PRESETS[key])} onClick={() => preset(RESULT_PRESETS[key])}>
-              {t.research.presets[key]} <small>{count}</small>
-            </button>
-          ))}
-        </div>
-      )}
+      {presets && <Presets videos={videos} filter={filter} onFilter={onFilter} />}
       <div className="list-tools">
         {select('multiple', ['all', '2', '3', '5'])}
         {select('age', ['any', '30', '90', '365'])}
@@ -195,7 +210,6 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
         <button type="button" className="select seen-toggle" aria-pressed={hide} onClick={() => useSeen.setState({ hide: !hide })}>
           {hide && <Check size={15} aria-hidden />} {e.hideSeen}
         </button>
-        <ListViewSwitch />
       </div>
       {chips.length > 0 && (
         <div ref={chipRow} className="filter-chips" role="group" aria-label={e.chips.label}>
@@ -213,7 +227,10 @@ export function VideoList({ videos, listed, filter, onFilter, sort, onSort, empt
           {filter.hidden && `. ${e.seenHidden(dropped.seen)}`}
           {dropped.unknown > 0 && `${filter.hidden ? '' : '.'} ${e.unknownDropped(dropped.unknown)}`}
         </p>
-        {actions}
+        <div className="listed-actions">
+          <ListViewSwitch />
+          {actions}
+        </div>
       </div>
       {drawer && <FilterDrawer filter={filter} has={boundable(videos)} onApply={onFilter} onClose={() => setDrawer(false)} />}
       {listed.length && view === 'wall' ? (
@@ -264,6 +281,7 @@ export function VideoRow({ video }: { video: ResearchVideo }) {
         {video.views !== undefined && !!video.multiple && <span>{t.research.usual(compact(video.views / video.multiple, lang))}</span>}
           {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
           {video.speeding && <span>{t.research.speeding}</span>}
+          <AgeRank value={video.ageRank} />
         </p>
         {tiktok && <PostNumbers video={video} />}
         <div className="video-actions">

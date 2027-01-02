@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { Switch } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
 import { formatAgo } from '../../lib/format'
-import { rankMove, rankValues } from '../../lib/rank'
+import { rankMove, RANK_ABSENT, rankValues } from '../../lib/rank'
 import { recoverFocus } from '../../lib/focus'
 import { openTool, runResearch } from '../../store/research'
 import { loadTracks, removeTrack, setDaily, useTracks } from '../../store/tracks'
@@ -43,7 +43,7 @@ export function TrackCard({ track, charts, named }: { track: RankTrack; charts?:
                 )}
               </span>
               {charts && points.length > 1 && (
-                <LineChart invert values={rankValues(points)} label={text.chart(term)} from={day(points[0]!.at)} to={day(last!.at)} />
+                <div className="panel"><LineChart invert values={rankValues(points)} label={text.chart(term)} from={day(points[0]!.at)} to={day(last!.at)} at={(i) => day(points[i]!.at)} format={(value) => (value >= RANK_ABSENT ? t.research.rank.absent : t.research.rank.position(value))} /></div>
               )}
             </li>
           )

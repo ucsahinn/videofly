@@ -442,3 +442,39 @@
   width: 168px;
   max-width: 100%;
 }
+
+.idea-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.idea-body .idea-tags {
+  flex-direction: row;
+  align-items: flex-start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.idea-tags li {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--chip);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.idea-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

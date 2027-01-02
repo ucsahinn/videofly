@@ -18,7 +18,7 @@ import { useStore } from '../../store/store'
 import { Followers } from './Followers'
 import { ChannelCompare } from './ChannelCompare'
 import { CoverWall } from './CoverWall'
-import { Explain, Multiple } from './parts'
+import { AgeRank, Explain, Multiple } from './parts'
 import { Niche } from './Niche'
 import { Preflight } from './Preflight'
 import { Studio } from './Studio'
@@ -283,6 +283,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
                   {isNew(video, since) && <span className="fresh">{t.research.newVideo}</span>}
                   {video.views !== undefined && <span>{t.collection.views(compact(video.views, lang))}</span>}
                   {video.speeding && <span className="speeding">{t.research.speeding}</span>}
+                  <AgeRank value={video.ageRank} />
                 </small>
               </button>
             </li>
@@ -291,7 +292,7 @@ function Watched({ channel }: { channel: WatchedChannel }) {
       )}
       <div className="channel-foot">
         {(renames.length > 0 || covers.length > 0) && (
-          <details className="explain">
+          <details className="explain disclosure">
             <summary>{t.research.changes} ({renames.length + covers.length})</summary>
             {renames.map((rename) => (
               <p key={rename.key}>{t.research.renamed(rename.from, rename.to)}</p>

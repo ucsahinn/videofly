@@ -359,3 +359,8 @@
   gap: 8px;
   margin-top: 8px;
 }
+
+/* Boş kapak yeri koyu temada parlak bir levha olmasın. */
+.preview-thumb {
+  background: var(--chip);
+}

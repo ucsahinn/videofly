@@ -1,4 +1,4 @@
-import { AudioLines, Film, TriangleAlert } from 'lucide-react'
+import { AudioLines, Check, Film, TriangleAlert } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 
 export type ThumbState = 'idle' | 'progress' | 'busy' | 'finishing' | 'paused' | 'done' | 'error'
@@ -59,7 +59,7 @@ export function Thumb({ src, state, progress = 0, audio, range, children }: Prop
           <span className="thumb-window" />
         </span>
       )}
-      {completed && <span className="thumb-finish" aria-hidden />}
+      {completed && <span className="thumb-finish" aria-hidden><Check size={20} strokeWidth={3} /></span>}
       {state === 'error' && <TriangleAlert className="thumb-icon" size={26} aria-hidden />}
       {audio && shown && <AudioLines className="thumb-kind" size={14} aria-hidden />}
       {children}

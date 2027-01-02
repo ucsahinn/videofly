@@ -19,10 +19,14 @@ import { ResearchView } from './views/research/ResearchView'
 import { SettingsView } from './views/settings/SettingsView'
 import { SubscriptionsView } from './views/subscriptions/SubscriptionsView'
 import { rowTitle } from './views/downloads/rowText'
+import './styles/motion.css'
+import './components/disclosure.css'
 
 const isTextTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])')
 
+/** Depoda tutulmayan pencere (takip süzgeci) açıkken de arkadaki kısayollar susar. */
+const localDialog = () => !!document.querySelector('dialog[open]')
 const listShown = () => useStore.getState().view === 'downloads' && !useStore.getState().search
 const shownIds = () => {
   const { downloads, list, expanded } = useStore.getState()
@@ -31,7 +35,7 @@ const shownIds = () => {
 
 function onKeyDown(event: KeyboardEvent): void {
   const state = useStore.getState()
-  if (event.defaultPrevented || state.dialog) return
+  if (event.defaultPrevented || state.dialog || localDialog()) return
   const ctrl = event.ctrlKey || event.metaKey
   const key = event.key.toLowerCase()
   const typing = isTextTarget(event.target)
@@ -65,7 +69,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onPaste(event: ClipboardEvent): void {
-  if (isTextTarget(event.target) || useStore.getState().dialog) return
+  if (isTextTarget(event.target) || useStore.getState().dialog || localDialog()) return
   const text = event.clipboardData?.getData('text/plain')
   if (!text) return
   event.preventDefault()
@@ -89,7 +93,7 @@ function useDropTarget() {
   const [over, setOver] = useState(false)
   useEffect(() => {
     // Açık pencerede bağlantı alınmaz; oradaki sürükleme (parça sırası) pencerenin kendi işidir.
-    const accepts = (e: DragEvent) => !useStore.getState().dialog && !!e.dataTransfer?.types.some((type) => type === 'text/plain' || type === 'text/uri-list')
+    const accepts = (e: DragEvent) => !useStore.getState().dialog && !localDialog() && !!e.dataTransfer?.types.some((type) => type === 'text/plain' || type === 'text/uri-list')
     const enter = (e: DragEvent) => {
       if (!accepts(e)) return
       e.preventDefault()

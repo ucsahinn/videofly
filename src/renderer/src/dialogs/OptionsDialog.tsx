@@ -58,12 +58,22 @@ export function OptionsDialog({ request }: { request: Request }) {
   return (
     <Dialog
       title={t.options.title}
+      size="large"
       onClose={() => giveUp(request)}
       footer={<button type="button" className="button" onClick={() => giveUp(request)}>{t.confirm.cancel}</button>}
     >
-      <div className="opt-loading" role="status">
-        <Thumb state="busy" />
-        <p>{t.options.loading}</p>
+      {/* İskelet, gelecek biçimle aynı iki sütundadır: pencere sıçramaz. */}
+      <div className="opt opt-loading" role="status">
+        <div className="opt-video">
+          <Thumb state="busy" />
+          <p>{t.options.loading}</p>
+        </div>
+        <div className="opt-choices" aria-hidden>
+          <i className="skeleton-line is-block" />
+          <i className="skeleton-line" />
+          <i className="skeleton-line is-block" />
+          <i className="skeleton-line is-block" />
+        </div>
       </div>
     </Dialog>
   )

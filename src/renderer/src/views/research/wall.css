@@ -55,7 +55,7 @@
   gap: 4px;
   width: fit-content;
   max-width: 100%;
-  margin: 20px 0;
+  margin: 12px 0;
   padding: 4px;
   border-radius: 14px;
   background: var(--surface);
@@ -364,9 +364,9 @@
 }
 
 .word-chip[aria-pressed='true'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .word-chip[aria-pressed='true'] small {
@@ -390,10 +390,40 @@
   font-size: 13px;
 }
 
-/* Hareket yalnız iki yerde: çubuklar açılışta bir kez büyür, üzerine gelinen kapak yaklaşır. */
+/* Çubuklar ilk göründüğünde bir kez büyür; üzerine gelinen ya da odaklanan kart öne gelir. */
 .bars button::after {
   transform-origin: bottom;
-  animation: bar-in 420ms var(--ease) backwards;
+}
+
+.bars[data-draw='wait'] button::after {
+  opacity: 0;
+}
+
+.bars[data-draw='in'] button::after {
+  animation: bar-in var(--slow, 360ms) var(--ease) backwards;
+}
+
+.bars-read {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Açık temada sarı ve gri çubuk beyaz zeminde seçilsin. */
+:root[data-theme='light'] .bars button::after {
+  background: var(--edge);
+  opacity: 1;
+}
+
+:root[data-theme='light'] .bars button[data-high]::after {
+  border: 1px solid var(--mark);
+  background: var(--accent);
+}
+
+:root[data-theme='light'] .bars button:hover::after {
+  background: var(--text);
 }
 
 @keyframes bar-in {
@@ -403,11 +433,13 @@
 }
 
 .cover-wall > li {
-  transition: border-color 160ms var(--ease);
+  transition: border-color var(--fast) var(--ease), translate var(--mid, 220ms) var(--ease);
 }
 
-.cover-wall > li:hover {
+.cover-wall > li:hover,
+.cover-wall > li:focus-within {
   border-color: var(--edge);
+  translate: 0 -3px;
 }
 
 .cover-open .thumb,
@@ -420,13 +452,22 @@
   transition: scale 260ms var(--ease);
 }
 
+.cover-wall > li:focus-within .cover-open .thumb img,
 .cover-open:hover .thumb img,
+.strip button:focus-visible .thumb img,
 .strip button:hover .thumb img {
   scale: 1.04;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cover-wall > li:hover,
+  .cover-wall > li:focus-within {
+    translate: none;
+  }
+
+  .cover-wall > li:focus-within .cover-open .thumb img,
   .cover-open:hover .thumb img,
+  .strip button:focus-visible .thumb img,
   .strip button:hover .thumb img {
     scale: none;
   }
@@ -532,10 +573,10 @@
   flex: none;
 }
 
-.select.seen-toggle[aria-pressed='true'] {
-  border-color: var(--text);
-  background: var(--text);
-  color: var(--bg);
+.research-view .select.seen-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 @media (max-width: 520px) {

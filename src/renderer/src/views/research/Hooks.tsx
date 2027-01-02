@@ -49,7 +49,11 @@ export function Hooks({ videos }: { videos: ResearchVideo[] }) {
     <section className="hooks" aria-labelledby="hooks-heading">
       <h3 id="hooks-heading" className="sr-only">{text.title}</h3>
       <p className="hint">{text.note}</p>
-      {!step && <button type="button" className="button is-small" onClick={() => void start()}>{text.title}</button>}
+      {!step && (
+        <div className="page-empty idle-start">
+          <button type="button" className="button is-primary" onClick={() => void start()}>{text.title}</button>
+        </div>
+      )}
       {step > 0 && (
         <div className="research-loading">
           <p role="status">{text.loading(step, videos.length)}</p>

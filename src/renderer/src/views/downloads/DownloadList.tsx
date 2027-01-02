@@ -6,6 +6,7 @@ import { openFile } from '../../store/actions'
 import { useStore } from '../../store/store'
 import { DownloadRow } from './DownloadRow'
 import { GroupRow } from './GroupRow'
+import { useRowMotion } from './useRowMotion'
 
 const OVERSCAN = 6
 /** Satır ve kartlar arası boşluk. */
@@ -24,6 +25,7 @@ export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean })
   const anchor = useStore((s) => s.selection.anchor)
   const ref = useRef<HTMLDivElement>(null)
   const ids = rows.map((row) => row.key)
+  const view = useStore((s) => s.list)
   const expand = (key: string) => {
     const row = rows.find((r) => r.key === key)
     return row ? rowIds(row) : []
@@ -142,6 +144,7 @@ export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean })
   }
 
   const columnCount = grid ? box.columns : 1
+  useRowMotion(ref, ids, view, `${grid} ${columnCount} ${box.height}`)
   const shown: number[] = []
   for (let i = Math.min(range.first, ids.length); i < Math.min(range.last, ids.length); i++) shown.push(i)
   // Odaktaki satır kaydırınca sökülmesin; yoksa odak kaybolur.

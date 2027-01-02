@@ -14,6 +14,8 @@ import { copyText, runResearch, saveCsv, watchChannel } from '../../store/resear
 import { useStore } from '../../store/store'
 import { Thumb } from '../../components/Thumb'
 import { Failed } from './Failed'
+import { Arrive } from './motion'
+import { Waiting } from './Waiting'
 import { Fold } from './Fold'
 import { Blocked, Place, TopicMap } from './NicheMap'
 import { Outliers, useOutlierChannels, useOutlierVideos } from './Outliers'
@@ -73,6 +75,7 @@ export function Niche({ flat }: { flat?: boolean }) {
         <div className="research-loading">
           <p role="status">{n.loading(term)}</p>
           <button type="button" className="button is-small" onClick={cancelNiche}>{t.confirm.cancel}</button>
+          <Waiting key={term} shape="niche" />
         </div>
       )}
       {error && <Failed code={error} retry={() => void findNiche(term)} />}
@@ -85,7 +88,7 @@ export function Niche({ flat }: { flat?: boolean }) {
           ]}
         />
       )}
-      {result && <Results result={result} />}
+      {result && <Arrive report={result}><Results result={result} /></Arrive>}
     </>
   )
 

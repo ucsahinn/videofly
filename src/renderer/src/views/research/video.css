@@ -92,6 +92,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+
+  /* Kapak ekranı doldurmasın: başlık, kat ve İndir görünsün. */
+  .report .video-hero .thumb {
+    max-width: 360px;
+  }
 }
 
 .research-view .heatmap.is-replay svg {

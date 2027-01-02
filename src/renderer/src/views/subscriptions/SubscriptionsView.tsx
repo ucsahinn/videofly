@@ -1,8 +1,10 @@
 import { FolderOpen, MoreHorizontal, RefreshCw, Rss, UserMinus } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import type { ErrorCode, Preset, Section, SiteId, Subscription } from '@shared/types'
 import { api } from '../../api'
 import { Select, Switch } from '../../components/controls'
+import { Dialog } from '../../components/Dialog'
 import { Menu, type MenuEntry } from '../../components/Menu'
 import { Thumb } from '../../components/Thumb'
 import { errorText, siteName, useLang, useT } from '../../i18n'
@@ -140,7 +142,7 @@ export function SubscriptionsView() {
               ))}
             </div>
           )}
-          <details className="follow-filter">
+          <details className="follow-filter disclosure">
             <summary>{t.subs.filter}</summary>
             <FilterFields form="follow-form" value={filter} onChange={(next) => { setFilter(next); setBadFilter(false) }} />
           </details>
@@ -164,6 +166,7 @@ export function SubscriptionsView() {
             </ul>
           ) : (
             <div className="page-empty">
+              <Rss size={28} aria-hidden />
               <h2>{t.subs.emptyTitle}</h2>
               <p>{t.subs.emptyBody}</p>
             </div>
@@ -244,12 +247,11 @@ function Row({ item }: { item: Subscription }) {
   const waiting = useRef(0)
   const [draft, setDraft] = useState<FilterForm | null>(null)
   const [badDraft, setBadDraft] = useState(false)
-  const filterToggle = useRef<HTMLButtonElement>(null)
+  const filterId = useId()
 
   const closeFilter = () => {
     setDraft(null)
     setBadDraft(false)
-    filterToggle.current?.focus()
   }
   const saveFilter = (event: FormEvent) => {
     event.preventDefault()
@@ -350,7 +352,7 @@ function Row({ item }: { item: Subscription }) {
           </p>
         )}
         {!!(item.filter || item.skippedCount) && <p className="row-meta"><span>{t.subs.skipped(item.skippedCount ?? 0)}</span></p>}
-        <button ref={filterToggle} type="button" className="text-button sub-filter-toggle" aria-expanded={!!draft} aria-label={`${t.subs.filter}: ${item.title}`} onClick={() => (draft ? closeFilter() : setDraft(filterForm(item.filter)))}>
+        <button type="button" className="text-button sub-filter-toggle" aria-expanded={!!draft} aria-label={`${t.subs.filter}: ${item.title}`} onClick={() => (draft ? closeFilter() : setDraft(filterForm(item.filter)))}>
           {t.subs.filter}
         </button>
         {actionError && <p className="row-meta" data-tone="error" role="alert">{t.subs.operationFailed}</p>}
@@ -369,15 +371,27 @@ function Row({ item }: { item: Subscription }) {
           <MoreHorizontal size={18} />
         </Menu>
       </div>
-      {draft && (
-        <form className="sub-filter" aria-label={`${t.subs.filter}: ${item.title}`} onSubmit={saveFilter}>
-          <FilterFields value={draft} onChange={(next) => { setDraft(next); setBadDraft(false) }} />
-          {badDraft && <p className="form-error" role="alert">{t.subs.filterInvalid}</p>}
-          <div>
-            <button type="submit" className="button is-small">{t.subs.saveFilter}</button>
-            <button type="button" className="text-button" onClick={closeFilter}>{t.confirm.cancel}</button>
-          </div>
-        </form>
+      {/* Süzgeç pencerede açılır: kart uzayıp ızgarada boşluk bırakmaz. Görünümün dışına çizilir, yoksa o da etkisizleşirdi. */}
+      {draft && createPortal(
+        <Dialog
+          size="small"
+          title={t.subs.filter}
+          subtitle={item.title}
+          onClose={closeFilter}
+          footer={
+            <>
+              <button type="button" className="button" onClick={closeFilter}>{t.confirm.cancel}</button>
+              <button type="submit" form={filterId} className="button is-primary" aria-disabled={pending || undefined}>{t.subs.saveFilter}</button>
+            </>
+          }
+        >
+          <form id={filterId} className="sub-filter" aria-label={`${t.subs.filter}: ${item.title}`} onSubmit={saveFilter}>
+            <FilterFields value={draft} onChange={(next) => { setDraft(next); setBadDraft(false) }} />
+            {badDraft && <p className="form-error" role="alert">{t.subs.filterInvalid}</p>}
+            {actionError && <p className="form-error" role="alert">{t.subs.operationFailed}</p>}
+          </form>
+        </Dialog>,
+        document.querySelector('.app') ?? document.body
       )}
     </li>
   )

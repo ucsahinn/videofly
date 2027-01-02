@@ -1,6 +1,6 @@
 import { LineChart } from './LineChart'
 import { Copy, Download, ExternalLink, Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { averagePerHour, engagement, peaks, toSrt } from '@shared/insights'
 import type { Clip, ErrorCode, ResearchComment, Result, Transcript, VideoResearch } from '@shared/types'
 import { api } from '../../api'
@@ -12,7 +12,7 @@ import { ideaFrom } from '../../lib/discover'
 import { barShares, perThousand } from '../../lib/reports'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
-import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText, recall, remember } from '../../lib/research'
+import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText, recall, remember, running, track } from '../../lib/research'
 import { hook, paceSeries, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
@@ -21,7 +21,7 @@ import { Findings } from './Audit'
 import { ClipIdeas } from './ClipIdeas'
 import { Failed } from './Failed'
 import { Heatmap } from './Heatmap'
-import { Explain, Multiple, SaveIdea } from './parts'
+import { AgeRank, Explain, Multiple, SaveIdea } from './parts'
 import { Stats, type Stat } from './Stats'
 import { TitleTrial } from './TitleTrial'
 import { ViewPanel, ViewSwitch } from './ViewSwitch'
@@ -33,26 +33,26 @@ import './works.css'
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
 
 function useLazy<T>(report: object, name: string, load: () => Promise<Result<T>>) {
-  const [state, setState] = useState<Lazy<T>>(() => recall<Lazy<T>>(report, name) ?? { status: 'idle' })
-  const pending = useRef<Promise<Result<T>> | null>(null)
-  const alive = useRef(true)
+  const pending = () => running(report, name).get('') as Promise<Result<T>> | undefined
+  const [state, setState] = useState<Lazy<T>>(() => (pending() ? { status: 'loading' } : recall<Lazy<T>>(report, name) ?? { status: 'idle' }))
+  const show = (result: Result<T>) => setState(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
   useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
+    // Ekrandan ayrılıp dönülünce süren isteğin yanıtı da gelsin.
+    void pending()?.then(show)
+  }, [report, name])
   const fetch = async (): Promise<Result<T>> => {
     if (state.status === 'done') return { ok: true, value: state.value }
-    if (pending.current) return pending.current
+    const running = pending()
+    if (running) return running
     setState({ status: 'loading' })
     recoverFocus()
-    pending.current = load().catch((): Result<T> => ({ ok: false, error: { code: 'unknown', detail: '' } }))
-    const result = await pending.current
-    pending.current = null
-    // Yalnız alınan yanıt saklanır: hata bir sonraki gelişte kendiliğinden geri gelmez.
-    if (result.ok) remember(report, name, { status: 'done', value: result.value })
-    if (alive.current) setState(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
+    const result = await track(report, name, '', async () => {
+      const result = await load().catch((): Result<T> => ({ ok: false, error: { code: 'unknown', detail: '' } }))
+      // Yalnız alınan yanıt saklanır: hata bir sonraki gelişte kendiliğinden geri gelmez.
+      if (result.ok) remember(report, name, { status: 'done', value: result.value })
+      return result
+    })
+    show(result)
     recoverFocus()
     return result
   }
@@ -78,6 +78,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
     if (trial) setView('title')
   }, [trial])
 
+  const ranked = watched?.videos.find((v) => v.url === data.url)?.ageRank
   const perHour = averagePerHour(data.views, data.publishedAt, Date.now())
   const ratio = engagement(data)
   const n = (value: number) => formatNumber(value, lang)
@@ -174,6 +175,7 @@ export function VideoReport({ data }: { data: VideoResearch }) {
               </p>
             )}
             <Multiple value={data.multiple} />
+            {ranked && <p><AgeRank value={ranked} /></p>}
             {bars && (
               <dl className="median-bars">
                 {bars.map((bar) => (
@@ -420,7 +422,7 @@ function TranscriptSection({ data, transcript }: { data: VideoResearch; transcri
               {series && (
                 <>
                   <h4>{t.research.paceTitle}</h4>
-                  <LineChart values={series.values} label={t.research.paceChart} from={formatDuration(0)} to={formatDuration(series.end)} />
+                  <div className="panel"><LineChart values={series.values} label={t.research.paceChart} from={formatDuration(0)} to={formatDuration(series.end)} at={(i) => formatDuration((i * series.end) / series.values.length)} format={(value) => formatNumber(value, lang)} /></div>
                   <p className="hint">{t.research.paceRange(Math.min(...series.values), Math.max(...series.values))}</p>
                 </>
               )}
@@ -456,7 +458,7 @@ function Chapters({ data, lines }: { data: VideoResearch; lines: Transcript['lin
   const [text, setText] = useState(() => (draft ? chapterText(draft) : ''))
   const problem = chapterProblem(text, data.duration)
   return (
-    <details className="explain">
+    <details className="explain disclosure">
       <summary>{w.title}</summary>
       {draft ? (
         <>
@@ -502,10 +504,10 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
       {state.status === 'done' && (
         <>
           <div className="comment-tools">
-            <fieldset className="filters">
+            <fieldset className="segmented comment-filter">
               <legend className="sr-only">{t.list.filter}</legend>
               {(['all', 'questions', 'likes'] as const).map((id) => (
-                <label key={id} className="check">
+                <label key={id}>
                   <input type="radio" name="comment-filter" checked={filter === id} onChange={() => setFilter(id)} />
                   <span>{t.research.commentFilters[id]}</span>
                 </label>
@@ -518,7 +520,7 @@ function CommentSection({ title, comments }: { title: string; comments: ReturnTy
             )}
           </div>
           {(repeats.length > 0 || questions > 0) && (
-            <details className="explain">
+            <details className="explain disclosure">
               <summary>{t.research.repeats.title}</summary>
               <p>{t.research.repeats.note}</p>
               <ul className="words">

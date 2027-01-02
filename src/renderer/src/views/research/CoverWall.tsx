@@ -1,5 +1,5 @@
 import { Check, Download, Eye, Search } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ResearchVideo } from '@shared/types'
 import { Thumb } from '../../components/Thumb'
 import { useLang, useT } from '../../i18n'
@@ -11,7 +11,8 @@ import { hourlyAverage, observedAt } from '../../lib/quickLook'
 import { compact, formatAge } from '../../lib/research'
 import { runResearch } from '../../store/research'
 import { useStore } from '../../store/store'
-import { markSeen, Multiple, SaveIdea, useListView } from './parts'
+import { useShuffle } from './motion'
+import { AgeRank, markSeen, Multiple, SaveIdea, useListView } from './parts'
 import { QuickLook } from './QuickLook'
 import { useGet } from './useGet'
 import './wall.css'
@@ -20,8 +21,10 @@ import './wall.css'
 export function CoverWall({ videos }: { videos: ResearchVideo[] }) {
   const tall = videos.length > 0 && videos.every((video) => isTikTok(video.url))
   const size = useListView((s) => s.size)
+  const list = useRef<HTMLUListElement>(null)
+  useShuffle(list, `${size} ${videos.map((video) => video.id).join(' ')}`, videos.length)
   return (
-    <ul className="cover-wall" data-size={size} data-tall={tall || undefined}>
+    <ul ref={list} className="cover-wall" data-size={size} data-tall={tall || undefined}>
       {videos.map((video) => (
         <Cover key={video.id} video={video} />
       ))}
@@ -57,7 +60,7 @@ function Cover({ video }: { video: ResearchVideo }) {
   )
 
   return (
-    <li>
+    <li data-key={video.id}>
       {/* Başlık aynı yere gider; kapak klavyede ikinci bir durak olmasın. */}
       {tiktok ? cover : <div className="cover-open" onClick={inspect}>{cover}</div>}
       <button type="button" className="cover-quick" aria-label={h.quick.open} title={h.quick.open} aria-haspopup="dialog" aria-describedby={heading} onClick={() => setLooking(true)}>
@@ -74,6 +77,7 @@ function Cover({ video }: { video: ResearchVideo }) {
         {video.publishedAt !== undefined && <span>{formatAge(video.publishedAt, lang)}</span>}
         {hourly !== undefined && <span>{h.hourly(compact(hourly, lang))}</span>}
         {video.speeding && <span className="speeding">{t.research.speeding}</span>}
+        <AgeRank value={video.ageRank} />
       </p>
       <div className="cover-actions">
         <button type="button" className="button is-small" aria-label={small ? getName : undefined} title={small ? getName : undefined} aria-describedby={heading} aria-disabled={state !== 'idle' || undefined} onClick={() => void get()}>

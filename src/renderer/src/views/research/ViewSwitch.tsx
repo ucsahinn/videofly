@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 /** Görünümler arası geçiş. Düğmeler sırayla odaklanır; dar pencerede alt satıra iner, yana kaymaz. */
 export function ViewSwitch<K extends string>({ label, views, value, onChange }: {
@@ -20,5 +20,8 @@ export function ViewSwitch<K extends string>({ label, views, value, onChange }: 
 
 /** Gizli görünüm sökülmez: yazılmış taslak ve gelen sonuç kaybolmasın. */
 export function ViewPanel({ shown, children }: { shown: boolean; children: ReactNode }) {
-  return <div className="view-panel" hidden={!shown}>{children}</div>
+  // Yalnız sonradan açılan panel belirir.
+  const [was, setWas] = useState(false)
+  if (!shown && !was) setWas(true)
+  return <div className={was ? 'view-panel is-switched' : 'view-panel'} hidden={!shown}>{children}</div>
 }

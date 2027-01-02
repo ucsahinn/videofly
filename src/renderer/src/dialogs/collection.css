@@ -3,6 +3,13 @@
   height: min(880px, calc(100vh - 94px));
 }
 
+/* Liste boşken de alt çubuk altta kalır. */
+.dialog:has(.picker) .dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
 .picker-head {
   display: flex;
   flex: none;
