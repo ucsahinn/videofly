@@ -23,10 +23,11 @@ export interface AlbumTags { title: string; track: number; total: number; artist
  * Yalnız gerçek kapsayıcılar açılır. Medya kılığındaki DASH/concat listesi başka dosyalara (file:, UNC)
  * başvurabilir; UNC yolu Windows kimliğini karşıya gönderir.
  */
-export const FORMATS = 'mov,matroska,mpegts,mpeg,mp3,aac,ac3,eac3,ogg,flac,wav,aiff,flv,avi,asf,gif,srt,webvtt,ass,ffmetadata,image2,png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,mjpeg'
+export const FORMATS = 'mov,matroska,mpegts,mpeg,mp3,aac,ac3,eac3,ogg,flac,wav,aiff,flv,avi,asf,gif,srt,webvtt,ass,ffmetadata,lrc,image2,png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,mjpeg'
 export const FORMAT_GUARD = ['-format_whitelist', FORMATS]
 
-const PROTOCOLS = 'http,https,httpproxy,tcp,tls,crypto,data,udp,rtp,rtmp,rtmpe,rtmps,rtmpt,rtmpte'
+// pipe,fd: yt-dlp akışı FFmpeg'e standart girdiden verebilir; dosya yolu açtırmaz.
+const PROTOCOLS = 'pipe,fd,http,https,httpproxy,tcp,tls,crypto,data,udp,rtp,rtmp,rtmpe,rtmps,rtmpt,rtmpte'
 
 const POSTPROCESSORS = [
   'ExtractAudio', 'Metadata', 'Merger', 'VideoRemuxer', 'FixupM3u8', 'FixupM4a', 'FixupStretched', 'FixupTimestamp', 'FixupDuration', 'FixupDuplicateMoov',

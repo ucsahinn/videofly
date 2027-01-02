@@ -91,10 +91,13 @@ describe('motor güncelleme', () => {
 
   it('eski tek dosya paketteki motordan yeniyse onun sürümü klasör olarak indirilir', async () => {
     const dir = tempDir()
-    versions.set('eski', '2026.12.12').set('tek', '2026.12.20')
-    const engine = await updater(dir, tempDir())
+    versions.set('eski', '2026.12.12').set('tek', '2026.12.20').set('yeni', '2026.12.20')
     writeFileSync(join(dir, 'yt-dlp.exe'), 'tek')
+    const engine = await updater(dir, tempDir())
+    // Güncelleme kapalıyken ya da ağ yokken de yeni olan çalışır.
+    expect(engine.get().ytdlp).toBe('2026.12.20')
     await engine.updateIfDue()
+    expect(engine.get().ytdlp).toBe('2026.12.20')
     expect(asked[1]).toContain('/download/2026.12.20/')
     expect(existsSync(join(dir, 'yt-dlp.exe'))).toBe(false)
     expect(readFileSync(join(dir, 'yt-dlp/yt-dlp.exe'), 'utf8')).toBe('yeni')

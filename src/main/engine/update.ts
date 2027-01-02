@@ -63,6 +63,7 @@ export class EngineUpdater {
     this.recover()
     if (!this.swept) this.sweep()
     this.swept = true
+    await this.chooseOld()
     try {
       const paths = this.engines.paths()
       const [ytdlp, ffmpeg, deno] = await Promise.all([
@@ -79,6 +80,16 @@ export class EngineUpdater {
       this.set({ ready: false, error: toFailure(e).detail })
     }
     return this.status
+  }
+
+  /** Otomatik güncelleme kapalıyken ya da ağ yokken uygulama güncellemesi motoru eskitmesin. */
+  private async chooseOld(): Promise<void> {
+    this.engines.preferOld = false
+    const old = this.engines.oldYtdlp()
+    const bundled = this.engines.ytdlp()
+    if (!old || !bundled || bundled === old) return
+    const [had, has] = await Promise.all([old, bundled].map((file) => this.version(file, ['--version']).catch(() => undefined)))
+    this.engines.preferOld = !!had && (!has || isNewer(had, has))
   }
 
   /** Değişim iki adlandırma arasında kesildiyse (elektrik, çökme) önceki motor yerine konur. */
@@ -125,7 +136,7 @@ export class EngineUpdater {
     // Elle alınmış daha yeni sürüm geri düşürülmez; eski tek dosya halindeyse klasör hali indirilir.
     const old = this.engines.oldYtdlp()
     const had = old && await this.version(old, ['--version']).catch(() => undefined)
-    if (had && /^\d{4}\.\d\d\.\d\d$/.test(had) && this.status.ytdlp && isNewer(had, this.status.ytdlp) && !(tag && isNewer(tag, had))) return `${RELEASES}/download/${had}`
+    if (had && this.engines.ytdlp() === old && /^\d{4}\.\d\d\.\d\d$/.test(had) && !(tag && isNewer(tag, had))) return `${RELEASES}/download/${had}`
     if (!tag || (works && this.status.ytdlp && !isNewer(tag, this.status.ytdlp))) return undefined
     return `${RELEASES}/download/${tag}`
   }

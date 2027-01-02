@@ -10,6 +10,7 @@
 - Döküm, yorumlar, arama sırası ve arama ilgisi başka rapora gidip dönünce kaybolmaz. CSV'deki yayın günü ekrandakiyle aynıdır.
 - Listeye yeni giren eski videolar takipte yeni sanılıp indirilmez.
 - Motor güncellemesi dosya kilitliyse "güncel" demez; yarım kalırsa önceki motora döner. Kullanıcı adında Türkçe harf olan bilgisayarda da çalışır.
+- Otomatik güncelleme kapalıyken uygulamayı yenilemek, daha yeni indirilmiş motoru eskisiyle değiştirmez.
 - Kayıt dosyası yazılamazsa yeniden denenir. Yedek, rapor ve görsel kaydederken hata olursa eski dosya bozulmaz.
 - Çökmeden kalan yarım düzenleme dosyaları açılışta temizlenir.
 - Kapak yaparken son seçilen görsel kalır; kalan süre "1 sa 60 dk" yazmaz; ayar yazarken Ctrl+F'e basınca değer silinmez; takip süzgeci kaydedilemezse yazdıklarınız durur.

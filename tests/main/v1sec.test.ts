@@ -176,6 +176,10 @@ describe('medya kılığındaki liste dosyaları', () => {
 
   it('yt-dlp son işlemleri de aynı biçim sınırını alır', () => {
     const args = guardArgs()
+    // Standart girdi açık, yerel dosya kapalı.
+    const protocols = args.find((x) => x.startsWith('ffmpeg_i:-protocol_whitelist '))!.split(' ')[1]!.split(',')
+    expect(protocols).toEqual(expect.arrayContaining(['pipe', 'fd', 'https']))
+    expect(protocols).not.toContain('file')
     expect(args).toContain(`ExtractAudio+ffmpeg_i:-format_whitelist ${FORMATS}`)
     expect(args).toContain(`ModifyChapters+ffmpeg_i:-format_whitelist concat,${FORMATS}`)
     expect(FORMATS).not.toMatch(/dash|hls|concat/)

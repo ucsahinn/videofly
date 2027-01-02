@@ -465,6 +465,16 @@ export class Queue {
       this.items.some((i) => i.status === 'queued' || i.status === 'analyzing' || i.status === 'downloading' || i.status === 'processing')
   }
 
+  /** Bu satırlar arasında bilgisayarı uyanık tutan var mı; bitmiş ya da duraklatılmış satırı kaldırmak işleri etkilemez. */
+  holds(ids: string[]): boolean {
+    const retried = new Set(this.netFailed().map((i) => i.id))
+    return ids.some((id) => {
+      const status = this.find(id)?.status
+      return this.jobs.has(id) || this.analyses.has(id) || this.following.has(id) || retried.has(id) ||
+        status === 'queued' || status === 'analyzing' || status === 'downloading' || status === 'processing'
+    })
+  }
+
   /** Oynatma listesi girdileri (kanal sekmesi) video satırı değil, çözülünce videolarına açılan satır olur. */
   addEntries(entries: CollectionEntry[], options: EntryOptions): AddResult {
     const result: AddResult = { added: [], duplicates: [], invalid: 0 }

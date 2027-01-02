@@ -69,6 +69,8 @@ describe('sırayı değiştirme', () => {
   it('duraklatılmış ve bitmiş satırlar iş sayılmaz', () => {
     const { queue } = seeded([row('a', { status: 'done' }), row('b', { status: 'paused' }), row('c', { status: 'error' })])
     expect(queue.busy()).toBe(false)
+    // Kaldırılmaları "bitince kapat" seçimini bozmaz.
+    expect(queue.holds(['a', 'b', 'c', 'yok'])).toBe(false)
   })
 
   it('indirme sonrası düzenleme iş sayılır; bitince haber verilir', async () => {
@@ -78,6 +80,7 @@ describe('sırayı değiştirme', () => {
     made.store.state.downloads.push(row('a', { status: 'done', then: { output: 'mp4' }, filePath: process.execPath }))
     const running = made.queue.resumeThen()
     expect(made.queue.busy()).toBe(true)
+    expect(made.queue.holds(['a'])).toBe(true)
     onActivity.mockClear()
     finish()
     await running

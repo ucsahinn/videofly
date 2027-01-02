@@ -15,7 +15,7 @@ const WHISPER_FILES = ['whisper.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-cpu-x64
 
 /**
  * yt-dlp klasör olarak durur: tek dosyalık sürüm her çağrıda 40 MB'ı geçici klasöre açar, tek bir arama saniyelerce uzar.
- * 1.4.0 ve öncesinin kullanıcı klasörüne indirdiği tek dosya yalnız başka motor yoksa kullanılır.
+ * 1.4.0 ve öncesinin kullanıcı klasörüne indirdiği tek dosya yalnız paketteki motordan yeniyse ya da başka motor yoksa kullanılır.
  */
 export const YTDLP = join('yt-dlp', 'yt-dlp.exe')
 const OLD_YTDLP = 'yt-dlp.exe'
@@ -23,6 +23,9 @@ const OLD_YTDLP = 'yt-dlp.exe'
 export const YTDLP_SOURCE = 'kaynak.sha256'
 
 export class Engines {
+  /** Kullanıcının tek dosyası paketteki klasörden yeniyse, klasör hali inene dek o çalışır (refresh belirler). */
+  preferOld = false
+
   constructor(readonly dirs: EngineDirs) {}
 
   private find(name: string): string | undefined {
@@ -31,7 +34,9 @@ export class Engines {
 
   /** Güncelleyici için: diğer motorlar eksik olsa da, bulunamayabilir. */
   ytdlp(): string | undefined {
-    return this.find(YTDLP) ?? this.find(OLD_YTDLP)
+    const own = join(this.dirs.user, YTDLP)
+    if (existsSync(own)) return own
+    return (this.preferOld ? this.oldYtdlp() : undefined) ?? this.find(YTDLP) ?? this.find(OLD_YTDLP)
   }
 
   /** Kurulu klasörün arşiv özeti; tek dosyalık eski sürümde yoktur. */

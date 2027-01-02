@@ -157,7 +157,12 @@ export function registerIpc(deps: IpcDeps): void {
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))
   // Süren son işi kaldırmak işi bitirmek değildir: bilgisayar kapanmaya başlamasın.
-  handle('remove', (list, deleteFiles) => deps.afterQueue.paused(() => queue.remove(ids(list), deleteFiles === true)))
+  // Bitmiş satırı kaldırırken son iş biterse seçim durur.
+  handle('remove', (list, deleteFiles) => {
+    const targets = ids(list)
+    const remove = () => queue.remove(targets, deleteFiles === true)
+    return queue.holds(targets) ? deps.afterQueue.paused(remove) : remove()
+  })
 
   handle('openFile', (id) => files.open(text(id)))
   handle('showInFolder', (id) => files.show(text(id)))
