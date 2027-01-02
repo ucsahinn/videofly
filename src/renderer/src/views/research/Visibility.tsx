@@ -6,7 +6,7 @@ import { recentViews } from '../../lib/analysis'
 import { videoIdOf } from '../../lib/discover'
 import { recoverFocus } from '../../lib/focus'
 import { formatAgo } from '../../lib/format'
-import { compact, createSequencer } from '../../lib/research'
+import { compact, createSequencer, recall, remember } from '../../lib/research'
 import { loadTracks, useTracks } from '../../store/tracks'
 import { TrackCard } from './Tracks'
 import { Failed } from './Failed'
@@ -21,9 +21,9 @@ type Ads = { status: 'idle' | 'loading' } | { status: 'done'; value: boolean | n
 export function Visibility({ data }: { data: VideoResearch }) {
   const t = useT()
   const w = t.research.rank
-  const [terms, setTerms] = useState(() => Array.from({ length: TERMS }, (_, i) => data.tags[i] ?? ''))
-  const [rank, setRank] = useState<Rank>({ status: 'idle' })
-  const [ads, setAds] = useState<Ads>({ status: 'idle' })
+  const [terms, setTerms] = useState(() => recall<string[]>(data, 'terms') ?? Array.from({ length: TERMS }, (_, i) => data.tags[i] ?? ''))
+  const [rank, setRank] = useState<Rank>(() => recall<Rank>(data, 'rank') ?? { status: 'idle' })
+  const [ads, setAds] = useState<Ads>(() => recall<Ads>(data, 'ads') ?? { status: 'idle' })
   const [next] = useState(createSequencer)
   const videoId = videoIdOf(data.url)
   const track = useTracks((s) => s.list.find((item) => item.id === videoId))
@@ -40,8 +40,17 @@ export function Visibility({ data }: { data: VideoResearch }) {
     setRank({ status: 'loading' })
     const result = await api().searchRank(data.url, asked, data.title).catch(() => failure)
     if (!current()) return
-    if (result.ok) void loadTracks()
-    setRank(result.ok ? { status: 'done', asked, found: result.value } : { status: 'error', code: result.error.code })
+    if (!result.ok) return setRank({ status: 'error', code: result.error.code })
+    void loadTracks()
+    const done: Rank = { status: 'done', asked, found: result.value }
+    remember(data, 'rank', done)
+    setRank(done)
+  }
+
+  const type = (at: number, value: string) => {
+    const typed = terms.map((old, j) => (j === at ? value : old))
+    remember(data, 'terms', typed)
+    setTerms(typed)
   }
 
   // Boş liste süren aramayı keser.
@@ -54,6 +63,7 @@ export function Visibility({ data }: { data: VideoResearch }) {
   const check = async () => {
     setAds({ status: 'loading' })
     const result = await api().showsAds(data.url).catch(() => failure)
+    if (result.ok) remember(data, 'ads', { status: 'done', value: result.value })
     setAds(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
   }
 
@@ -64,7 +74,7 @@ export function Visibility({ data }: { data: VideoResearch }) {
       <form onSubmit={(e) => void search(e)}>
         <div className="rank-terms">
           {terms.map((term, i) => (
-            <input key={i} className="input" type="text" maxLength={200} value={term} aria-label={w.term(i + 1)} placeholder={w.term(i + 1)} autoComplete="off" onChange={(e) => setTerms(terms.map((old, j) => (j === i ? e.target.value : old)))} />
+            <input key={i} className="input" type="text" maxLength={200} value={term} aria-label={w.term(i + 1)} placeholder={w.term(i + 1)} autoComplete="off" onChange={(e) => type(i, e.target.value)} />
           ))}
         </div>
         <button type="submit" className="button is-small" disabled={!terms.some((s) => s.trim())} aria-disabled={rank.status === 'loading' || undefined}>{w.go}</button>

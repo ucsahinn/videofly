@@ -111,7 +111,7 @@ export interface Sidecar { path: string; lang?: string }
 /** Dosyanın yanındaki aynı adlı altyazılar; arayüz dilindeki başta, sonra dilsiz olan. */
 export function findSidecars(file: string, language: 'tr' | 'en', list: (dir: string) => string[] = readdirSync): Sidecar[] {
   const dir = dirname(file)
-  const stem = basename(file, extname(file)).toLowerCase()
+  const stem = basename(file, extname(file))
   let names: string[]
   try {
     names = list(dir)
@@ -124,8 +124,9 @@ export function findSidecars(file: string, language: 'tr' | 'en', list: (dir: st
     const base = name.slice(0, -ext.length || undefined)
     if (!SIDECARS.includes(ext)) continue
     let lang: string | undefined
-    if (base.toLowerCase() !== stem) {
-      if (!base.toLowerCase().startsWith(`${stem}.`)) continue
+    if (base.toLowerCase() !== stem.toLowerCase()) {
+      // Küçültme uzunluğu değiştirebilir (İ): ön ek özgün addan aynı uzunlukta alınır.
+      if (base.slice(0, stem.length).toLowerCase() !== stem.toLowerCase() || base[stem.length] !== '.') continue
       lang = base.slice(stem.length + 1)
       if (!LANG_TAG.test(lang)) continue
     }
@@ -341,12 +342,14 @@ export interface Plan {
   segment?: number
 }
 
+/** loudnorm 192 kHz verir: geri indirilir. */
+export const LOUDNORM = 'loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'
+
 /** Ses akışının sonundaki işlemler. Gürültü azaltma ılımlı: uğultu 80 Hz altından atılır, konuşma bandına az dokunulur. */
 function soundSteps(plan: Pick<Plan, 'denoise' | 'loudness'>): string[] {
   return [
     ...(plan.denoise ? ['highpass=f=80', 'afftdn=nr=12:nf=-40:tn=1'] : []),
-    // loudnorm 192 kHz verir: geri indirilir.
-    ...(plan.loudness ? ['loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000'] : [])
+    ...(plan.loudness ? [LOUDNORM] : [])
   ]
 }
 
@@ -390,6 +393,8 @@ export function filterGraph(plan: Plan): { graph: string; maps: string[] } {
 
   if (format !== 'gif' && source.hasAudio) {
     const steps = [SYNC]
+    // Aralıkta hiç ses yoksa (ses erken biter ya da geç başlar) FFmpeg boş akışta bütün işi düşürür.
+    if (plan.clip && segment === undefined) steps.push(`apad=whole_len=${Math.round((plan.clip.end - plan.clip.start) * 48_000)}`)
     if (keep) steps.push(`asetnsamples=n=${CHUNK}:p=0,aselect='${selectExpr(keep, CHUNK / 96_000)}',asetpts=N/SR/TB`)
     if (segment !== undefined) {
       const samples = Math.round(segment * 48_000)

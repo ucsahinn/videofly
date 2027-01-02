@@ -12,7 +12,7 @@ import { ideaFrom } from '../../lib/discover'
 import { barShares, perThousand } from '../../lib/reports'
 import { recoverFocus } from '../../lib/focus'
 import { formatDuration, formatNumber } from '../../lib/format'
-import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText } from '../../lib/research'
+import { clipAt, compact, csvText, filterComments, multipleNumber, opening, percent, promptText, commentAuthors, jsonText, randomIndex, sameChannel, searchLines, type CommentFilter, fileName, transcriptText, recall, remember } from '../../lib/research'
 import { hook, paceSeries, promo, similarQuery, wordsPerMinute } from '../../lib/insights'
 import { add, toast } from '../../store/actions'
 import { copyText, runResearch, saveFile, unwatchChannel, watchChannel } from '../../store/research'
@@ -32,8 +32,8 @@ import './works.css'
 /** İstek üzerine gelen ek bilgi: döküm ve yorumlar. */
 type Lazy<T> = { status: 'idle' | 'loading' } | { status: 'done'; value: T } | { status: 'error'; code: ErrorCode }
 
-function useLazy<T>(load: () => Promise<Result<T>>) {
-  const [state, setState] = useState<Lazy<T>>({ status: 'idle' })
+function useLazy<T>(report: object, name: string, load: () => Promise<Result<T>>) {
+  const [state, setState] = useState<Lazy<T>>(() => recall<Lazy<T>>(report, name) ?? { status: 'idle' })
   const pending = useRef<Promise<Result<T>> | null>(null)
   const alive = useRef(true)
   useEffect(() => {
@@ -50,6 +50,8 @@ function useLazy<T>(load: () => Promise<Result<T>>) {
     pending.current = load().catch((): Result<T> => ({ ok: false, error: { code: 'unknown', detail: '' } }))
     const result = await pending.current
     pending.current = null
+    // Yalnız alınan yanıt saklanır: hata bir sonraki gelişte kendiliğinden geri gelmez.
+    if (result.ok) remember(report, name, { status: 'done', value: result.value })
     if (alive.current) setState(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
     recoverFocus()
     return result
@@ -66,8 +68,8 @@ export function VideoReport({ data }: { data: VideoResearch }) {
   const t = useT()
   const lang = useLang()
   const watched = useStore((s) => s.watched.find((w) => !!data.channelUrl && sameChannel(w.url, data.channelUrl)))
-  const transcript = useLazy<Transcript | null>(() => api().researchTranscript(data.url))
-  const comments = useLazy<ResearchComment[]>(() => api().researchComments(data.url))
+  const transcript = useLazy<Transcript | null>(data, 'transcript', () => api().researchTranscript(data.url))
+  const comments = useLazy<ResearchComment[]>(data, 'comments', () => api().researchComments(data.url))
   const [copying, setCopying] = useState(false)
   const [view, setView] = useState<View>('moments')
   // "Listede dene" başka yerden gelir: deneme görünümü açılmalı.

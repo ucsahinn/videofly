@@ -1,4 +1,3 @@
-import { writeFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainEvent, type IpcMainInvokeEvent, type OpenDialogOptions } from 'electron'
 import type { AddRequest, AfterQueue, AppEvent, Diagnostic, Settings, SiteId, Snapshot, VideoflyApi } from '@shared/types'
@@ -17,6 +16,7 @@ import type { EngineUpdater } from './engine/update'
 import { safeName } from './lib/filenames'
 import { toSections } from './lib/lists'
 import { parseHttpUrl, SITE_IDS } from './lib/urls'
+import { replaceFile } from './lib/replace-file'
 import type { Queue } from './queue'
 import type { Edits } from './edits'
 import type { Ideas } from './ideas'
@@ -156,7 +156,8 @@ export function registerIpc(deps: IpcDeps): void {
   handle('pause', (list) => deps.afterQueue.paused(() => queue.pause(ids(list))))
   handle('resume', (list) => queue.resume(ids(list)))
   handle('retry', (list) => queue.retry(ids(list)))
-  handle('remove', (list, deleteFiles) => queue.remove(ids(list), deleteFiles === true))
+  // Süren son işi kaldırmak işi bitirmek değildir: bilgisayar kapanmaya başlamasın.
+  handle('remove', (list, deleteFiles) => deps.afterQueue.paused(() => queue.remove(ids(list), deleteFiles === true)))
 
   handle('openFile', (id) => files.open(text(id)))
   handle('showInFolder', (id) => files.show(text(id)))
@@ -206,7 +207,7 @@ export function registerIpc(deps: IpcDeps): void {
     const target = await dialog.showSaveDialog(deps.window()!, { defaultPath: image.name, filters: [{ name: 'Image', extensions: [image.ext] }] })
     if (target.canceled || !target.filePath) return { ok: true, value: null }
     try {
-      await writeFile(target.filePath, image.data)
+      await replaceFile(target.filePath, image.data)
       return { ok: true, value: target.filePath }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -225,7 +226,7 @@ export function registerIpc(deps: IpcDeps): void {
     })
     if (target.canceled || !target.filePath) return { ok: true, value: null }
     try {
-      await writeFile(target.filePath, content, 'utf8')
+      await replaceFile(target.filePath, content)
       return { ok: true, value: target.filePath }
     } catch (e) {
       return { ok: false, error: toFailure(e) }
@@ -316,7 +317,7 @@ export function registerIpc(deps: IpcDeps): void {
     const target = await dialog.showSaveDialog(deps.window()!, { defaultPath: report.name, filters: [{ name: 'Text', extensions: ['txt'] }] })
     if (target.canceled || !target.filePath) return { ok: true, value: null }
     try {
-      await writeFile(target.filePath, report.text, 'utf8')
+      await replaceFile(target.filePath, report.text)
       return { ok: true, value: target.filePath }
     } catch (e) {
       return { ok: false, error: toFailure(e) }

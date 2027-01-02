@@ -64,7 +64,7 @@ export function toCsv(videos: ResearchVideo[], headers: string[], lang: Lang): s
     v.url,
     v.views === undefined ? '' : String(v.views),
     v.multiple === undefined ? '' : lang === 'tr' ? v.multiple.toFixed(2).replace('.', ',') : v.multiple.toFixed(2),
-    v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10),
+    v.publishedAt === undefined ? '' : isoDay(v.publishedAt),
     v.duration === undefined ? '' : String(Math.round(v.duration)),
     // Liste cevabında izlenme yuvarlak, tarih kabadır: gün gibi görünen değer kesin sanılmasın.
     lang === 'tr' ? (v.exact ? 'kesin' : 'yaklaşık') : v.exact ? 'exact' : 'approximate'
@@ -76,7 +76,7 @@ export function postCsv(videos: ResearchVideo[], headers: string[], lang: Lang):
   const count = (value: number | undefined) => (value === undefined ? '' : String(value))
   return csvText(headers, videos.map((v) => [
     v.title, v.url, count(v.views), count(v.likes), count(v.comments), count(v.shares), count(v.saves),
-    v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10),
+    v.publishedAt === undefined ? '' : isoDay(v.publishedAt),
     v.duration === undefined ? '' : String(Math.round(v.duration)), v.sound ?? ''
   ]), lang)
 }
@@ -270,4 +270,19 @@ export const jsonText = (rows: unknown): string => `${JSON.stringify(rows, null,
 export function nameExample(pattern: Settings['fileName'], sample: { title: string; channel: string; date: string }): string {
   const name = pattern === 'channel' || pattern === 'date-channel' ? `${sample.channel} - ${sample.title}` : sample.title
   return `${pattern.startsWith('date') ? `${sample.date} ` : ''}${name}.mp4`
+}
+
+/** Açık raporda istenip alınanlar. Rapor nesnesi "Geri" geçmişinde durdukça kalır; yeni araştırma yeni nesnedir, baştan istenir. */
+const answers = new WeakMap<object, Map<string, unknown>>()
+export const recall = <T>(report: object, key: string): T | undefined => answers.get(report)?.get(key) as T | undefined
+export function remember(report: object, key: string, value: unknown): void {
+  const held = answers.get(report) ?? new Map<string, unknown>()
+  answers.set(report, held.set(key, value))
+}
+
+/** Yerel saatle YYYY-AA-GG: CSV'deki gün ekranda görünen günle aynı olsun. */
+export function isoDay(at: number): string {
+  const d = new Date(at)
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
 }

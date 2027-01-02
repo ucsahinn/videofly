@@ -151,6 +151,8 @@ export function migrateSub(sub: StoredSubscription): StoredSubscription {
 /** Kimlik klasör ve dosya adı olur: ".." gibi bir değer çalışma klasörünün dışını sildirebilirdi. */
 const SAFE_ID = /^[\w-]+$/
 
+const RETRY_MS = 30_000
+
 export class Store {
   readonly state: State
   private timer: NodeJS.Timeout | undefined
@@ -163,7 +165,14 @@ export class Store {
     const data = main ?? readState(`${file}.bak`)
     this.healthy = !!main
     // Bozuk dosyayı incelenebilsin diye sakla.
-    if (!main && existsSync(file)) copyFileSync(file, `${file}.corrupt`)
+    if (!main && existsSync(file)) {
+      try {
+        copyFileSync(file, `${file}.corrupt`)
+      } catch (e) {
+        // Dolu disk: kopya alınamadı diye uygulama açılmaz kalmasın.
+        console.error('bozuk durum saklanamadı', e instanceof Error ? e.message : e)
+      }
+    }
     const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => isObject(x) && typeof x.id === 'string' && SAFE_ID.test(x.id) && typeof x.url === 'string') as T[]) : [])
     this.state = {
       version: SCHEMA_VERSION,
@@ -203,7 +212,16 @@ export class Store {
   }
 
   dropList(id: string): void {
-    if (this.lists.delete(id)) rmSync(this.listFile(id), { force: true })
+    if (this.lists.delete(id)) this.deleteFile(this.listFile(id))
+  }
+
+  /** Virüs tarayıcısının kilitlediği dosya satır kaldırmayı ya da açılışı yarıda kesmesin; sonraki açılışta yeniden denenir. */
+  private deleteFile(path: string): void {
+    try {
+      rmSync(path, { force: true })
+    } catch (e) {
+      console.error('dosya silinemedi', e instanceof Error ? e.message : e)
+    }
   }
 
   /** Listeleri yükler, eski durum dosyasındakileri taşır, sahipsiz dosyaları siler. */
@@ -230,27 +248,45 @@ export class Store {
     const dir = join(dirname(this.file), 'lists')
     if (!existsSync(dir)) return
     for (const name of readdirSync(dir)) {
-      if (!this.lists.has(name.replace(/\.json$/, ''))) rmSync(join(dir, name), { force: true })
+      if (!this.lists.has(name.replace(/\.json$/, ''))) this.deleteFile(join(dir, name))
     }
   }
 
+  private retrying = false
+
   save(): void {
-    this.timer ??= setTimeout(() => this.flush(), this.delayMs)
+    // Bekleyen yeniden deneme yeni değişikliği geciktirmesin.
+    if (this.retrying) clearTimeout(this.timer)
+    else if (this.timer) return
+    this.retrying = false
+    this.timer = setTimeout(() => this.flush(), this.delayMs)
   }
 
   flush(): void {
     clearTimeout(this.timer)
     this.timer = undefined
+    this.retrying = false
     try {
       mkdirSync(dirname(this.file), { recursive: true })
       const temp = `${this.file}.tmp`
       writeFileSync(temp, JSON.stringify(this.state), { encoding: 'utf8', flush: true })
       // Yedek yalnız sağlam dosyadan alınır; bozuk dosya iyi yedeği ezmesin.
-      if (this.healthy && existsSync(this.file)) copyFileSync(this.file, `${this.file}.bak`)
+      if (this.healthy && existsSync(this.file)) {
+        try {
+          copyFileSync(this.file, `${this.file}.bak`)
+        } catch (e) {
+          // Yedek alınamasa da yeni durum yazılır.
+          console.error('durum yedeklenemedi', e instanceof Error ? e.message : e)
+        }
+      }
       renameSync(temp, this.file)
       this.healthy = true
     } catch (e) {
       console.error('durum yazılamadı', e instanceof Error ? e.message : e)
+      // Disk dolu ya da dosya kilitliydi: yeni değişiklik beklenmeden yeniden denenir.
+      this.retrying = true
+      this.timer = setTimeout(() => this.flush(), RETRY_MS)
+      this.timer.unref?.()
     }
   }
 }

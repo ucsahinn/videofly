@@ -1,5 +1,17 @@
 # Sürüm notları
 
+## 1.4.1
+
+- **Araştırma ve arama hızlandı**: YouTube araması motoru beklemeden açılır, niş araması birkaç isteği yan yana yürütür, son 5 dakikada bakılan kanal ve arama yeniden indirilmez. Motor artık her işte kendini baştan açmaz; bağlantı ekleme ve indirme de daha çabuk başlar.
+- Açık bir rapor varken arama kutusuna yazmak takılmaz.
+- **Güvenlik**: kötü niyetli bir yayın listesi, kesitli indirmede bilgisayardaki bir dosyayı okutamaz. Aşırı büyük yanıt ve parantez yığını uygulamayı dondurmaz.
+- Döküm, yorumlar, arama sırası ve arama ilgisi başka rapora gidip dönünce kaybolmaz. CSV'deki yayın günü ekrandakiyle aynıdır.
+- Listeye yeni giren eski videolar takipte yeni sanılıp indirilmez.
+- Motor güncellemesi dosya kilitliyse "güncel" demez; yarım kalırsa önceki motora döner. Kullanıcı adında Türkçe harf olan bilgisayarda da çalışır.
+- Kayıt dosyası yazılamazsa yeniden denenir. Yedek, rapor ve görsel kaydederken hata olursa eski dosya bozulmaz.
+- Çökmeden kalan yarım düzenleme dosyaları açılışta temizlenir.
+- Kapak yaparken son seçilen görsel kalır; kalan süre "1 sa 60 dk" yazmaz; ayar yazarken Ctrl+F'e basınca değer silinmez; takip süzgeci kaydedilemezse yazdıklarınız durur.
+
 ## 1.4.0
 
 - **Yeni arayüz**: bütün ekranlar yenilendi. Araçlar sol menüde, içerik pencereyi dolduruyor; açık ve koyu tema birlikte ele alındı.

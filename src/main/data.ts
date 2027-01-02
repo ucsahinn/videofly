@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import type { ImportResult, AppEvent, Group, Idea, SavedChannel } from '@shared/types'
 import { toSteps } from './edits'
+import { replaceFile } from './lib/replace-file'
 import { EngineError } from './engine/errors'
 import type { Ideas } from './ideas'
 import { toSections } from './lib/lists'
@@ -35,7 +36,7 @@ export async function exportData(store: Store, kind: 'links' | 'backup', file: s
         // Albüm, numara ve çözülecek liste bilgisi geri yüklemede kaybolmasın.
         downloads: downloads.map((d) => ({ ...toPublic(d), naming: d.naming, expand: d.expand, then: d.status === 'done' ? undefined : d.then }))
       })
-  await writeFile(file, content, 'utf8')
+  await replaceFile(file, content)
 }
 
 export interface ImportDeps {
@@ -135,8 +136,10 @@ export async function importData({ store, queue, emit, updateSettings, ideas, sa
       if (raw.enabled !== false) pausedSubscriptions.push(sub.id)
       emit({ type: 'subscription', item: toPublicSub(sub) })
     }
+    // Kimliksiz kayıt eşlenmez: yoksa takipsiz bütün indirmeler ona bağlanırdı.
+    if (typeof raw.id !== 'string') continue
     subscriptionIds.set(raw.id, sub.id)
-    if (typeof raw.id === 'string') groupIds.set(`sub-${raw.id}`, `sub-${sub.id}`)
+    groupIds.set(`sub-${raw.id}`, `sub-${sub.id}`)
   }
 
   // Var olanlar önde kalır: sınır aşılırsa yedekten gelen fazlalık düşer.

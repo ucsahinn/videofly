@@ -39,7 +39,7 @@ export const en: Dict = {
     unknown: { what: 'The link could not be read.', next: 'Retry; if it keeps failing, update the engine.' },
     listFailed: 'Could not load the list', copyDetail: 'Copy details'
   },
-  nav: { downloads: 'Downloads', subscriptions: 'Following', research: 'Research', settings: 'Settings', main: 'Main navigation', active: (n: number) => `${n} downloads in progress` },
+  nav: { downloads: 'Downloads', subscriptions: 'Following', research: 'Research', settings: 'Settings', main: 'Main navigation', active: (n: number) => `${n} download${n === 1 ? '' : 's'} in progress` },
   window: { minimize: 'Minimize', maximize: 'Maximize', restore: 'Restore', close: 'Close' },
   link: {
     addFailed: 'Could not add the link. Try again.',
@@ -85,7 +85,7 @@ export const en: Dict = {
     sorts: { listed: 'List order', newest: 'Newest', oldest: 'Oldest', views: 'Most viewed', shortest: 'Shortest', longest: 'Longest' },
     sortBy: 'Sort', quick: 'Quick select', last: (n) => `Latest ${num(n)}`, fresh: 'Not downloaded', everything: 'Select all', saved: 'Saved',
     numbered: 'Number files', album: 'Save as album',
-    views: (n) => `${n} views`, listCount: (n) => `${num(n)} ${n === 1 ? 'video' : 'videos'}`,
+    views: (n) => `${n} ${n === '1' ? 'view' : 'views'}`, listCount: (n) => `${num(n)} ${n === 1 ? 'video' : 'videos'}`,
     picked: (n) => `${num(n)} selected`,
     nothing: 'Nothing selected yet', chooseSome: 'Select videos',
     atLeast: (d) => `at least ${d}`, total: (d) => `${d} in total`,
@@ -105,7 +105,7 @@ export const en: Dict = {
       const noun = audio ? (total === 1 ? 'track' : 'tracks') : total === 1 ? 'video' : 'videos'
       if (!done && state === 'running' && running < total) return `Downloading ${running} of ${total} ${noun}`
       if (!done) return state === 'running' ? `Downloading ${total} ${noun}` : `${total} ${noun}${state === 'queued' ? ' queued' : ''}`
-      return done === total ? `All ${total} ${noun} downloaded` : `${done} of ${total} ${noun} downloaded`
+      return done === total ? `${total === 1 ? '1' : `All ${total}`} ${noun} downloaded` : `${done} of ${total} ${noun} downloaded`
     },
     errors: (n) => `${n} failed`,
     expand: (title) => `Show the items in ${title}`, collapse: (title) => `Hide the items in ${title}`,
@@ -126,7 +126,7 @@ export const en: Dict = {
     asList: 'List view', asGrid: 'Grid view', layout: 'View', waiting: (n) => `${n.toLocaleString('en-US')} queued`,
     afterQueue: 'When finished', afterQueues: { none: 'Do nothing', sleep: 'Put the computer to sleep', shutdown: 'Shut down the computer' },
     afterWaiting: { sleep: 'The computer will sleep when the work is done.', shutdown: 'The computer will shut down when the work is done.' },
-    countdown: { sleep: (n: number) => `The computer will sleep in ${n} seconds.`, shutdown: (n: number) => `The computer will shut down in ${n} seconds.` },
+    countdown: { sleep: (n: number) => `The computer will sleep in ${n} second${n === 1 ? '' : 's'}.`, shutdown: (n: number) => `The computer will shut down in ${n} second${n === 1 ? '' : 's'}.` },
     countdownCancel: 'Cancel', afterFailed: 'Could not set this. Try again.',
     label: 'Downloads', count: (n, kind = 'video') => counted(n, kind), running: (n, kind = 'video') => `${counted(n, kind)} downloading`,
     subtitleLimit: (n: number) => `Showing the first ${n} lines. Type something more specific.`,
@@ -219,7 +219,7 @@ export const en: Dict = {
     nameExample: (name: string) => `Example: ${name}`, sampleTitle: 'Cabin in the woods', sampleChannel: 'Hill House',
     history: 'Keep download history', historyHint: 'You are told about a link you downloaded before, even after removing it from the list. If you turn this off, old entries are kept until you clear the history.',
     historyClear: 'Clear history', historyClearTitle: 'Clear the history?', historyClearBody: 'The record of downloaded links is deleted. Your files are not deleted.',
-    historyCleared: (n: number) => `${n} entries deleted`,
+    historyCleared: (n: number) => `${n} ${n === 1 ? 'entry' : 'entries'} deleted`,
     mkv: 'Save as MKV', mkvHint: 'Writes the video to an MKV file instead of MP4.',
     mkvUniversal: 'With compatibility set to “Plays everywhere” the file is MP4.',
     fromStart: 'Record live streams from the start', fromStartHint: 'Tries to download a live stream from its beginning, not from now.',

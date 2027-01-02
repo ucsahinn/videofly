@@ -151,7 +151,12 @@ export class Throttle {
       const url = URL.canParse(upstream) ? new URL(upstream) : undefined
       if (!url || !SUPPORTED.test(url.protocol)) return
     }
-    const server = await (this.server ??= this.listen())
+    const opening = (this.server ??= this.listen())
+    const server = await opening.catch((e: unknown) => {
+      // Açılamayan sunucu saklanmaz: sonraki indirme yeniden dener.
+      if (this.server === opening) this.server = undefined
+      throw e
+    })
     let index = this.upstreams.indexOf(upstream)
     if (index < 0) index = this.upstreams.push(upstream) - 1
     return `http://u${index}:${this.password}@127.0.0.1:${(server.address() as AddressInfo).port}`

@@ -2,7 +2,7 @@
 import { medianViews, recentUploads } from '@shared/insights'
 import type { Idea, NicheOutliers, ResearchVideo, SubscriptionFilter, VideoResearch, WatchedChannel } from '@shared/types'
 import type { Lang } from './format'
-import { csvText } from './research'
+import { csvText, isoDay } from './research'
 
 export const BREAKOUT_MULTIPLE = 3
 export const BREAKOUT_DAYS = 7
@@ -110,7 +110,7 @@ export function ideasCsv(ideas: Idea[], headers: string[], lang: Lang, stages: R
       i.author ?? '',
       i.views === undefined ? '' : String(i.views),
       i.multiple === undefined ? '' : lang === 'tr' ? i.multiple.toFixed(2).replace('.', ',') : i.multiple.toFixed(2),
-      i.publishedAt === undefined ? '' : new Date(i.publishedAt).toISOString().slice(0, 10),
+      i.publishedAt === undefined ? '' : isoDay(i.publishedAt),
       i.note,
       i.stage ? stages[i.stage] : '',
       (i.tags ?? []).join(', ')
@@ -399,7 +399,7 @@ export function outliersCsv(data: NicheOutliers, videos: ResearchVideo[], header
     return [
       v.title, v.url, channel?.title ?? v.author ?? '', v.channelUrl ?? '',
       v.views === undefined ? '' : String(v.views), decimal(v.multiple), decimal(channel?.perWeek),
-      v.publishedAt === undefined ? '' : new Date(v.publishedAt).toISOString().slice(0, 10)
+      v.publishedAt === undefined ? '' : isoDay(v.publishedAt)
     ]
   }), lang)
 }

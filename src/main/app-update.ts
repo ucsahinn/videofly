@@ -43,7 +43,6 @@ const plain = (body: unknown): string | undefined => {
     .replace(/\*\*|__|`/g, '')
     .replace(/\r/g, '')
     .trim()
-    .slice(0, 4000)
   return text || undefined
 }
 
@@ -251,8 +250,10 @@ export class AppUpdater {
           }
         }
       })
-      closeSync(fd)
+      const open = fd
+      // Dolu diskte kapatma da hata verebilir: aşağıda ikinci kez kapatılmasın.
       fd = undefined
+      closeSync(open)
       if (status !== 200) throw new EngineError('network', `HTTP Error ${status}`)
       if (received !== release.size) throw new EngineError('network', 'indirme yarım kaldı')
       if (hash.digest('hex') !== release.sha256) throw new EngineError('unknown', 'kurulum dosyasının SHA-256 özeti uyuşmuyor')

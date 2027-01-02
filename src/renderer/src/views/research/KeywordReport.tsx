@@ -57,7 +57,7 @@ export function KeywordReport({ data }: { data: KeywordResearch }) {
       </ViewPanel>
 
       <ViewPanel shown={view === 'interest'}>
-        <Interest term={data.term} />
+        <Interest report={data} />
       </ViewPanel>
       <ViewPanel shown={view === 'sponsors'}>
         <Sponsors videos={data.videos} name={data.term} flat />

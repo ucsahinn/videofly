@@ -78,7 +78,7 @@ describe('yeni kesim alanları', () => {
 
 const bin = resolve('resources/bin')
 const ffmpeg = join(bin, 'ffmpeg.exe')
-const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
+const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp/yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
 /** Bakmak için kare ayrılacak klasör (isteğe bağlı). */
 const frames = process.env.VF_FRAMES
 

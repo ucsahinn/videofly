@@ -10,7 +10,7 @@ import type { Engines } from '../../src/main/engine/paths'
 import { tempDir } from './helpers'
 
 const bin = resolve('resources/bin')
-const paths = { ytdlp: join(bin, 'yt-dlp.exe'), deno: join(bin, 'deno.exe'), ffmpeg: join(bin, 'ffmpeg.exe'), ffprobe: join(bin, 'ffprobe.exe') }
+const paths = { ytdlp: join(bin, 'yt-dlp', 'yt-dlp.exe'), deno: join(bin, 'deno.exe'), ffmpeg: join(bin, 'ffmpeg.exe'), ffprobe: join(bin, 'ffprobe.exe') }
 const engines = { paths: () => paths, env: () => ({ ...process.env, YTDLP_NO_PLUGINS: '1' }) } as unknown as Engines
 const FAILED = 'ERROR: Postprocessing: Conversion failed!'
 

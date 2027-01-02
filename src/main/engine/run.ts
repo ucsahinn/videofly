@@ -60,6 +60,9 @@ export function onEngineIdle(listener: () => void): void {
   idleListeners.add(listener)
 }
 
+/** 20.000 videoluk kanal listesi bunun çok altında kalır. */
+export const MAX_CAPTURE = 200 * 1024 * 1024
+
 export function run(file: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     if (options.signal?.aborted) return reject(new EngineError('unknown', 'aborted'))
@@ -75,6 +78,8 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
     }
     if (options.holdsEngine) busy++
     const out: Buffer[] = []
+    let size = 0
+    let flooded = false
     let stderr = ''
     let settled = false
     let stopping = false
@@ -92,7 +97,7 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
     const kill = () => {
       stopping = true
       if (child.pid && !running(child)) return reap()
-      // yt-dlp.exe (PyInstaller) asıl işi alt süreçte yapar: bütün ağaç kapatılmalı.
+      // yt-dlp FFmpeg ve Deno'yu alt süreç olarak çalıştırır: bütün ağaç kapatılmalı.
       if (live.has(child) && running(child)) execFile(taskkill, ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true }, () => undefined)
     }
     options.signal?.addEventListener('abort', kill, { once: true })
@@ -100,7 +105,15 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
 
     const stdoutLines = options.onStdout ? lineReader(options.onStdout) : undefined
     child.stdout.on('data', (chunk: Buffer) => {
-      if (options.capture) out.push(chunk)
+      if (options.capture && !flooded) {
+        size += chunk.length
+        // Bozuk ya da kötü niyetli sayfa belleği doldurmasın; çok uzun metin zaten dizeye çevrilemez.
+        if (size > MAX_CAPTURE) {
+          flooded = true
+          out.length = 0
+          kill()
+        } else out.push(chunk)
+      }
       stdoutLines?.(chunk)
     })
     const stderrLines = lineReader((line) => {
@@ -125,6 +138,7 @@ export function run(file: string, args: string[], options: RunOptions = {}): Pro
     child.on('close', (code) => {
       stderrLines(Buffer.from('\n'))
       stdoutLines?.(Buffer.from('\n'))
+      if (flooded) return finish(new EngineError('unknown', 'Motor çıktısı çok büyük'))
       finish({ code: code ?? 1, stdout: Buffer.concat(out).toString('utf8'), stderr })
     })
   })

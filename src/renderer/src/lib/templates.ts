@@ -1,4 +1,6 @@
 /** Kayıtlı açıklama ve etiket şablonları: yalnız bu bilgisayarda, localStorage'da. */
+import { fold } from '@shared/insights'
+
 export type TemplateKind = 'description' | 'tags'
 export interface Template { id: string; kind: TemplateKind; name: string; text: string }
 
@@ -70,7 +72,7 @@ export function addTemplate(store: () => Store, template: Template): TemplateRes
     if (!name) return 'name'
     if (!template.text.trim() || template.text.length > TEXT_MAX[template.kind]) return 'text'
     const same = list.filter((t) => t.kind === template.kind)
-    if (same.some((t) => t.name.toLowerCase() === name.toLowerCase())) return 'exists'
+    if (same.some((t) => fold(t.name) === fold(name))) return 'exists'
     if (same.length >= TEMPLATE_LIMIT) return 'full'
     return [...list, { ...template, name }]
   })

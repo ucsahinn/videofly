@@ -64,7 +64,13 @@ export function writeM3u8(folder: string, name: string, groupId: string, tracks:
     lines.push(path.startsWith('#') ? `./${path}` : path)
   }
   const temp = `${target}.vftmp`
-  writeFileSync(temp, `${lines.join('\n')}\n`, 'utf8')
-  renameSync(temp, target)
+  try {
+    writeFileSync(temp, `${lines.join('\n')}\n`, 'utf8')
+    renameSync(temp, target)
+  } catch (e) {
+    // Disk dolu ya da liste kilitli: kullanıcının klasöründe artık kalmasın.
+    rmSync(temp, { force: true })
+    throw e
+  }
   return target
 }

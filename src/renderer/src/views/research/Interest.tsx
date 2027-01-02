@@ -3,6 +3,7 @@ import type { ErrorCode, InterestPeriod, KeywordInterest } from '@shared/types'
 import { api } from '../../api'
 import { Select } from '../../components/controls'
 import { useLang, useT } from '../../i18n'
+import { recall, remember } from '../../lib/research'
 import { compareSummary, compareTerms, interestDirection } from '../../lib/analysis'
 import { recoverFocus } from '../../lib/focus'
 import { runResearch } from '../../store/research'
@@ -16,27 +17,30 @@ type Comparison = { terms: string[]; points: { at: number; values: number[] }[] 
 const PERIODS: InterestPeriod[] = ['7d', '1m', '3m', '12m', '5y']
 
 /** Yanıtlar anahtarıyla tutulur: dönem ya da bölge değişince geri dönülen yer yeniden istenmez. */
-function useReplies<T>() {
-  const [replies, setReplies] = useState<Record<string, Reply<T>>>({})
+function useReplies<T>(report: object, name: string) {
+  const [replies, setReplies] = useState<Record<string, Reply<T>>>(() => recall<Record<string, Reply<T>>>(report, name) ?? {})
   const load = async (key: string, request: () => Promise<{ ok: true; value: T } | { ok: false; error: { code: ErrorCode } }>) => {
     const put = (next: Reply<T>) => setReplies((old) => ({ ...old, [key]: next }))
     put({ status: 'loading' })
     recoverFocus()
     const result = await request().catch(() => ({ ok: false as const, error: { code: 'unknown' as const } }))
+    // Ekran bu arada kapandıysa da yanıt rapora yazılır.
+    if (result.ok) remember(report, name, { ...recall<object>(report, name), [key]: { status: 'done', value: result.value } })
     put(result.ok ? { status: 'done', value: result.value } : { status: 'error', code: result.error.code })
     recoverFocus()
   }
   return [replies, load] as const
 }
 
-export function Interest({ term }: { term: string }) {
+export function Interest({ report }: { report: { term: string } }) {
+  const { term } = report
   const t = useT()
   const lang = useLang()
   const w = t.research.interest
   const r = t.research.rivals
   const [geo, setGeo] = useState<'' | 'TR'>(lang === 'tr' ? 'TR' : '')
   const [period, setPeriod] = useState<InterestPeriod>('12m')
-  const [replies, loadOne] = useReplies<KeywordInterest | null>()
+  const [replies, loadOne] = useReplies<KeywordInterest | null>(report, 'interest')
   const key = `${geo} ${period}`
   const reply = replies[key]
   const load = () => void loadOne(key, () => api().keywordInterest(term, geo, period))
@@ -103,7 +107,7 @@ export function Interest({ term }: { term: string }) {
         </>
       )}
     </div>
-      <Rivals term={term} geo={geo} period={period} />
+      <Rivals report={report} geo={geo} period={period} />
     </section>
   )
 }
@@ -115,13 +119,14 @@ function useDate(period: InterestPeriod) {
     new Date(at).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-US', short ? { day: 'numeric', month: 'short' } : { month: 'short', year: 'numeric' })
 }
 
-function Rivals({ term, geo, period }: { term: string; geo: string; period: InterestPeriod }) {
+function Rivals({ report, geo, period }: { report: { term: string }; geo: string; period: InterestPeriod }) {
+  const { term } = report
   const t = useT()
   const r = t.research.rivals
-  const [field, setField] = useState('')
-  const [asked, setAsked] = useState<string[]>([])
+  const [field, setField] = useState(() => recall<string>(report, 'field') ?? '')
+  const [asked, setAsked] = useState<string[]>(() => recall<string[]>(report, 'asked') ?? [])
   const [short, setShort] = useState(false)
-  const [replies, load] = useReplies<Comparison>()
+  const [replies, load] = useReplies<Comparison>(report, 'rivals')
   const date = useDate(period)
   const key = `${geo} ${period} ${asked.join('\n')}`
   const reply = asked.length ? replies[key] : undefined
@@ -136,6 +141,7 @@ function Rivals({ term, geo, period }: { term: string; geo: string; period: Inte
     const terms = compareTerms(term, field)
     setShort(terms.length < 2)
     if (terms.length < 2 || reply?.status === 'loading') return
+    remember(report, 'asked', terms)
     setAsked(terms)
     run(terms)
   }
@@ -147,7 +153,7 @@ function Rivals({ term, geo, period }: { term: string; geo: string; period: Inte
     <div className="rivals panel">
       <h3>{r.title}</h3>
       <form className="inline-form" onSubmit={submit}>
-        <input className="input" type="text" maxLength={420} value={field} aria-label={r.field} placeholder={r.field} autoComplete="off" onChange={(e) => { setField(e.target.value); setShort(false) }} />
+        <input className="input" type="text" maxLength={420} value={field} aria-label={r.field} placeholder={r.field} autoComplete="off" onChange={(e) => { remember(report, 'field', e.target.value); setField(e.target.value); setShort(false) }} />
         <button type="submit" className="button" aria-disabled={reply?.status === 'loading' || undefined}>{r.go}</button>
       </form>
       {short && <p className="hint" role="alert">{r.need}</p>}

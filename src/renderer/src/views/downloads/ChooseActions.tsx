@@ -9,8 +9,13 @@ import { useStore } from '../../store/store'
 
 const mp3 = (preset: Preset): Preset => ({ ...preset, kind: 'audio', audioFormat: 'mp3' })
 
+/** Yanıtı beklenen satırlar: çift tıklama ikinci isteği göndermez. */
+const choosing = new Set<string>()
+
 async function choose(item: Download, choice: CollectionChoice): Promise<void> {
-  const result = await api().chooseEntries(item.id, choice)
+  if (choosing.has(item.id)) return
+  choosing.add(item.id)
+  const result = await api().chooseEntries(item.id, choice).finally(() => choosing.delete(item.id))
   if (result.ok) reportAdd(result.value, { text: item.url })
   else toast(errorText(dict(), result.error.code, item.site).what)
 }

@@ -79,16 +79,22 @@ export function remoteAllowed(value: string, source: string): boolean {
 const BARE = /(?<![\w@./-])(?:www\.|m\.)?(?:youtube\.com|youtu\.be|instagram\.com|x\.com|twitter\.com|tiktok\.com|facebook\.com|fb\.watch|vimeo\.com|reddit\.com|twitch\.tv)\/[^\s<>"'`]+/gi
 const FULL = /https?:\/\/[^\s<>"'`]+/gi
 
+const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
+const PUNCTUATION = '.,;:!?…'
+
 function trimTail(raw: string): string {
-  let s = raw.replace(/[.,;:!?…]+$/u, '')
-  // Metin içindeki "(bağlantı)" parantezi adrese dahil değil.
-  while (/[)\]}]$/.test(s)) {
-    const close = s.slice(-1)
-    const open = close === ')' ? '(' : close === ']' ? '[' : '{'
-    if (s.split(open).length >= s.split(close).length) break
-    s = s.slice(0, -1).replace(/[.,;:!?…]+$/u, '')
+  const count: Record<string, number> = {}
+  for (const c of raw) if ('()[]{}'.includes(c)) count[c] = (count[c] ?? 0) + 1
+  let end = raw.length
+  for (; end > 0; end--) {
+    const c = raw[end - 1]!
+    if (PUNCTUATION.includes(c)) continue
+    const open = PAIRS[c]
+    // Metin içindeki "(bağlantı)" parantezi adrese dahil değil.
+    if (!open || (count[open] ?? 0) >= count[c]!) break
+    count[c]!--
   }
-  return s
+  return raw.slice(0, end)
 }
 
 export function extractUrls(text: string): { urls: string[]; invalid: number } {

@@ -11,11 +11,25 @@ import { toPublicSub, type Store, type StoredSubscription } from './store'
 
 const CHECK_LIMIT = 30
 const SEEN_LIMIT = 2000
+/** Yeniden eskiye listelendiği kesin kanal sekmeleri. */
+const DATED: Section[] = ['videos', 'shorts', 'streams']
 
 /** Listede artık olmayan eski kimlikler sınırlanır; az önce listelenen hiçbir kimlik atılmaz. */
 function remember(listed: string[], previous: string[]): string[] {
   const current = new Set(listed)
   return [...current, ...previous.filter((id) => !current.has(id)).slice(0, Math.max(0, SEEN_LIMIT - current.size))]
+}
+
+/**
+ * Dolu bir sekmede görülmüş son videonun altında kalanlar yeni değildir:
+ * üsttekiler silinince ya da gizlenince ilk 30'a giren eski videolardır.
+ */
+function slidIn(entries: CollectionEntry[], seen: Set<string>): Set<string> {
+  return new Set(DATED.flatMap((section) => {
+    const tab = entries.filter((e) => e.section === section)
+    const last = tab.reduce((at, e, i) => (seen.has(e.id) ? i : at), -1)
+    return tab.length < CHECK_LIMIT || last < 0 ? [] : tab.slice(last + 1).map((e) => e.id)
+  }))
 }
 
 /** İndirilecek en yeni N video, eskiden yeniye. */
@@ -170,21 +184,24 @@ export class Subscriptions {
     if (sub.checking) return
     sub.checking = true
     this.changed(sub)
+    // Denetim sürerken sekme eklenebilir: yalnız bu taramanın sekmeleri hesaba katılır.
+    const scanned = sub.sections
     try {
       // Yeni sekmenin ilk taraması daha geniş: sonradan kayan eski videolar yeni sayılmasın.
-      // Denetim sürerken sekme eklenebilir: yalnız bu taramanın sekmeleri hesaba katılır.
-      const scanned = sub.sections
       const priming = sub.unprimed
       const { analysis, pendingIds } = await this.lookup(sub.url, scanned, priming ? CHECK_LIMIT * 2 : 0)
       if (analysis.type !== 'collection') throw new EngineError('unavailable', 'Liste artık okunamıyor')
       if (!this.list.includes(sub)) return
       const seen = new Set(sub.seen)
       const ready = analysis.entries.filter((e) => !pendingIds?.has(e.id))
-      const fresh = sub.primeAll ? [] : ready.filter((e) => !seen.has(e.id) && !(e.section && priming?.includes(e.section)))
+      const old = channelRoot(sub.url) ? slidIn(analysis.entries, seen) : new Set<string>()
+      const fresh = sub.primeAll ? [] : ready.filter((e) => !seen.has(e.id) && !old.has(e.id) && !(e.section && priming?.includes(e.section)))
       sub.seen = remember(ready.map((e) => e.id), sub.seen)
+      // Okunamayan sekme bir sonraki denetimde işaretlenir; yedekten gelen takibin ilk denetiminde de.
+      const failed = analysis.failedSections ?? []
+      const waiting = [...new Set([...(sub.primeAll ? failed : []), ...(sub.unprimed ?? [])])]
+      const left = waiting.filter((s) => !scanned?.includes(s) || failed.includes(s))
       sub.primeAll = undefined
-      // Okunamayan sekme bir sonraki denetimde işaretlenir.
-      const left = sub.unprimed?.filter((s) => !scanned?.includes(s) || analysis.failedSections?.includes(s)) ?? []
       sub.unprimed = left.length ? left : undefined
       // Eskiden yeniye sıraya girsin.
       const wanted = fresh.filter((e) => passes(e, sub.filter))
@@ -198,12 +215,17 @@ export class Subscriptions {
       sub.lastCheckedAt = Date.now()
       if (this.list.includes(sub)) this.changed(sub)
     }
+    // Bu arada eklenen sekme saat başını beklemez: beklerken yayınlananlar görülmüş sayılırdı.
+    if (sub.sections !== scanned && this.list.includes(sub) && sub.unprimed?.some((s) => !scanned?.includes(s))) await this.checkOne(sub)
   }
 
   /** id verilmezse etkin takiplerin tümü, tek tek. */
   async check(id?: string): Promise<void> {
     const targets = id ? this.list.filter((s) => s.id === id) : this.list.filter((s) => s.enabled)
-    for (const sub of targets) await this.checkOne(sub)
+    for (const sub of targets) {
+      // Sıra beklerken bırakılan ya da duraklatılan takip denetlenmez; bırakılan arayüze geri gelirdi.
+      if (this.list.includes(sub) && (id || sub.enabled)) await this.checkOne(sub)
+    }
   }
 
   update(id: string, patch: { enabled?: unknown; preset?: unknown; folder?: unknown; sections?: unknown; filter?: unknown }): void {

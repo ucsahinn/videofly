@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
@@ -103,7 +103,7 @@ async function latest() {
   const denoUrl = `https://github.com/denoland/deno/releases/download/${deno}/deno-x86_64-pc-windows-msvc.zip`
   return {
     engines: {
-      ytdlp: { version: ytdlp, url: `${ytdlpBase}/yt-dlp.exe`, sha256: findHash(await text(`${ytdlpBase}/SHA2-256SUMS`), 'yt-dlp.exe') },
+      ytdlp: { version: ytdlp, url: `${ytdlpBase}/yt-dlp_win.zip`, sha256: findHash(await text(`${ytdlpBase}/SHA2-256SUMS`), 'yt-dlp_win.zip') },
       deno: { version: deno, url: denoUrl, sha256: findHash(await text(`${denoUrl}.sha256sum`)) },
       ffmpeg: { version: ffmpeg, url: ffmpegPackage(ffmpeg), sha256: findHash(await text(`${ffmpegPackage(ffmpeg)}.sha256`)) }
     },
@@ -147,7 +147,29 @@ const has = (...names) => names.every((n) => existsSync(join(bin, n)))
 
 async function ytdlp() {
   const { version, url, sha256: expected } = lock.engines.ytdlp
-  if (!(await verified('yt-dlp.exe'))) await place(await download(url, 'yt-dlp.exe', expected), 'yt-dlp.exe')
+  // Klasör hali: tek dosyalık sürüm her çağrıda kendini geçici klasöre açar ve her isteği saniyelerce uzatır.
+  await rm(join(bin, 'yt-dlp.exe'), { force: true })
+  const names = Object.keys(lock.files).filter((n) => n.startsWith('yt-dlp/'))
+  let whole = names.length > 0
+  for (const name of names) whole &&= await verified(name)
+  if (!whole) {
+    const dir = await unzip(await download(url, 'yt-dlp_win.zip', expected))
+    await writeFile(join(dir, 'kaynak.sha256'), expected)
+    const found = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile())
+      .map((e) => relative(dir, join(e.parentPath, e.name)).replaceAll('\\', '/')).sort()
+    if (updating) for (const name of names) delete lock.files[name]
+    for (const name of found) {
+      const sum = await sha256(join(dir, name))
+      if (!updating && sum !== lock.files[`yt-dlp/${name}`]) throw new Error(`yt-dlp/${name} kilit dosyasındaki özetle uyuşmuyor`)
+      manifest[`yt-dlp/${name}`] = lock.files[`yt-dlp/${name}`] = sum
+    }
+    await rm(join(bin, 'yt-dlp'), { recursive: true, force: true })
+    await rename(dir, join(bin, 'yt-dlp'))
+    // Antivirüs karantinaya aldıysa dosya birkaç saniye içinde kaybolur.
+    await new Promise((r) => setTimeout(r, 2000))
+    for (const name of found) if (!(await verified(`yt-dlp/${name}`))) throw new Error(`yt-dlp/${name} kayboldu (antivirüs karantinası?). Durduruldu.`)
+    await writeFile(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`)
+  }
   if (updating || !has('yt-dlp.LICENSE.txt', 'yt-dlp.THIRD_PARTY_LICENSES.txt')) {
     const raw = `https://raw.githubusercontent.com/yt-dlp/yt-dlp/${version}`
     await writeFile(join(bin, 'yt-dlp.LICENSE.txt'), await text(`${raw}/LICENSE`))
@@ -242,7 +264,7 @@ async function check() {
   }
   for (const entry of await readdir(bin, { recursive: true })) {
     const name = entry.replaceAll('\\', '/')
-    if (/\.(exe|dll|bin|tmp)$/i.test(name) && !pinned[name]) throw new Error(`${name} kilit dosyasında yok`)
+    if (/\.(exe|dll|pyd|bin|tmp)$/i.test(name) && !pinned[name]) throw new Error(`${name} kilit dosyasında yok`)
   }
   console.log('motorlar kilitle aynı')
 }

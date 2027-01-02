@@ -26,6 +26,8 @@ export interface AlbumTags { title: string; track: number; total: number; artist
 export const FORMATS = 'mov,matroska,mpegts,mpeg,mp3,aac,ac3,eac3,ogg,flac,wav,aiff,flv,avi,asf,gif,srt,webvtt,ass,ffmetadata,image2,png_pipe,jpeg_pipe,webp_pipe,bmp_pipe,mjpeg'
 export const FORMAT_GUARD = ['-format_whitelist', FORMATS]
 
+const PROTOCOLS = 'http,https,httpproxy,tcp,tls,crypto,data,udp,rtp,rtmp,rtmpe,rtmps,rtmpt,rtmpte'
+
 const POSTPROCESSORS = [
   'ExtractAudio', 'Metadata', 'Merger', 'VideoRemuxer', 'FixupM3u8', 'FixupM4a', 'FixupStretched', 'FixupTimestamp', 'FixupDuration', 'FixupDuplicateMoov',
   'EmbedSubtitle', 'EmbedThumbnail', 'ThumbnailsConvertor', 'SubtitlesConvertor'
@@ -35,7 +37,11 @@ const POSTPROCESSORS = [
 export function guardArgs(): string[] {
   const guard = (pp: string, formats: string) => ['--postprocessor-args', `${pp}+ffmpeg_i:-format_whitelist ${formats}`]
   // SponsorBlock kesimi concat listesiyle yapılır.
-  return [...POSTPROCESSORS.flatMap((pp) => guard(pp, FORMATS)), ...guard('ModifyChapters', `concat,${FORMATS}`)]
+  return [
+    // Kötü niyetli akış listesi file: ile yerel dosya ya da ağ paylaşımı açtırabilir (kesitli ve canlı indirmeyi FFmpeg yapar).
+    '--downloader-args', `ffmpeg_i:-protocol_whitelist ${PROTOCOLS}`,
+    ...POSTPROCESSORS.flatMap((pp) => guard(pp, FORMATS)), ...guard('ModifyChapters', `concat,${FORMATS}`)
+  ]
 }
 
 /** yt-dlp --postprocessor-args değeri POSIX kurallarıyla bölünür. */

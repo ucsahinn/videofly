@@ -4,11 +4,13 @@ import { FilePick } from '../../components/FilePick'
 import { useLang, useT } from '../../i18n'
 import { formatDuration, formatNumber } from '../../lib/format'
 import { useKept } from '../../lib/kept'
+import { createSequencer } from '../../lib/research'
 import { parseStudio, STUDIO_BYTES, studioLists, type StudioData, type StudioRow } from '../../lib/studio'
 import { ToolHead } from './ToolParts'
 import './studio.css'
 
 const SHOWN = 10
+const next = createSequencer()
 
 export function Studio() {
   const t = useT()
@@ -19,7 +21,10 @@ export function Studio() {
   const [all, setAll] = useState(false)
 
   const choose = async (file: File) => {
+    const current = next()
     const parsed = file.size <= STUDIO_BYTES ? parseStudio(await file.text().catch(() => '')) : null
+    // Okuma sürerken başka dosya seçildiyse son seçilen kalır.
+    if (!current()) return
     setData(parsed ?? undefined)
     setBad(!parsed)
     setAll(false)

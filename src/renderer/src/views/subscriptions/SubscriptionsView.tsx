@@ -256,8 +256,11 @@ function Row({ item }: { item: Subscription }) {
     if (!draft) return
     const filter = filterFrom(draft)
     if (filter === 'invalid') return setBadDraft(true)
-    closeFilter()
-    void runAction(() => api().updateSubscription(item.id, { filter }))
+    // Kaydedilemezse yazılanlar formda kalır.
+    void runAction(async () => {
+      await api().updateSubscription(item.id, { filter })
+      closeFilter()
+    })
   }
 
   /** Seçimler sırayla uygulanır; süren bir işlem yüzünden hiçbiri sessizce düşmez. */

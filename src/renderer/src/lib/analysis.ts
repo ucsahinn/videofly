@@ -8,7 +8,8 @@ import { csvText } from './research'
 export function nicheCsv(data: NicheResearch, headers: string[], lang: Lang): string {
   const rows = data.channels.map((c) => [
     c.title, c.url, c.followers === undefined ? '' : String(c.followers), String(c.videos.length),
-    String(Math.round(c.medianViews)), c.videos[0]?.title ?? '', c.videos[0]?.url ?? ''
+    // Ana süreç bilinmeyen ortancayı 0 gönderir; ekran da boş bırakır
+    c.medianViews > 0 ? String(Math.round(c.medianViews)) : '', c.videos[0]?.title ?? '', c.videos[0]?.url ?? ''
   ])
   return csvText(headers, rows, lang)
 }

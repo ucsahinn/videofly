@@ -13,7 +13,7 @@ import type { Engines } from '../../src/main/engine/paths'
 import { tempDir } from './helpers'
 
 const bin = resolve('resources/bin')
-const paths = { ytdlp: join(bin, 'yt-dlp.exe'), deno: '', ffmpeg: join(bin, 'ffmpeg.exe'), ffprobe: join(bin, 'ffprobe.exe') }
+const paths = { ytdlp: join(bin, 'yt-dlp', 'yt-dlp.exe'), deno: '', ffmpeg: join(bin, 'ffmpeg.exe'), ffprobe: join(bin, 'ffprobe.exe') }
 const ffmpeg = (args: string[]) => execFileSync(paths.ffmpeg, ['-v', 'error', '-y', ...args])
 const probe = (file: string) => JSON.parse(execFileSync(paths.ffprobe, ['-v', 'error', '-of', 'json', '-show_format', '-show_streams', file], { encoding: 'utf8' })) as
   { format: { duration: string; format_name: string }; streams: { codec_name: string; tags?: Record<string, string>; disposition: { attached_pic: number } }[] }

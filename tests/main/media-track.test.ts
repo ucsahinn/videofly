@@ -19,7 +19,7 @@ vi.mock('electron', () => ({
 
 const bin = resolve('resources/bin')
 const ffmpeg = join(bin, 'ffmpeg.exe')
-const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
+const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp/yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
 
 describe('parseRange', () => {
   it.each<[string | null, ReturnType<typeof parseRange>]>([

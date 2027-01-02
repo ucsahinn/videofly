@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, renameSync } from 'node:fs'
-import { mkdir, readdir, rm, rmdir, stat, statfs } from 'node:fs/promises'
+import { mkdir, open, readdir, rm, rmdir, stat, statfs } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import type { Clip, MediaInfo, Preset, Warning } from '@shared/types'
 import { composeName, freeBaseName, OUTPUT_EXTENSIONS, type Naming } from '../lib/filenames'
-import { baseArgs, networkArgs, presetArgs, type ArgContext } from './args'
+import { baseArgs, networkArgs, presetArgs, type ArgContext, type EnginePaths } from './args'
 import { finishClip } from './clip'
 import { EngineError, mapJobError } from './errors'
 import { probe, toUniversal } from './ffmpeg'
@@ -197,6 +197,23 @@ export async function removeWorkDir(folder: string, id: string): Promise<void> {
   await rmdir(join(folder, TEMP_DIR)).catch(() => undefined)
 }
 
+/** yt-dlp'nin başarılı saydığı ama açılmayacak dosya: video diye gelen web sayfası ya da boş inen kesit. */
+async function hollow(paths: EnginePaths, file: string, job: JobRequest): Promise<EngineError | undefined> {
+  const handle = await open(file, 'r')
+  let head: string
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(512), 0, 512, 0)
+    head = buffer.toString('utf8', 0, bytesRead)
+  } finally {
+    await handle.close()
+  }
+  if (/^\uFEFF?\s*<(!doctype html|html)\b/i.test(head)) return new EngineError('unsupported', 'Sunucu video yerine web sayfası gönderdi')
+  // Kaynak eksik veri gönderince FFmpeg akışsız bir kapsayıcı yazıp başarıyla çıkar.
+  if (!job.clip) return undefined
+  const media = await probe(paths, file, job.signal)
+  return media.vcodec || media.acodec ? undefined : new EngineError('network', 'Kesit boş indi: kaynak eksik veri gönderdi')
+}
+
 export async function download(engines: Engines, job: JobRequest): Promise<JobResult> {
   try {
     return await downloadInto(engines, job)
@@ -279,6 +296,13 @@ async function downloadInto(engines: Engines, job: JobRequest): Promise<JobResul
   if (!files.length) throw new EngineError('no_video', 'yt-dlp dosya üretmedi')
 
   const paths = engines.paths()
+  for (const file of files) {
+    const flaw = await hollow(paths, file, job)
+    if (!flaw) continue
+    // Yarım veri sayılmaz: kalırsa yeniden denemede yt-dlp 'zaten indirildi' der.
+    await removeWorkDir(job.folder, job.id)
+    throw flaw
+  }
   if (job.clip) {
     for (const file of files) {
       job.onProcessing()

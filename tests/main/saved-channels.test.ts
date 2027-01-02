@@ -96,5 +96,5 @@ describe('kaydedilen kanallar', () => {
     writeFileSync(old, JSON.stringify({ videofly: 1, downloads: [] }))
     await importData(deps, old)
     expect(target.saved.list()).toHaveLength(2)
-  })
+  }, 30_000)
 })

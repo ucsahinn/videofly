@@ -10,7 +10,7 @@ import { parseCues, SubtitleSearch } from '../../src/main/subtitle-search'
 import { tempDir } from './helpers'
 
 const bin = resolve('resources/bin')
-const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
+const ready = ['ffmpeg.exe', 'ffprobe.exe', 'yt-dlp/yt-dlp.exe', 'deno.exe'].every((n) => existsSync(join(bin, n)))
 const make = (...args: string[]): void => void execFileSync(join(bin, 'ffmpeg.exe'), ['-y', '-v', 'error', ...args], { windowsHide: true })
 const srt = (...cues: [number, number, string][]) => cues.map(([a, b, t], i) => `${i + 1}\n00:00:0${a},000 --> 00:00:0${b},000\n${t}\n`).join('\n')
 

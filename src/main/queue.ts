@@ -17,6 +17,7 @@ import { details } from './engine/entries'
 import { isBare, parseInfo, toEntry, type ParsedInfo, type RawInfo } from './engine/info'
 import type { Engines } from './engine/paths'
 import { query } from './engine/ytdlp'
+import type { SearchPage } from './search-page'
 import { safeName } from './lib/filenames'
 import { albumArtist, albumTitle, numberPrefix, SECTIONS, selectEntries, stripTopic } from './lib/lists'
 import { writeM3u8 } from './lib/m3u8'
@@ -31,6 +32,8 @@ export interface QueueDeps {
   engines: Engines
   emit: (event: AppEvent) => void
   cookies: (url: string) => Promise<CookieLease>
+  /** Aramanın kısa yolu; sonuç vermezse motor sorulur. */
+  searchPage?: SearchPage
   thumbs: { register: (url: string, referer: string) => string; prefetch: (url: string) => Promise<boolean> | void }
   onFinished: (item: Download) => void
   /** İndirme sonrası düzenleme; iş sonuçlanınca çözülür (kapanışta çözülmez). */
@@ -143,6 +146,7 @@ export class Queue {
   private jobs = new Map<string, Running>()
   private thumbQueue: StoredDownload[] = []
   private thumbWorkers = 0
+  private removing = new Set<string>()
   private playlists = new Map<string, { folder: string; title: string; groupId: string }>()
   private playlistTimer: NodeJS.Timeout | undefined
   /** Hız sınırı yokken başlayan indirmeler: sınır açılınca yeniden başlatılır. */
@@ -268,7 +272,8 @@ export class Queue {
       this.publish(item)
       this.deps.onActivity()
     }
-    if (wait <= 0) return send()
+    // Saat geri alınmışsa bekleyiş aralıktan uzun görünür; ilerleme donmasın.
+    if (wait <= 0 || wait > EMIT_INTERVAL) return send()
     slot.timer = setTimeout(() => {
       if (this.find(item.id)) send()
     }, wait)
@@ -748,7 +753,9 @@ export class Queue {
     this.searchController = controller
     const signal = AbortSignal.any([controller.signal, this.quit.signal])
     try {
-      const info = await query(this.deps.engines, { target: `ytsearch20:${term}`, proxy: this.settings.proxy, cookieArgs: [], signal })
+      const page = this.deps.searchPage && await this.deps.searchPage(term, signal)
+      if (signal.aborted) return { ok: true, value: [] }
+      const info = page ?? await query(this.deps.engines, { target: `ytsearch20:${term}`, proxy: this.settings.proxy, cookieArgs: [], signal })
       if (signal.aborted) return { ok: true, value: [] }
       const { analysis } = parseInfo(info, 'https://www.youtube.com/results', this.deps.thumbs.register)
       if (analysis.type !== 'collection') return { ok: true, value: [] }
@@ -909,13 +916,15 @@ export class Queue {
     const group = item.group?.id ?? (item.expand ? 'expand' : undefined)
     const key = throttled ? `bot:${item.site}` : (item.site === 'youtube' || item.site === 'instagram') && group ? `batch:${group}` : undefined
     if (!key) return true
-    const at = this.next.get(key) ?? 0
+    const [min, max] = this.pacing.batchMs
+    let at = this.next.get(key) ?? 0
+    // Saat geri alınmışsa bekleyiş konabilecek en uzun aradan büyük görünür: eski saatin sırası unutulur.
+    if (at - now > (throttled ? BOT_DELAY_MAX : max)) at = 0
     if (at > now) {
       if (throttled) this.hold(item, at)
       this.wakeAt(at)
       return false
     }
-    const [min, max] = this.pacing.batchMs
     const delay = throttled
       ? Math.min(BOT_DELAY_MAX, this.pacing.botDelayMs * 2 ** (this.bots.get(item.site)!.strikes - 1))
       : min + Math.random() * (max - min)
@@ -973,7 +982,7 @@ export class Queue {
       }
       this.changed(item)
     }
-    const free = (i: StoredDownload) => !this.jobs.has(i.id) && !this.analyses.has(i.id) && !this.waiting.has(i.id)
+    const free = (i: StoredDownload) => !this.jobs.has(i.id) && !this.analyses.has(i.id) && !this.waiting.has(i.id) && !this.removing.has(i.id)
     for (const item of this.items) {
       if (this.analyses.size >= ANALYSIS_LIMIT) break
       if (item.status !== 'analyzing' || !free(item)) continue
@@ -1073,6 +1082,8 @@ export class Queue {
       item.bytesDone = item.bytesTotal = result.bytes
       const redownload = !!item.finishedAt
       item.finishedAt = Date.now()
+      // Yeni inen dosyada "indirme sonrası" düzenleme henüz yapılmadı.
+      item.thenDone = undefined
       this.bots.delete(item.site)
       item.botRetried = 0
       this.writePlaylist(item)
@@ -1243,7 +1254,7 @@ export class Queue {
     for (const { folder, title, groupId } of this.playlists.values()) {
       const tracks = this.items
         .filter((i) => i.group?.id === groupId && i.folder === folder && i.status === 'done' && i.filePath && existsSync(i.filePath))
-        .map((i) => ({ order: i.naming!.album?.track ?? 0, file: i.filePath!, duration: i.duration, title: i.author ? `${stripTopic(i.author)} - ${i.title}` : i.title }))
+        .map((i) => ({ order: i.naming?.album?.track ?? 0, file: i.filePath!, duration: i.duration, title: i.author ? `${stripTopic(i.author)} - ${i.title}` : i.title }))
       try {
         if (existsSync(folder)) writeM3u8(folder, title, groupId, tracks)
       } catch (e) {
@@ -1338,26 +1349,32 @@ export class Queue {
     const targets = this.items.filter((i) => ids.includes(i.id))
     // Hepsi birden iptal edilir: sırasını bekleyen bir liste açılımı "tümünü kaldır"dan sonra video eklemesin.
     for (const item of targets) {
+      // Silme sürerken "sürdür" gelse de yeni iş başlamaz.
+      this.removing.add(item.id)
       item.status = 'paused'
       this.abort(item.id)
     }
-    await this.deps.dropEdits?.(targets.map((i) => i.id))
     const gone: string[] = []
-    for (const item of targets) {
-      await this.stop(item.id)
-      await removeWorkDir(item.folder, item.id)
-      const left = deleteFiles ? await this.trashFiles(item) : []
-      if (!left.length) {
-        gone.push(item.id)
-        continue
+    try {
+      await this.deps.dropEdits?.(targets.map((i) => i.id))
+      for (const item of targets) {
+        await this.stop(item.id)
+        await removeWorkDir(item.folder, item.id)
+        const left = deleteFiles ? await this.trashFiles(item) : []
+        // Aynı satır için ikinci bir kaldırma onu çoktan düşürmüş olabilir; listeye geri yayınlanmaz.
+        if (!this.items.includes(item)) continue
+        if (!left.length) {
+          gone.push(item.id)
+          continue
+        }
+        item.files = left
+        item.status = 'error'
+        item.error = { code: 'file_access', detail: `Dosya silinemedi: ${basename(left[0]!)}` }
+        this.changed(item)
       }
-      item.files = left
-      item.status = 'error'
-      item.error = { code: 'file_access', detail: `Dosya silinemedi: ${basename(left[0]!)}` }
-      this.changed(item)
+    } finally {
+      for (const item of targets) this.removing.delete(item.id)
     }
-    // Silme sürerken "tümünü sürdür" gelmiş olabilir.
-    for (const id of gone) this.abort(id)
     if (gone.length) this.drop(gone)
     // Silinen parçalar çalma listesinden de çıkar.
     if (deleteFiles) for (const item of targets) this.writePlaylist(item)

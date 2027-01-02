@@ -1,5 +1,6 @@
 /** Konuşmayı yazıya çevirme: uygulamayla gelen whisper.cpp ile bilgisayarda çalışır, ses dışarı gitmez. */
-import { copyFile, link, mkdir, readFile } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
+import { copyFile, link, mkdir, open, readFile } from 'node:fs/promises'
 import { availableParallelism, constants } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { parseWhisper, type Word } from './engine/captions'
@@ -16,6 +17,24 @@ const EXTRACT = 0.1
 export const SPEECH_LIMIT = 4 * 3600
 /** Windows: gereken bir DLL yok. */
 const MISSING_DLL = 0xc0000135
+
+/** Dijital sessizlik: 16 bitte 32, yaklaşık -60 dB. Duyulur ilk örnekte okuma durur. */
+async function soundless(wav: string): Promise<boolean> {
+  const head = Buffer.alloc(4)
+  const handle = await open(wav, 'r')
+  try {
+    await handle.read(head, 0, 4, 0)
+  } finally {
+    await handle.close()
+  }
+  // Tanınmayan dosyanın kararı motora kalır.
+  if (head.toString('latin1') !== 'RIFF') return false
+  // FFmpeg'in başlığı 78 bayttır; 128 çift sayı olduğundan örnek sınırı korunur.
+  for await (const chunk of createReadStream(wav, { start: 128, highWaterMark: 1 << 20 }) as AsyncIterable<Buffer>) {
+    for (let i = 0; i + 1 < chunk.length; i += 2) if (Math.abs(chunk.readInt16LE(i)) > 32) return false
+  }
+  return true
+}
 
 export function canTranscribe(engines: Engines): boolean {
   try {
@@ -75,6 +94,8 @@ export async function transcribe(engines: Engines, options: TranscribeOptions): 
   })
   stopped()
   if (extracted.code !== 0) throw editError(extracted.stderr)
+  // whisper örneksiz dosyada hata verir, tam sessizlikte de sözcük uydurur.
+  if (await soundless(join(work, 'audio.wav'))) return { language: '', words: [] }
 
   const env = engines.env()
   // ggml bu değişkendeki DLL'yi yükler.

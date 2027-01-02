@@ -94,7 +94,9 @@ export function CollectionPicker({ analysis: initial, id }: { analysis: Collecti
   const base = useStore((s) => (id ? s.downloads[id]?.preset : undefined) ?? s.settings.preset)
   const sections = useMemo(() => tabsOf(analysis.entries, analysis.sections, analysis.failedSections), [analysis])
   const open = sections.filter((s) => !failed.includes(s))
-  const [section, setSection] = useState<Section | null>(open[0] ?? null)
+  const [wantedSection, setSection] = useState<Section | null>(open[0] ?? null)
+  // Hiçbir sekme alınamamışken yeniden denenip gelirse ilki seçili olur; yoksa sekmelere klavyeyle ulaşılamazdı.
+  const section = wantedSection ?? open[0] ?? null
   const inSection = useMemo(
     () => (section ? analysis.entries.filter((e) => sectionOf(e) === section) : analysis.entries),
     [analysis, section]

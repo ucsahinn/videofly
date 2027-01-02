@@ -1,13 +1,13 @@
 /** Düzenleme işleri: istek doğrulama, sıra (aynı anda bir iş), iptal ve çıktının yayımlanması. */
 import { randomUUID } from 'node:crypto'
 import { existsSync, renameSync, rmdirSync, rmSync } from 'node:fs'
-import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join } from 'node:path'
 import type { AppEvent, CaptionWord, EditJob, EditRequest, EditSteps, ErrorCode, Result } from '@shared/types'
 import { captionLayout, type CaptionLayout, clean, HEADLINE_SECONDS, headlineAss, SHAPE_HEIGHT, sentences, toAss, toSrt, type Word } from './engine/captions'
 import { SRT_LIMIT, type Chapter } from './engine/clip'
 import {
-  copyArgs, copyExtension, copyJoinArgs, decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, joinArgs, joinGraph,
+  copyArgs, copyExtension, copyJoinArgs, decodeText, editError, encodeArgs, filterGraph, findSidecars, GIF_SECONDS, INVISIBLE, isSilenceLine, joinArgs, joinGraph, LOUDNORM,
   keepRanges, outFraction, parseSilences, pickSubtitle,
   plainSrt, uniqueSrt, probeSource, silenceArgs, snapRanges, totalLength, without, type Plan, type Range, type SourceInfo, type SubtitleSource
 } from './engine/edit'
@@ -214,6 +214,8 @@ async function openFolder(task: Task, file: string, label: string): Promise<NonN
 /** concat listesi; adlar bizim verdiğimiz yalın adlardır, kaçış gerekmez. */
 const writeList = (work: string, names: string[]): Promise<void> => writeFile(join(work, 'list.txt'), names.map((n) => `file '${n}'\n`).join(''), 'utf8')
 
+const LEFTOVER = /^\.vf-[\w-]{8}\.part\.\w{2,5}$/
+
 export class Edits {
   private waiting: Task[] = []
   private current?: Task
@@ -404,6 +406,17 @@ export class Edits {
     return { ok: true, value: null }
   }
 
+  /** Açılışta: çökme ya da elektrik kesintisinden kalan yarım dosyalar. Yalnız bizim verdiğimiz ad kalıbı silinir. */
+  async sweepLeftovers(files: string[]): Promise<void> {
+    for (const dir of new Set(files.map((file) => dirname(file)))) {
+      for (const name of await readdir(dir).catch(() => [])) {
+        // İş bu arada başlamış olabilir: onun dosyasına dokunulmaz.
+        if (!LEFTOVER.test(name) || name.startsWith(`.vf-${this.current?.job.id.slice(0, 8)}.`)) continue
+        await rm(join(dir, name), { force: true }).catch((e) => this.deps.log(`düzenleme: silinemedi ${String(e)}`))
+      }
+    }
+  }
+
   /** Çıkışta: süreç kapatılır ve yarım dosya eşzamanlı silinir. */
   shutdown(): void {
     this.closed = true
@@ -541,7 +554,14 @@ export class Edits {
       }
     })
     if (signal.aborted) throw new EngineError('unknown', 'aborted')
-    if (result.code !== 0) throw editError(result.stderr)
+    if (result.code !== 0) {
+      // 3 sn'den kısa tam sessizlikte loudnorm geçersiz örnek üretir (AAC reddeder, LAME çöker); sessizliğin düzeyi de yoktur: onsuz yeniden denenir.
+      const graph = /NaN\/\+-Inf|psymodel\.c/.test(result.stderr) ? await readFile(join(work, 'graph.txt'), 'utf8') : ''
+      if (!graph.includes(`,${LOUDNORM}`)) throw editError(result.stderr)
+      await writeFile(join(work, 'graph.txt'), graph.replace(`,${LOUDNORM}`, ''), 'utf8')
+      await rm(output, { force: true })
+      return this.ffmpeg(task, args, output, work, length, overall)
+    }
     if (!(await stat(output)).size) throw new EngineError('unknown', 'Boş çıktı')
   }
 

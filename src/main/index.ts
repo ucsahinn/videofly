@@ -34,6 +34,7 @@ import { buildReport, LOG_LINES, reportName } from './report'
 import { APP_ID, createShortcuts, dropElectronLink, TOAST_CLSID } from './shortcuts'
 import { Throttle } from './engine/throttle'
 import { Queue } from './queue'
+import { createSearchPage } from './search-page'
 import { applySettings, defaultSettings } from './settings'
 import { Store } from './store'
 import { Subscriptions } from './subscriptions'
@@ -166,8 +167,10 @@ async function main(): Promise<void> {
   let pipeline: Queue | undefined
   let afterQueue: AfterQueueRunner | undefined
   const thumbs = new Thumbs(join(userData, 'thumbs'))
+  let forgetResearch = (): void => undefined
   const accounts = new Accounts(temp, settings, (list) => {
     emit({ type: 'accounts', accounts: list })
+    forgetResearch()
     // Hesap bağlanınca bot denetimi yavaşlatması kalkar.
     pipeline?.unthrottle(list.filter((a) => a.connected).map((a) => a.site))
   })
@@ -187,8 +190,19 @@ async function main(): Promise<void> {
   setErrorLanguage(() => settings().language)
   const throttle = new Throttle()
   throttle.setRate(settings().speedLimitKBps)
+  /** Araştırma istekleri yalnız YouTube ve Google'a gider; yönlendirme de öyle. */
+  const allowed = (url: string) => {
+    const parsed = parseHttpUrl(url)
+    return parsed?.protocol === 'https:' && (onDomain(parsed.hostname, 'youtube.com') || onDomain(parsed.hostname, 'google.com'))
+  }
+  const fetchText = async (url: string, signal: AbortSignal) => {
+    const { status, data } = await fetchBuffer(url, { maxBytes: 3_000_000, timeoutMs: 20_000, proxyAuth: proxy().auth, allowRedirect: allowed, signal })
+    if (status !== 200) throw new Error(`HTTP Error ${status}`)
+    return data.toString('utf8')
+  }
+  const searchPage = createSearchPage(fetchText, log)
   const queue: Queue = new Queue({
-    throttle,
+    throttle, searchPage,
     instagram: {
       signedIn: () => accounts.list().some((a) => a.site === 'instagram' && a.connected),
       request: async (url, headers, signal) => {
@@ -210,20 +224,11 @@ async function main(): Promise<void> {
   })
   pipeline = queue
   const subscriptions = new Subscriptions(store, queue, emit, thumbs.prefetch)
-  /** Araştırma istekleri yalnız YouTube ve Google'a gider; yönlendirme de öyle. */
-  const allowed = (url: string) => {
-    const parsed = parseHttpUrl(url)
-    return parsed?.protocol === 'https:' && (onDomain(parsed.hostname, 'youtube.com') || onDomain(parsed.hostname, 'google.com'))
-  }
   const research = new Research({
     store, engines, emit, thumbs, log, temp,
     cookies: accounts.lease,
     file: join(userData, 'research.json'),
-    fetchText: async (url, signal) => {
-      const { status, data } = await fetchBuffer(url, { maxBytes: 3_000_000, timeoutMs: 20_000, proxyAuth: proxy().auth, allowRedirect: allowed, signal })
-      if (status !== 200) throw new Error(`HTTP Error ${status}`)
-      return data.toString('utf8')
-    },
+    fetchText, searchPage,
     // Yönlendirme reddedilir; adres tam bu üç ana makineden biri olmalı.
     request: async (url, options) => {
       const parsed = parseHttpUrl(url)
@@ -235,6 +240,7 @@ async function main(): Promise<void> {
     },
     onBreakout: createBreakoutNotifier(settings, asset('icon.png'), () => navigate('research'))
   })
+  forgetResearch = () => research.forget()
   const media = new Media({ engines, temp, log, item: (id) => store.state.downloads.find((d) => d.id === id) })
   const editing = new Set<string>()
   const edits = new Edits({
@@ -335,7 +341,10 @@ async function main(): Promise<void> {
     const previous = settings()
     store.state.settings = applySettings(previous, patch)
     if (previous.proxy !== settings().proxy || previous.cookieSource !== settings().cookieSource ||
-      previous.cookieFile !== settings().cookieFile) queue.invalidatePreview()
+      previous.cookieFile !== settings().cookieFile) {
+      queue.invalidatePreview()
+      research.forget()
+    }
     store.save()
     void applyRuntime(previous)
     emit({ type: 'settings', settings: settings() })
@@ -494,6 +503,7 @@ async function main(): Promise<void> {
   queue.pump()
   if (engine.get().ready) void queue.resumeThen()
   void queue.sweepTemp()
+  void edits.sweepLeftovers(store.state.downloads.flatMap((d) => d.filePath ?? []))
   void subscriptions.check()
   research.start()
   // Tepside günlerce açık kalan uygulama da denetler; updateIfDue günde bire sınırlar.

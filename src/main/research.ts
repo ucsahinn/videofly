@@ -19,6 +19,7 @@ import { grabFrame } from './frames'
 import { channelRoot, extractUrls, knownSite, normalizeUrl, parseHttpUrl } from './lib/urls'
 import { branchSummary, branchTerms, groupChannels, type Branch } from './niche'
 import type { CookieLease } from './queue'
+import type { SearchPage } from './search-page'
 import { isObject } from './settings'
 import { CHANNEL_ID, channelLink, WATCH_LIMIT, type Store, type StoredWatch } from './store'
 import { fetchComparison, fetchInterest, isPeriod, type WebRequest } from './trends'
@@ -33,6 +34,8 @@ export interface ResearchDeps {
   fetchText: (url: string, signal: AbortSignal) => Promise<string>
   /** İlgi, reklam işareti ve kapak denetimi için; verilmezse bunlar çalışmaz. */
   request?: WebRequest
+  /** Aramanın kısa yolu; sonuç vermezse motor sorulur. */
+  searchPage?: SearchPage
   /** Örnek ve başlıkların dosyası. */
   file: string
   /** Döküm için geçici klasörlerin açıldığı yer. */
@@ -70,6 +73,14 @@ const OUTLIER_MULTIPLE = 2
 const DETAIL_VIDEOS = 10
 const DAY = 24 * HOUR
 const FOLLOWERS_KEPT = 730
+/** Aynı anda yürüyen arama ve kanal listesi sayısı. Art arda istenen video sayfaları yan yana gitmez. */
+const SEARCH_LANES = 3
+const SUGGEST_LANES = 5
+/** Az önce alınan liste ve sayfa bu süre yeniden istenmez. */
+const RECENT_MS = 5 * 60_000
+const RECENT_KEPT = 30
+/** Araştırma videoyu oynatmaz: akış adreslerini çözdürmek sayfa başına saniyeler alır. */
+const LEAN = 'player_skip=js;skip=hls,dash'
 
 type Raw = RawInfo & {
   channel_id?: string; channel_url?: string; uploader_url?: string
@@ -80,7 +91,7 @@ type Raw = RawInfo & {
 }
 
 /** Döküm dili seçimi için videodan saklananlar. */
-export interface Captions { language?: string; manual: string[]; auto: string[] }
+export interface Captions { language?: string; manual: string[]; auto: string[]; lean?: boolean }
 
 interface Rename { at: number; from: string }
 interface ChannelData {
@@ -130,6 +141,11 @@ const cancelled = { ok: false, error: { code: 'unknown', detail: 'aborted' } } a
 const refused = (e: unknown) => {
   const { code } = toFailure(e)
   return code === 'bot_check' || code === 'rate_limited'
+}
+/** Yalın sorgu akış adresi bulamadı: tam sorgu sonuç verebilir. */
+const needsFull = (e: unknown) => {
+  const { code, detail } = toFailure(e)
+  return detail !== 'aborted' && (code === 'unknown' || code === 'no_video')
 }
 const check = (signal: AbortSignal) => {
   if (signal.aborted) throw aborted()
@@ -221,13 +237,14 @@ export class Research {
   private expand: AbortController | undefined
   private outliers: AbortController | undefined
   private details: AbortController | undefined
-  private readonly interest = new Map<string, KeywordInterest>()
+  private readonly interest = new Map<string, { at: number; value: KeywordInterest }>()
   private readonly captions = new Map<string, Captions>()
   private readonly trendCache = new Map<string, { at: number; value: Trend[] }>()
   private readonly data = new Map<string, ChannelData>()
   private readonly checking = new Map<string, Promise<void>>()
   private all: Promise<void> | undefined
   private turn: Promise<unknown> = Promise.resolve()
+  private readonly recent = new Map<string, { at: number; limit: number; info: Raw; lean?: boolean }>()
   private first: NodeJS.Timeout | undefined
   private timer: NodeJS.Timeout | undefined
 
@@ -302,6 +319,59 @@ export class Research {
     }
   }
 
+  /** Vekil, çerez kaynağı ya da hesap değişti: eski ülkenin ya da hesabın sonucu gösterilmez. */
+  forget(): void {
+    this.era++
+    this.recent.clear()
+    this.captions.clear()
+  }
+
+  private era = 0
+
+  private recall(key: string, limit = 0) {
+    const kept = this.recent.get(key)
+    return kept && kept.limit >= limit && this.now() - kept.at < RECENT_MS ? kept : undefined
+  }
+
+  /** era: istek başlarken okunur; arada forget() geldiyse yanıt saklanmaz. */
+  private keep(era: number, key: string, info: Raw, limit = 0, lean = false): void {
+    if (era !== this.era) return
+    this.recent.delete(key)
+    this.recent.set(key, { at: this.now(), limit, info, lean })
+    if (this.recent.size > RECENT_KEPT) this.recent.delete(this.recent.keys().next().value!)
+  }
+
+  /** count sonuçlu YouTube araması; kısa yol yalnız ilk sayfayı (20) verir. */
+  private async found(term: string, count: 20 | 50, signal: AbortSignal): Promise<Raw> {
+    const target = `ytsearch${count}:${term}`
+    const kept = this.recall(target)
+    if (kept) return kept.info
+    const { era } = this
+    const page = count === 20 ? await this.deps.searchPage?.(term, signal) : undefined
+    check(signal)
+    const info: Raw = page ?? await this.info(target, signal)
+    if (info.entries?.length) this.keep(era, target, info)
+    return info
+  }
+
+  /** Video sayfası. Akış adresi bulunamadı diye düşen yalın sorgu, tam sorguyla yinelenir. */
+  private async page(url: string, signal: AbortSignal): Promise<{ info: Raw; lean: boolean }> {
+    const kept = this.recall(url)
+    if (kept) return { info: kept.info, lean: !!kept.lean }
+    const { era } = this
+    let info: Raw
+    let lean = true
+    try {
+      info = await this.info(url, signal, undefined, ['--extractor-args', `youtube:${LEAN}`])
+    } catch (e) {
+      if (signal.aborted || !needsFull(e)) throw e
+      lean = false
+      info = await this.info(url, signal)
+    }
+    if (!isPartial(info)) this.keep(era, url, info, 0, lean)
+    return { info, lean }
+  }
+
   /** Videolar ve Shorts ayrı akışlardan; biri boş ya da hatalıysa karma kanal akışından tamamlanır. */
   private async feeds(channelId: string, signal: AbortSignal) {
     const load = async (params: string) => parseFeed(await this.text(`https://www.youtube.com/feeds/videos.xml?${params}`, signal))
@@ -373,8 +443,18 @@ export class Research {
 
   /** Kanalın videolar sekmesi; sekmesi olmayan (yalnız Shorts) kanalda boş liste ve kanal kimliği. */
   private async tab(channel: string, signal: AbortSignal, limit: number): Promise<{ info: Raw; videos: ResearchVideo[] }> {
+    const target = `${channel}/videos`
+    const kept = this.recall(target, limit)
+    if (kept) return { info: kept.info, videos: videosOf(kept.info).slice(0, limit) }
+    const { era } = this
     try {
-      const info = await this.info(`${channel}/videos`, signal, limit)
+      const info = await this.info(target, signal, limit)
+      if (info.entries?.length) {
+        this.keep(era, target, info, limit)
+        // Kanal @ad ile açılır, videosu kimlikli adresle sorar: ikisi aynı listedir.
+        const id = str(info.channel_id)
+        if (id && CHANNEL_ID.test(id)) this.keep(era, `${channelLink(id)}/videos`, info, limit)
+      }
       return { info, videos: videosOf(info) }
     } catch (e) {
       if (!(e instanceof EngineError) || !/does not have a videos tab/i.test(e.detail)) throw e
@@ -383,9 +463,13 @@ export class Research {
   }
 
   private async channel(url: string, signal: AbortSignal): Promise<ChannelResearch> {
+    const linked = /\/channel\/(UC[\w-]{22})$/.exec(url)?.[1]
+    // Kimlik adreste yazıyorsa akış listeyi beklemez; liste düşerse reddi yakalanmamış kalmasın.
+    const early = linked ? this.feeds(linked, signal) : undefined
+    early?.catch(() => undefined)
     const { info, videos: listed } = await this.tab(url, signal, CHANNEL_MAX)
-    const id = str(info.channel_id) ?? /\/channel\/(UC[\w-]{22})$/.exec(url)?.[1]
-    const feed = id && CHANNEL_ID.test(id) ? await this.feeds(id, signal) : undefined
+    const id = str(info.channel_id) ?? linked
+    const feed = id && CHANNEL_ID.test(id) ? await (id === linked ? early! : this.feeds(id, signal)) : undefined
     if (feed?.error) this.deps.log(`kanal akışı okunamadı: ${toFailure(feed.error).detail}`)
     // @ad ile açılan kanal, izleme listesindeki kaydıyla eşleşsin diye rapor kimlikli adresi taşır.
     const home = feed ? channelLink(id!) : url
@@ -394,7 +478,8 @@ export class Research {
     const merged = listed.length
       ? listed.map((v) => {
           const known = exact.get(v.id)
-          return known ? { ...v, views: known.views ?? v.views, publishedAt: known.publishedAt ?? v.publishedAt, exact: true } : v
+          // Akış, yayınlanmamış videoya 0 izlenme yazar: bilinmeyen sayılır, ortancayı düşürmez.
+          return known ? { ...v, views: known.views || v.views, publishedAt: known.publishedAt ?? v.publishedAt, exact: true } : v
         })
       : feed?.videos ?? []
     const own = (v: ResearchVideo) => this.shown({ ...v, author: title, channelUrl: home })
@@ -425,9 +510,9 @@ export class Research {
     return { type: 'channel', site: 'tiktok', url, title, videos, shorts: [], medianViews: medianViews(videos) }
   }
 
-  private remember(url: string, info: Raw): Captions {
+  private remember(url: string, { info, lean }: { info: Raw; lean: boolean }): Captions {
     const codes = (v: unknown) => (isObject(v) ? Object.keys(v).filter((c) => /^[\w-]+$/.test(c) && c !== 'live_chat') : [])
-    const value = { language: str(info.language), manual: codes(info.subtitles), auto: codes(info.automatic_captions) }
+    const value = { language: str(info.language), manual: codes(info.subtitles), auto: codes(info.automatic_captions), lean }
     this.captions.delete(url)
     // Eksik sayfada altyazı listesi de eksik olabilir: saklanmaz.
     if (isPartial(info)) return value
@@ -437,8 +522,9 @@ export class Research {
   }
 
   private async video(url: string, shortLink: boolean, signal: AbortSignal): Promise<VideoResearch> {
-    const info = await this.info(url, signal)
-    this.remember(url, info)
+    const page = await this.page(url, signal)
+    const { info } = page
+    this.remember(url, page)
     const date = entryDate(info)
     const publishedAt = date === undefined ? undefined : date * 1000
     const views = num(info.view_count)
@@ -515,7 +601,7 @@ export class Research {
   }
 
   private async keyword(term: string, signal: AbortSignal): Promise<KeywordResearch> {
-    const [info, suggestions] = await Promise.all([this.info(`ytsearch20:${term}`, signal), this.suggestions(term, signal)])
+    const [info, suggestions] = await Promise.all([this.found(term, 20, signal), this.suggestions(term, signal)])
     return { type: 'keyword', term, videos: videosOf(info).map((v) => this.shown(v)), suggestions }
   }
 
@@ -542,11 +628,17 @@ export class Research {
       let meta = this.captions.get(url)
       let partial = false
       if (!meta) {
+        const page = await this.page(url, signal)
+        partial = isPartial(page.info)
+        meta = this.remember(url, page)
+      }
+      let picked = pickCaption(meta, this.settings.language)
+      // Yalın sayfada otomatik altyazılar eksik olabilir.
+      if (!picked && meta.lean) {
         const info = await this.info(url, signal)
         partial = isPartial(info)
-        meta = this.remember(url, info)
+        picked = pickCaption(this.remember(url, { info, lean: false }), this.settings.language)
       }
-      const picked = pickCaption(meta, this.settings.language)
       // "Altyazı yok" yalnız tam sayfaya bakıp söylenir.
       if (!picked && partial) throw new EngineError('bot_check', 'Video sayfası eksik geldi')
       if (!picked) return { ok: true, value: null }
@@ -591,9 +683,14 @@ export class Research {
     try {
       const url = videoUrl(input)
       if (!url) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
-      const info = await this.info(url, this.quit.signal, undefined, [
-        '--write-comments', '--extractor-args', 'youtube:max_comments=100,100,0;comment_sort=top'
+      const ask = (extra: string) => this.info(url, this.quit.signal, undefined, [
+        '--write-comments', '--extractor-args', `youtube:max_comments=100,100,0;comment_sort=top${extra}`
       ])
+      // Canlı yayın gibi yalnız HLS veren videoda yalın sorgu akış bulamaz.
+      const info = await ask(`;${LEAN}`).catch((e: unknown) => {
+        if (!needsFull(e)) throw e
+        return ask('')
+      })
       const value = list(info.comments).flatMap((c): ResearchComment[] => {
         const text = str(c.text)
         return text ? [{ text, likes: num(c.like_count) ?? 0, author: str(c.author), byOwner: c.author_is_uploader === true }] : []
@@ -628,26 +725,14 @@ export class Research {
     const signal = AbortSignal.any([controller.signal, this.quit.signal])
     try {
       const terms = branchTerms(term, await this.suggestions(term, signal))
-      const branches: Branch[] = []
-      let failure: unknown
-      for (const [i, branch] of terms.entries()) {
-        if (i) await this.pause(this.pacing.gapMs, signal)
-        check(signal)
-        try {
-          const info = await this.inTurn(() => this.info(`ytsearch20:${branch}`, signal))
-          const found = (info.entries ?? []).flatMap((e) => {
-            const video = e ? toVideo(e as Raw) : null
-            return video ? [{ video, followers: num((e as Raw).channel_follower_count) }] : []
-          })
-          branches.push({ term: branch, found })
-        } catch (e) {
-          check(signal)
-          failure = e
-          this.deps.log(`niş dalı okunamadı: ${toFailure(e).code}`)
-          if (refused(e)) break
-        }
-      }
-      check(signal)
+      const { found: branches, failure } = await this.each(terms, signal, async (branch): Promise<Branch> => {
+        const info = await this.found(branch, 20, signal)
+        const found = (info.entries ?? []).flatMap((e) => {
+          const video = e ? toVideo(e as Raw) : null
+          return video ? [{ video, followers: num((e as Raw).channel_follower_count) }] : []
+        })
+        return { term: branch, found }
+      }, SEARCH_LANES)
       if (!branches.length) throw failure
       const channels = groupChannels(branches).map((c) => ({ ...c, videos: c.videos.map((v) => this.shown(v)) }))
       return {
@@ -672,54 +757,62 @@ export class Research {
       ...asks.map((word) => (turkish ? `${term} ${word}` : `${word} ${term}`))
     ]
     const found = new Map<string, KeywordIdea>()
-    let failed = 0
     try {
-      for (const query of queries.reverse()) {
-        check(signal)
-        try {
-          for (const s of await this.suggest(query, signal)) {
-            const key = fold(s)
-            if (key !== fold(term) && !found.has(key)) {
-              // YouTube soru sözcüğünü bırakıp başka öneriler de verir: onlar soru değildir.
-              found.set(key, { term: s, group: asks.some((word) => ` ${key} `.includes(` ${fold(word)} `)) ? 'question' : 'letter' })
-            }
-          }
-          failed = 0
-        } catch (e) {
-          check(signal)
-          // Google istekleri reddediyor ya da bağlantı yok: kalan onlarca istek boşuna gönderilmez.
-          if (++failed < 3) continue
-          if (found.size) break
-          throw e
-        }
+      // Google istekleri reddediyor ya da bağlantı yok: kalan onlarca istek boşuna gönderilmez.
+      const { found: lists, failure } = await this.each(queries.reverse(), signal, async (query) => {
+        const list = await this.suggest(query, signal)
         await this.pause(this.pacing.suggestMs, signal)
+        return list
+      }, SUGGEST_LANES, (_e, streak) => streak >= 3)
+      for (const s of lists.flat()) {
+        const key = fold(s)
+        if (key !== fold(term) && !found.has(key)) {
+          // YouTube soru sözcüğünü bırakıp başka öneriler de verir: onlar soru değildir.
+          found.set(key, { term: s, group: asks.some((word) => ` ${key} `.includes(` ${fold(word)} `)) ? 'question' : 'letter' })
+        }
       }
-      check(signal)
+      if (!lists.length && failure) throw failure
       return { ok: true, value: [...found.values()] }
     } catch (e) {
       return signal.aborted ? cancelled : { ok: false, error: toFailure(e) }
     }
   }
 
-  /** Sırayla ve aralıklı; okunamayan atlanır, YouTube reddederse kalanlar denenmez. */
-  private async each<T, R>(items: T[], signal: AbortSignal, read: (item: T) => Promise<R>): Promise<{ found: R[]; partial: boolean }> {
-    const found: R[] = []
+  /**
+   * Okunamayan atlanır, `halt` derse (YouTube reddederse) kalanlar denenmez. Sonuçlar istenen sıradadır.
+   * lanes 1: sırayla ve aralıklı. Fazlası: ilk başarıya kadar tek tek, sonra yan yana.
+   */
+  private async each<T, R>(
+    items: T[], signal: AbortSignal, read: (item: T) => Promise<R>, lanes = 1, halt: (e: unknown, streak: number) => boolean = refused
+  ): Promise<{ found: R[]; partial: boolean; failure: unknown }> {
+    const done: { at: number; value: R }[] = []
     let failure: unknown
-    for (const [i, item] of items.entries()) {
-      if (i) await this.pause(this.pacing.gapMs, signal)
+    let next = 0
+    let streak = 0
+    let halted = false
+    const more = () => next < items.length && !halted
+    const step = async () => {
+      const at = next++
+      if (at && lanes === 1) await this.pause(this.pacing.gapMs, signal)
       check(signal)
       try {
-        found.push(await this.inTurn(() => read(item)))
+        const value = await (lanes === 1 ? this.inTurn(() => read(items[at]!)) : read(items[at]!))
+        done.push({ at, value })
+        streak = 0
       } catch (e) {
         check(signal)
         failure = e
         this.deps.log(`araştırma isteği okunamadı: ${toFailure(e).code}`)
-        if (refused(e)) break
+        if (halt(e, ++streak)) halted = true
       }
     }
+    const lane = async () => {
+      while (more()) await step()
+    }
+    while (!done.length && more()) await step()
+    await Promise.all(Array.from({ length: lanes }, lane))
     check(signal)
-    if (!found.length && failure) throw failure
-    return { found, partial: found.length < items.length }
+    return { found: done.sort((a, b) => a.at - b.at).map((d) => d.value), partial: done.length < items.length, failure }
   }
 
   async nicheOutliers(links: string[]): Promise<Result<NicheOutliers>> {
@@ -730,11 +823,12 @@ export class Research {
     try {
       const roots = [...new Set(links.slice(0, 200).flatMap((l) => channelRoot(normalizeUrl(l).url)?.base ?? []))].slice(0, OUTLIER_CHANNELS)
       if (!roots.length) throw new EngineError('unsupported', 'Yalnız YouTube kanalı')
-      const { found, partial } = await this.each(roots, signal, async (url) => {
+      const { found, partial, failure } = await this.each(roots, signal, async (url) => {
         const { info, videos } = await this.tab(url, signal, PEER_MAX)
         const title = info.channel ?? info.uploader ?? url
         return { url, title, videos: withMultiples(videos, this.now()).map((v) => ({ ...v, author: title, channelUrl: url })) }
-      })
+      }, SEARCH_LANES)
+      if (!found.length && failure) throw failure
       const perWeek = (videos: ResearchVideo[]) => {
         const dates = videos.flatMap((v) => v.publishedAt ?? [])
         if (!dates.length) return undefined
@@ -764,8 +858,8 @@ export class Research {
     try {
       const urls = [...new Set(links.slice(0, 200).flatMap((l) => videoUrl(l) ?? []))].slice(0, DETAIL_VIDEOS)
       if (!urls.length) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
-      const { found, partial } = await this.each(urls, signal, async (url): Promise<VideoDetail> => {
-        const info = await this.info(url, signal)
+      const { found, partial, failure } = await this.each(urls, signal, async (url): Promise<VideoDetail> => {
+        const { info } = await this.page(url, signal)
         const date = entryDate(info)
         return {
           url, title: info.title ?? url, author: info.channel ?? info.uploader, views: num(info.view_count),
@@ -774,6 +868,7 @@ export class Research {
           description: info.description ?? ''
         }
       })
+      if (!found.length && failure) throw failure
       return { ok: true, value: { videos: found, partial } }
     } catch (e) {
       return signal.aborted ? cancelled : { ok: false, error: toFailure(e) }
@@ -805,13 +900,14 @@ export class Research {
     }
     const key = `${geo}\n${period satisfies InterestPeriod}\n${term.toLocaleLowerCase('tr')}`
     const cached = this.interest.get(key)
-    if (cached) return { ok: true, value: cached }
+    // Tepside açık kalan uygulama günlerce eski grafiği göstermesin
+    if (cached && this.now() - cached.at < HOUR) return { ok: true, value: cached.value }
     const signal = this.quit.signal
     try {
       if (!this.deps.request) return { ok: true, value: null }
       const found = await fetchInterest(this.deps.request, term, { geo, period, language: this.settings.language, signal })
       if (found?.complete) {
-        this.interest.set(key, found.value)
+        this.interest.set(key, { at: this.now(), value: found.value })
         if (this.interest.size > INTEREST_KEPT) this.interest.delete(this.interest.keys().next().value!)
       }
       return { ok: true, value: found?.value ?? null }
@@ -835,23 +931,11 @@ export class Research {
       const id = url ? new URL(url).searchParams.get('v')! : ''
       if (!VIDEO_ID.test(id)) throw new EngineError('unsupported', 'Yalnız YouTube videosu')
       const terms = [...new Set(words.map((w) => w.trim().slice(0, 200)).filter(Boolean))].slice(0, RANK_TERMS)
-      const value: { term: string; position: number | null }[] = []
-      let failure: unknown
-      for (const [i, term] of terms.entries()) {
-        if (i) await this.pause(this.pacing.gapMs, signal)
-        check(signal)
-        try {
-          const info = await this.inTurn(() => this.info(`ytsearch50:${term}`, signal))
-          const at = videosOf(info).slice(0, 50).findIndex((v) => v.id === id)
-          value.push({ term, position: at < 0 ? null : at + 1 })
-        } catch (e) {
-          check(signal)
-          failure = e
-          this.deps.log(`arama sırası okunamadı: ${toFailure(e).code}`)
-          if (refused(e)) break
-        }
-      }
-      check(signal)
+      const { found: value, failure } = await this.each(terms, signal, async (term) => {
+        const info = await this.found(term, 50, signal)
+        const at = videosOf(info).slice(0, 50).findIndex((v) => v.id === id)
+        return { term, position: at < 0 ? null : at + 1 }
+      }, background ? 1 : SEARCH_LANES)
       if (!value.length && failure) throw failure
       return { ok: true, value }
     } catch (e) {
@@ -997,7 +1081,7 @@ export class Research {
       if (existing) return { ok: true, value: this.view(existing) }
       full()
       if (!id) {
-        const info = video ? await this.info(video, signal) : (await this.tab(root!.base, signal, 1)).info
+        const info = video ? (await this.page(video, signal)).info : (await this.tab(root!.base, signal, 1)).info
         id = str(info.channel_id)
         title = info.channel ?? info.uploader
       }
@@ -1134,7 +1218,7 @@ export class Research {
     if (!id || at - (data.followers?.at(-1)?.at ?? 0) < DAY || at - (data.followersTried ?? 0) < DAY) return
     data.followersTried = at
     try {
-      const count = num((await this.inTurn(() => this.info(`https://www.youtube.com/watch?v=${id}`, signal))).channel_follower_count)
+      const count = num((await this.inTurn(() => this.page(`https://www.youtube.com/watch?v=${id}`, signal))).info.channel_follower_count)
       if (count !== undefined) data.followers = [...(data.followers ?? []), { at, count }].slice(-FOLLOWERS_KEPT)
     } catch {
       // Ek bilgidir: kanal denetimini düşürmez, yarın yeniden denenir.

@@ -323,9 +323,10 @@ function Trends() {
       .trends()
       .then((result) => {
         if (result.ok) seen[lang] = result.value
-        if (alive) setTrends(result.ok ? result.value : [])
+        // Yenileme başarısızsa eldeki başlıklar durur.
+        if (alive) setTrends(result.ok ? result.value : (seen[lang] ?? []))
       })
-      .catch(() => alive && setTrends([]))
+      .catch(() => alive && setTrends(seen[lang] ?? []))
     return () => {
       alive = false
     }

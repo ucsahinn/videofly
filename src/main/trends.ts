@@ -51,7 +51,9 @@ export function parseTimeline(body: string, count = 1): { at: number; values: nu
   const rows = isObject(data) ? data.timelineData : undefined
   if (!Array.isArray(rows) || rows.length > POINTS_MAX) return null
   const points: { at: number; values: number[] }[] = []
-  for (const row of rows) {
+  // Süren hafta ya da gün yarım sayılır ve hep düşük görünür: çizgi sonunda sahte düşüş olmasın.
+  const whole = rows.filter((row) => !isObject(row) || row.isPartial !== true)
+  for (const row of whole.length ? whole : rows) {
     if (!isObject(row) || typeof row.time !== 'string' || !/^\d{1,11}$/.test(row.time) || !Array.isArray(row.value)) return null
     const values: unknown[] = row.value.slice(0, count)
     if (values.length !== count || !values.every((v): v is number => typeof v === 'number' && v >= 0 && v <= 100)) return null

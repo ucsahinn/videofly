@@ -1,5 +1,5 @@
 import { ArrowLeft, Search, X } from 'lucide-react'
-import { useEffect, useRef, type FormEvent, type MouseEvent } from 'react'
+import { useEffect, useRef, type FormEvent, type MouseEvent, type RefObject } from 'react'
 import type { ErrorCode, Research } from '@shared/types'
 import { api } from '../../api'
 import { errorText, useT } from '../../i18n'
@@ -19,13 +19,17 @@ const places = new WeakMap<Research, { top: number; open: string | undefined; ba
 
 export function ResearchView() {
   const t = useT()
-  const { field, query, loading, result, error, back } = useStore((s) => s.research)
+  // Alanın metni burada okunmaz: her tuşta rapor (60 video, grafikler) yeniden çizilirdi.
+  const query = useStore((s) => s.research.query)
+  const loading = useStore((s) => s.research.loading)
+  const result = useStore((s) => s.research.result)
+  const error = useStore((s) => s.research.error)
+  const back = useStore((s) => s.research.back)
   const inTool = useTool((s) => s.tool !== 'feed') && !result && !loading && !error
   const input = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const returning = useRef(false)
-  const setField = (value: string) => useStore.setState((s) => ({ research: { ...s.research, field: value } }))
 
   // Basılan düğme ekrandan kalktıysa odak raporun başlığına, yoksa alana gider.
   const first = useRef(true)
@@ -71,46 +75,13 @@ export function ResearchView() {
     backResearch()
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    void runResearch(extractLinks(field)[0] ?? field)
-  }
-
   return (
     <main className="view research-view">
       <div ref={scroller} className="scroller">
         <div className="column page">
           <h1 className="sr-only">{t.nav.research}</h1>
           {/* Araçların kendi giriş alanı var: iki arama kutusu üst üste durmasın. */}
-          <form className="research-form" role="search" hidden={inTool} onSubmit={submit}>
-            <Search size={20} aria-hidden />
-            <div className="research-field">
-              <input
-                ref={input}
-                id="research-field"
-                className="input"
-                value={field}
-                aria-label={t.research.field}
-                placeholder={t.research.placeholder}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) => setField(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape' || !field) return
-                  event.preventDefault()
-                  setField('')
-                }}
-              />
-              {(field || result || error) && (
-                <button type="button" className="icon-button" aria-label={t.research.clear} onClick={() => { resetResearch(); input.current?.focus() }}>
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-            <button type="submit" className="button is-primary">
-              {t.research.go}
-            </button>
-          </form>
+          <SearchForm input={input} hidden={inTool} clearable={!!(result || error)} />
 
           <div ref={body} aria-busy={loading} onClickCapture={remember}>
             {(back.length > 0 || result || error) && !loading && (
@@ -138,6 +109,48 @@ export function ResearchView() {
         </div>
       </div>
     </main>
+  )
+}
+
+function SearchForm({ input, hidden, clearable }: { input: RefObject<HTMLInputElement | null>; hidden: boolean; clearable: boolean }) {
+  const t = useT()
+  const field = useStore((s) => s.research.field)
+  const setField = (value: string) => useStore.setState((s) => ({ research: { ...s.research, field: value } }))
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void runResearch(extractLinks(field)[0] ?? field)
+  }
+
+  return (
+    <form className="research-form" role="search" hidden={hidden} onSubmit={submit}>
+      <Search size={20} aria-hidden />
+      <div className="research-field">
+        <input
+          ref={input}
+          id="research-field"
+          className="input"
+          value={field}
+          aria-label={t.research.field}
+          placeholder={t.research.placeholder}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(event) => setField(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || !field) return
+            event.preventDefault()
+            setField('')
+          }}
+        />
+        {(field || clearable) && (
+          <button type="button" className="icon-button" aria-label={t.research.clear} onClick={() => { resetResearch(); input.current?.focus() }}>
+            <X size={16} />
+          </button>
+        )}
+      </div>
+      <button type="submit" className="button is-primary">
+        {t.research.go}
+      </button>
+    </form>
   )
 }
 

@@ -94,8 +94,11 @@ export function DownloadList({ rows, grid }: { rows: ListRow[]; grid: boolean })
   function moveTo(index: number, shift: boolean) {
     const id = ids[Math.max(0, Math.min(ids.length - 1, index))]
     if (!id) return
-    // Satır henüz çizilmemiş olabilir; odak çizimden sonra verilir ve liste ona kayar.
-    pendingFocus.current = id
+    // Çizili satır hemen odaklanır: hareket yoksa (ilk satırda yukarı) çizim de olmaz, bekleyen odak sonra başka yerden geri alırdı.
+    // Çizilmemiş satırın odağı çizimden sonra verilir.
+    const node = ref.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`)
+    if (node) node.focus()
+    else pendingFocus.current = id
     setCursor(id)
     useStore.setState((s) => ({ selection: select(s.selection, ids, id, { shift }, expand) }))
   }

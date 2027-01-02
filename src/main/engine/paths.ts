@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { EnginePaths } from './args'
 import { EngineError } from './errors'
 
@@ -13,6 +13,15 @@ export interface EngineDirs {
 /** whisper-cli.exe'nin yanında bulunması gerekenler; model adı sabit, hangisi olduğu fetch-engines'te seçilir. */
 const WHISPER_FILES = ['whisper.dll', 'ggml.dll', 'ggml-base.dll', 'ggml-cpu-x64.dll', 'model.bin', 'model.preset', 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'vcomp140.dll']
 
+/**
+ * yt-dlp klasör olarak durur: tek dosyalık sürüm her çağrıda 40 MB'ı geçici klasöre açar, tek bir arama saniyelerce uzar.
+ * 1.4.0 ve öncesinin kullanıcı klasörüne indirdiği tek dosya yalnız başka motor yoksa kullanılır.
+ */
+export const YTDLP = join('yt-dlp', 'yt-dlp.exe')
+const OLD_YTDLP = 'yt-dlp.exe'
+/** Klasörün açıldığı arşivin özeti: güncel olup olmadığı buna bakılarak anlaşılır. */
+export const YTDLP_SOURCE = 'kaynak.sha256'
+
 export class Engines {
   constructor(readonly dirs: EngineDirs) {}
 
@@ -22,12 +31,28 @@ export class Engines {
 
   /** Güncelleyici için: diğer motorlar eksik olsa da, bulunamayabilir. */
   ytdlp(): string | undefined {
-    return this.find('yt-dlp.exe')
+    return this.find(YTDLP) ?? this.find(OLD_YTDLP)
+  }
+
+  /** Kurulu klasörün arşiv özeti; tek dosyalık eski sürümde yoktur. */
+  ytdlpSource(): string | undefined {
+    const file = this.find(YTDLP)
+    try {
+      return file && readFileSync(join(dirname(file), YTDLP_SOURCE), 'utf8').trim()
+    } catch {
+      return undefined
+    }
+  }
+
+  /** Eski sürümlerin indirdiği tek dosya. */
+  oldYtdlp(): string | undefined {
+    const file = join(this.dirs.user, OLD_YTDLP)
+    return existsSync(file) ? file : undefined
   }
 
   paths(): EnginePaths {
     const found = {
-      ytdlp: this.find('yt-dlp.exe'), ffmpeg: this.find('ffmpeg.exe'),
+      ytdlp: this.ytdlp(), ffmpeg: this.find('ffmpeg.exe'),
       ffprobe: this.find('ffprobe.exe'), deno: this.find('deno.exe')
     }
     const missing = Object.entries(found).filter(([, p]) => !p).map(([n]) => n)
@@ -46,7 +71,7 @@ export class Engines {
     return { cli: join(dir, 'whisper-cli.exe'), model: join(dir, 'model.bin'), preset }
   }
 
-  /** PyInstaller açılım klasörleri öldürülen süreçten geride kalır; kendi klasörümüzde toplanıp süpürülür. */
+  /** Motorların geçici dosyaları öldürülen süreçten geride kalır; kendi klasörümüzde toplanıp süpürülür. */
   env(): NodeJS.ProcessEnv {
     return { ...process.env, TEMP: this.dirs.temp, TMP: this.dirs.temp, YTDLP_NO_PLUGINS: '1' }
   }

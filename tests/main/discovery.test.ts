@@ -111,14 +111,15 @@ describe('niş', () => {
     expect(bot.targets).toHaveLength(1)
 
     const later = make({
-      suggestions: ['bir', 'iki'],
+      suggestions: ['bir', 'iki', 'üç', 'dört', 'beş', 'altı'],
       query: async (target) => {
-        if (target.endsWith(':bir')) throw new EngineError('rate_limited', 'x')
+        if (!target.endsWith(':a')) throw new EngineError('rate_limited', 'x')
         return found(entry(1))
       }
     })
     expect(await later.research.researchNiche('a')).toMatchObject({ ok: true, value: { partial: true, branches: [{ term: 'a' }] } })
-    expect(later.targets).toHaveLength(2)
+    // Yalnız o an yan yana süren üçü gitmiştir.
+    expect(later.targets).toHaveLength(4)
   })
 
   it('yeni istek ve boş metin öncekini iptal eder', async () => {

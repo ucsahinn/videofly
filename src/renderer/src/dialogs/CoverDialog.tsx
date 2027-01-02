@@ -40,6 +40,7 @@ export function CoverDialog({ id }: { id?: string }) {
   const [styleNote, setStyleNote] = useState<'saved' | 'applied' | 'none' | 'failed'>()
   const [saving, setSaving] = useState(false)
   const logoTurn = useRef(0)
+  const fileTurn = useRef(0)
   const move = (patch: Partial<LayerPlace>) => {
     setSaved(undefined)
     setStyleNote(undefined)
@@ -145,14 +146,21 @@ export function CoverDialog({ id }: { id?: string }) {
   }, [image, text, logo, place])
 
   const choose = async (file: File) => {
-    next()
+    // Okuma sürerken başka dosya seçilebilir ya da kareye dönülebilir: eski sonuç atılır.
+    const turn = ++fileTurn.current
     setSaved(undefined)
     try {
-      setLocal(await readImage(file))
+      const data = await readImage(file)
+      if (turn !== fileTurn.current) return
+      // Beklenen kare yanıtı artık dosyanın üstüne yazmasın.
+      next()
+      setLocal(data)
       setLoading(false)
       setProblem(undefined)
     } catch {
-      // Beklenen kare yanıtı da geçersiz sayıldı: pencere yüklenir halde kalmasın.
+      if (turn !== fileTurn.current) return
+      // Beklenen kare yanıtı da geçersiz sayılır: pencere yüklenir halde kalmasın.
+      next()
       setLoading(false)
       setProblem('file')
     }
@@ -290,7 +298,7 @@ export function CoverDialog({ id }: { id?: string }) {
           <FilePick
             label={id ? c.fileInstead : c.file}
             accept={COVER_TYPES.join(',')}
-            clear={id ? { label: c.backToFrame, onClear: () => { next(); setSaved(undefined); setProblem(undefined); setLocal(undefined) } } : undefined}
+            clear={id ? { label: c.backToFrame, onClear: () => { fileTurn.current++; setSaved(undefined); setProblem(undefined); setLocal(undefined) } } : undefined}
             onPick={(file) => void choose(file)}
           />
         </div>

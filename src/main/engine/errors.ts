@@ -16,7 +16,7 @@ const RULES: [ErrorCode, RegExp][] = [
   ['no_video', /no video (could be found|formats? found|in this)|there('s| is) no video|no media found|does not (contain|have) (a |any )?video/i],
   ['unsupported', /unsupported URL|is not a valid URL/i],
   ['unavailable', /video unavailable|access forbidden|has been (removed|deleted|terminated)|does not exist|no longer (available|exists)|HTTP Error (404|410)|(video|content|post|tweet) is (not available|unavailable)/i],
-  ['network', /timed? ?out|getaddrinfo|temporary failure|name resolution|connection (reset|refused|aborted|broken)|remote end closed|incompleteread|network is unreachable|SSL|HTTP Error (403|5\d\d)|winerror 100\d\d|unable to download (webpage|api|json|video data)|transport ?error|proxy/i]
+  ['network', /timed? ?out|getaddrinfo|temporary failure|name resolution|connection (reset|refused|aborted|broken)|remote end closed|incompleteread|bytes read, \d+ more expected|network is unreachable|SSL|HTTP Error (403|5\d\d)|winerror 100\d\d|unable to download (webpage|api|json|video data)|transport ?error|proxy/i]
 ]
 
 const ANSI = /\u001b\[[0-9;]*[A-Za-z]/g
@@ -35,7 +35,12 @@ export function redact(line: string): string {
 
 export function errorDetail(stderr: string): string {
   const lines = stderr.replace(ANSI, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-  const line = lines.findLast((l) => l.startsWith('ERROR:')) ?? lines.at(-1) ?? ''
+  let line = lines.findLast((l) => l.startsWith('ERROR:')) ?? lines.at(-1) ?? ''
+  // yt-dlp nedeni 'ERROR: \r[download] Got error: ...' diye yazar: satır bölününce ERROR boş kalır, parçalı indirmede son satır da nedeni söylemez.
+  if (line === 'ERROR:' || /fragment \d+ not found|write to closed file/.test(line)) {
+    const cause = lines.findLast((l) => l.startsWith('[download] Got error:') && l.includes('Giving up'))
+    if (cause) line = `ERROR: ${cause.slice('[download] '.length)}`
+  }
   return redact(line).slice(0, 500)
 }
 

@@ -30,10 +30,12 @@ export function formatRemaining(seconds: number, lang: Lang): string {
   const s = Math.max(1, Math.round(seconds))
   let text: string
   if (s < 60) text = `${s} ${lang === 'tr' ? 'sn' : 's'}`
-  else if (s < 3600) text = `${Math.round(s / 60)} ${lang === 'tr' ? 'dk' : 'min'}`
+  else if (s < 3570) text = `${Math.round(s / 60)} ${lang === 'tr' ? 'dk' : 'min'}`
   else {
-    const h = Math.floor(s / 3600)
-    const m = Math.round((s % 3600) / 60)
+    // Önce toplam dakikaya yuvarlanır: "1 sa 60 dk" çıkmasın.
+    const total = Math.round(s / 60)
+    const h = Math.floor(total / 60)
+    const m = total % 60
     text = lang === 'tr' ? `${h} sa ${m} dk` : `${h} h ${m} min`
   }
   return lang === 'tr' ? `${text} kaldı` : `${text} left`
