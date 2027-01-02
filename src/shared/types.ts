@@ -352,6 +352,8 @@ export interface ResearchVideo {
   perHour?: number
   /** Yalnız izlenen kanallarda: son saatlerdeki hızı bir öncekinin en az 1,5 katı. */
   speeding?: boolean
+  /** Yalnız izlenen kanallarda: yayından hours saat sonraki izlenmeyle, kanalın önceki videoları arasındaki sırası (1 en çok). */
+  ageRank?: { hours: number; rank: number; of: number }
   /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra görülen başlık değişiklikleri, eskiden yeniye. */
   renames?: { at: number; from: string }[]
   /** Yalnız izlenen kanallarda: izlemeye başladıktan sonra kapağın değiştiği anlar. */

@@ -77,6 +77,41 @@ export function speedingUp(samples: Sample[]): boolean {
   return before !== undefined && now !== undefined && before > 0 && now >= before * 1.5 && last[1] - middle[1] >= 250
 }
 
+/** İzlenmenin not edildiği yaşlar (saat): aynı yaştaki videolar kıyaslanabilsin. */
+export const AGES = [1, 3, 6, 12, 24, 48, 72, 168, 336, 672]
+export type Marks = Record<number, number>
+
+/** Bu denetimde geçilen yaşların izlenmesi; iki kayıt arasında doğrusal sayılır. Aralık çok genişse yaş boş kalır. */
+export function markAges(marks: Marks, publishedAt: number, previous: Sample | undefined, current: Sample): Marks {
+  const found = { ...marks }
+  for (const age of AGES) {
+    const due = publishedAt + age * HOUR
+    if (found[age] !== undefined || current[0] < due) continue
+    const slack = Math.max(HOUR, age * HOUR * 0.1)
+    if (previous && previous[0] < due && current[0] - previous[0] <= slack * 3) {
+      found[age] = Math.round(previous[1] + ((current[1] - previous[1]) * (due - previous[0])) / (current[0] - previous[0]))
+    } else if (current[0] - due <= slack / 4) found[age] = current[1]
+  }
+  return found
+}
+
+export interface AgeRank { hours: number; rank: number; of: number }
+
+/** Videonun ulaştığı en ileri yaşta, kendinden önceki en çok 9 videoyla birlikte sırası; en az 3 video kıyaslanabiliyorsa. */
+export function ageRank(id: string, videos: { id: string; publishedAt?: number }[], marks: Record<string, Marks>): AgeRank | undefined {
+  const mine = marks[id]
+  const at = videos.find((v) => v.id === id)?.publishedAt
+  if (!mine || at === undefined) return undefined
+  const older = videos.filter((v) => v.publishedAt !== undefined && v.publishedAt < at).sort((a, b) => b.publishedAt! - a.publishedAt!)
+  for (const hours of AGES.toReversed()) {
+    const views = mine[hours]
+    if (views === undefined) continue
+    const others = older.flatMap((v) => marks[v.id]?.[hours] ?? []).slice(0, 9)
+    if (others.length >= 3) return { hours, rank: 1 + others.filter((n) => n > views).length, of: others.length + 1 }
+  }
+  return undefined
+}
+
 const srtTime = (seconds: number): string => new Date(Math.max(0, Math.round(seconds * 1000))).toISOString().slice(11, 23).replace('.', ',')
 
 /** Dökümden SRT. Satırın bitişi bilinmez: sonraki satıra kadar, en çok 5 saniye. */

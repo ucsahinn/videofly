@@ -769,8 +769,8 @@ export class Queue {
 
   private apply(item: StoredDownload, parsed: ParsedInfo): void {
     const { analysis } = parsed
-    if (parsed.upcoming) throw new EngineError('not_started', 'Yayın henüz başlamadı')
     item.title = analysis.title
+    if (parsed.upcoming) throw new EngineError('not_started', 'Yayın henüz başlamadı')
     item.author = analysis.author
     item.videoId = parsed.videoId
     if (parsed.thumbSource) {
@@ -804,6 +804,11 @@ export class Queue {
     item.speed = item.eta = undefined
     const attempts = item.attempts ?? 0
     // Instagram toplu indirmede doğrulama istemez, 429 verir: aynı bekletme düzeni.
+    // Saati verilmiş prömiyer zaten beklenecek: saatinde yeniden çözülür.
+    if (failure.code === 'not_started' && item.startAt && item.startAt > Date.now()) {
+      item.status = 'queued'
+      return
+    }
     const slowed = failure.code === 'bot_check' || (failure.code === 'rate_limited' && item.site === 'instagram' && (!!item.group || this.listable(item.url)))
     if (slowed) this.strike(item.site)
     const tried = item.botRetried ?? 0

@@ -5,7 +5,7 @@ import type {
   AppEvent, ChannelResearch, KeywordIdea, InterestPeriod, KeywordInterest, KeywordResearch, NicheOutliers, NicheResearch, Research as ResearchResult, ResearchComment, ResearchVideo,
   Result, Transcript, TranscriptLine, Trend, VideoDetail, VideoResearch, WatchedChannel, WatchAlert
 } from '@shared/types'
-import { fold, measuredPerHour, medianViews, withMultiples, speedingUp, type Sample } from '@shared/insights'
+import { ageRank, AGES, fold, markAges, measuredPerHour, medianViews, withMultiples, speedingUp, type Marks, type Sample } from '@shared/insights'
 import { parseAds } from './ads'
 import { baseArgs, networkArgs } from './engine/args'
 import { INVISIBLE } from './engine/edit'
@@ -98,6 +98,8 @@ interface ChannelData {
   /** Son başarılı denetimdeki videolar; görseller kaynak adresiyle durur. */
   videos: ResearchVideo[]
   samples: Record<string, Sample[]>
+  /** Videonun belli yaşlardaki izlenmesi. */
+  marks: Record<string, Marks>
   renames: Record<string, Rename[]>
   /** Kapağın son görülen sürüm etiketi ve değiştiği anlar. */
   covers: Record<string, string>
@@ -130,7 +132,7 @@ export function pickAlerts(videos: ResearchVideo[], known: string[], primed: Cha
   due.sort((a, b) => b.multiple! - a.multiple!)
   return { broke: [...broke].slice(-200), fresh: due.slice(0, ALERTS_AT_ONCE) }
 }
-const emptyData = (): ChannelData => ({ videos: [], samples: {}, renames: {}, covers: {}, coverChanges: {}, broke: [], primed: {} })
+const emptyData = (): ChannelData => ({ videos: [], samples: {}, marks: {}, renames: {}, covers: {}, coverChanges: {}, broke: [], primed: {} })
 
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : undefined)
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined)
@@ -1000,6 +1002,8 @@ export class Research {
       this.data.set(id, {
         videos: list(raw.videos).filter((v) => typeof v.id === 'string' && typeof v.url === 'string' && typeof v.title === 'string') as unknown as ResearchVideo[],
         samples: record<Sample>(raw.samples, (s) => Array.isArray(s) && num(s[0]) !== undefined && num(s[1]) !== undefined),
+        marks: Object.fromEntries(Object.entries(isObject(raw.marks) ? raw.marks : {}).map(([video, m]) =>
+          [video, Object.fromEntries(AGES.flatMap((age) => (isObject(m) && num(m[age]) !== undefined ? [[age, m[age] as number]] : []))) as Marks])),
         renames: record<Rename>(raw.renames, (r) => isObject(r) && num(r.at) !== undefined && typeof r.from === 'string'),
         covers: Object.fromEntries(Object.entries(isObject(raw.covers) ? raw.covers : {})
           .filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].length <= 400)),
@@ -1035,6 +1039,7 @@ export class Research {
         ...v,
         perHour: fresh ? measuredPerHour(samples!) : undefined,
         speeding: fresh && speedingUp(samples!) ? true : undefined,
+        ageRank: ageRank(v.id, data.videos.filter((o) => !!o.short === !!v.short), data.marks),
         renames: data.renames[v.id]?.length ? data.renames[v.id] : undefined,
         coverChanges: data.coverChanges[v.id]?.length ? data.coverChanges[v.id] : undefined
       }
@@ -1173,6 +1178,7 @@ export class Research {
       const at = this.now()
       const previous = new Map(data.videos.map((v) => [v.id, v.title]))
       const samples: ChannelData['samples'] = {}
+      const marks: ChannelData['marks'] = {}
       const renames: ChannelData['renames'] = {}
       for (const v of videos) {
         const from = previous.get(v.id)
@@ -1183,6 +1189,9 @@ export class Research {
         const last = kept.at(-1)
         if (received.has(v.id) && v.views !== undefined && (!last || at - last[0] >= SAMPLE_GAP)) kept.push([at, v.views])
         if (kept.length) samples[v.id] = kept
+        const known = data.marks[v.id] ?? {}
+        const now = received.has(v.id) && v.views !== undefined && v.publishedAt !== undefined ? markAges(known, v.publishedAt, last, [at, v.views]) : known
+        if (Object.keys(now).length) marks[v.id] = now
       }
       const listed = new Set(videos.map((v) => v.id))
       const still = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).filter(([id]) => listed.has(id)))
@@ -1193,6 +1202,7 @@ export class Research {
       if (signal.aborted || !this.watched.includes(channel)) return
       data.videos = videos
       data.samples = samples
+      data.marks = marks
       data.renames = renames
       this.data.set(channel.id, data)
       channel.title = feed.title ?? channel.title

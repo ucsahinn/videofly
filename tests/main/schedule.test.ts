@@ -6,6 +6,7 @@ import { defaultSettings } from '../../src/main/settings'
 import { Store, toPublic } from '../../src/main/store'
 import { record, setup } from './helpers'
 
+const pending = vi.hoisted(() => ({ on: false }))
 const jobs = vi.hoisted(() => [] as { id: string; title: string; naming: Record<string, unknown> }[])
 vi.mock('../../src/main/engine/download', async (original) => ({
   ...(await original<typeof import('../../src/main/engine/download')>()),
@@ -14,7 +15,7 @@ vi.mock('../../src/main/engine/download', async (original) => ({
     return new Promise((_, reject) => job.signal.addEventListener('abort', () => reject(new Error('aborted'))))
   }
 }))
-vi.mock('../../src/main/engine/ytdlp', () => ({ query: async () => ({ title: 'Video', duration: 5 }) }))
+vi.mock('../../src/main/engine/ytdlp', () => ({ query: async () => ({ title: 'Video', duration: 5, ...(pending.on && { live_status: 'is_upcoming' }) }) }))
 
 const NOW = new Date('2027-01-01T12:00:00Z').getTime()
 const MIN = 60_000
@@ -31,6 +32,21 @@ afterEach(() => {
 })
 
 describe('saatli indirme', () => {
+  it('başlamamış prömiyer saatini bekler, saatinde iner; saatsizse nedeni yazar', async () => {
+    pending.on = true
+    const { queue, store } = setup()
+    queue.add({ text: url(1), startAt: NOW + 5 * MIN })
+    queue.add({ text: url(2) })
+    await wait()
+    const find = (n: number) => store.state.downloads.find((d) => d.url === url(n))!
+    expect(find(1)).toMatchObject({ status: 'queued', title: 'Video', startAt: NOW + 5 * MIN })
+    expect(find(1).error).toBeUndefined()
+    expect(find(2)).toMatchObject({ status: 'error', error: { code: 'not_started' } })
+    pending.on = false
+    await wait(5 * MIN + 1000)
+    expect(jobs).toHaveLength(1)
+  })
+
   it('inceler, saatine kadar bekler, saatinde başlar', async () => {
     const { queue, store, events } = setup()
     queue.add({ text: url(1), startAt: NOW + 5 * MIN })

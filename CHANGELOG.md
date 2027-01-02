@@ -3,6 +3,8 @@
 ## 1.4.1
 
 - **Araştırma ve arama hızlandı**: YouTube araması motoru beklemeden açılır, niş araması birkaç isteği yan yana yürütür, son 5 dakikada bakılan kanal ve arama yeniden indirilmez. Motor artık her işte kendini baştan açmaz; bağlantı ekleme ve indirme de daha çabuk başlar.
+- İzlenen kanalda video, kanalın önceki videolarıyla aynı yaştaki izlenmesine göre sıralanır (en çok 10 video; kayıtlar 1.4.1'den sonra birikir).
+- Saati verilen prömiyer, yayın başlamadı diye hata vermeden saatini bekler.
 - Açık bir rapor varken arama kutusuna yazmak takılmaz.
 - **Güvenlik**: kötü niyetli bir yayın listesi, kesitli indirmede bilgisayardaki bir dosyayı okutamaz. Aşırı büyük yanıt ve parantez yığını uygulamayı dondurmaz.
 - Döküm, yorumlar, arama sırası ve arama ilgisi başka rapora gidip dönünce kaybolmaz. CSV'deki yayın günü ekrandakiyle aynıdır.
